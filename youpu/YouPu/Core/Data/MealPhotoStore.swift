@@ -1,0 +1,457 @@
+/**
+ * [INPUT]: 依赖 SwiftData 食记记录、图片解码管线、菜谱瓷盘目录与模切渲染器。
+ * [OUTPUT]: 提供食记写入、分页读取与无图菜谱的瓷盘贴纸。
+ * [POS]: 食记持久化入口。账号存储传入独立数据库和图片目录。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
+import Foundation
+import SwiftData
+import UIKit
+
+@MainActor
+final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, MealStickerStoring, MealRecipeStoring, MealRecipeNutritionStoring, MealProcessLogging, MealRevisionStoring, MealDisplayPhotoStoring, MealPlatingStoring, MealBalanceStoring {
+    private let container: ModelContainer
+    var context: ModelContext
+    let saveContext: @MainActor (ModelContext) throws -> Void
+    let imageDirectory: URL
+    private let removesImageDirectoryOnDeinit: Bool
+    private var hasCompletedStartupMaintenance = false
+    static var activeImagePaths: Set<String> = []
+
+    init(inMemory: Bool = false, storeName: String = "MealRecords-v4.store", resetsStore: Bool = false,
+         defersStartupMaintenance: Bool = false,
+         baseDirectory: URL? = nil, imageDirectory: URL? = nil,
+         saveContext: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() }) throws {
+        self.saveContext = saveContext
+        let base = baseDirectory ?? URL.applicationSupportDirectory
+        let directoryName = inMemory ? "MealRecordsPreview-\(UUID().uuidString)" : "MealRecords-\(storeName)"
+        self.imageDirectory = imageDirectory ?? base.appending(path: directoryName, directoryHint: .isDirectory)
+        removesImageDirectoryOnDeinit = inMemory && imageDirectory == nil
+        try FileManager.default.createDirectory(at: self.imageDirectory, withIntermediateDirectories: true)
+        if !inMemory {
+            try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        }
+        if resetsStore {
+            for suffix in ["", "-wal", "-shm"] {
+                let url = base.appending(path: storeName + suffix)
+                if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            }
+            for url in try FileManager.default.contentsOfDirectory(at: self.imageDirectory, includingPropertiesForKeys: nil) {
+                try FileManager.default.removeItem(at: url)
+            }
+        }
+        let schema = Schema([MealRecord.self, MealInitialInputRecord.self, MealImageRecord.self, MealRecognitionRecord.self, MealNutritionAnalysisRecord.self, MealEditRecord.self])
+        let configuration = inMemory ? ModelConfiguration(schema: schema, isStoredInMemoryOnly: true) :
+            ModelConfiguration("MealRecords", schema: schema, url: base.appending(path: storeName), allowsSave: true, cloudKitDatabase: .none)
+        let container = try ModelContainer(for: schema, configurations: configuration)
+        self.container = container
+        context = ModelContext(container)
+        context.autosaveEnabled = false
+        // 仅按条件精准扫描中断中的任务，避免冷启动时全表遍历 MealRecord。
+        try recoverInterruptedTasks()
+        if !defersStartupMaintenance {
+            hasCompletedStartupMaintenance = true
+            let referenced = referencedImageFileNames()
+            retryPendingCleanup(referenced: referenced)
+            cleanupOrphanedImages(referenced: referenced)
+        }
+    }
+
+    func recoverInterruptedTasks() throws {
+        let analyzingStatus: String? = "analyzing"
+        let mealDescriptor = FetchDescriptor<MealRecord>(predicate: #Predicate { $0.imageRecognitionStatus == analyzingStatus })
+        for meal in try context.fetch(mealDescriptor) {
+            meal.imageRecognitionStatus = "failed"
+        }
+        let inputDescriptor = FetchDescriptor<MealInitialInputRecord>(predicate: #Predicate { $0.status == "analyzing" })
+        for input in try context.fetch(inputDescriptor) {
+            input.status = "failed"; input.requestID = nil; input.errorCode = "interrupted"
+        }
+        let editDescriptor = FetchDescriptor<MealEditRecord>(predicate: #Predicate { $0.status == "running" })
+        for edit in try context.fetch(editDescriptor) {
+            edit.status = "failed"; edit.requestID = nil; edit.errorCode = "interrupted"; edit.updatedAt = .now
+        }
+        if context.hasChanges { try saveContext(context) }
+    }
+
+    /// 首屏渲染后异步清理待删记录与孤儿图片，将磁盘目录遍历和正则匹配移出主线程。
+    func performDeferredMaintenance() async {
+        guard !hasCompletedStartupMaintenance else { return }
+        hasCompletedStartupMaintenance = true
+        let referenced = referencedImageFileNames()
+        let activePaths = Self.activeImagePaths
+        let directory = imageDirectory
+        let pendingURL = cleanupURL
+        let urlsToRemove: [URL] = await Task.detached(priority: .utility) {
+            var targets: [URL] = []
+            if let data = try? Data(contentsOf: pendingURL),
+               let names = try? JSONDecoder().decode([String].self, from: data) {
+                try? FileManager.default.removeItem(at: pendingURL)
+                targets.append(contentsOf: names.filter { !referenced.contains($0) }.map { directory.appending(path: $0) })
+            }
+            if let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+                let pattern = "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\\.(display|original|foreground|platingForeground|edible|mask|crop)$"
+                if let expression = try? NSRegularExpression(pattern: pattern) {
+                    let orphans = files.filter { url in
+                        let name = url.lastPathComponent
+                        return !referenced.contains(name) && !activePaths.contains(url.path)
+                            && expression.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+                    }
+                    targets.append(contentsOf: orphans)
+                }
+            }
+            return targets
+        }.value
+        guard !urlsToRemove.isEmpty else { return }
+        // 清理前再次核对当前活跃路径与最新引用，防止清理并发写入的新图片。
+        let latestReferenced = referencedImageFileNames()
+        let safeTargets = urlsToRemove.filter { !latestReferenced.contains($0.lastPathComponent) && !Self.activeImagePaths.contains($0.path) }
+        guard !safeTargets.isEmpty else { return }
+        remove(safeTargets)
+    }
+
+    deinit {
+        if removesImageDirectoryOnDeinit { try? FileManager.default.removeItem(at: imageDirectory) }
+    }
+
+    func save(_ photo: PhotoCaptureResult, on date: Date) async throws {
+        if try record(for: photo.id) != nil { return }
+        guard let subject = photo.subject else { throw CocoaError(.fileReadCorruptFile) }
+        let image: Data
+        if let selected = photo.selectedOriginalSticker { image = selected }
+        else if let sticker = photo.visionSticker { image = try Data(contentsOf: sticker.url) }
+        else { image = photo.confirmedSubjectSticker ?? photo.landingImage ?? subject.image }
+        guard UIImage(data: image) != nil else { throw CocoaError(.fileReadCorruptFile) }
+        let meal = MealRecord(id: photo.id, mealDate: date)
+        meal.imageRecognitionStatus = "pending"
+        meal.recognitionInputRole = photo.useOriginalForRecognition ? "original" : "foreground"
+        if photo.selectedOriginalSticker == nil && photo.visionSticker == nil {
+            meal.pendingStickerBounds = try JSONEncoder().encode(subject.bounds)
+        }
+        let data = ["display": image, "original": photo.originalData, "foreground": subject.image]
+        var written: [URL] = []
+        defer { Self.activeImagePaths.subtract(written.map(\.path)) }
+        do {
+            written = try await writeImages(data, meal: meal)
+            try Task.checkCancellation()
+            guard try record(for: photo.id) == nil else { remove(written); return }
+            let initial = MealSnapshot(name: nil, source: .image, ingredients: [],
+                recipeServingsText: nil, recipeEstimatedPeople: nil, consumedAmountText: nil,
+                consumedMultiplier: nil, sourceRecipeID: nil, sourceRecipeName: nil, sourceRecipeUpdatedAt: nil)
+            let input = MealInitialInputRecord(sourceKind: "image", payload: try JSONEncoder().encode(initial))
+            input.imageID = meal.images.first(where: { $0.role == meal.recognitionInputRole })?.id
+            meal.initialInputs.append(input)
+            let pendingPlating = MealRecognitionRecord(payload: try JSONEncoder().encode(MealPlatingRecord()))
+            pendingPlating.kind = "mealPhotoPlating"
+            meal.recognitions.append(pendingPlating)
+            context.insert(meal)
+            if let recognition = photo.recognition {
+                let result = MealRecognitionRecord(payload: try JSONEncoder().encode(recognition))
+                result.kind = "objectPlating"
+                result.imageID = meal.images.first(where: { $0.role == "foreground" })?.id
+                meal.recognitions.append(result)
+            }
+            try saveContext(context)
+        } catch { rollbackChanges(); remove(written); throw error }
+    }
+
+    func saveRecipe(snapshot: MealSnapshot, images: [String: Data], on date: Date,
+                    platingPayload: Data? = nil, promptVersion: String? = nil) async throws {
+        _ = try await createRecipe(snapshot: snapshot, images: images, on: date,
+                                   platingPayload: platingPayload, promptVersion: promptVersion)
+    }
+
+    func hasRecipe(sourceRecipeID: UUID, on date: Date, calendar: Calendar) throws -> Bool {
+        guard let interval = calendar.dateInterval(of: .day, for: date) else { throw CocoaError(.fileReadUnknown) }
+        let start = interval.start, end = interval.end
+        let descriptor = FetchDescriptor<MealRecord>(predicate: #Predicate { $0.mealDate >= start && $0.mealDate < end })
+        return try context.fetch(descriptor).contains { meal in
+            guard let data = meal.initialInputs.first?.payload,
+                  let source = try? JSONDecoder().decode(MealSnapshot.self, from: data) else { return false }
+            return source.source == .recipe && source.sourceRecipeID == sourceRecipeID
+        }
+    }
+
+    func createRecipe(snapshot: MealSnapshot, images: [String: Data], on date: Date,
+                      platingPayload: Data? = nil, promptVersion: String? = nil,
+                      vesselID: String? = nil, platePlacement: PlatePlacement? = nil) async throws -> UUID {
+        let meal = MealRecord(mealDate: date, sourceKind: "recipe")
+        var written: [URL] = []
+        defer { Self.activeImagePaths.subtract(written.map(\.path)) }
+        do {
+            written = try await writeImages(images, meal: meal)
+            try Task.checkCancellation()
+            var initial = snapshot
+            for index in initial.ingredients.indices {
+                for amountIndex in initial.ingredients[index].amounts.indices {
+                    if initial.ingredients[index].amounts[amountIndex].id == nil {
+                        initial.ingredients[index].amounts[amountIndex].id = UUID()
+                    }
+                }
+            }
+            meal.initialInputs.append(MealInitialInputRecord(sourceKind: "recipe", payload: try JSONEncoder().encode(initial)))
+            if let payload = platingPayload {
+                let recognition = MealRecognitionRecord(payload: payload)
+                recognition.kind = "objectPlating"; recognition.promptVersion = promptVersion
+                let foregroundID = meal.images.first(where: { $0.role == "foreground" })?.id
+                recognition.imageID = foregroundID
+                meal.recognitions.append(recognition)
+                let analysis = try JSONDecoder().decode(Recipe.PlatableAnalysis.self, from: payload)
+                var result = ObjectRecognition(
+                    name: analysis.name ?? snapshot.name ?? "",
+                    edible: analysis.edible,
+                    language: analysis.language,
+                    isPlatable: analysis.isPlatable,
+                    subjectPoints: analysis.normalizedSubjectPoints,
+                    negativePoints: analysis.negativePoints
+                )
+                if analysis.coordinateSpace == "foreground_pixels_v1" {
+                    result.foregroundCoordinates = .init(imageWidth: analysis.imageWidth,
+                        imageHeight: analysis.imageHeight, subjectPoints: analysis.subjectPoints)
+                }
+                let state = MealPlatingRecord(recognition: result, foregroundID: foregroundID,
+                                              vesselID: vesselID, placement: platePlacement)
+                let copied = MealRecognitionRecord(payload: try JSONEncoder().encode(state))
+                copied.kind = "mealPhotoPlating"
+                copied.imageID = foregroundID
+                copied.promptVersion = promptVersion
+                meal.recognitions.append(copied)
+            }
+            context.insert(meal)
+            try saveContext(context)
+        } catch { rollbackChanges(); remove(written); throw error }
+        return meal.id
+    }
+
+    func logPreparationAndCooking(for id: UUID) {
+        guard QiShiLogger.isEnabled, let input = try? snapshot(for: id) else { return }
+        QiShiLogger.info(.mealArchive, "食记详情 mealID=\(id) 食材=\(input.ingredients.count) 步骤=\(input.steps.count)")
+    }
+
+    func writeImages(_ images: [String: Data], meal: MealRecord) async throws -> [URL] {
+        let entries = images.map { role, data in
+            (role, data, imageDirectory.appending(path: "\(meal.id.uuidString)-\(UUID().uuidString).\(role)"))
+        }
+        let paths = entries.map { $0.2.path }
+        Self.activeImagePaths.formUnion(paths)
+        let written: [URL]
+        do {
+            written = try await Task.detached(priority: .userInitiated) {
+            var files: [URL] = []
+            do {
+                for (_, data, url) in entries {
+                    try data.write(to: url, options: .atomic)
+                    files.append(url)
+                }
+                return files
+            } catch {
+                for file in files { try? FileManager.default.removeItem(at: file) }
+                throw error
+            }
+            }.value
+        } catch {
+            Self.activeImagePaths.subtract(paths)
+            throw error
+        }
+        for (role, _, url) in entries { meal.images.append(MealImageRecord(role: role, fileName: url.lastPathComponent)) }
+        return written
+    }
+
+    private var cleanupURL: URL { imageDirectory.appending(path: "pending-cleanup.json") }
+    func remove(_ urls: [URL]) {
+        var pending = (try? Data(contentsOf: cleanupURL)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+        for url in urls where url.deletingLastPathComponent().standardizedFileURL.path == imageDirectory.standardizedFileURL.path {
+            QiShiImagePipeline.shared.invalidate(url: url)
+            do { try FileManager.default.removeItem(at: url) }
+            catch where (error as NSError).code == NSFileNoSuchFileError { }
+            catch { pending.append(url.lastPathComponent) }
+        }
+        if pending.isEmpty { try? FileManager.default.removeItem(at: cleanupURL) }
+        else if let data = try? JSONEncoder().encode(Array(Set(pending))) { try? data.write(to: cleanupURL, options: .atomic) }
+    }
+    private func referencedImageFileNames() -> Set<String> {
+        guard let images = try? context.fetch(FetchDescriptor<MealImageRecord>()) else { return [] }
+        return Set(images.map(\.fileName))
+    }
+
+    private func retryPendingCleanup(referenced: Set<String>) {
+        guard let data = try? Data(contentsOf: cleanupURL), let names = try? JSONDecoder().decode([String].self, from: data) else { return }
+        try? FileManager.default.removeItem(at: cleanupURL)
+        remove(names.filter { !referenced.contains($0) }.map { imageDirectory.appending(path: $0) })
+    }
+    private func cleanupOrphanedImages(referenced: Set<String>) {
+        guard let files = try? FileManager.default.contentsOfDirectory(at: imageDirectory, includingPropertiesForKeys: nil) else { return }
+        let pattern = "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\\.(display|original|foreground|platingForeground|edible|mask|crop)$"
+        guard let expression = try? NSRegularExpression(pattern: pattern) else { return }
+        let orphans = files.filter { url in
+            let name = url.lastPathComponent
+            return !referenced.contains(name) && !Self.activeImagePaths.contains(url.path)
+                && expression.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
+        }
+        remove(orphans)
+    }
+    func record(for id: UUID) throws -> MealRecord? {
+        var descriptor = FetchDescriptor<MealRecord>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        return try context.fetch(descriptor).first
+    }
+    func mealRecord(for id: UUID) throws -> MealRecord? { try record(for: id) }
+
+    func rollbackChanges() {
+        context.rollback()
+        // SwiftData 回滚后已注册对象可能保留脏值；新上下文重新读取已提交的数据。
+        context = ModelContext(container)
+        context.autosaveEnabled = false
+    }
+
+    func imageName(_ role: String, in meal: MealRecord) -> String? {
+        meal.images.first { $0.role == role }?.fileName
+    }
+    func recordedDates() throws -> [Date] {
+        var descriptor = FetchDescriptor<MealRecord>()
+        descriptor.propertiesToFetch = [\.mealDate]
+        return try context.fetch(descriptor).map(\.mealDate)
+    }
+    func delete(id: UUID) throws {
+        guard let meal = try record(for: id) else { return }
+        let files = meal.images.map { imageDirectory.appending(path: $0.fileName) }
+        do { context.delete(meal); try saveContext(context) } catch { rollbackChanges(); throw error }
+        remove(files)
+    }
+
+    func photos(on date: Date, calendar: Calendar) async throws -> [MealPhoto] {
+        var result: [MealPhoto] = []; var offset: Int? = 0
+        while let index = offset { let page = try await photoPage(on: date, calendar: calendar, offset: index, limit: 50); result += page.photos; offset = page.nextOffset }
+        return result
+    }
+    private static let recipePlateStickers: [String: UIImage] = {
+        RecipeOrganizingPlateCatalog.assetNames.reduce(into: [:]) { stickers, name in
+            guard let plate = UIImage(named: name) else { return }
+            if let source = plate.cgImage,
+               let sticker = try? DieCutStickerRenderer.renderTightlyTrimmedSticker(source, appearance: .foodDieCut) {
+                stickers[name] = UIImage(cgImage: sticker)
+            } else {
+                stickers[name] = plate
+            }
+        }
+    }()
+
+    private static func placeholder() -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 160, height: 160)).image { context in
+            UIColor.secondarySystemBackground.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 160, height: 160))
+            let symbol = UIImage(systemName: "photo")?.withTintColor(.secondaryLabel, renderingMode: .alwaysOriginal)
+            symbol?.draw(in: CGRect(x: 56, y: 56, width: 48, height: 48))
+        }
+    }
+    /// 列表页轻量解码当前修订版本餐名，跳过完整营养明细树反序列化。
+    private struct MealRevisionNameOnly: Decodable {
+        let name: String
+    }
+
+    /// 食记列表双列卡片降采样上限（对齐 QiShiImagePipeline 640 档位，覆盖 170pt @3x 清晰度且将缓存容量提升 ~2.5 倍）。
+    nonisolated static let mealListMaxPixelDimension: CGFloat = 640
+    /// 食记详情页大图降采样上限（对齐 QiShiImagePipeline 1024 档位，满足详情 255pt @3x 清晰度）。
+    nonisolated static let mealDetailMaxPixelDimension: CGFloat = 1024
+
+    func photoPage(on date: Date, calendar: Calendar, offset: Int, limit: Int) async throws -> MealPhotoPage {
+        guard offset >= 0, limit > 0, let interval = calendar.dateInterval(of: .day, for: date) else { throw CocoaError(.fileReadUnknown) }
+        let start = interval.start, end = interval.end
+        var descriptor = FetchDescriptor<MealRecord>(predicate: #Predicate { $0.mealDate >= start && $0.mealDate < end }, sortBy: [SortDescriptor(\.createdAt, order: .reverse), SortDescriptor(\.id, order: .reverse)])
+        descriptor.fetchOffset = offset; descriptor.fetchLimit = limit + 1
+        let fetched = try context.fetch(descriptor)
+        let pageRecords = Array(fetched.prefix(limit))
+        let entries: [(index: Int, id: UUID, savedAt: Date, stickerPending: Bool, snapshot: MealSnapshot?, revisedName: String?, recognitionFailed: Bool, name: String?, url: URL?)] = try pageRecords.enumerated().map { index, meal in
+            let initialInput = meal.initialInputs.first
+            let decodedSnapshot = try initialInput.map { try JSONDecoder().decode(MealSnapshot.self, from: $0.payload) }
+            let revisedName: String? = meal.currentSnapshotID.flatMap { currentID in
+                guard let revision = meal.nutritionAnalyses.first(where: { $0.id == currentID }),
+                      let decoded = try? JSONDecoder().decode(MealRevisionNameOnly.self, from: revision.payload),
+                      !decoded.name.isEmpty else { return nil }
+                return decoded.name
+            }
+            let recognitionFailed: Bool
+            if revisedName != nil {
+                recognitionFailed = false
+            } else if decodedSnapshot?.source == .recipe {
+                let status = initialInput?.status
+                recognitionFailed = (status == "failed" || status == "pending")
+            } else {
+                let status = meal.imageRecognitionStatus
+                recognitionFailed = (status == "failed" || status == "pending")
+            }
+            let fileName = imageName("display", in: meal)
+            let url = fileName.map { imageDirectory.appending(path: $0) }
+            return (index: index, id: meal.id, savedAt: meal.createdAt,
+                    stickerPending: meal.pendingStickerBounds != nil,
+                    snapshot: decodedSnapshot, revisedName: revisedName,
+                    recognitionFailed: recognitionFailed, name: fileName, url: url)
+        }
+
+        // 并发走统一 ImageIO 降采样 + NSCache 管线，消除串行读盘与主线程原图解码。
+        let maxPixels = Self.mealListMaxPixelDimension
+        let decodedByIndex: [Int: UIImage?] = try await withThrowingTaskGroup(of: (Int, UIImage?).self) { group in
+            for entry in entries {
+                group.addTask {
+                    try Task.checkCancellation()
+                    guard let url = entry.url else { return (entry.index, nil) }
+                    let decoded = await QiShiImagePipeline.shared.load(url: url, maxPixelDimension: maxPixels)
+                    return (entry.index, decoded?.image)
+                }
+            }
+            var images: [Int: UIImage?] = [:]
+            for try await (index, image) in group {
+                images[index] = image
+            }
+            return images
+        }
+        try Task.checkCancellation()
+
+        // 单次批量查询校验记录是否被并发删除，将 2N 次 SQLite 查询压缩为 1 次。
+        let candidateIDs = entries.map(\.id)
+        let survivingIDs: Set<UUID>
+        if candidateIDs.isEmpty {
+            survivingIDs = []
+        } else {
+            let checkDescriptor = FetchDescriptor<MealRecord>(predicate: #Predicate { candidateIDs.contains($0.id) })
+            survivingIDs = Set(try context.fetch(checkDescriptor).map(\.id))
+        }
+
+        var photos: [MealPhoto] = []
+        photos.reserveCapacity(entries.count)
+        for entry in entries where survivingIDs.contains(entry.id) {
+            let image = (decodedByIndex[entry.index] ?? nil)
+                ?? (entry.snapshot?.source == .recipe
+                    ? Self.recipePlateStickers[RecipeOrganizingPlateCatalog.assetName(for: entry.snapshot?.sourceRecipeID ?? entry.id)]
+                    : nil)
+                ?? Self.placeholder()
+            photos.append(MealPhoto(id: entry.id, savedAt: entry.savedAt, image: image,
+                                    name: entry.revisedName ?? entry.snapshot?.name, snapshot: entry.snapshot,
+                                    imageVersion: entry.name ?? "", stickerPending: entry.stickerPending,
+                                    displayImageURL: entry.url, revisedName: entry.revisedName,
+                                    recognitionFailed: entry.recognitionFailed))
+        }
+        return MealPhotoPage(photos: photos, nextOffset: fetched.count > limit ? offset + limit : nil)
+    }
+
+    func balanceSources(from start: Date, to end: Date) throws -> [MealBalanceSource] {
+        let descriptor = FetchDescriptor<MealRecord>(
+            predicate: #Predicate { $0.mealDate >= start && $0.mealDate < end },
+            sortBy: [SortDescriptor(\.createdAt, order: .reverse)]
+        )
+        let records = try context.fetch(descriptor)
+        let decoder = JSONDecoder()
+        return records.compactMap { meal in
+            let revision: MealNutritionAnalysisRecord? = if let currentID = meal.currentSnapshotID {
+                meal.nutritionAnalyses.first(where: { $0.id == currentID })
+            } else {
+                meal.nutritionAnalyses.max(by: { $0.version < $1.version })
+            }
+            guard let revision,
+                  let snapshot = try? decoder.decode(MealNutritionSnapshot.self, from: revision.payload) else {
+                return nil
+            }
+            return MealBalanceSource(mealID: meal.id, mealDate: meal.mealDate, snapshot: snapshot)
+        }
+    }
+}

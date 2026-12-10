@@ -1,0 +1,130 @@
+/**
+ * [INPUT]: 依赖 Security 和 Synchronization。
+ * [OUTPUT]: 提供认证会话、安装标识和两种会话存储。
+ * [POS]: 隔离激活会话与安装标识。清除会话时保留安装标识。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
+import Foundation
+import Security
+#if DEBUG
+import Synchronization
+#endif
+
+struct AuthUser: Codable, Equatable, Sendable {
+    let userId: String
+    let account: String
+    let displayName: String
+}
+
+struct AuthSession: Codable, Equatable, Sendable {
+    let user: AuthUser
+    let sessionId: String
+    let accessToken: String
+    let refreshToken: String
+}
+
+protocol AuthSessionStoring: Sendable {
+    func loadSession() throws -> AuthSession?
+    func saveSession(_ session: AuthSession) throws
+    func clearSession() throws
+    func installationID() throws -> String
+}
+
+struct KeychainAuthSessionStore: AuthSessionStoring {
+    private enum Record: String {
+        case session = "auth-session"
+        case installation = "installation-id"
+    }
+
+    private let service: String
+
+    init(service: String = (Bundle.main.bundleIdentifier ?? "com.guqinghua.youpu.mobilesam") + ".auth") {
+        self.service = service
+    }
+
+    func loadSession() throws -> AuthSession? {
+        guard let data = try read(.session) else { return nil }
+        return try JSONDecoder().decode(AuthSession.self, from: data)
+    }
+
+    func saveSession(_ session: AuthSession) throws {
+        let bytes = try JSONEncoder().encode(session)
+        let addStatus = insert(bytes, into: .session)
+        if addStatus == errSecDuplicateItem {
+            try check(SecItemUpdate(query(.session) as CFDictionary, [kSecValueData as String: bytes] as CFDictionary))
+        } else {
+            try check(addStatus)
+        }
+    }
+
+    func clearSession() throws {
+        let status = SecItemDelete(query(.session) as CFDictionary)
+        if status != errSecItemNotFound { try check(status) }
+    }
+
+    func installationID() throws -> String {
+        if let data = try read(.installation) { return try decodeInstallationID(data) }
+        let id = UUID().uuidString
+        let status = insert(Data(id.utf8), into: .installation)
+        if status == errSecDuplicateItem, let data = try read(.installation) {
+            return try decodeInstallationID(data)
+        }
+        try check(status)
+        return id
+    }
+
+    private func decodeInstallationID(_ data: Data) throws -> String {
+        guard let id = String(data: data, encoding: .utf8), UUID(uuidString: id) != nil else {
+            throw APIKeyStoreError.invalidData
+        }
+        return id
+    }
+
+    private func read(_ record: Record) throws -> Data? {
+        var attributes = query(record)
+        attributes[kSecReturnData as String] = true
+        attributes[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(attributes as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        try check(status)
+        guard let data = result as? Data else { throw APIKeyStoreError.invalidData }
+        return data
+    }
+
+    private func insert(_ bytes: Data, into record: Record) -> OSStatus {
+        var attributes = query(record)
+        attributes[kSecValueData as String] = bytes
+        attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        return SecItemAdd(attributes as CFDictionary, nil)
+    }
+
+    private func query(_ record: Record) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: record.rawValue,
+        ]
+    }
+
+    private func check(_ status: OSStatus) throws {
+        guard status == errSecSuccess else { throw APIKeyStoreError.unexpectedStatus(status) }
+    }
+}
+
+#if DEBUG
+final class InMemoryAuthSessionStore: AuthSessionStoring {
+    private let session: Mutex<AuthSession?>
+    private let id: String
+
+    init(session: AuthSession? = nil, installationID: String = UUID().uuidString) {
+        self.session = Mutex(session)
+        id = installationID
+    }
+
+    func loadSession() -> AuthSession? { session.withLock { $0 } }
+    func saveSession(_ value: AuthSession) { session.withLock { $0 = value } }
+    func clearSession() { session.withLock { $0 = nil } }
+    func installationID() -> String { id }
+}
+#endif

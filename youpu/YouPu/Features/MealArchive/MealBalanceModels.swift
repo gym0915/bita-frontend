@@ -1,0 +1,430 @@
+/**
+ * [INPUT]: 依赖 MealNutritionSnapshot、MealIngredientCategory 与 Foundation/SwiftUI 基础类型。
+ * [OUTPUT]: 提供 7 大类与 18 细分饮食均衡模型、盆栽花朵映射及纯函数聚合器 MealBalanceAggregator。
+ * [POS]: 食记页餐桌盆栽与详情 Sheet 的领域数据层，不持有任何视图状态或存储实现。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
+import Foundation
+import SwiftUI
+
+/// 7 大核心饮食均衡分类（两层结构：表面 7 大类，展开看 18 细分）。
+enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case grainsTubers
+    case vegetablesMushrooms
+    case fruits
+    case meatPoultrySeafood
+    case eggs
+    case legumesSoy
+    case dairy
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .grainsTubers: "谷薯主食"
+        case .vegetablesMushrooms: "蔬菜菌菇"
+        case .fruits: "水果"
+        case .meatPoultrySeafood: "肉禽水产"
+        case .eggs: "蛋"
+        case .legumesSoy: "豆制品"
+        case .dairy: "奶制品"
+        }
+    }
+
+    var shortTitle: String {
+        switch self {
+        case .grainsTubers: "谷薯"
+        case .vegetablesMushrooms: "蔬菌"
+        case .fruits: "水果"
+        case .meatPoultrySeafood: "肉水产"
+        case .eggs: "蛋"
+        case .legumesSoy: "豆制品"
+        case .dairy: "奶制品"
+        }
+    }
+
+    var emoji: String {
+        switch self {
+        case .grainsTubers: "🍠"
+        case .vegetablesMushrooms: "🥬"
+        case .fruits: "🍓"
+        case .meatPoultrySeafood: "🐟"
+        case .eggs: "🍳"
+        case .legumesSoy: "🫛"
+        case .dairy: "🥛"
+        }
+    }
+
+    /// 7 大类饮食色谱颜色，统一消费 `QiShiColor` 设计令牌。
+    var paletteColor: Color {
+        switch self {
+        case .grainsTubers: QiShiColor.mealBalanceGrains
+        case .vegetablesMushrooms: QiShiColor.mealBalanceVegetables
+        case .fruits: QiShiColor.mealBalanceFruits
+        case .meatPoultrySeafood: QiShiColor.mealBalanceMeat
+        case .eggs: QiShiColor.mealBalanceEggs
+        case .legumesSoy: QiShiColor.mealBalanceLegumes
+        case .dairy: QiShiColor.mealBalanceDairy
+        }
+    }
+
+    /// 归属于该大类的 18 细分食材分类编码。
+    var subcategoryCodes: [String] {
+        switch self {
+        case .grainsTubers: ["grains_tubers"]
+        case .vegetablesMushrooms: ["vegetables", "mushrooms_algae"]
+        case .fruits: ["fruits"]
+        case .meatPoultrySeafood: ["red_meat", "poultry", "seafood"]
+        case .eggs: ["eggs"]
+        case .legumesSoy: ["legumes_soy"]
+        case .dairy: ["dairy"]
+        }
+    }
+
+    static func group(forIngredientCategory code: String) -> MealBalanceGroup? {
+        switch code {
+        case "grains_tubers": .grainsTubers
+        case "vegetables", "mushrooms_algae": .vegetablesMushrooms
+        case "fruits": .fruits
+        case "red_meat", "poultry", "seafood": .meatPoultrySeafood
+        case "eggs": .eggs
+        case "legumes_soy": .legumesSoy
+        case "dairy": .dairy
+        default: nil
+        }
+    }
+}
+
+/// 吃了才展示的彩蛋品类（不作为缺口提醒）。
+enum MealBonusGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case nutsSeeds
+    case teaCoffee
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .nutsSeeds: "坚果种子"
+        case .teaCoffee: "茶咖"
+        }
+    }
+
+    var emoji: String {
+        switch self {
+        case .nutsSeeds: "🌰"
+        case .teaCoffee: "☕"
+        }
+    }
+
+    var ingredientCategoryCode: String {
+        switch self {
+        case .nutsSeeds: "nuts_seeds"
+        case .teaCoffee: "tea_coffee_cocoa"
+        }
+    }
+
+    static func bonus(forIngredientCategory code: String) -> MealBonusGroup? {
+        switch code {
+        case "nuts_seeds": .nutsSeeds
+        case "tea_coffee_cocoa": .teaCoffee
+        default: nil
+        }
+    }
+}
+
+/// 盆栽枝头长出的奇趣花朵类型；`assetName` 与 Assets.xcassets 中的手绘 PNG 严格对应。
+enum MealPlantBloomKind: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case grains
+    case vegetables
+    case fruits
+    case eggs
+    case legumes
+    case dairy
+    case seafood
+    case redMeat
+    case poultry
+    case nuts
+    case teaCoffee
+
+    var id: String { rawValue }
+
+    var assetName: String {
+        switch self {
+        case .grains: "bloom_grains"
+        case .vegetables: "bloom_vegetables"
+        case .fruits: "bloom_fruits"
+        case .eggs: "bloom_eggs"
+        case .legumes: "bloom_legumes"
+        case .dairy: "bloom_dairy"
+        case .seafood: "bloom_seafood"
+        case .redMeat: "bloom_red_meat"
+        case .poultry: "bloom_poultry"
+        case .nuts: "bloom_nuts"
+        case .teaCoffee: "bloom_tea_coffee"
+        }
+    }
+
+    var displayName: String {
+        switch self {
+        case .grains: "紫薯花"
+        case .vegetables: "嫩叶花"
+        case .fruits: "小草莓花"
+        case .eggs: "荷包蛋花"
+        case .legumes: "大豆花"
+        case .dairy: "奶瓶花"
+        case .seafood: "小鱼花"
+        case .redMeat: "肉排花"
+        case .poultry: "鸡腿花"
+        case .nuts: "小榛果"
+        case .teaCoffee: "咖啡花"
+        }
+    }
+
+    /// 对应的 7 大类（彩蛋花朵为 nil）。
+    var balanceGroup: MealBalanceGroup? {
+        switch self {
+        case .grains: .grainsTubers
+        case .vegetables: .vegetablesMushrooms
+        case .fruits: .fruits
+        case .eggs: .eggs
+        case .legumes: .legumesSoy
+        case .dairy: .dairy
+        case .seafood, .redMeat, .poultry: .meatPoultrySeafood
+        case .nuts, .teaCoffee: nil
+        }
+    }
+
+    var tintColor: Color {
+        switch self {
+        case .grains: Color(red: 0.56, green: 0.40, blue: 0.54)
+        case .vegetables: Color(red: 0.35, green: 0.54, blue: 0.32)
+        case .fruits: Color(red: 0.85, green: 0.36, blue: 0.42)
+        case .eggs: Color(red: 0.91, green: 0.74, blue: 0.31)
+        case .legumes: Color(red: 0.84, green: 0.72, blue: 0.42)
+        case .dairy: Color(red: 0.38, green: 0.55, blue: 0.70)
+        case .seafood: Color(red: 0.34, green: 0.52, blue: 0.68)
+        case .redMeat: Color(red: 0.74, green: 0.36, blue: 0.30)
+        case .poultry: Color(red: 0.80, green: 0.55, blue: 0.30)
+        case .nuts: Color(red: 0.62, green: 0.44, blue: 0.30)
+        case .teaCoffee: Color(red: 0.44, green: 0.34, blue: 0.28)
+        }
+    }
+}
+
+/// 单条食记用于饮食均衡统计的轻量输入。
+struct MealBalanceSource: Equatable, Sendable {
+    let mealID: UUID
+    let mealDate: Date
+    let snapshot: MealNutritionSnapshot
+}
+
+/// 某食材在某道菜中的贡献溯源。
+struct MealBalanceIngredientEntry: Identifiable, Equatable, Hashable, Sendable {
+    let id: String
+    let ingredientName: String
+    let emoji: String
+    let dishName: String
+    let role: String
+}
+
+/// 18 细分食材分类统计项。
+struct MealBalanceSubcategoryStat: Identifiable, Equatable, Sendable {
+    let code: String
+    let title: String
+    let emoji: String
+    let dishCount: Int
+    let ingredients: [MealBalanceIngredientEntry]
+
+    var id: String { code }
+}
+
+/// 7 大类单组统计结果。
+struct MealBalanceGroupStat: Identifiable, Equatable, Sendable {
+    let group: MealBalanceGroup
+    let dishCount: Int
+    let uniqueIngredientCount: Int
+    let subcategories: [MealBalanceSubcategoryStat]
+
+    var id: MealBalanceGroup { group }
+    var isCovered: Bool { dishCount > 0 }
+}
+
+/// 彩蛋品类统计结果（仅吃到时出现）。
+struct MealBalanceBonusStat: Identifiable, Equatable, Sendable {
+    let bonus: MealBonusGroup
+    let dishCount: Int
+    let ingredients: [MealBalanceIngredientEntry]
+
+    var id: MealBonusGroup { bonus }
+}
+
+/// 单日或单周的完整饮食均衡聚合摘要。
+struct MealBalanceSummary: Equatable, Sendable {
+    let groupStats: [MealBalanceGroupStat]
+    let bonusStats: [MealBalanceBonusStat]
+    let blooms: [MealPlantBloomKind]
+    let coveredGroupCount: Int
+    let uniqueIngredientCount: Int
+    let mealCount: Int
+
+    var coveredGroups: [MealBalanceGroupStat] {
+        groupStats.filter(\.isCovered)
+    }
+
+    var missingGroups: [MealBalanceGroup] {
+        groupStats.filter { !$0.isCovered }.map(\.group)
+    }
+
+    var isEmpty: Bool {
+        blooms.isEmpty
+    }
+
+    static let empty = MealBalanceSummary(
+        groupStats: MealBalanceGroup.allCases.map {
+            MealBalanceGroupStat(group: $0, dishCount: 0, uniqueIngredientCount: 0, subcategories: [])
+        },
+        bonusStats: [],
+        blooms: [],
+        coveredGroupCount: 0,
+        uniqueIngredientCount: 0,
+        mealCount: 0
+    )
+}
+
+/// 18 细分食材分类中文名。
+enum MealIngredientCategoryTitle {
+    static func title(for code: String) -> String {
+        switch code {
+        case "grains_tubers": "谷薯杂粮"
+        case "legumes_soy": "豆类与豆制品"
+        case "vegetables": "蔬菜"
+        case "mushrooms_algae": "菌菇藻类"
+        case "fruits": "水果"
+        case "nuts_seeds": "坚果种子"
+        case "red_meat": "畜肉（红肉）"
+        case "poultry": "禽肉"
+        case "seafood": "水产海鲜"
+        case "eggs": "蛋类"
+        case "dairy": "奶及奶制品"
+        case "tea_coffee_cocoa": "茶咖可可"
+        default: code
+        }
+    }
+}
+
+/// 纯函数饮食均衡聚合器：仅计入未删除、已吃、且角色为 main/supporting 的食材，并按菜去重。
+enum MealBalanceAggregator {
+    private static let excludedFoodCategories: Set<String> = ["sauces_seasonings", "basics"]
+    private static let countedRoles: Set<String> = ["main", "supporting"]
+
+    static func summarize(_ sources: [MealBalanceSource]) -> MealBalanceSummary {
+        guard !sources.isEmpty else { return .empty }
+
+        var groupDishKeys: [MealBalanceGroup: Set<String>] = [:]
+        var groupIngredientNames: [MealBalanceGroup: Set<String>] = [:]
+        var subcategoryDishKeys: [String: Set<String>] = [:]
+        var subcategoryEntries: [String: [MealBalanceIngredientEntry]] = [:]
+        var bonusDishKeys: [MealBonusGroup: Set<String>] = [:]
+        var bonusEntries: [MealBonusGroup: [MealBalanceIngredientEntry]] = [:]
+        var allUniqueIngredients: Set<String> = []
+        var activeMealIDs: Set<UUID> = []
+
+        for source in sources {
+            for food in source.snapshot.foods {
+                guard !food.isDeleted, food.eaten else { continue }
+                if let foodCategory = food.category, excludedFoodCategories.contains(foodCategory) {
+                    continue
+                }
+                let dishKey = "\(source.mealID.uuidString)#\(food.id.uuidString)"
+                let dishName = food.name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+                for ingredient in food.ingredients {
+                    guard !ingredient.isDeleted, ingredient.eaten else { continue }
+                    guard countedRoles.contains(ingredient.role) else { continue }
+                    guard let code = ingredient.category, !code.isEmpty else { continue }
+
+                    let normalizedName = ingredient.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !normalizedName.isEmpty else { continue }
+                    let emoji = ingredient.emoji?.isEmpty == false
+                        ? (ingredient.emoji ?? "🍽️")
+                        : (MealIngredientCategory.emoji(for: code) ?? "🍽️")
+
+                    let entry = MealBalanceIngredientEntry(
+                        id: "\(dishKey)#\(ingredient.id.uuidString)",
+                        ingredientName: normalizedName,
+                        emoji: emoji,
+                        dishName: dishName.isEmpty ? source.snapshot.name : dishName,
+                        role: ingredient.role
+                    )
+
+                    if let group = MealBalanceGroup.group(forIngredientCategory: code) {
+                        activeMealIDs.insert(source.mealID)
+                        groupDishKeys[group, default: []].insert(dishKey)
+                        groupIngredientNames[group, default: []].insert(normalizedName.lowercased())
+                        subcategoryDishKeys[code, default: []].insert(dishKey)
+                        subcategoryEntries[code, default: []].append(entry)
+                        allUniqueIngredients.insert(normalizedName.lowercased())
+                    } else if let bonus = MealBonusGroup.bonus(forIngredientCategory: code) {
+                        activeMealIDs.insert(source.mealID)
+                        bonusDishKeys[bonus, default: []].insert(dishKey)
+                        bonusEntries[bonus, default: []].append(entry)
+                        allUniqueIngredients.insert(normalizedName.lowercased())
+                    }
+                }
+            }
+        }
+
+        let groupStats: [MealBalanceGroupStat] = MealBalanceGroup.allCases.map { group in
+            let subStats: [MealBalanceSubcategoryStat] = group.subcategoryCodes.compactMap { code in
+                let dishCount = subcategoryDishKeys[code]?.count ?? 0
+                guard dishCount > 0 else { return nil }
+                return MealBalanceSubcategoryStat(
+                    code: code,
+                    title: MealIngredientCategoryTitle.title(for: code),
+                    emoji: MealIngredientCategory.emoji(for: code) ?? group.emoji,
+                    dishCount: dishCount,
+                    ingredients: subcategoryEntries[code] ?? []
+                )
+            }
+            return MealBalanceGroupStat(
+                group: group,
+                dishCount: groupDishKeys[group]?.count ?? 0,
+                uniqueIngredientCount: groupIngredientNames[group]?.count ?? 0,
+                subcategories: subStats
+            )
+        }
+
+        let bonusStats: [MealBalanceBonusStat] = MealBonusGroup.allCases.compactMap { bonus in
+            let dishCount = bonusDishKeys[bonus]?.count ?? 0
+            guard dishCount > 0 else { return nil }
+            return MealBalanceBonusStat(
+                bonus: bonus,
+                dishCount: dishCount,
+                ingredients: bonusEntries[bonus] ?? []
+            )
+        }
+
+        // 决定性顺序生成枝头花朵（肉禽水产按实际吃到的细分长出对应花朵）。
+        var blooms: [MealPlantBloomKind] = []
+        if (groupDishKeys[.vegetablesMushrooms]?.count ?? 0) > 0 { blooms.append(.vegetables) }
+        if (groupDishKeys[.grainsTubers]?.count ?? 0) > 0 { blooms.append(.grains) }
+        if (groupDishKeys[.eggs]?.count ?? 0) > 0 { blooms.append(.eggs) }
+        if (subcategoryDishKeys["seafood"]?.count ?? 0) > 0 { blooms.append(.seafood) }
+        if (subcategoryDishKeys["red_meat"]?.count ?? 0) > 0 { blooms.append(.redMeat) }
+        if (subcategoryDishKeys["poultry"]?.count ?? 0) > 0 { blooms.append(.poultry) }
+        if (groupDishKeys[.fruits]?.count ?? 0) > 0 { blooms.append(.fruits) }
+        if (groupDishKeys[.legumesSoy]?.count ?? 0) > 0 { blooms.append(.legumes) }
+        if (groupDishKeys[.dairy]?.count ?? 0) > 0 { blooms.append(.dairy) }
+        if (bonusDishKeys[.nutsSeeds]?.count ?? 0) > 0 { blooms.append(.nuts) }
+        if (bonusDishKeys[.teaCoffee]?.count ?? 0) > 0 { blooms.append(.teaCoffee) }
+
+        return MealBalanceSummary(
+            groupStats: groupStats,
+            bonusStats: bonusStats,
+            blooms: blooms,
+            coveredGroupCount: groupStats.filter(\.isCovered).count,
+            uniqueIngredientCount: allUniqueIngredients.count,
+            mealCount: activeMealIDs.count
+        )
+    }
+}

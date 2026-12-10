@@ -1,0 +1,624 @@
+/**
+ * [INPUT]: 依赖可控任务 API、账号任务文件、食谱仓库和会话协调器。
+ * [OUTPUT]: 验证轮询节奏、并发上限重试、状态文案、任务恢复和盘面绑定。
+ * [POS]: 用假响应覆盖服务端入谱的单测边界。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
+import Foundation
+import Synchronization
+import Testing
+@testable import YouPu
+
+@MainActor
+struct ServerRecipeJobTests {
+    @Test(arguments: [
+        (ages: [5.0], delay: Duration.seconds(2)),
+        (ages: [20.0], delay: Duration.seconds(3)),
+        (ages: [25.0], delay: Duration.seconds(3)),
+        (ages: [60.0], delay: Duration.seconds(5)),
+        (ages: [70.0], delay: Duration.seconds(5)),
+        (ages: [70.0, 5.0], delay: Duration.seconds(2))
+    ])
+    func pollingUsesAgeOfNewestPollableJob(ages: [TimeInterval], delay: Duration) async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let active = ages.map { age in
+            var record = savedRecord(status: .queued)
+            record.startedAt = now.addingTimeInterval(-age)
+            return record
+        }
+        var failed = savedRecord(status: .failed)
+        failed.startedAt = now
+        let store = InMemoryActiveRecipeJobStore(records: active + [failed])
+        let observed = Mutex<TimeInterval?>(nil)
+        let coordinator = RecipeGenerationCoordinator(
+            api: FakeRecipeJobAPI(), store: store, recipeRepository: InMemoryRecipeRepository(),
+            isAppActive: { true },
+            pollDelay: { age in
+                observed.withLock { $0 = age }
+                return RecipeGenerationCoordinator.defaultPollDelay(elapsed: age)
+            },
+            now: { now }
+        )
+        defer { coordinator.closeAccount() }
+
+        coordinator.restoreOnLaunch()
+        try await waitUntil { observed.withLock { $0 != nil } }
+        let elapsed = try #require(observed.withLock { $0 })
+        #expect(elapsed == ages.min())
+        #expect(RecipeGenerationCoordinator.defaultPollDelay(elapsed: elapsed) == delay)
+    }
+
+    @Test func newSubmissionInterruptsPollingSleep() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var old = savedRecord(status: .queued)
+        old.startedAt = now.addingTimeInterval(-70)
+        let api = FakeRecipeJobAPI()
+        let store = InMemoryActiveRecipeJobStore(records: [old])
+        let observed = Mutex<[TimeInterval]>([])
+        let coordinator = RecipeGenerationCoordinator(
+            api: api, store: store, recipeRepository: InMemoryRecipeRepository(),
+            isAppActive: { true },
+            pollDelay: { age in
+                observed.withLock { $0.append(age) }
+                return .seconds(30)
+            },
+            now: { now }
+        )
+        defer { coordinator.closeAccount() }
+
+        coordinator.restoreOnLaunch()
+        try await waitUntil { observed.withLock { !$0.isEmpty } }
+        #expect(coordinator.submit(sourceText: "青椒炒肉") == .submitted)
+        try await waitUntil { observed.withLock { $0.count == 2 } }
+        #expect(observed.withLock { $0 } == [70, 0])
+        let submittedID = try #require(await api.requests.first?.clientRequestId)
+        #expect(await api.fetchedIDs.contains(submittedID))
+    }
+
+    @Test func oldJobJSONDefaultsToFirstAttempt() throws {
+        var job = savedRecord(status: .processing)
+        job.processingStartedAt = job.startedAt
+        let data = try JSONEncoder().encode([job])
+        var records = try #require(JSONSerialization.jsonObject(with: data) as? [[String: Any]])
+        records[0].removeValue(forKey: "attemptCount")
+        let oldData = try JSONSerialization.data(withJSONObject: records)
+
+        #expect(try JSONDecoder().decode([ActiveRecipeJobRecord].self, from: oldData) == [job])
+        job.attemptCount = 2
+        #expect(try JSONDecoder().decode(ActiveRecipeJobRecord.self, from: JSONEncoder().encode(job)) == job)
+    }
+
+    @Test func processingCopySwitchesAtThirtySecondsAndPrefersRetry() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        var job = savedRecord(status: .processing)
+        job.processingStartedAt = now
+        let id = try #require(job.serverJobId)
+        let api = FakeRecipeJobAPI()
+        await api.setDetail(id: id, .success(.processing), attemptCount: 2)
+        let store = InMemoryActiveRecipeJobStore(records: [job])
+        let coordinator = makeCoordinator(api: api, store: store, foreground: { false })
+        defer { coordinator.closeAccount() }
+        coordinator.restoreOnLaunch()
+        let presentation = RecipeLibraryGenerationCardPresentation(
+            generation: coordinator, finishing: nil, completedAt: .distantPast,
+            locale: Locale(identifier: "zh-Hans"), onEdit: { _ in }
+        )
+
+        #expect(presentation.longProcessingDeadline == now.addingTimeInterval(30))
+        #expect(organizingStatus(presentation.mode(now: now.addingTimeInterval(29.999))) == "后台整理中")
+        #expect(organizingStatus(presentation.mode(now: now.addingTimeInterval(30))) == "长食谱精细整理中")
+
+        coordinator.handleSceneBecameActive()
+        try await waitUntil { coordinator.activeTasks.first?.attemptCount == 2 }
+        #expect(try store.loadAll().first?.attemptCount == 2)
+        #expect(presentation.longProcessingDeadline == nil)
+        #expect(organizingStatus(presentation.mode(now: now)) == "正在重新整理中")
+        #expect(organizingStatus(presentation.mode(now: now.addingTimeInterval(30))) == "正在重新整理中")
+    }
+
+    @Test(arguments: ["TOO_MANY_ACTIVE_JOBS", "AI_RATE_LIMITED"])
+    func backendTransportRecognizesOnlyActiveJobLimit(code: String) async throws {
+        let message = "请等待当前任务完成"
+        let authStore = InMemoryAuthSessionStore(session: .init(
+            user: .init(userId: "a", account: "a", displayName: "账号 A"),
+            sessionId: "fixture", accessToken: "fixture-access", refreshToken: "fixture-refresh"
+        ))
+        let client = BackendAPIClient(baseURL: URL(string: "https://jobs.example.test"), store: authStore) { request in
+            let url = try #require(request.url)
+            let response = try #require(HTTPURLResponse(
+                url: url, statusCode: 429, httpVersion: nil, headerFields: nil
+            ))
+            let output = """
+                {"code":"\(code)","message":"\(message)"}
+                """
+            return (Data(output.utf8), response)
+        }
+        let expected: BackendAPIError = code == "TOO_MANY_ACTIVE_JOBS"
+            ? .tooManyActiveJobs(message: message) : .unexpectedStatus(429)
+
+        await #expect(throws: expected) {
+            try await client.submitRecipeGenerate(
+                .init(sourceText: "蛋炒饭", clientRequestId: UUID(), retryOfJobId: nil),
+                deadline: .now + .seconds(2)
+            )
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func activeJobLimitPreservesSubmissionForRetry(retryingPriorJob: Bool) async throws {
+        let message = "当前任务已达上限，请等待完成后重试"
+        var submitting = savedRecord(status: .submitting)
+        submitting.retryOfJobId = retryingPriorJob ? UUID() : nil
+        let api = FakeRecipeJobAPI(submissions: [.failure(.tooManyActiveJobs(message: message)), .success(.queued)])
+        let store = InMemoryActiveRecipeJobStore(records: [submitting])
+        let coordinator = makeCoordinator(api: api, store: store, foreground: { false })
+        defer { coordinator.closeAccount() }
+
+        coordinator.restoreOnLaunch()
+        try await waitUntil { coordinator.failedTasks.first?.errorCode == "TOO_MANY_ACTIVE_JOBS" }
+        let failed = try #require(try store.loadAll().first)
+        #expect(failed.failureKind == .submitFailed)
+        #expect(failed.serverJobId == nil)
+        #expect(failed.sourceText == submitting.sourceText)
+        #expect(failed.clientRequestId == submitting.clientRequestId)
+        #expect(failed.retryOfJobId == submitting.retryOfJobId)
+        let presentation = RecipeLibraryGenerationCardPresentation(
+            generation: coordinator, finishing: nil, completedAt: .distantPast,
+            locale: Locale(identifier: "zh-Hans"), onEdit: { _ in }
+        )
+        guard case let .failed(_, _, reason, _, _, retry, _, _) = presentation.mode() else {
+            Issue.record("应显示失败卡")
+            return
+        }
+        #expect(reason == message)
+        retry()
+        try await waitUntil { coordinator.activeTasks.first?.stage == .queued }
+        let requests = await api.requests
+        let expected = CreateRecipeGenerateJobRequest(
+            sourceText: submitting.sourceText, clientRequestId: submitting.clientRequestId,
+            retryOfJobId: submitting.retryOfJobId
+        )
+        #expect(requests == [expected, expected])
+    }
+
+    @Test func submitRetryReusesKeyAndEditedSourceGetsNewKey() async throws {
+        let api = FakeRecipeJobAPI(submissions: [.failure(.timeout), .failure(.timeout), .success(.queued)])
+        let store = InMemoryActiveRecipeJobStore()
+        let coordinator = makeCoordinator(api: api, store: store, foreground: { false })
+        defer { coordinator.closeAccount() }
+
+        #expect(coordinator.submit(sourceText: "  番茄 两个\n煮熟  ") == .submitted)
+        #expect(coordinator.activeTasks.first?.stage == .submitting)
+        #expect(coordinator.submit(sourceText: "番茄 两个 煮熟") == .duplicateInActiveQueue)
+        try await waitUntil { coordinator.failedTasks.first?.failureKind == .submitTimeout }
+        #expect(coordinator.submit(sourceText: "番茄 两个 煮熟") == .duplicateInFailedQueue)
+        let initial = try #require(store.loadAll().first)
+
+        coordinator.retryTask(id: initial.localID)
+        try await waitUntil { coordinator.failedTasks.first?.failureKind == .submitTimeout }
+        #expect(try store.loadAll().first?.clientRequestId == initial.clientRequestId)
+
+        #expect(coordinator.submit(sourceText: "番茄 三个煮熟", replacingFailedTaskID: initial.localID) == .submitted)
+        try await waitUntil { coordinator.activeTasks.first?.stage == .queued }
+        let requests = await api.requests
+        #expect(requests.count == 3)
+        #expect(requests[0] == requests[1])
+        #expect(requests.last?.clientRequestId != initial.clientRequestId)
+        #expect(requests.last?.retryOfJobId == nil)
+        #expect(coordinator.activeTasks.first?.plateSeedID == initial.plateSeedID)
+    }
+
+    @Test func offlineSubmitWaitsForManualRetry() async throws {
+        let connectivity = Connectivity(online: false)
+        let api = FakeRecipeJobAPI()
+        let store = InMemoryActiveRecipeJobStore()
+        let coordinator = makeCoordinator(api: api, store: store, online: { connectivity.online })
+        defer { coordinator.closeAccount() }
+
+        #expect(coordinator.submit(sourceText: "芹菜炒香干") == .submitted)
+        let initial = try #require(store.loadAll().first)
+        #expect(initial.failureKind == .submitOffline)
+        #expect(await api.requests.isEmpty)
+        connectivity.online = true
+        coordinator.handleNetworkChanged()
+        #expect(coordinator.failedTasks.count == 1)
+        coordinator.retryTask(id: initial.localID)
+        try await waitUntil { coordinator.activeTasks.first?.stage == .queued }
+        #expect(await api.requests.first?.clientRequestId == initial.clientRequestId)
+    }
+
+    @Test func queuedProcessingAndSucceededBindOneRecipe() async throws {
+        let api = FakeRecipeJobAPI()
+        let store = InMemoryActiveRecipeJobStore()
+        let repository = InMemoryRecipeRepository()
+        let coordinator = makeCoordinator(api: api, store: store, repository: repository)
+        defer { coordinator.closeAccount() }
+
+        #expect(coordinator.submit(sourceText: "菠菜加盐拌匀") == .submitted)
+        try await waitUntil { coordinator.activeTasks.first?.stage == .queued }
+        let job = try #require(store.loadAll().first)
+        let id = try #require(job.serverJobId)
+        #expect(job.processingStartedAt == nil)
+
+        await api.setDetail(id: id, .success(.processing))
+        try await waitUntil { coordinator.activeTasks.first?.processingStartedAt != nil }
+        let processingStart = coordinator.activeTasks.first?.processingStartedAt
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(coordinator.activeTasks.first?.processingStartedAt == processingStart)
+
+        let result = recipeRecord()
+        await api.setDetail(id: id, .success(.succeeded), recipe: result)
+        try await waitUntil { coordinator.lastCompletedRecipeID == result.id }
+        let recipe = try #require(try repository.recipe(id: result.id))
+        #expect(recipe.effectivePlateID == job.plateSeedID)
+        #expect(coordinator.lastCompletedItem?.plateSeedID == job.plateSeedID)
+        #expect(coordinator.completedInSessionCount == 1)
+        #expect(try store.loadAll().isEmpty)
+
+        var edited = recipe
+        edited.name = "本地改名"
+        edited.imagePath = "local-photo.png"
+        try repository.save(edited)
+        let replay = try ServerRecipeMapper.save(result, plateSeedID: UUID(), in: repository)
+        #expect(replay.name == edited.name)
+        #expect(replay.imagePath == edited.imagePath)
+        #expect(replay.effectivePlateID == job.plateSeedID)
+        #expect(try repository.recipes().count == 1)
+    }
+
+    @Test(arguments: [BackendAPIError.networkUnavailable, .timeout, .serverError(503)])
+    func pollFailureKeepsTaskAndResumes(error: BackendAPIError) async throws {
+        let api = FakeRecipeJobAPI()
+        let job = savedRecord(status: .processing)
+        let id = try #require(job.serverJobId)
+        await api.setDetail(id: id, .failure(error))
+        let connectivity = Connectivity(online: true)
+        let store = InMemoryActiveRecipeJobStore(records: [job])
+        let coordinator = makeCoordinator(api: api, store: store, online: { connectivity.online })
+        defer { coordinator.closeAccount() }
+
+        coordinator.restoreOnLaunch()
+        try await waitUntil { coordinator.isOfflineWaiting }
+        #expect(coordinator.activeTasks.first?.stage == .processing)
+        #expect(coordinator.failedTasks.isEmpty)
+        connectivity.online = false
+        coordinator.handleNetworkChanged()
+
+        let result = recipeRecord()
+        await api.setDetail(id: id, .success(.succeeded), recipe: result)
+        connectivity.online = true
+        coordinator.handleNetworkChanged()
+        try await waitUntil { coordinator.lastCompletedRecipeID == result.id }
+        #expect(!coordinator.isOfflineWaiting)
+        #expect(await api.requests.isEmpty)
+    }
+
+    @Test func executionFailureRetryUsesNewKeyAndOriginalJobID() async throws {
+        let job = savedRecord(status: .processing)
+        let id = try #require(job.serverJobId)
+        let api = FakeRecipeJobAPI()
+        await api.setDetail(id: id, .success(.failed), message: "服务端测试失败")
+        let store = InMemoryActiveRecipeJobStore(records: [job])
+        let coordinator = makeCoordinator(api: api, store: store)
+        defer { coordinator.closeAccount() }
+
+        coordinator.restoreOnLaunch()
+        try await waitUntil { coordinator.failedTasks.count == 1 }
+        #expect(coordinator.failedTasks.first?.errorMessage == "服务端测试失败")
+        coordinator.retryTask(id: job.localID)
+        try await waitUntil { coordinator.activeTasks.first?.stage == .queued }
+        let request = try #require(await api.requests.first)
+        #expect(request.retryOfJobId == id)
+        #expect(request.clientRequestId != job.clientRequestId)
+        #expect(coordinator.activeTasks.first?.plateSeedID == job.plateSeedID)
+    }
+
+    @Test func coldStartFetchesOnlyStoredIDsAndResendsInterruptedSubmission() async throws {
+        let running = savedRecord(status: .processing)
+        let submitting = savedRecord(status: .submitting, source: "洋葱炒蛋")
+        let id = try #require(running.serverJobId)
+        let api = FakeRecipeJobAPI()
+        let result = recipeRecord()
+        await api.setDetail(id: id, .success(.succeeded), recipe: result)
+        let store = InMemoryActiveRecipeJobStore(records: [running, submitting])
+        let coordinator = makeCoordinator(api: api, store: store)
+        defer { coordinator.closeAccount() }
+
+        coordinator.restoreOnLaunch()
+        coordinator.handleSceneBecameActive()
+        try await waitUntil { coordinator.lastCompletedRecipeID == result.id }
+        let requests = await api.requests
+        #expect(requests.count == 1)
+        #expect(requests.first?.clientRequestId == submitting.clientRequestId)
+        let fetched = await api.fetchedIDs
+        #expect(fetched.filter { $0 == id }.count == 1)
+        #expect(Set(fetched).isSubset(of: [id, submitting.clientRequestId]))
+    }
+
+    @Test func missingJobGetsNewRequestID() async throws {
+        let job = savedRecord(status: .queued)
+        let id = try #require(job.serverJobId)
+        let api = FakeRecipeJobAPI()
+        await api.setDetail(id: id, .failure(.jobNotFound))
+        let store = InMemoryActiveRecipeJobStore(records: [job])
+        let coordinator = makeCoordinator(api: api, store: store)
+        defer { coordinator.closeAccount() }
+
+        coordinator.restoreOnLaunch()
+        try await waitUntil { coordinator.failedTasks.first?.errorCode == "JOB_NOT_FOUND" }
+        let failed = try #require(store.loadAll().first)
+        #expect(failed.serverJobId == nil)
+        #expect(failed.clientRequestId != job.clientRequestId)
+        coordinator.retryTask(id: job.localID)
+        try await waitUntil { coordinator.activeTasks.first?.stage == .queued }
+        #expect(await api.requests.first?.clientRequestId == failed.clientRequestId)
+    }
+
+    @Test(arguments: [false, true])
+    func revokedTaskEndsSessionAndClearsOnlyCurrentAccount(duringPoll: Bool) async throws {
+        let support = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: support) }
+        let user = AuthUser(userId: "a", account: "account-a", displayName: "账号 A")
+        let authStore = InMemoryAuthSessionStore(session: .init(
+            user: user, sessionId: "fixture", accessToken: "fixture-access", refreshToken: "fixture-refresh"
+        ))
+        let client = BackendAPIClient(baseURL: URL(string: "https://jobs.example.test"), store: authStore) { request in
+            let url = try #require(request.url)
+            #expect(url.path.hasPrefix("/api/v1/jobs/"))
+            let response = try #require(HTTPURLResponse(
+                url: url, statusCode: 401, httpVersion: nil, headerFields: nil
+            ))
+            return (Data(#"{"code":"SESSION_REVOKED"}"#.utf8), response)
+        }
+        let session = SessionCoordinator(
+            store: authStore, client: client, monitorNetwork: false,
+            initialNetworkAvailable: false, debounce: .seconds(30)
+        )
+        await session.start()
+        session.networkDidChange(isAvailable: true)
+        let base = AppDependencies.makeLive(authSession: session)
+        let scoped = base.scoped(for: user.userId, applicationSupport: support)
+        let scope = ActiveAccountScope(userId: user.userId, dependencies: scoped)
+        let store = scoped.activeRecipeJobStore
+        let other = FileActiveRecipeJobStore(fileURL: AccountStorageLayout(
+            userId: "b", applicationSupport: support
+        ).activeRecipeJobs)
+        let otherJob = savedRecord(status: .failed)
+        try other.saveAll([otherJob])
+        let coordinator = scope.recipeGeneration
+        if duringPoll {
+            try store.saveAll([savedRecord(status: .processing)])
+            coordinator.handleSceneBecameActive()
+        } else {
+            #expect(coordinator.submit(sourceText: "烧青菜") == .submitted)
+        }
+        try await waitUntil { session.state == .unauthenticated }
+        scope.close()
+        #expect(session.pendingSessionRevokedNotice)
+        #expect(authStore.loadSession() == nil)
+        #expect(try store.loadAll().isEmpty)
+        #expect(try other.loadAll() == [otherJob])
+        #expect(coordinator.activeTasks.isEmpty && coordinator.failedTasks.isEmpty)
+        let path = try #require(scoped.accountLayout?.activeRecipeJobs.path)
+        #expect(!FileManager.default.fileExists(atPath: path))
+    }
+
+    @Test func accountCloseCancelsOutstandingSubmit() async throws {
+        let api = FakeRecipeJobAPI(delaySubmissions: true)
+        let store = InMemoryActiveRecipeJobStore()
+        let coordinator = makeCoordinator(api: api, store: store)
+        let (started, signal) = AsyncStream<Void>.makeStream()
+        await api.observeStart(signal)
+        #expect(coordinator.submit(sourceText: "麻婆豆腐") == .submitted)
+        for await _ in started { break }
+        coordinator.closeAccount()
+        for _ in 0..<100 {
+            if await api.cancelledSubmission { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(await api.cancelledSubmission)
+        #expect(try store.loadAll().isEmpty)
+    }
+
+    @Test func backendTransportEncodesTaskBodyAndDecodesBothDateFormats() async throws {
+        let id = UUID()
+        let clientID = UUID()
+        let user = AuthUser(userId: "a", account: "account-a", displayName: "账号 A")
+        let authStore = InMemoryAuthSessionStore(session: .init(
+            user: user, sessionId: "fixture", accessToken: "fixture-access", refreshToken: "fixture-refresh"
+        ))
+        let draftJSON = try JSONEncoder().encode(RecipeDraft.fixture)
+        let client = BackendAPIClient(baseURL: URL(string: "https://jobs.example.test"), store: authStore) { request in
+            let url = try #require(request.url)
+            #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-access")
+            let job = """
+                {"id":"\(id)","type":"recipe_generate","status":"succeeded",
+                 "clientRequestId":"\(clientID)","retryOfJobId":null,"resultRecipeId":"\(id)",
+                 "errorCode":null,"errorMessage":null,"attemptCount":1,"maxAttempts":2,
+                 "startedAt":null,"completedAt":null,"createdAt":"2026-10-09T12:00:00Z",
+                 "updatedAt":"2026-10-09T12:00:00.123Z"}
+                """
+            let output: String
+            if request.httpMethod == "POST" {
+                #expect(url.path == "/api/v1/jobs/recipe-generate")
+                let data = try #require(request.httpBody)
+                let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: String])
+                #expect(body == ["sourceText": "蛋炒饭", "clientRequestId": clientID.uuidString.lowercased(),
+                                  "retryOfJobId": id.uuidString.lowercased()])
+                output = "{\"job\":\(job)}"
+            } else {
+                #expect(url.path == "/api/v1/jobs/\(id.uuidString.lowercased())")
+                var content = try #require(JSONSerialization.jsonObject(with: draftJSON) as? [String: Any])
+                content["review"] = [["step": NSNull(), "type": "提醒", "note": "测试"]]
+                let reviewed = try JSONSerialization.data(withJSONObject: content)
+                output = """
+                    {"job":\(job),"recipe":{"id":"\(id)","title":"食谱","schemaVersion":"v1",
+                     "content":\(String(decoding: reviewed, as: UTF8.self)),"revision":1,
+                     "createdAt":"2026-10-09T12:00:00Z","updatedAt":"2026-10-09T12:00:00.123Z"}}
+                    """
+            }
+            let response = try #require(HTTPURLResponse(
+                url: url, statusCode: request.httpMethod == "POST" ? 202 : 200, httpVersion: nil, headerFields: nil
+            ))
+            return (Data(output.utf8), response)
+        }
+        let request = CreateRecipeGenerateJobRequest(sourceText: "蛋炒饭", clientRequestId: clientID, retryOfJobId: id)
+        let summary = try await client.submitRecipeGenerate(request, deadline: .now + .seconds(2))
+        #expect(summary.status == .succeeded)
+        #expect(abs(summary.updatedAt.timeIntervalSince(summary.createdAt) - 0.123) < 0.0001)
+        let detail = try await client.fetchJobDetail(id: id, deadline: .now + .seconds(2))
+        let record = try #require(detail.recipe)
+        let seed = UUID()
+        let mapped = try ServerRecipeMapper.recipe(from: record, plateSeedID: seed)
+        #expect(mapped.id == id && mapped.plateSeedID == seed)
+        #expect(mapped.createdAt == record.createdAt && mapped.updatedAt == record.updatedAt)
+
+        for (version, draft) in [("v2", record.content), ("v1", RecipeDraft(name: "", ingredients: [], steps: []))] {
+            let invalid = BackendRecipeRecord(id: id, title: "", schemaVersion: version, content: draft,
+                                              revision: 1, createdAt: .now, updatedAt: .now)
+            #expect(throws: (any Error).self) { try ServerRecipeMapper.recipe(from: invalid, plateSeedID: seed) }
+        }
+    }
+
+    @Test func invalidRetryTargetClearsRetryOfJobIdForNextAttempt() async throws {
+        let originalJobID = UUID()
+        let failedRecord = ActiveRecipeJobRecord(
+            localID: UUID(), clientRequestId: UUID(), serverJobId: originalJobID,
+            plateSeedID: UUID(), sourceText: "葱油拌面", status: .failed,
+            failureKind: .serverFailed, createdAt: .now, startedAt: .now, updatedAt: .now
+        )
+        let store = InMemoryActiveRecipeJobStore(records: [failedRecord])
+        let api = FakeRecipeJobAPI(submissions: [.failure(.jobRetryNotAllowed), .success(.queued)])
+        let coordinator = makeCoordinator(api: api, store: store)
+        coordinator.restoreOnLaunch()
+        coordinator.retryTask(id: failedRecord.localID)
+        try await waitUntil { coordinator.failedTasks.first?.errorCode == "JOB_RETRY_NOT_ALLOWED" }
+        let stored = try #require(try store.loadAll().first)
+        #expect(stored.retryOfJobId == nil && stored.serverJobId == nil)
+
+        coordinator.retryTask(id: failedRecord.localID)
+        try await waitUntil { coordinator.activeTasks.first?.stage == .queued }
+        let requests = await api.requests
+        #expect(requests.count == 2)
+        #expect(requests[0].retryOfJobId == originalJobID)
+        #expect(requests[1].retryOfJobId == nil)
+        #expect(requests[1].clientRequestId != requests[0].clientRequestId)
+    }
+
+    @Test func succeededJobWithoutRecipeStopsPollingAndAllowsRetry() async throws {
+        let record = savedRecord(status: .processing, source: "糖醋里脊")
+        let serverID = try #require(record.serverJobId)
+        let api = FakeRecipeJobAPI()
+        await api.setDetail(id: serverID, .success(.succeeded), recipe: nil)
+        let store = InMemoryActiveRecipeJobStore(records: [record])
+        let coordinator = makeCoordinator(api: api, store: store)
+        coordinator.handleSceneBecameActive()
+        try await waitUntil { coordinator.failedTasks.first?.errorCode == "INVALID_RECIPE" }
+        #expect(coordinator.activeTasks.isEmpty)
+        let stored = try #require(try store.loadAll().first)
+        #expect(stored.serverJobId == nil && stored.retryOfJobId == nil)
+    }
+
+    private func organizingStatus(_ mode: RecipeOrganizingDeckCardView.Mode?) -> String {
+        guard case let .organizing(_, _, status, _, _, _, _, _) = mode else {
+            Issue.record("应显示整理卡")
+            return ""
+        }
+        return status
+    }
+
+    private func recipeRecord() -> BackendRecipeRecord {
+        .init(id: UUID(), title: RecipeDraft.fixture.name, schemaVersion: "v1", content: .fixture,
+              revision: 1, createdAt: .now, updatedAt: .now)
+    }
+
+    private func savedRecord(status: ActiveRecipeJobStatus, source: String = "番茄炒蛋") -> ActiveRecipeJobRecord {
+        .init(localID: UUID(), clientRequestId: UUID(), serverJobId: status == .submitting ? nil : UUID(),
+              plateSeedID: UUID(), sourceText: source, status: status,
+              createdAt: .now, startedAt: .now, updatedAt: .now)
+    }
+
+    private func makeCoordinator(
+        api: FakeRecipeJobAPI, store: InMemoryActiveRecipeJobStore,
+        repository: InMemoryRecipeRepository = .init(),
+        online: @escaping @MainActor () -> Bool = { true },
+        foreground: @escaping @MainActor () -> Bool = { true }
+    ) -> RecipeGenerationCoordinator {
+        .init(api: api, store: store, recipeRepository: repository, isNetworkAvailable: online,
+              isAppActive: foreground, pollInterval: .milliseconds(10))
+    }
+
+    private func waitUntil(_ condition: () -> Bool) async throws {
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !condition(), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        try #require(condition())
+    }
+}
+
+@MainActor
+private final class Connectivity {
+    var online: Bool
+    init(online: Bool) { self.online = online }
+}
+
+private actor FakeRecipeJobAPI: RecipeJobAPIProviding {
+    private var submissions: [Result<BackendJobStatus, BackendAPIError>]
+    private var details: [UUID: Result<BackendJobDetailResponse, BackendAPIError>] = [:]
+    private let delaySubmissions: Bool
+    private var startSignal: AsyncStream<Void>.Continuation?
+    private(set) var requests: [CreateRecipeGenerateJobRequest] = []
+    private(set) var fetchedIDs: [UUID] = []
+    private(set) var cancelledSubmission = false
+
+    init(submissions: [Result<BackendJobStatus, BackendAPIError>] = [], delaySubmissions: Bool = false) {
+        self.submissions = submissions
+        self.delaySubmissions = delaySubmissions
+    }
+
+    func observeStart(_ signal: AsyncStream<Void>.Continuation) { startSignal = signal }
+
+    func setDetail(
+        id: UUID, _ status: Result<BackendJobStatus, BackendAPIError>,
+        recipe: BackendRecipeRecord? = nil, message: String? = nil, attemptCount: Int = 1
+    ) {
+        details[id] = status.map {
+            .init(
+                job: summary(id: id, requestID: id, status: $0, recipe: recipe, message: message, attemptCount: attemptCount),
+                recipe: recipe
+            )
+        }
+    }
+
+    func submitRecipeGenerate(
+        _ request: CreateRecipeGenerateJobRequest, deadline: ContinuousClock.Instant
+    ) async throws -> BackendJobSummary {
+        requests.append(request)
+        startSignal?.yield(())
+        if delaySubmissions {
+            do { try await Task.sleep(for: .seconds(30)) }
+            catch {
+                cancelledSubmission = true
+                throw error
+            }
+        }
+        let status = submissions.isEmpty ? .queued : try submissions.removeFirst().get()
+        return summary(id: request.clientRequestId, requestID: request.clientRequestId, status: status)
+    }
+
+    func fetchJobDetail(id: UUID, deadline: ContinuousClock.Instant) async throws -> BackendJobDetailResponse {
+        fetchedIDs.append(id)
+        if let detail = details[id] { return try detail.get() }
+        return .init(job: summary(id: id, requestID: id, status: .queued), recipe: nil)
+    }
+
+    private func summary(
+        id: UUID, requestID: UUID, status: BackendJobStatus,
+        recipe: BackendRecipeRecord? = nil, message: String? = nil, attemptCount: Int = 1
+    ) -> BackendJobSummary {
+        .init(id: id, type: "recipe_generate", status: status, clientRequestId: requestID,
+              retryOfJobId: nil, resultRecipeId: recipe?.id, errorCode: nil, errorMessage: message,
+              attemptCount: attemptCount, maxAttempts: 2, startedAt: .now, completedAt: nil, createdAt: .now, updatedAt: .now)
+    }
+}

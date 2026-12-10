@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 2,
+  "vessels": [
+    {
+      "id": "vessel_builtin_000001",
+      "name": "星夜旋光盘",
+      "nameEn": "Starry Night Swirl Plate",
+      "imageUrl": "asset://vessel_builtin_000001",
+      "width": 1254,
+      "height": 1254,
+      "hasAlpha": true,
+      "vesselType": "plate",
+      "shape": "irregular_round",
+      "innerShape": "circle",
+      "material": "ceramic",
+      "viewAngle": "top",
+      "primaryColor": "blue",
+      "secondaryColors": [
+        {
+          "name": "light_blue",
+          "light": "#C1DBEF",
+          "dark": "#46607A"
+        },
+        {
+          "name": "golden_yellow",
+          "light": "#F1E0B3",
+          "dark": "#67542E"
+        }
+      ],
+      "innerColor": "blue",
+      "themePrimaryColor": {
+        "light": "#DCE8F3",
+        "dark": "#303A50"
+      },
+      "style": [
+        "artistic",
+        "modern"
+      ],
+      "pattern": "abstract_waves",
+      "visualComplexity": "high",
+      "patternPlacement": "full"
+    },
+    {
+      "id": "vessel_builtin_000002",
+      "name": "金葵映青盘",
+      "nameEn": "Golden Sunflower Plate",
+      "imageUrl": "asset://vessel_builtin_000002",
+      "width": 1254,
+      "height": 1254,
+      "hasAlpha": true,
+      "vesselType": "plate",
+      "shape": "irregular_round",
+      "innerShape": "circle",
+      "material": "ceramic",
+      "viewAngle": "top",
+      "primaryColor": "yellow",
+      "secondaryColors": [
+        {
+          "name": "yellow",
+          "light": "#F2DEA7",
+          "dark": "#715C35"
+        },
+        {
+          "name": "green",
+          "light": "#D0E1CF",
+          "dark": "#496650"
+        },
+        {
+          "name": "brown",
+          "light": "#E5CBB8",
+          "dark": "#684C3B"
+        }
+      ],
+      "innerColor": "green",
+      "themePrimaryColor": {
+        "light": "#EDF4E8",
+        "dark": "#26392E"
+      },
+      "style": [
+        "artistic",
+        "rustic",
+        "vintage"
+      ],
+      "pattern": "floral",
+      "visualComplexity": "medium",
+      "patternPlacement": "rim"
+    },
+    {
+      "id": "vessel_builtin_000003",
+      "name": "浅霞流金盘",
+      "nameEn": "Blush and Gold Plate",
+      "imageUrl": "asset://vessel_builtin_000003",
+      "width": 1254,
+      "height": 1254,
+      "hasAlpha": true,
+      "vesselType": "plate",
+      "shape": "irregular_round",
+      "innerShape": "circle",
+      "material": "ceramic",
+      "viewAngle": "top",
+      "primaryColor": "pink",
+      "secondaryColors": [
+        {
+          "name": "pink",
+          "light": "#F1CFCB",
+          "dark": "#70464C"
+        },
+        {
+          "name": "gold",
+          "light": "#F0DDB8",
+          "dark": "#695337"
+        },
+        {
+          "name": "gray",
+          "light": "#DDD8CD",
+          "dark": "#56514B"
+        }
+      ],
+      "innerColor": "ivory",
+      "themePrimaryColor": {
+        "light": "#E7D4D9",
+        "dark": "#332A2D"
+      },
+      "style": [
+        "artistic",
+        "modern",
+        "rustic"
+      ],
+      "pattern": "other",
+      "visualComplexity": "medium",
+      "patternPlacement": "full"
+    },
+    {
+      "id": "vessel_builtin_000004",
+      "name": "听潮游鱼盘",
+      "nameEn": "Fish in the Tide Plate",
+      "imageUrl": "asset://vessel_builtin_000004",
+      "width": 1254,
+      "height": 1254,
+      "hasAlpha": true,
+      "vesselType": "plate",
+      "shape": "circle",
+      "innerShape": "circle",
+      "material": "ceramic",
+      "viewAngle": "top",
+      "primaryColor": "blue",
+      "secondaryColors": [
+        {
+          "name": "light_blue",
+          "light": "#C8DFEC",
+          "dark": "#4D6880"
+        },
+        {
+          "name": "muted_red",
+          "light": "#F1D3CE",
+          "dark": "#704A45"
+        }
+      ],
+      "innerColor": "ivory",
+      "themePrimaryColor": {
+        "light": "#EDF5FA",
+        "dark": "#1D354B"
+      },
+      "style": [
+        "artistic",
+        "cute",
+        "modern"
+      ],
+      "pattern": "abstract_waves",
+      "visualComplexity": "medium",
+      "patternPlacement": "full"
+    }
+  ],
+  "defaultArtwork": {
+    "id": "vessel_placeholder_000001",
+    "name": "锦鲤瓷盘",
+    "nameEn": "Koi Porcelain Plate",
+    "imageUrl": "asset://RecipeOrganizingPlateKoi",
+    "width": 1254,
+    "height": 1254,
+    "hasAlpha": true,
+    "vesselType": "plate",
+    "shape": "circle",
+    "innerShape": null,
+    "material": "ceramic",
+    "viewAngle": "top",
+    "primaryColor": "beige",
+    "secondaryColors": [
+      {
+        "name": "beige",
+        "light": "#F3E0C7",
+        "dark": "#73513A"
+      },
+      {
+        "name": "brown",
+        "light": "#E8BD99",
+        "dark": "#694531"
+      }
+    ],
+    "innerColor": null,
+    "themePrimaryColor": {
+      "light": "#FFF1E8",
+      "dark": "#30221B"
+    },
+    "style": [
+      "traditional",
+      "rustic",
+      "minimalist"
+    ],
+    "pattern": "geometric",
+    "visualComplexity": "medium",
+    "patternPlacement": "center"
+  }
+}

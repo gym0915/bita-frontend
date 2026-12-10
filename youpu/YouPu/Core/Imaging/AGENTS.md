@@ -1,0 +1,9 @@
+# Imaging/
+
+> L2 | Parent: [项目规范](../../../../AGENTS.md)
+
+- FoodMaskCleaner.swift 清理食物主体蒙版。
+- ImagePipeline.swift 合并本地图片解码与降采样。文件替换时撤销旧缓存和在途解码。
+- MobileSAM/ 提供主体分割能力。
+
+[PROTOCOL]: Update this header on change, then check AGENTS.md

@@ -1,0 +1,12 @@
+# YouPu.xcodeproj/
+
+> L2 | Parent: [项目规范](../../AGENTS.md)
+
+- project.pbxproj 登记应用和测试目标的源码、资源、依赖与构建配置。入谱草稿存储、完成轻提示和食记分析状态卡归应用目标。账号存储、任务接口、任务存储和食谱映射归应用目标。食谱任务和同步单测归单测目标。同步及媒体契约、文件存储和协调器归应用目标。媒体管线测试归单测目标。账号隔离与入谱体验单测归单测目标。LaunchScreen.storyboard 和 LaunchLogo.png 归应用资源。
+- project.xcworkspace/ 定义工程工作区和已解析的软件包版本。
+- xcshareddata/ 保存供成员共同使用的 YouPu 构建和测试方案。
+- xcuserdata/ 保存本机 Xcode 状态。
+
+- Debug 的 YouPu 目标使用 `Info-Debug.plist`。设置 `YOUPU_DEV_BACKEND_HOST` 为后端 IP，并按需调整 `YOUPU_DEV_BACKEND_PORT`。也可用运行环境变量 `YOUPU_DEV_BACKEND_URL` 覆盖地址。Debug 清单启用 NSAllowsLocalNetworking。Release 使用公共 `Info.plist`。
+
+[PROTOCOL]: Update this header on change, then check AGENTS.md

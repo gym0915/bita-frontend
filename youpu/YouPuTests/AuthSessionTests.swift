@@ -1,0 +1,368 @@
+/**
+ * [INPUT]: 依赖会话存储、认证与任务客户端和会话协调器。
+ * [OUTPUT]: 验证错误契约、单飞刷新、主动校验及会话状态。
+ * [POS]: 使用独立 Keychain 服务和可控 HTTP 响应检查认证边界。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
+#if DEBUG
+import Foundation
+import Security
+import Testing
+@testable import YouPu
+
+private let testUser = AuthUser(userId: "user", account: "dev_user", displayName: "测试账号")
+private let testSession = AuthSession(
+    user: testUser, sessionId: "sid", accessToken: "expired-access", refreshToken: "old-refresh"
+)
+private let baseURL = URL(string: "https://auth.example.test")!
+private let identity = """
+    {"userId":"user","account":"dev_user","displayName":"测试账号","sessionId":"sid"}
+    """
+private let acceptedLogin = """
+    {"user":{"userId":"user","account":"dev_user","displayName":"测试账号"},
+    "sessionId":"sid","accessToken":"access","refreshToken":"refresh","expiresIn":900}
+    """
+
+struct AuthSessionTests {
+    @Test func keychainAndMemoryKeepInstallationIDAfterClearingSession() throws {
+        let service = "com.youpu.auth.tests.\(UUID().uuidString)"
+        defer {
+            SecItemDelete([
+                kSecClass as String: kSecClassGenericPassword,
+                kSecAttrService as String: service,
+            ] as CFDictionary)
+        }
+
+        for store: any AuthSessionStoring in [KeychainAuthSessionStore(service: service), InMemoryAuthSessionStore()] {
+            let installation = try store.installationID()
+            #expect(UUID(uuidString: installation) != nil)
+            #expect(try store.loadSession() == nil)
+            try store.saveSession(testSession)
+            #expect(try store.loadSession() == testSession)
+            try store.clearSession()
+            try store.clearSession()
+            #expect(try store.loadSession() == nil)
+            #expect(try store.installationID() == installation)
+        }
+        #expect(try KeychainAuthSessionStore(service: service).loadSession() == nil)
+    }
+
+    @Test @MainActor func concurrentExpiredRequestsRefreshOnceAndReplay() async throws {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let transport = RefreshTransport()
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            try await transport.respond(request)
+        }
+        let session = SessionCoordinator(store: store, client: client, monitorNetwork: false)
+        let jobs = AppDependencies.makeLive(authSession: session).recipeJobAPI
+        let jobID = UUID()
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<11 {
+                group.addTask {
+                    let identity = try await session.client.me(deadline: .now + .seconds(3))
+                    #expect(identity.user == testUser)
+                }
+            }
+            group.addTask {
+                let detail = try await jobs.fetchJobDetail(id: jobID, deadline: .now + .seconds(3))
+                #expect(detail.job.id == jobID)
+            }
+            try await group.waitForAll()
+        }
+        #expect(await transport.refreshCount == 1)
+        #expect(await transport.replayCount == 12)
+        #expect(store.loadSession()?.refreshToken == "fresh-refresh")
+    }
+
+    @Test(arguments: [
+        ErrorCase(status: 400, code: "VALIDATION_ERROR", expected: .validationError(message: "请求无效"), message: "请求无效"),
+        ErrorCase(status: 404, code: "JOB_NOT_FOUND", expected: .jobNotFound),
+        ErrorCase(status: 409, code: "IDEMPOTENCY_CONFLICT", expected: .idempotencyConflict),
+        ErrorCase(status: 409, code: "JOB_RETRY_NOT_ALLOWED", expected: .jobRetryNotAllowed),
+        ErrorCase(status: 401, code: "INVALID_CREDENTIALS", expected: .invalidCredentials),
+        ErrorCase(status: 401, code: "SESSION_REVOKED", expected: .sessionRevoked),
+        ErrorCase(status: 401, code: "TOKEN_INVALID", expected: .tokenInvalid),
+        ErrorCase(status: 401, code: "INVALID_REFRESH_TOKEN", expected: .invalidRefreshToken),
+        ErrorCase(status: 401, code: "TAKEOVER_TOKEN_INVALID", expected: .takeoverTokenInvalid),
+        ErrorCase(status: 409, code: "TAKEOVER_CONFLICT", expected: .takeoverConflict),
+        ErrorCase(status: 503, code: "SESSION_REVOKED", expected: .serverError(503)),
+    ])
+    func mapsContractError(_ item: ErrorCase) async {
+        let client = BackendAPIClient(baseURL: baseURL, store: InMemoryAuthSessionStore()) { request in
+            let data = try JSONEncoder().encode(["code": item.code, "message": item.message])
+            return response(request, item.status, String(decoding: data, as: UTF8.self))
+        }
+        do {
+            _ = try await client.login(account: "dev_user", password: "test-password")
+            Issue.record("预期认证接口返回错误")
+        } catch let error as BackendAPIError {
+            #expect(error == item.expected)
+        } catch {
+            Issue.record("收到非预期错误类型")
+        }
+    }
+
+    struct ErrorCase: Sendable {
+        let status: Int
+        let code: String
+        let expected: BackendAPIError
+        var message: String? = nil
+    }
+
+    @Test @MainActor func offlineStartupAndLogoutSkipRequests() async throws {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let id = store.installationID()
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { _ in
+            Issue.record("明确断网时不应请求后端")
+            throw URLError(.notConnectedToInternet)
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: false
+        )
+        await coordinator.start()
+        #expect(coordinator.state == .authenticated(isOffline: true))
+        await coordinator.logout()
+        #expect(coordinator.state == .unauthenticated)
+        #expect(store.loadSession() == nil)
+        #expect(store.installationID() == id)
+
+        let reopened = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: false
+        )
+        await reopened.start()
+        #expect(reopened.state == .unauthenticated)
+        await reopened.login(account: "dev_user", password: "password")
+        #expect(reopened.state == .unauthenticated)
+        #expect(reopened.loginMessage == "auth.login.offline")
+    }
+
+    @Test @MainActor func reconnectCoalescesProbeAndEndsRevokedSession() async throws {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let probe = RevokedTransport()
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            await probe.respond(request)
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: false,
+            debounce: .milliseconds(15), probeInterval: .milliseconds(50)
+        )
+        await coordinator.start()
+        coordinator.networkDidChange(isAvailable: true)
+        coordinator.handleSceneBecameActive()
+        coordinator.handleSceneBecameActive()
+        let deadline = ContinuousClock.now + .seconds(2)
+        while coordinator.state != .unauthenticated, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await probe.count == 1)
+        #expect(coordinator.state == .unauthenticated)
+        #expect(coordinator.pendingSessionRevokedNotice)
+        #expect(store.loadSession() == nil)
+    }
+
+    @Test @MainActor func startupRefreshRejectionEndsSession() async {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            let code = request.url?.path.hasSuffix("/refresh") == true ? "INVALID_REFRESH_TOKEN" : "TOKEN_EXPIRED"
+            return response(request, 401, "{\"code\":\"\(code)\"}")
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: true
+        )
+        await coordinator.start()
+        #expect(coordinator.state == .unauthenticated)
+        #expect(coordinator.pendingSessionRevokedNotice)
+        #expect(store.loadSession() == nil)
+    }
+
+    @Test @MainActor func startupServerErrorKeepsSessionAndLogoutClearsItAfterServerError() async {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            #expect(["/api/v1/me", "/api/v1/auth/logout"].contains(request.url?.path ?? ""))
+            return response(request, 503, "{}")
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: true
+        )
+        await coordinator.start()
+        #expect(coordinator.state == .authenticated(isOffline: true))
+        #expect(store.loadSession() == testSession)
+        await coordinator.logout()
+        #expect(coordinator.state == .unauthenticated)
+        #expect(store.loadSession() == nil)
+    }
+
+    @Test(arguments: [
+        ErrorCase(status: 401, code: "TAKEOVER_TOKEN_INVALID", expected: .takeoverTokenInvalid),
+        ErrorCase(status: 409, code: "TAKEOVER_CONFLICT", expected: .takeoverConflict),
+        ErrorCase(status: 503, code: "INTERNAL_ERROR", expected: .serverError(503)),
+    ])
+    @MainActor func takeoverFailureDiscardsConfirmation(_ item: ErrorCase) async {
+        let store = InMemoryAuthSessionStore()
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            if request.url?.path.hasSuffix("/takeover") == true {
+                return response(request, item.status, "{\"code\":\"\(item.code)\"}")
+            }
+            return response(request, 409, """
+                {"code":"TAKEOVER_REQUIRED","takeoverToken":"test-token","expiresIn":120}
+                """)
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: true
+        )
+        await coordinator.start()
+        await coordinator.login(account: "dev_user", password: "password")
+        #expect(coordinator.state == .awaitingTakeover)
+        await coordinator.confirmTakeover()
+        #expect(coordinator.state == .unauthenticated)
+        switch item.expected {
+        case .takeoverTokenInvalid: #expect(coordinator.loginMessage == "auth.takeover.expired")
+        case .takeoverConflict: #expect(coordinator.loginMessage == "auth.takeover.conflict")
+        default: #expect(coordinator.loginMessage == "auth.takeover.network")
+        }
+        coordinator.cancelTakeover()
+        await coordinator.confirmTakeover()
+        #expect(store.loadSession() == nil)
+    }
+
+    @Test @MainActor func startupDeadlineCoversRefreshAndPreservesTokens() async {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            if request.url?.path.hasSuffix("/refresh") == true {
+                try await Task.sleep(for: .seconds(20))
+            }
+            return response(request, 401, "{\"code\":\"TOKEN_EXPIRED\"}")
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: true
+        )
+        let start = ContinuousClock.now
+        await coordinator.start()
+        #expect(start.duration(to: .now) < .seconds(4))
+        #expect(coordinator.state == .authenticated(isOffline: true))
+        #expect(store.loadSession() == testSession)
+    }
+
+    @Test @MainActor func logoutDeadlineClearsLocalSessionWhenServerStalls() async {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            if request.url?.path.hasSuffix("/logout") == true {
+                try await Task.sleep(for: .seconds(20))
+                return response(request, 200, "{\"ok\":true}")
+            }
+            return response(request, 200, identity)
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: true
+        )
+        await coordinator.start()
+        let start = ContinuousClock.now
+        await coordinator.logout()
+        #expect(start.duration(to: .now) < .milliseconds(3_500))
+        #expect(coordinator.state == .unauthenticated)
+        #expect(store.loadSession() == nil)
+    }
+
+    @Test @MainActor func takeoverCancelKeepsSessionEmptyAndConfirmationCanSucceed() async {
+        let store = InMemoryAuthSessionStore()
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            if request.url?.path.hasSuffix("/takeover") == true {
+                return response(request, 200, acceptedLogin)
+            }
+            return response(request, 409, """
+                {"code":"TAKEOVER_REQUIRED","takeoverToken":"test-token","expiresIn":120}
+                """)
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: true
+        )
+        await coordinator.start()
+        await coordinator.login(account: "dev_user", password: "password")
+        coordinator.cancelTakeover()
+        #expect(coordinator.state == .unauthenticated)
+        #expect(store.loadSession() == nil)
+        await coordinator.login(account: "dev_user", password: "password")
+        await coordinator.confirmTakeover()
+        #expect(coordinator.state == .authenticated(isOffline: false))
+        #expect(store.loadSession()?.user == testUser)
+    }
+
+    @Test @MainActor func loginActivatesAccount() async {
+        let store = InMemoryAuthSessionStore()
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            response(request, 200, acceptedLogin)
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: true
+        )
+        await coordinator.start()
+        await coordinator.login(account: "dev_user", password: "password")
+        #expect(coordinator.state == .authenticated(isOffline: false))
+        #expect(coordinator.user == testUser)
+        #expect(store.loadSession()?.user == testUser)
+    }
+
+    @Test(arguments: [200, 503])
+    @MainActor func verifySessionDistinguishesValidAndUnavailableServer(status: Int) async {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            #expect(request.httpMethod == "GET")
+            #expect(request.url?.path == "/api/v1/me")
+            return response(request, status, identity)
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: false
+        )
+        await coordinator.start()
+        #expect(await coordinator.verifySessionNow() == .offline)
+        coordinator.networkDidChange(isAvailable: true)
+
+        #expect(await coordinator.verifySessionNow() == (status == 200 ? .valid : .offline))
+        #expect(coordinator.state == .authenticated(isOffline: status != 200))
+        #expect(!coordinator.pendingSessionRevokedNotice)
+        #expect(store.loadSession() == testSession)
+    }
+
+}
+
+private actor RefreshTransport {
+    private(set) var refreshCount = 0
+    private(set) var replayCount = 0
+
+    func respond(_ request: URLRequest) async throws -> (Data, URLResponse) {
+        if request.url?.path == "/api/v1/auth/refresh" {
+            refreshCount += 1
+            try await Task.sleep(for: .milliseconds(50))
+            return response(request, 200, """
+                {"accessToken":"fresh-access","refreshToken":"fresh-refresh","expiresIn":900}
+                """)
+        }
+        if request.value(forHTTPHeaderField: "Authorization") == "Bearer fresh-access" {
+            replayCount += 1
+            if let url = request.url, url.path.hasPrefix("/api/v1/jobs/") {
+                let id = url.lastPathComponent
+                return response(request, 200, """
+                    {"job":{"id":"\(id)","type":"recipe_generate","status":"queued",
+                     "clientRequestId":"\(id)","attemptCount":0,"maxAttempts":1,
+                     "createdAt":"2026-10-09T12:00:00.000Z","updatedAt":"2026-10-09T12:00:00.000Z"}}
+                    """)
+            }
+            return response(request, 200, identity)
+        }
+        return response(request, 401, "{\"code\":\"TOKEN_EXPIRED\"}")
+    }
+}
+
+private actor RevokedTransport {
+    private(set) var count = 0
+
+    func respond(_ request: URLRequest) -> (Data, URLResponse) {
+        count += 1
+        return response(request, 401, "{\"code\":\"SESSION_REVOKED\"}")
+    }
+}
+
+private func response(_ request: URLRequest, _ status: Int, _ json: String) -> (Data, URLResponse) {
+    (Data(json.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+}
+#endif

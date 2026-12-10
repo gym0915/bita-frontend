@@ -1,0 +1,146 @@
+/**
+ * [INPUT]: 依赖 BackendAPIClient 和食谱 v1 内容。
+ * [OUTPUT]: 提供同步推送、分页拉取及其请求和响应。
+ * [POS]: 同步协调器通过共享客户端发送受保护的同步请求。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
+import Foundation
+
+protocol SyncAPIProviding: Sendable {
+    func push(_ request: SyncPushRequest, deadline: ContinuousClock.Instant) async throws -> SyncPushResponse
+    func pull(cursor: Int64, limit: Int, deadline: ContinuousClock.Instant) async throws -> SyncPullResponse
+}
+
+enum SyncEntityType: String, Codable, Sendable { case recipe }
+enum SyncOperation: String, Codable, Sendable { case upsert, delete }
+
+struct SyncPushMutationDTO: Encodable, Sendable {
+    let clientMutationId: UUID
+    let entityType: SyncEntityType
+    let entityId: UUID
+    let operation: SyncOperation
+    let baseRevision: Int
+    let payload: RecipeDraft?
+    let plateSeedId: UUID?
+
+    private enum CodingKeys: String, CodingKey {
+        case clientMutationId, entityType, entityId, operation, baseRevision, payload, plateSeedId
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encode(clientMutationId.uuidString.lowercased(), forKey: .clientMutationId)
+        try fields.encode(entityType, forKey: .entityType)
+        try fields.encode(entityId.uuidString.lowercased(), forKey: .entityId)
+        try fields.encode(operation, forKey: .operation)
+        try fields.encode(baseRevision, forKey: .baseRevision)
+        if operation == .upsert {
+            try fields.encode(payload, forKey: .payload)
+            try fields.encode(plateSeedId?.uuidString.lowercased(), forKey: .plateSeedId)
+        }
+    }
+}
+
+struct SyncPushRequest: Encodable, Sendable {
+    let mutations: [SyncPushMutationDTO]
+}
+
+struct SyncServerRecipeRecord: Decodable, Sendable {
+    let revision: Int
+    let syncSeq: Int64
+    let updatedAt: Date
+    let deletedAt: Date?
+    let plateSeedId: UUID?
+    let data: RecipeDraft?
+}
+
+enum SyncRejectionReason: String, Decodable, Sendable {
+    case notFound = "not_found"
+    case entityOwnershipConflict = "entity_ownership_conflict"
+}
+
+struct SyncPushResultItem: Decodable, Sendable {
+    enum Status: Sendable {
+        case applied(revision: Int, syncSeq: Int64)
+        case conflict(serverRecord: SyncServerRecipeRecord)
+        case rejected(reason: SyncRejectionReason)
+    }
+
+    let clientMutationId: UUID
+    let entityType: SyncEntityType
+    let entityId: UUID
+    let status: Status
+
+    init(clientMutationId: UUID, entityType: SyncEntityType, entityId: UUID, status: Status) {
+        self.clientMutationId = clientMutationId
+        self.entityType = entityType
+        self.entityId = entityId
+        self.status = status
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case clientMutationId, entityType, entityId, status, revision, syncSeq, serverRecord, reason
+    }
+
+    private enum WireStatus: String, Decodable { case applied, conflict, rejected }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        clientMutationId = try fields.decode(UUID.self, forKey: .clientMutationId)
+        entityType = try fields.decode(SyncEntityType.self, forKey: .entityType)
+        entityId = try fields.decode(UUID.self, forKey: .entityId)
+        status = switch try fields.decode(WireStatus.self, forKey: .status) {
+        case .applied:
+            .applied(revision: try fields.decode(Int.self, forKey: .revision),
+                     syncSeq: try fields.decode(Int64.self, forKey: .syncSeq))
+        case .conflict:
+            .conflict(serverRecord: try fields.decode(SyncServerRecipeRecord.self, forKey: .serverRecord))
+        case .rejected:
+            .rejected(reason: try fields.decode(SyncRejectionReason.self, forKey: .reason))
+        }
+    }
+}
+
+struct SyncPushResponse: Decodable, Sendable {
+    let results: [SyncPushResultItem]
+}
+
+struct SyncPullChange: Decodable, Sendable {
+    let entityType: SyncEntityType
+    let entityId: UUID
+    let record: SyncServerRecipeRecord
+
+    init(entityType: SyncEntityType, entityId: UUID, record: SyncServerRecipeRecord) {
+        self.entityType = entityType
+        self.entityId = entityId
+        self.record = record
+    }
+
+    private enum CodingKeys: String, CodingKey { case entityType, entityId }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        entityType = try fields.decode(SyncEntityType.self, forKey: .entityType)
+        entityId = try fields.decode(UUID.self, forKey: .entityId)
+        record = try SyncServerRecipeRecord(from: decoder)
+    }
+}
+
+struct SyncPullResponse: Decodable, Sendable {
+    let changes: [SyncPullChange]
+    let nextCursor: Int64
+    let hasMore: Bool
+}
+
+extension BackendAPIClient: SyncAPIProviding {
+    func push(_ request: SyncPushRequest, deadline: ContinuousClock.Instant = .now + .seconds(20)) async throws -> SyncPushResponse {
+        try await authorized("sync/push", method: "POST", body: request, deadline: deadline)
+    }
+
+    func pull(cursor: Int64, limit: Int, deadline: ContinuousClock.Instant = .now + .seconds(20)) async throws -> SyncPullResponse {
+        try await authorized("sync/pull", body: Optional<String>.none, query: [
+            URLQueryItem(name: "cursor", value: String(cursor)),
+            URLQueryItem(name: "limit", value: String(limit))
+        ], deadline: deadline)
+    }
+}

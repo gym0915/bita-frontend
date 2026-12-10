@@ -1,0 +1,338 @@
+/**
+ * [INPUT]: 依赖 SwiftData、账号存储、后端客户端和认证协调器。
+ * [OUTPUT]: 提供应用依赖和 AppSession。
+ * [POS]: 认证、入谱、同步和媒体共用后端客户端。登录后装配账号仓库与媒体管线。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
+import Observation
+import SwiftData
+import SwiftUI
+
+enum AppRuntimeEnvironment: String, CaseIterable, Equatable {
+    case live
+#if DEBUG
+    case preview
+    case test
+    case uiTest
+#endif
+}
+
+@MainActor
+struct AppDependencies {
+    let environment: AppRuntimeEnvironment
+#if DEBUG
+    var launchConfiguration = AppLaunchConfiguration.parse(arguments: [])
+#endif
+    let authSession: SessionCoordinator
+    let cookingCountdownStore: CookingCountdownStore
+    let pendingSyncStore: any AccountPendingSyncStoring
+    let accountLayout: AccountStorageLayout?
+    let accountModelSession: URLSession?
+    let preferencesStore: any AppPreferenceStoring
+    let apiKeyStore: any APIKeyStoring
+    let recipeJobAPI: any RecipeJobAPIProviding
+    let activeRecipeJobStore: any ActiveRecipeJobStoring
+    let aiConnectionTester: any AIConnectionTesting
+    let foodSubjectExtractor: any FoodSubjectExtracting
+    let objectRecognizer: any ObjectRecognizing
+    let mealPhotoStore: any MealPhotoStoring
+    let recipeRepository: any RecipeRepository
+    let cookingListRepository: any CookingListRepository
+    let recipeBackgroundActivity: any RecipeBackgroundActivityManaging
+
+    var initialSection: AppSection {
+#if DEBUG
+        launchConfiguration.initialSection
+#else
+        .calendar
+#endif
+    }
+
+#if !DEBUG
+    static func resolve() -> AppDependencies {
+        live()
+    }
+
+    static func live() -> AppDependencies {
+        makeLive()
+    }
+#endif
+
+    static func makeLive(
+        reusing base: AppDependencies? = nil,
+        layout: AccountStorageLayout? = nil,
+        authSession: SessionCoordinator? = nil
+    ) -> AppDependencies {
+        let session = base?.authSession ?? authSession ?? makeLiveSession()
+        let keyStore = base?.apiKeyStore ?? KeychainAPIKeyStore()
+        let invocationStore = makePromptInvocationStore(layout: layout)
+        let accountModelSession = layout.map { _ in URLSession(configuration: .ephemeral) }
+        let client = DeepSeekAIClient(
+            keyStore: keyStore,
+            urlSession: accountModelSession ?? .shared,
+            invocationStore: invocationStore
+        )
+        let repositories = layout.map { makeLivePersistentRepositories(at: $0.recipeStore) } ?? (
+            recipes: InMemoryRecipeRepository(saveError: .unavailable),
+            cookingList: InMemoryCookingListRepository(saveError: .saveFailed),
+            generationTasks: InMemoryRecipeGenerationTaskStore(saveError: .unavailable)
+        )
+        let activeJobStore: any ActiveRecipeJobStoring
+        let pendingSyncStore: any AccountPendingSyncStoring
+        if let layout {
+            activeJobStore = FileActiveRecipeJobStore(fileURL: layout.activeRecipeJobs)
+            pendingSyncStore = FileAccountPendingSyncStore(applicationSupport: layout.applicationSupport)
+        } else {
+            activeJobStore = InMemoryActiveRecipeJobStore()
+            pendingSyncStore = InMemoryAccountPendingSyncStore()
+        }
+        let dependencies = AppDependencies(
+            environment: .live,
+            authSession: session,
+            cookingCountdownStore: base?.cookingCountdownStore ?? CookingCountdownStore(),
+            pendingSyncStore: pendingSyncStore,
+            accountLayout: layout,
+            accountModelSession: accountModelSession,
+            preferencesStore: base?.preferencesStore ?? UserDefaultsAppPreferencesStore(),
+            apiKeyStore: keyStore,
+            recipeJobAPI: session.client,
+            activeRecipeJobStore: activeJobStore,
+            aiConnectionTester: client,
+            foodSubjectExtractor: FoodSubjectExtractor.live(regionAnalyzer: client),
+            objectRecognizer: client,
+            mealPhotoStore: layout.map(makeLiveMealPhotoStore) ?? UnavailableMealPhotoStore(),
+            recipeRepository: repositories.recipes,
+            cookingListRepository: repositories.cookingList,
+            recipeBackgroundActivity: base?.recipeBackgroundActivity ?? SystemRecipeBackgroundActivityManager()
+        )
+#if DEBUG
+        if let base {
+            var scopedDependencies = dependencies
+            scopedDependencies.launchConfiguration = base.launchConfiguration
+            return scopedDependencies
+        }
+#endif
+        return dependencies
+    }
+
+    func makeRecipeGenerationCoordinator() -> RecipeGenerationCoordinator {
+        let session = authSession
+        return RecipeGenerationCoordinator(
+            api: recipeJobAPI,
+            store: activeRecipeJobStore,
+            recipeRepository: recipeRepository,
+            isNetworkAvailable: { session.isNetworkAvailable },
+            onSessionInvalidated: { await session.handleSessionInvalidated() }
+        )
+    }
+
+    func makeSyncCoordinator(userId: String) -> SyncCoordinator? {
+        guard let accountLayout else { return nil }
+        let session = authSession
+        return SyncCoordinator(
+            userId: userId,
+            api: session.client,
+            pendingStore: pendingSyncStore,
+            cursorStore: FileSyncCursorStore(fileURL: accountLayout.syncCursor),
+            repository: recipeRepository,
+            cookingList: cookingListRepository,
+            isSessionActive: {
+                guard case .authenticated = session.state else { return false }
+                return session.user?.userId == userId
+            },
+            isNetworkAvailable: { session.isNetworkAvailable },
+            onSessionInvalidated: { await session.handleSessionInvalidated() }
+        )
+    }
+
+    func makeMediaPipeline(
+        isSessionActive: @escaping @MainActor @Sendable () -> Bool,
+        onSessionInvalidated: @escaping @MainActor @Sendable () async -> Void
+    ) -> (api: any MediaAPIProviding, upload: MediaUploadCoordinator, download: MediaDownloadCoordinator)? {
+        guard let accountLayout else { return nil }
+        let session = authSession
+        let api = SessionReportingMediaAPI(api: session.client, isSessionActive: isSessionActive,
+                                          onSessionInvalidated: onSessionInvalidated)
+        let transfer = ObjectStorageTransferClient.shared
+        return (
+            api,
+            MediaUploadCoordinator(layout: accountLayout, api: api, transfer: transfer,
+                                   isNetworkAvailable: { session.isNetworkAvailable }),
+            MediaDownloadCoordinator(layout: accountLayout, api: api, transfer: transfer)
+        )
+    }
+
+    private static func makeLiveSession() -> SessionCoordinator {
+        let store = KeychainAuthSessionStore()
+        let client = BackendAPIClient(baseURL: BackendConfiguration.current.baseURL, store: store)
+        return SessionCoordinator(store: store, client: client)
+    }
+
+    func scoped(for userId: String, applicationSupport: URL = .applicationSupportDirectory) -> AppDependencies {
+        guard environment == .live else { return self }
+        let layout = AccountStorageLayout(userId: userId, applicationSupport: applicationSupport)
+        let dependencies = Self.makeLive(reusing: self, layout: layout)
+        RecipeImageReference.setActiveDirectory(layout.recipeImages)
+        return dependencies
+    }
+
+    private static func makePromptInvocationStore(layout: AccountStorageLayout?) -> any PromptInvocationStoring {
+        guard let layout else { return SwiftDataPromptInvocationStore(inMemory: true) }
+        do {
+            return try SwiftDataPromptInvocationStore(opening: layout.promptStore)
+        } catch {
+            StartupDiagnostics.failure("promptStore.open", error: error)
+            return UnavailablePromptInvocationStore()
+        }
+    }
+
+    static func makeLiveMealPhotoStore(_ layout: AccountStorageLayout) -> any MealPhotoStoring {
+        StartupDiagnostics.stage("mealStore.open.begin")
+        do {
+            let store = try SwiftDataMealPhotoStore(
+                storeName: layout.mealStore.lastPathComponent,
+                defersStartupMaintenance: true,
+                baseDirectory: layout.directory,
+                imageDirectory: layout.mealImages
+            )
+            StartupDiagnostics.stage("mealStore.open.end")
+            return store
+        } catch {
+            StartupDiagnostics.failure("mealStore.open", error: error)
+            return UnavailableMealPhotoStore()
+        }
+    }
+
+    static func makeLivePersistentRepositories(at storeURL: URL) -> (
+        recipes: any RecipeRepository,
+        cookingList: any CookingListRepository,
+        generationTasks: any RecipeGenerationTaskStoring
+    ) {
+        do {
+            let schema = Schema(versionedSchema: RecipeSchemaV6.self)
+            try FileManager.default.createDirectory(
+                at: storeURL.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            let configuration = ModelConfiguration(
+                "RecipeStore",
+                schema: schema,
+                url: storeURL,
+                allowsSave: true,
+                cloudKitDatabase: .none
+            )
+            let container = try ModelContainer(
+                for: schema,
+                configurations: [configuration]
+            )
+            let repository = try SwiftDataRecipeRepository(
+                container: container,
+                storeURL: storeURL,
+                prefersAsyncQueries: true
+            )
+            let cookingListRepository = SwiftDataCookingListRepository(container: container)
+            let generationTaskStore = SwiftDataRecipeGenerationTaskStore(container: container)
+            return (repository, cookingListRepository, generationTaskStore)
+        } catch {
+            StartupDiagnostics.failure("repositories.open", error: error)
+            return (
+                InMemoryRecipeRepository(saveError: .unavailable),
+                InMemoryCookingListRepository(saveError: .saveFailed),
+                InMemoryRecipeGenerationTaskStore(saveError: .unavailable)
+            )
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class AppSession {
+    private let preferencesStore: any AppPreferenceStoring
+
+    var keepScreenAwake: Bool { didSet { savePreferences() } }
+    var hapticsEnabled: Bool { didSet { savePreferences() } }
+    private(set) var feedbackEvent: AppFeedbackEvent?
+    var isDetailCameraPresented = false
+
+    init(preferencesStore: any AppPreferenceStoring) {
+        self.preferencesStore = preferencesStore
+        let preferences = preferencesStore.load()
+        keepScreenAwake = preferences.keepScreenAwake
+        hapticsEnabled = preferences.hapticsEnabled
+    }
+
+    func emitFeedback(_ style: AppFeedbackStyle) {
+        guard hapticsEnabled else { return }
+        feedbackEvent = AppFeedbackEvent(id: UUID(), style: style)
+    }
+
+    private func savePreferences() {
+        preferencesStore.save(AppPreferences(
+            keepScreenAwake: keepScreenAwake,
+            hapticsEnabled: hapticsEnabled
+        ))
+    }
+}
+
+struct AppPreferences: Equatable {
+    var keepScreenAwake = true
+    var hapticsEnabled = true
+}
+
+@MainActor
+protocol AppPreferenceStoring: AnyObject {
+    func load() -> AppPreferences
+    func save(_ preferences: AppPreferences)
+}
+
+@MainActor
+final class UserDefaultsAppPreferencesStore: AppPreferenceStoring {
+    private enum Key {
+        static let keepScreenAwake = "app.preferences.keepScreenAwake"
+        static let hapticsEnabled = "app.preferences.hapticsEnabled"
+        static let all = [keepScreenAwake, hapticsEnabled]
+    }
+
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard, reset: Bool = false) {
+        self.defaults = defaults
+        if reset {
+            Key.all.forEach(defaults.removeObject(forKey:))
+        }
+    }
+
+    func load() -> AppPreferences {
+        AppPreferences(
+            keepScreenAwake: defaults.object(forKey: Key.keepScreenAwake) as? Bool ?? true,
+            hapticsEnabled: defaults.object(forKey: Key.hapticsEnabled) as? Bool ?? true
+        )
+    }
+
+    func save(_ preferences: AppPreferences) {
+        defaults.set(preferences.keepScreenAwake, forKey: Key.keepScreenAwake)
+        defaults.set(preferences.hapticsEnabled, forKey: Key.hapticsEnabled)
+    }
+}
+
+enum AppFeedbackStyle: Equatable {
+    case selection
+    case impactLight
+    case impactSoft
+    case success
+    case warning
+
+    var sensoryFeedback: SensoryFeedback {
+        switch self {
+        case .selection: .selection
+        case .impactLight: .impact(flexibility: .solid, intensity: 0.65)
+        case .impactSoft: .impact(flexibility: .soft, intensity: 0.80)
+        case .success: .success
+        case .warning: .warning
+        }
+    }
+}
+
+struct AppFeedbackEvent: Equatable {
+    let id: UUID
+    let style: AppFeedbackStyle
+}

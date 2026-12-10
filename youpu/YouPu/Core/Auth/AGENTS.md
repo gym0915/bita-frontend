@@ -1,0 +1,7 @@
+# Auth/
+
+> L2 | Parent: [上级目录](../AGENTS.md)
+
+- SessionCoordinator.swift 将启动、探活、主动校验、接管和退出结果转换为会话状态。公开网络可达状态。认证请求与食谱任务请求共用会话失效入口。
+
+[PROTOCOL]: Update this header on change, then check AGENTS.md
