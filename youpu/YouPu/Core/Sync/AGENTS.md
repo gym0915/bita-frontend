@@ -2,6 +2,8 @@
 
 > L2 | Parent: [Core](../AGENTS.md)
 
-- SyncCoordinator.swift 串行推送账号变更并分页拉取。协调器持久化幂等键与待确认状态，重推版本冲突，隔离失败项，并在整页落库后提交游标。
+- MealSyncBridge.swift 先上传食记图片，再将完整食记入队。重试暂存与上传未完成的食记。
+- ServerMealMapper.swift 双向转换食记图片角色和摆盘识别坐标。
+- SyncCoordinator.swift 串行同步食谱与食记。食谱冲突合并后重试，食记冲突采用服务端版本。整页落库后提交游标。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

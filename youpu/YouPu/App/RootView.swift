@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖场景状态、会话协调器和各功能模块。
+ * [INPUT]: 依赖场景状态、会话协调器和 AppSectionView。
  * [OUTPUT]: 提供应用根视图 RootView。
- * [POS]: 连接入谱、同步和媒体生命周期。同步落库后刷新食谱库与灶单。
+ * [POS]: 连接入谱、同步和媒体生命周期。合并手动刷新与同步落库触发的食记重载。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -32,6 +32,10 @@ struct RootView: View {
     @State private var cookingMealError = false
     @State private var completedRecipeToast: Recipe?
     @State private var showsCookingMealToast = false
+    @State private var syncErrorToastID = 0
+    @State private var showsSyncErrorToast = false
+    @State private var manualRefreshTask: Task<Void, Never>?
+    @State private var syncedMealReloadTask: Task<Bool, Never>?
     @State private var cookingMealToastTask: Task<Void, Never>?
 
     @State private var failedRecipeToEdit: FailedRecipeGenerationItem?
@@ -64,7 +68,8 @@ struct RootView: View {
         _mealArchive = State(initialValue: MealArchiveViewModel(
             store: dependencies.mealPhotoStore, recognizer: dependencies.objectRecognizer,
             backgroundActivity: dependencies.recipeBackgroundActivity,
-            onDemandWarmUp: { try? await dependencies.foodSubjectExtractor.warmUp() }
+            onDemandWarmUp: { try? await dependencies.foodSubjectExtractor.warmUp() },
+            mediaDownload: accountScope?.mediaDownload
         ))
     }
 
@@ -161,6 +166,12 @@ struct RootView: View {
         .overlay(alignment: .top) {
             VStack(spacing: QiShiSpacing.small) {
                 if router.presentedSheet != .recipeEntry { completionToast }
+                if showsSyncErrorToast {
+                    Text(verbatim: "网络异常，下拉刷新重试")
+                        .qiShiTypography(.bodyEmphasized)
+                        .padding(QiShiSpacing.regular)
+                        .background(.regularMaterial, in: Capsule())
+                }
                 if showsCookingMealToast {
                     Text("recipeDetail.mealAdded.toast")
                         .qiShiTypography(.bodyEmphasized)
@@ -171,6 +182,11 @@ struct RootView: View {
             }
             .padding(.horizontal, QiShiSpacing.regular)
             .padding(.top, QiShiSpacing.large)
+        }
+        .task(id: syncErrorToastID) {
+            guard showsSyncErrorToast else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { showsSyncErrorToast = false }
         }
         .task(id: completedRecipeToast?.id) {
             guard let id = completedRecipeToast?.id else { return }
@@ -193,6 +209,9 @@ struct RootView: View {
             }
             StartupDiagnostics.stage("root.mealArchive.begin")
             await mealArchive.load(date: calendarSelection)
+            if !(await mealArchive.downloadMissingDisplayImages(for: calendarSelection)) {
+                showSyncErrorToast()
+            }
             StartupDiagnostics.stage("root.mealArchive.end")
             await dependencies.mealPhotoStore.performDeferredMaintenance()
         }
@@ -204,7 +223,12 @@ struct RootView: View {
         }
         .onChange(of: calendarSelection) { _, date in
             mealLanding = nil
-            Task { await mealArchive.load(date: date) }
+            Task {
+                await mealArchive.load(date: date)
+                if !(await mealArchive.downloadMissingDisplayImages(for: date)) {
+                    showSyncErrorToast()
+                }
+            }
         }
         .onChange(of: router.presentedSheet) { _, sheet in
             if sheet != .recipeEntry { failedRecipeToEdit = nil }
@@ -238,6 +262,15 @@ struct RootView: View {
         .onChange(of: recipeSync?.libraryRevision) { _, _ in
             recipeLibrary.load()
             cookingList.load()
+        }
+        .onChange(of: recipeSync?.mealLibraryRevision) { _, _ in
+            guard manualRefreshTask == nil else { return }
+            Task {
+                guard manualRefreshTask == nil else { return }
+                if !(await reloadSyncedMeals()) {
+                    showSyncErrorToast()
+                }
+            }
         }
         .onChange(of: dependencies.authSession.state) { previous, current in
             if previous == .authenticated(isOffline: true), current == .authenticated(isOffline: false) {
@@ -278,6 +311,8 @@ struct RootView: View {
             }
         }
         .onDisappear {
+            manualRefreshTask?.cancel()
+            syncedMealReloadTask?.cancel()
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .sheet(item: presentedSheetBinding) { sheet in
@@ -404,6 +439,55 @@ struct RootView: View {
         )
     }
 
+    private func showSyncErrorToast() {
+        showsSyncErrorToast = true
+        syncErrorToastID += 1
+    }
+
+    private func loadMoreMeals(after id: UUID?) {
+        Task {
+            if !(await mealArchive.loadMore(after: id)) {
+                showSyncErrorToast()
+            }
+        }
+    }
+
+    private func refreshLibrary() async {
+        if let manualRefreshTask {
+            await manualRefreshTask.value
+            return
+        }
+        let task = Task {
+            defer { manualRefreshTask = nil }
+            mediaUpload?.retryFailed()
+            accountScope?.retryMealSync()
+            let result = await recipeSync?.syncManually()
+            guard !Task.isCancelled else { return }
+            let imagesReady = await reloadSyncedMeals()
+            guard !Task.isCancelled else { return }
+            if case .failed = result { showSyncErrorToast() }
+            else if !imagesReady { showSyncErrorToast() }
+        }
+        manualRefreshTask = task
+        await task.value
+    }
+
+    private func reloadSyncedMeals() async -> Bool {
+        if let syncedMealReloadTask { return await syncedMealReloadTask.value }
+        let task = Task {
+            defer { syncedMealReloadTask = nil }
+            var revision: Int?
+            var imagesReady: Bool
+            repeat {
+                revision = recipeSync?.mealLibraryRevision
+                imagesReady = await mealArchive.reloadSyncedMeals(date: calendarSelection)
+            } while !Task.isCancelled && revision != recipeSync?.mealLibraryRevision
+            return Task.isCancelled || imagesReady
+        }
+        syncedMealReloadTask = task
+        return await task.value
+    }
+
     private func sectionStack(_ section: AppSection, bottomInset: CGFloat) -> some View {
         AppPageNavigationContainer(
             path: pathBinding(for: section),
@@ -430,6 +514,8 @@ struct RootView: View {
                             mealLanding: mealLanding,
                             mealLandingNamespace: reduceMotion ? nil : mealLandingNamespace,
                             isMealCapturePresented: router.presentedSheet == .mealCapture,
+                            onRefresh: refreshLibrary,
+                            onLoadMoreMeals: loadMoreMeals,
                             onEditFailedRecipe: { failedRecipe in
                                 failedRecipeToEdit = failedRecipe
                                 router.presentedSheet = .recipeEntry
@@ -447,7 +533,8 @@ struct RootView: View {
                         router: router,
                         chromeState: chromeState,
                         cookingList: cookingList,
-                        recipeSync: recipeSync
+                        recipeSync: recipeSync,
+                        mediaUpload: mediaUpload
                     )
                 }
                 .background(QiShiPaperTextureBackground())
@@ -488,12 +575,15 @@ struct RootView: View {
                 case .mealDetail(let id):
                     MealDetailView(id: id, viewModel: mealArchive,
                                    transitionNamespace: mealLandingNamespace,
+                                   onDisplayDownloadFailure: showSyncErrorToast,
                                    onBack: { router.pop(in: section) })
                 case .settings:
                     NavigationStack {
                         SettingsView(
                             dependencies: dependencies,
                             recipeSync: recipeSync,
+                            mediaUpload: mediaUpload,
+                            onRetryMealSync: { accountScope?.retryMealSync() },
                             onBack: { router.pop(in: section) }
                         )
                     }
@@ -505,127 +595,6 @@ struct RootView: View {
             .preferredColorScheme(.light)
         }
         .ignoresSafeArea(.container, edges: [.top, .bottom])
-    }
-}
-
-private struct AppSectionView: View {
-    @Environment(AppSession.self) private var session
-    let section: AppSection
-    let chromeState: RootChromeState
-    @Binding var calendarSelection: Date
-    let router: AppRouter
-    let recipeLibrary: RecipeLibraryViewModel
-    let cookingList: CookingListViewModel
-    let cookingCountdownStore: CookingCountdownStore
-    let timerNavigationRequest: CookingCountdownStore.NavigationRequest?
-    let onTimerNavigationRequestHandled: (UUID) -> Void
-    let recipeGeneration: RecipeGenerationCoordinator
-    let mealArchive: MealArchiveViewModel
-    let mealLanding: PhotoLanding?
-    let mealLandingNamespace: Namespace.ID?
-    let isMealCapturePresented: Bool
-    let onEditFailedRecipe: (FailedRecipeGenerationItem) -> Void
-
-    var body: some View {
-        Group {
-            if section == .home {
-                RecipeLibraryView(
-                    viewModel: recipeLibrary,
-                    isSectionActive: router.selectedSection == .home && router.path(for: .home).isEmpty,
-                    isLibraryTabSelected: router.selectedSection == .home,
-                    generation: recipeGeneration,
-                    headerCollapseDistance: chromeState.collapseDistanceBinding(for: .home),
-                    onPinnedTabTopChange: { top in
-                        if router.selectedSection == .home { chromeState.setPinnedTop(top, for: .home) }
-                    },
-                    onBottomNavigationVisibilityChange: { visible in
-                        if router.selectedSection == .home { chromeState.setBottomNavigationVisible(visible) }
-                    },
-                    onRemoveCookingDish: { id in
-                        Task { await cookingCountdownStore.cancelAlarms(forDishID: id) }
-                    },
-                    onEditFailedRecipe: onEditFailedRecipe
-                ) { id in
-                    router.navigate(to: .detail(id: id), in: .home)
-                } onSearchButtonVisibilityChanged: { _ in }
-                .toolbar(.hidden, for: .navigationBar)
-                .transition(.identity)
-            } else if section == .cookingList {
-                CookingListView(
-                    viewModel: cookingList,
-                    headerCollapseDistance: chromeState.collapseDistanceBinding(for: .cookingList),
-                    countdownStore: cookingCountdownStore,
-                    navigationRequest: timerNavigationRequest,
-                    onNavigationRequestHandled: onTimerNavigationRequestHandled,
-                    onPinnedTabTopChange: { top in
-                        if router.selectedSection == .cookingList { chromeState.setPinnedTop(top, for: .cookingList) }
-                    },
-                    onBottomNavigationVisibilityChange: { visible in
-                        if router.selectedSection == .cookingList { chromeState.setBottomNavigationVisible(visible) }
-                    },
-                    onNutritionActionVisibilityChange: { visible in
-                        if router.selectedSection == .cookingList {
-                            chromeState.setCookingListNutritionActionVisible(visible)
-                        }
-                    },
-                    readingSize: chromeState.readingSize
-                )
-                .transition(.identity)
-            } else if section == .calendar {
-                MealArchiveCanvas(selection: $calendarSelection,
-                                  headerCollapseDistance: chromeState.collapseDistanceBinding(for: .calendar),
-                                  onPinnedCalendarTopChange: { top in
-                                      if router.selectedSection == .calendar { chromeState.setPinnedTop(top, for: .calendar) }
-                                  },
-                                  photos: mealArchive.photos, recordedDates: mealArchive.recordedDates,
-                                  hasLoadError: mealArchive.hasLoadError,
-                                  landing: mealLanding, landingNamespace: mealLandingNamespace,
-                                  isCapturePresented: isMealCapturePresented, analyses: mealArchive.analyses,
-                                  isLoading: mealArchive.isLoading,
-                                  showsEmptyLoading: mealArchive.showsLoadingIndicator,
-                                  hasMoreError: mealArchive.hasMoreError,
-                                  dailyBalance: mealArchive.dailyBalance,
-                                  onLoadWeeklyBalance: { mealArchive.weeklyBalance(containing: calendarSelection) },
-                                  onBottomNavigationVisibilityChange: { visible in
-                                      if router.selectedSection == .calendar { chromeState.setBottomNavigationVisible(visible) }
-                                  },
-                                  onLoadMore: { id in Task { await mealArchive.loadMore(after: id) } },
-                                  onSelect: { id in
-                                      mealArchive.logPreparationAndCooking(for: id)
-                                      router.navigate(to: .mealDetail(id: id), in: .calendar)
-                                  },
-                                  onDelete: { id in
-                                      try mealArchive.deleteAnalysis(id)
-                                      session.emitFeedback(.success)
-                                  })
-                    .toolbar(.hidden, for: .navigationBar)
-                    .transition(.identity)
-            } else {
-                PlaceholderContent(
-                    icon: section.icon,
-                    title: LocalizedStringKey(section.titleKey),
-                    message: LocalizedStringKey("section." + section.rawValue + ".message")
-                )
-            }
-        }
-        .background {
-            if section == .calendar {
-                QiShiPaperTextureBackground()
-            } else if section != .cookingList {
-                QiShiColor.surfaceCanvas
-                    .ignoresSafeArea()
-            }
-        }
-        .navigationTitle(navigationTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("section-" + section.rawValue)
-    }
-
-    private var navigationTitle: LocalizedStringKey {
-        if section == .cookingList || section == .calendar { return "" }
-        guard section == .home else { return LocalizedStringKey(section.titleKey) }
-        return ""
     }
 }
 

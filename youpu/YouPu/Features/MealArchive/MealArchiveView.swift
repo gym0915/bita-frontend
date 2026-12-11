@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖通用布局 Token； 读取食记照片、分析状态、日历选择、每日饮食均衡摘要和页面回调。
+ * [INPUT]: 依赖共用折叠导航和原生刷新。读取食记照片、日历选择、分析状态和饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas 和 MealMicrophoneTip。
- * [POS]: 食记页提供日历、顶部瓷釉叠色浮岛胶囊、食物贴纸瀑布流与饮食色谱详情弹窗入口。
+ * [POS]: 食记页在日历下显示原生下拉刷新与照片瀑布流。空态显示加载错误。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -24,6 +24,7 @@ struct MealArchiveCanvas: View {
     var dailyBalance: MealBalanceSummary = .empty
     var onLoadWeeklyBalance: () -> MealBalanceSummary = { .empty }
     var onBottomNavigationVisibilityChange: (Bool) -> Void = { _ in }
+    var onRefresh: () async -> Void = {}
     let onLoadMore: (UUID?) -> Void
     let onSelect: (UUID) -> Void
     let onDelete: (UUID) throws -> Void
@@ -42,71 +43,64 @@ struct MealArchiveCanvas: View {
             calendarStrip
         } content: { headerInset in
             GeometryReader { viewport in
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        archiveContent(
-                            viewportWidth: viewport.size.width,
-                            viewportHeight: max(0, viewport.size.height - headerInset + headerCollapseDistance)
-                        )
-                            .overlay(alignment: .top) {
-                                Color.clear.frame(height: 1).id("meal-archive-content-top")
-                            }
-                            .padding(.top, headerInset)
-                            .id("meal-archive-top")
-                            .qiShiCollapsingScrollContent()
-                    }
-                    .onScrollGeometryChange(for: Bool.self) { geometry in
-                        let contentHeight = geometry.contentSize.height + geometry.contentInsets.top
-                        return contentHeight > geometry.containerSize.height + headerCollapseDistance + 1
-                    } action: { _, overflows in
-                        contentOverflows = overflows
-                    }
-                    .scrollDisabled(!contentOverflows)
-                    .qiShiCollapsingScroll(collapseDistance: $headerCollapseDistance,
-                                         contentSelection: AnyHashable(selection),
-                                         allowsPullFromRest: !contentOverflows)
-                    .onChange(of: selection) { _, date in
-                        Task { @MainActor in
-                            await Task.yield()
-                            guard selection == date else { return }
-                            if headerCollapseDistance > 0 {
-                                let anchor = UnitPoint(x: 0, y: min(1, (headerInset - headerCollapseDistance) / max(1, viewport.size.height)))
-                                proxy.scrollTo("meal-archive-content-top", anchor: anchor)
-                            } else {
-                                proxy.scrollTo("meal-archive-top", anchor: .top)
-                            }
-                        }
-                    }
-                    .modifier(BottomNavigationScrollObserver(onChange: onBottomNavigationVisibilityChange))
-                    .scrollIndicators(.hidden)
-                    .scrollPosition($scrollPosition)
-                    .scrollClipDisabled(landing?.styled == false)
-                    .onChange(of: isCapturePresented) { _, presented in
-                        if presented {
-                            scrollPosition.scrollTo(edge: .top)
-                            headerCollapseDistance = 0
-                        }
-                    }
-                    .alert("mealArchive.deleteError.title", isPresented: $showDeleteError) {
-                        Button("photoCrop.ok", role: .cancel) { }
-                    } message: {
-                        Text("mealArchive.deleteError.message")
-                    }
-                    .onChange(of: photos.map(\.id)) { _, ids in
-                        if let selectedForDeletion, !ids.contains(selectedForDeletion) { self.selectedForDeletion = nil }
-                        if ids.isEmpty {
-                            onBottomNavigationVisibilityChange(true)
-                        }
-                    }
-                    .task(id: selectedForDeletion) {
-                        guard let selectedID = selectedForDeletion else { return }
-                        do {
-                            try await Task.sleep(for: .seconds(5))
-                            if selectedForDeletion == selectedID { selectedForDeletion = nil }
-                        } catch { }
-                    }
-                    .accessibilityIdentifier("meal-archive-canvas")
+                ScrollView {
+                    archiveContent(
+                        viewportWidth: viewport.size.width,
+                        viewportHeight: max(0, viewport.size.height - headerInset + headerCollapseDistance)
+                    )
+                    .qiShiCollapsingScrollContent()
                 }
+                .onScrollGeometryChange(for: Bool.self) { geometry in
+                    let contentHeight = geometry.contentSize.height + geometry.contentInsets.top
+                    return contentHeight > geometry.containerSize.height + headerCollapseDistance + 1
+                } action: { _, overflows in
+                    contentOverflows = overflows
+                }
+                .qiShiCollapsingRefresh(topInset: headerInset,
+                                       collapseDistance: $headerCollapseDistance,
+                                       contentSelection: AnyHashable(selection),
+                                       allowsPullFromRest: !contentOverflows,
+                                       action: onRefresh)
+                .onChange(of: selection) { _, date in
+                    Task { @MainActor in
+                        await Task.yield()
+                        guard selection == date else { return }
+                        if headerCollapseDistance > 0 {
+                            scrollPosition.scrollTo(y: headerCollapseDistance)
+                        } else {
+                            scrollPosition.scrollTo(edge: .top)
+                        }
+                    }
+                }
+                .modifier(BottomNavigationScrollObserver(onChange: onBottomNavigationVisibilityChange))
+                .scrollIndicators(.hidden)
+                .scrollPosition($scrollPosition)
+                .scrollClipDisabled(landing?.styled == false)
+                .onChange(of: isCapturePresented) { _, presented in
+                    if presented {
+                        scrollPosition.scrollTo(edge: .top)
+                        headerCollapseDistance = 0
+                    }
+                }
+                .alert("mealArchive.deleteError.title", isPresented: $showDeleteError) {
+                    Button("photoCrop.ok", role: .cancel) { }
+                } message: {
+                    Text("mealArchive.deleteError.message")
+                }
+                .onChange(of: photos.map(\.id)) { _, ids in
+                    if let selectedForDeletion, !ids.contains(selectedForDeletion) { self.selectedForDeletion = nil }
+                    if ids.isEmpty {
+                        onBottomNavigationVisibilityChange(true)
+                    }
+                }
+                .task(id: selectedForDeletion) {
+                    guard let selectedID = selectedForDeletion else { return }
+                    do {
+                        try await Task.sleep(for: .seconds(5))
+                        if selectedForDeletion == selectedID { selectedForDeletion = nil }
+                    } catch { }
+                }
+                .accessibilityIdentifier("meal-archive-canvas")
             }
         }
         .sheet(isPresented: $isBalanceSheetPresented) {
@@ -215,7 +209,7 @@ struct MealArchiveCanvas: View {
                         if analyses[photo.id]?.isAnalyzing == true {
                             MealNameSticker(name: Text("mealArchive.card.analyzing"), cacheKey: "analyzing", id: photo.id)
                                 .accessibilityIdentifier("meal-photo-analyzing")
-                        } else if analyses[photo.id]?.failed == true || (photo.name?.isEmpty != false && analyses[photo.id]?.name.isEmpty != false) {
+                        } else if !photo.isSyncedFromRemote && (analyses[photo.id]?.failed == true || (photo.name?.isEmpty != false && analyses[photo.id]?.name.isEmpty != false)) {
                             MealNameSticker(name: Text("mealArchive.card.retry"), cacheKey: "retry", id: photo.id)
                         } else if let name = analyses[photo.id]?.name, !name.isEmpty {
                             MealNameSticker(name: Text(verbatim: name), cacheKey: name, id: photo.id)
@@ -241,7 +235,7 @@ struct MealArchiveCanvas: View {
         }
         .frame(maxWidth: .infinity, minHeight: viewportHeight, alignment: .top)
         .overlay {
-            if hasLoadError {
+            if photos.isEmpty && hasLoadError {
                 Text("mealArchive.loadError")
                     .qiShiTypography(.detailStepNumber)
                     .foregroundStyle(QiShiColor.textSecondary)

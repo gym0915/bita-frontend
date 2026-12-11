@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖账号缓存、媒体签名 API、对象传输与流式哈希。
- * [OUTPUT]: 提供展示图批量预取、按需下载和加载状态。
+ * [OUTPUT]: 提供展示图批量预取、缓存查询、按需下载和加载状态。
  * [POS]: 同资产共享任务。校验临时文件后提交到账号图片目录。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -107,6 +107,10 @@ final class MediaDownloadCoordinator {
         self.transfer = transfer
         self.onSessionInvalidated = onSessionInvalidated
         self.now = now
+    }
+
+    func cachedFile(for descriptor: MediaDownloadDescriptor) throws -> URL? {
+        try index.lookup(descriptor)
     }
 
     func downloadState(for assetId: UUID) -> MediaDownloadState {

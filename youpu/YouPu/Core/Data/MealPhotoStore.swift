@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 SwiftData 食记记录、图片解码管线、菜谱瓷盘目录与模切渲染器。
- * [OUTPUT]: 提供食记写入、分页读取与无图菜谱的瓷盘贴纸。
+ * [INPUT]: 依赖 SwiftData 食记记录、图片归一化器、解码管线与菜谱瓷盘目录。
+ * [OUTPUT]: 提供食记写入、分页读取、图片清理和同步变更回调。
  * [POS]: 食记持久化入口。账号存储传入独立数据库和图片目录。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -9,7 +9,7 @@ import SwiftData
 import UIKit
 
 @MainActor
-final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, MealStickerStoring, MealRecipeStoring, MealRecipeNutritionStoring, MealProcessLogging, MealRevisionStoring, MealDisplayPhotoStoring, MealPlatingStoring, MealBalanceStoring {
+final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, MealStickerStoring, MealRecipeStoring, MealRecipeNutritionStoring, MealProcessLogging, MealRevisionStoring, MealDisplayPhotoStoring, MealPlatingStoring, MealBalanceStoring, MealSyncStoring {
     private let container: ModelContainer
     var context: ModelContext
     let saveContext: @MainActor (ModelContext) throws -> Void
@@ -17,6 +17,10 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     private let removesImageDirectoryOnDeinit: Bool
     private var hasCompletedStartupMaintenance = false
     static var activeImagePaths: Set<String> = []
+    var onMealChanged: ((UUID) -> Void)?
+    var onMealDeleted: ((UUID, Int?) -> Void)?
+    var removeUnusedMedia: (([String], Set<String>) throws -> Void)?
+    var cachedMediaFile: ((MediaDownloadDescriptor) throws -> URL?)?
 
     init(inMemory: Bool = false, storeName: String = "MealRecords-v4.store", resetsStore: Bool = false,
          defersStartupMaintenance: Bool = false,
@@ -152,6 +156,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 meal.recognitions.append(result)
             }
             try saveContext(context)
+            onMealChanged?(photo.id)
         } catch { rollbackChanges(); remove(written); throw error }
     }
 
@@ -205,9 +210,23 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                     subjectPoints: analysis.normalizedSubjectPoints,
                     negativePoints: analysis.negativePoints
                 )
-                if analysis.coordinateSpace == "foreground_pixels_v1" {
-                    result.foregroundCoordinates = .init(imageWidth: analysis.imageWidth,
-                        imageHeight: analysis.imageHeight, subjectPoints: analysis.subjectPoints)
+                if analysis.coordinateSpace == "foreground_pixels_v1",
+                   let foreground = meal.images.first(where: { $0.role == "foreground" }) {
+                    let normalized = try MediaImageNormalizer().readCoordinateLockedFile(
+                        at: imageDirectory.appending(path: foreground.fileName)
+                    )
+                    guard analysis.imageWidth > 0, analysis.imageHeight > 0 else {
+                        throw CocoaError(.fileReadCorruptFile)
+                    }
+                    let points = analysis.subjectPoints?.map { point in
+                        guard point.count == 2 else { return point }
+                        return [Int((Double(point[0]) * Double(normalized.width) / Double(analysis.imageWidth)).rounded()),
+                                Int((Double(point[1]) * Double(normalized.height) / Double(analysis.imageHeight)).rounded())]
+                    }
+                    result.foregroundCoordinates = .init(imageWidth: normalized.width,
+                        imageHeight: normalized.height, subjectPoints: points)
+                } else if foregroundID == nil {
+                    result.isPlatable = false
                 }
                 let state = MealPlatingRecord(recognition: result, foregroundID: foregroundID,
                                               vesselID: vesselID, placement: platePlacement)
@@ -220,6 +239,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
             context.insert(meal)
             try saveContext(context)
         } catch { rollbackChanges(); remove(written); throw error }
+        onMealChanged?(meal.id)
         return meal.id
     }
 
@@ -239,9 +259,12 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
             written = try await Task.detached(priority: .userInitiated) {
             var files: [URL] = []
             do {
-                for (_, data, url) in entries {
+                for (role, data, url) in entries {
                     try data.write(to: url, options: .atomic)
                     files.append(url)
+                    if role == "foreground" || role == "platingForeground" {
+                        _ = try MediaImageNormalizer().normalizeTransparentPNGForStorage(at: url)
+                    }
                 }
                 return files
             } catch {
@@ -269,6 +292,17 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         if pending.isEmpty { try? FileManager.default.removeItem(at: cleanupURL) }
         else if let data = try? JSONEncoder().encode(Array(Set(pending))) { try? data.write(to: cleanupURL, options: .atomic) }
     }
+    func removeUnreferenced(_ urls: [URL]) {
+        guard let images = try? context.fetch(FetchDescriptor<MealImageRecord>()) else { return }
+        let referenced = Set(images.map(\.fileName))
+        if let removeUnusedMedia {
+            try? removeUnusedMedia(urls.map(\.lastPathComponent), referenced)
+        } else {
+            let names = Set(referenced.map { $0.lowercased() })
+            remove(urls.filter { !names.contains($0.lastPathComponent.lowercased()) })
+        }
+    }
+
     private func referencedImageFileNames() -> Set<String> {
         guard let images = try? context.fetch(FetchDescriptor<MealImageRecord>()) else { return [] }
         return Set(images.map(\.fileName))
@@ -315,8 +349,10 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     func delete(id: UUID) throws {
         guard let meal = try record(for: id) else { return }
         let files = meal.images.map { imageDirectory.appending(path: $0.fileName) }
+        let revision = meal.serverRevision
         do { context.delete(meal); try saveContext(context) } catch { rollbackChanges(); throw error }
-        remove(files)
+        removeUnreferenced(files)
+        onMealDeleted?(id, revision)
     }
 
     func photos(on date: Date, calendar: Calendar) async throws -> [MealPhoto] {
@@ -361,7 +397,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         descriptor.fetchOffset = offset; descriptor.fetchLimit = limit + 1
         let fetched = try context.fetch(descriptor)
         let pageRecords = Array(fetched.prefix(limit))
-        let entries: [(index: Int, id: UUID, savedAt: Date, stickerPending: Bool, snapshot: MealSnapshot?, revisedName: String?, recognitionFailed: Bool, name: String?, url: URL?)] = try pageRecords.enumerated().map { index, meal in
+        let entries: [(index: Int, id: UUID, savedAt: Date, stickerPending: Bool, snapshot: MealSnapshot?, revisedName: String?, recognitionFailed: Bool, name: String?, url: URL?, syncedTitle: String?, assetID: UUID?, localReady: Bool, remote: Bool)] = try pageRecords.enumerated().map { index, meal in
             let initialInput = meal.initialInputs.first
             let decodedSnapshot = try initialInput.map { try JSONDecoder().decode(MealSnapshot.self, from: $0.payload) }
             let revisedName: String? = meal.currentSnapshotID.flatMap { currentID in
@@ -380,12 +416,16 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 let status = meal.imageRecognitionStatus
                 recognitionFailed = (status == "failed" || status == "pending")
             }
-            let fileName = imageName("display", in: meal)
+            let display = meal.images.first { $0.role == "display" }
+            let fileName = display?.fileName
             let url = fileName.map { imageDirectory.appending(path: $0) }
             return (index: index, id: meal.id, savedAt: meal.createdAt,
                     stickerPending: meal.pendingStickerBounds != nil,
                     snapshot: decodedSnapshot, revisedName: revisedName,
-                    recognitionFailed: recognitionFailed, name: fileName, url: url)
+                    recognitionFailed: meal.isSyncedFromRemote ? false : recognitionFailed,
+                    name: fileName, url: url, syncedTitle: meal.syncedTitle,
+                    assetID: display?.mediaAssetID, localReady: display?.localFileReady ?? true,
+                    remote: meal.isSyncedFromRemote)
         }
 
         // 并发走统一 ImageIO 降采样 + NSCache 管线，消除串行读盘与主线程原图解码。
@@ -424,12 +464,16 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 ?? (entry.snapshot?.source == .recipe
                     ? Self.recipePlateStickers[RecipeOrganizingPlateCatalog.assetName(for: entry.snapshot?.sourceRecipeID ?? entry.id)]
                     : nil)
-                ?? Self.placeholder()
+                ?? (entry.remote && !entry.localReady
+                    ? UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }
+                    : Self.placeholder())
             photos.append(MealPhoto(id: entry.id, savedAt: entry.savedAt, image: image,
-                                    name: entry.revisedName ?? entry.snapshot?.name, snapshot: entry.snapshot,
+                                    name: entry.revisedName ?? entry.snapshot?.name ?? entry.syncedTitle, snapshot: entry.snapshot,
                                     imageVersion: entry.name ?? "", stickerPending: entry.stickerPending,
                                     displayImageURL: entry.url, revisedName: entry.revisedName,
-                                    recognitionFailed: entry.recognitionFailed))
+                                    recognitionFailed: entry.recognitionFailed,
+                                    displayAssetID: entry.assetID, isDisplayLocalReady: entry.localReady,
+                                    isSyncedFromRemote: entry.remote))
         }
         return MealPhotoPage(photos: photos, nextOffset: fetched.count > limit ? offset + limit : nil)
     }

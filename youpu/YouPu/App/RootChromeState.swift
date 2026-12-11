@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、共用导航图标和账号同步状态。
  * [OUTPUT]: 提供 RootChromeState 和根导航视图。
- * [POS]: 根导航视图读取外壳状态。食谱库设置按钮显示未同步徽标。
+ * [POS]: 根导航视图读取外壳状态。首页设置按钮汇总记录与图片的未同步状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -109,6 +109,7 @@ struct RootSectionNavigationBar: View {
     let chromeState: RootChromeState
     let cookingList: CookingListViewModel
     var recipeSync: SyncCoordinator? = nil
+    var mediaUpload: MediaUploadCoordinator? = nil
 
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -138,7 +139,7 @@ struct RootSectionNavigationBar: View {
                         .accessibilityLabel("home.more.settings")
                         .accessibilityIdentifier("home-settings")
                         .overlay(alignment: .topTrailing) {
-                            if recipeSync?.hasUnsyncedChanges == true {
+                            if recipeSync?.hasAnyUnsyncedChanges == true || mediaUpload?.hasPendingOrFailedUploads == true {
                                 Circle()
                                     .fill(.red)
                                     .frame(width: 8, height: 8)

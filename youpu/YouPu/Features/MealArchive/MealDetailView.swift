@@ -1,9 +1,7 @@
 /**
- * [INPUT]: 依赖食记分析状态卡、通用布局 Token； depends on SwiftUI, UIKit, MealArchiveViewModel, PhotoImageHandoff, PlatePickerView, PhotoCaptureView, and QiShi design system components
- * [OUTPUT]: provides MealDetailView, MealSummaryView, MealFoodIngredient, MealFoodNutrition, and MealFoodRow
- * [POS]: meal detail presentation, nutrition breakdown, plating entry, and meal edit chat host within Features/MealArchive
- * 照片滚动位置控制 QiShiTopNavigationBackdrop 的显隐。
- * 通过 AppSession 向根视图同步相机与照片落地状态。
+ * [INPUT]: 依赖食记状态、图片交接、选盘视图和设计系统。
+ * [OUTPUT]: 提供食记详情、营养摘要与摆盘入口。
+ * [POS]: 进入详情时按需下载展示图。远端食记不显示营养重试。摆盘入口按需加载素材。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -50,6 +48,7 @@ struct MealDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppSession.self) private var session: AppSession?
     var generatesPendingSticker = true
+    var onDisplayDownloadFailure: () -> Void = {}
     let onBack: () -> Void
     @State private var isPhotoCapturePresented = false
     @State private var platingPhoto: PhotoCaptureResult?
@@ -58,6 +57,7 @@ struct MealDetailView: View {
     @State private var platingTask: Task<Void, Never>?
     @State private var platingRequestID: UUID?
     @State private var showsPlatingPreparation = false
+    @State private var isLoadingPlatingAssets = false
     @State private var platingError = false
     @State private var hasReplacedPhoto = false
     @State private var replacementScrollPosition = ScrollPosition()
@@ -78,7 +78,7 @@ struct MealDetailView: View {
     private var photo: MealPhoto? { viewModel.photos.first { $0.id == id } }
     private var detailImageTaskKey: String {
         guard let photo else { return id.uuidString }
-        return "\(id.uuidString)|\(photo.imageVersion)|\(photo.displayImageURL?.path ?? "")"
+        return "\(id.uuidString)|\(photo.imageVersion)|\(photo.displayImageURL?.path ?? "")|\(photo.isDisplayLocalReady)"
     }
     private func resolvedDetailImage(for photo: MealPhoto) -> UIImage {
         let key = detailImageTaskKey
@@ -132,9 +132,17 @@ struct MealDetailView: View {
                         }
                         .overlay(alignment: .bottomTrailing) {
                             if viewModel.platingRecords[id]?.recognition?.isPlatable == true {
-                                QiShiIconButton(icon: .palette, role: .navigation, action: startPlating)
-                                    .accessibilityLabel("recipeDetail.platable.result")
-                                    .accessibilityIdentifier("meal-detail-platable-button")
+                                if isLoadingPlatingAssets {
+                                    ProgressView()
+                                        .controlSize(.small)
+                                        .frame(width: 44, height: 44)
+                                        .background(.regularMaterial, in: Circle())
+                                        .accessibilityIdentifier("meal-detail-platable-loading")
+                                } else {
+                                    QiShiIconButton(icon: .palette, role: .navigation, action: startPlating)
+                                        .accessibilityLabel("recipeDetail.platable.result")
+                                        .accessibilityIdentifier("meal-detail-platable-button")
+                                }
                             }
                         }
                         .id("meal-detail-image-top")
@@ -154,7 +162,7 @@ struct MealDetailView: View {
                             }
                         } else if let result = viewModel.nutritionSnapshots[id] {
                             snapshotNutrition(result)
-                        } else {
+                        } else if !photo.isSyncedFromRemote {
                             MealAnalysisRetryCard {
                                 session?.emitFeedback(.impactLight)
                                 Task { await viewModel.retryAnalysis(id: id) }
@@ -256,6 +264,12 @@ struct MealDetailView: View {
             }
             .task(id: detailImageTaskKey) {
                 let key = detailImageTaskKey
+                if let photo, !photo.isDisplayLocalReady {
+                    if !(await viewModel.downloadDisplayImage(for: photo)), !Task.isCancelled {
+                        onDisplayDownloadFailure()
+                    }
+                    return
+                }
                 guard let photo, photo.image.size != .zero, let url = photo.displayImageURL else {
                     highResImage = nil
                     highResImageKey = ""
@@ -383,8 +397,19 @@ struct MealDetailView: View {
                 Button("common.done") { resetState = .idle }
             }
         }
-        .alert("recipeDetail.plating.error", isPresented: $platingError) {
-            Button("common.done") { }
+        .overlay(alignment: .top) {
+            if platingError {
+                Text(verbatim: "网络异常，暂无法加载摆盘素材")
+                    .qiShiTypography(.bodyEmphasized)
+                    .padding(QiShiSpacing.regular)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.top, QiShiSpacing.large)
+            }
+        }
+        .task(id: platingError) {
+            guard platingError else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { platingError = false }
         }
         .onDisappear { imageHandoff.cancel(); cancelPlating() }
         .onChange(of: scenePhase) { _, phase in
@@ -414,6 +439,7 @@ struct MealDetailView: View {
         platingTask?.cancel()
         platingTask = nil
         platingRequestID = nil
+        isLoadingPlatingAssets = false
         showsPlatingPreparation = false
     }
 
@@ -421,11 +447,13 @@ struct MealDetailView: View {
         guard platingTask == nil else { return }
         let requestID = UUID()
         platingRequestID = requestID
+        isLoadingPlatingAssets = true
         platingTask = Task {
             defer {
                 if platingRequestID == requestID {
                     platingTask = nil
                     platingRequestID = nil
+                    isLoadingPlatingAssets = false
                     showsPlatingPreparation = false
                 }
             }
@@ -437,6 +465,7 @@ struct MealDetailView: View {
                 if let saved {
                     prepared = saved
                 } else {
+                    isLoadingPlatingAssets = false
                     showsPlatingPreparation = true
                     prepared = try await viewModel.preparePlating(id: id)
                 }

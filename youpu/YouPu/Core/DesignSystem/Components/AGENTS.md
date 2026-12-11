@@ -12,7 +12,7 @@
 - IconButton.swift 绘制图标按钮及其角色样式。
 - MasonryGrid.swift 按最短列计算坐标，按视口挂载卡片，并校正实测高度。
 - NavigationBackdrop.swift 提供导航背景材质、详情页顶部渐变和底部操作栏羽化背景。
-- NavigationBar.swift 提供导航栏、折叠容器和滚动跟踪。根页面导航栏使用 BrandNavigationBadge。QiShiSectionHeaderLayout 定义栏高与徽章尺寸。
+- NavigationBar.swift 提供导航栏、折叠容器和滚动跟踪。原生刷新页用顶部滚动边距定位刷新控件，滚回顶端时展开顶栏。根页面导航栏使用 BrandNavigationBadge。
 - PaperTextureBackground.swift 绘制纸张纹理。
 - SettingsRow.swift 按设置项类型绘制行。
 - ShellCaptureButton.swift 通过 Metal 焙茶胡桃漆器印章 Shader 与陀螺仪绘制快门按钮表面。

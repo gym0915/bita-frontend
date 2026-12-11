@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 StickerBackingCache、QiShiImagePipeline、SwiftDataMealPhotoStore 与 MealArchiveViewModel。
- * [OUTPUT]: 验证贴纸后台异步渲染与去重、列表/详情分档缓存容量、列表轻量分页投影与按日 LRU 缓存一致性。
- * [POS]: YouPuTests 验收食记页滑动流畅度与切日性能优化 Spec（2026-11-30）的核心自动化测试集。
+ * [OUTPUT]: 验证贴纸渲染、图像缓存、食记分页和按日缓存。验证刷新取消后保留照片。
+ * [POS]: 食记列表性能和读取状态测试。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import CoreGraphics
@@ -222,6 +222,24 @@ struct MealArchivePerformanceTests {
 
     // MARK: - 4. 按日 LRU 缓存、静默校准、120ms 防闪烁门限、写操作失效与快速切日竞态
 
+    @Test("食记刷新取消后保留照片并清除加载状态")
+    @MainActor
+    func cancelledReloadPreservesPhotosWithoutLoadError() async {
+        let calendar = Calendar(identifier: .gregorian)
+        let date = Date()
+        let store = MultiDayControllableStore(calendar: calendar, baseDate: date, daysCount: 1)
+        let viewModel = MealArchiveViewModel(store: store)
+        await viewModel.load(date: date, calendar: calendar)
+
+        store.nextFetchError = CancellationError()
+        _ = await viewModel.reloadSyncedMeals(date: date)
+
+        #expect(viewModel.photos.map(\.id) == [store.photoID(offset: 0)])
+        #expect(!viewModel.hasLoadError)
+        #expect(!viewModel.isLoading)
+        #expect(!viewModel.showsLoadingIndicator)
+    }
+
     @Test("按日缓存命中零白屏秒切、超出上限按 LRU 淘汰、内存警告仅保留当前日")
     @MainActor
     func dailyLRUCacheInstantSwitchEvictionAndMemoryWarning() async {
@@ -392,6 +410,7 @@ private final class MultiDayControllableStore: MealPhotoStoring {
     private let idsByOffset: [Int: UUID]
     private(set) var recordedDatesCalls = 0
     var holdNextRequest = false
+    var nextFetchError: (any Error)?
     private var heldContinuation: CheckedContinuation<Void, Never>?
     private var heldSignal: CheckedContinuation<Void, Never>?
 
@@ -434,6 +453,10 @@ private final class MultiDayControllableStore: MealPhotoStoring {
         return dates
     }
     func photos(on date: Date, calendar: Calendar) async throws -> [MealPhoto] {
+        if let nextFetchError {
+            self.nextFetchError = nil
+            throw nextFetchError
+        }
         if holdNextRequest {
             holdNextRequest = false
             await withCheckedContinuation { continuation in

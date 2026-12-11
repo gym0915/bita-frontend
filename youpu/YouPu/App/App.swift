@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、应用依赖、会话协调器和启动诊断。
  * [OUTPUT]: 提供应用入口与账号生命周期。
- * [POS]: 按账号挂载根视图。关闭账号时停止同步和媒体传输，清理媒体临时文件与倒计时。
+ * [POS]: 按账号装配食记同步。关闭账号时停止同步和媒体传输。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -47,6 +47,7 @@ final class ActiveAccountScope {
     let recipeGeneration: RecipeGenerationCoordinator
     let recipeSync: SyncCoordinator?
     var cancelRootWork: (() -> Void)?
+    private var mealSyncBridge: MealSyncBridge?
 
     private var media: (api: any MediaAPIProviding, upload: MediaUploadCoordinator,
                         download: MediaDownloadCoordinator)?
@@ -70,11 +71,24 @@ final class ActiveAccountScope {
                 await dependencies.authSession.handleSessionInvalidated()
             }
         )
+        if let store = dependencies.mealPhotoStore as? SwiftDataMealPhotoStore,
+           let upload = media?.upload, let recipeSync {
+            mealSyncBridge = MealSyncBridge(store: store, upload: upload, sync: recipeSync)
+            store.removeUnusedMedia = { [weak download = media?.download] names, references in
+                try download?.removeUnusedFiles(names, referencedFileNames: references)
+            }
+            store.cachedMediaFile = { [weak download = media?.download] descriptor in
+                try download?.cachedFile(for: descriptor)
+            }
+        }
     }
+
+    func retryMealSync() { mealSyncBridge?.retryPending() }
 
     func close() {
         guard !isClosed else { return }
         isClosed = true
+        mealSyncBridge?.close()
         closeMedia()
         recipeSync?.closeAccount()
         recipeGeneration.closeAccount()

@@ -4,7 +4,9 @@
 
 - CurrentRecipeFixtures.swift 创建食谱模型测试数据。
 - CurrentRecipeModelTests.swift 检查食谱映射、盘面 JSON 载荷与旧载荷兼容。
+- MealSyncTests.swift 验证食记映射、日期编码、冲突、图片同步、贴纸等待与摆盘恢复。
 - MediaPipelineTests.swift 验证图片预处理、上传断点、对象传输安全、下载校验和会话失效。
+- MealArchivePerformanceTests.swift 验证食记贴纸渲染、图像缓存、分页投影和取消刷新。
 - MealEditAITests.swift 检查食记编辑请求和响应。
 - MasonryLayoutTests.swift 检查瀑布流坐标、列归属、窗口裁剪和单列边界。
 - RecipeEntryPolishTests.swift 提供入谱体验测试套件，验证失败卡摘录、草稿持久化与隔离、完成轻提示边界及新增中英文文案。

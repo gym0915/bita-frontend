@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 使用 BrandNavigationBadge、SwiftUI、QiShiColor、QiShiSpacing、QiShiMotion、QiShiButtonStyle、QiShiSurface 和 QiShiPaperTexture
- * [OUTPUT]: provides QiShiSectionHeaderLayout, QiShiCollapsingNavigation, QiShiSectionNavigationBar, QiShiSectionNavigationActions, and QiShiNavigationBar
- * [POS]: shared top/floating navigation chrome and scroll-collapsing headers within Core/DesignSystem/Components
+ * [OUTPUT]: 提供共用导航栏、折叠滚动和原生下拉刷新。
+ * [POS]: 折叠容器测量顶栏。原生刷新页滚回顶端时展开顶栏。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -36,6 +36,7 @@ private struct QiShiCollapsingScrollObserver: ViewModifier {
     @Binding var collapseDistance: CGFloat
     let contentSelection: AnyHashable?
     let allowsPullFromRest: Bool
+    var restoresHeaderAtTop = false
     @State private var tracking = QiShiCollapsingScrollTracking()
     @GestureState private var pullDistance: CGFloat?
 
@@ -53,7 +54,11 @@ private struct QiShiCollapsingScrollObserver: ViewModifier {
                 return min(max(0, geometry.contentOffset.y + geometry.contentInsets.top), maximum)
             } action: { previous, offset in
                 let distance = tracking.record(previous: previous, offset: offset, collapseDistance: collapseDistance)
-                snap(to: distance)
+                if restoresHeaderAtTop && tracking.isUserScrolling && previous > 0 && offset == 0 {
+                    snap(to: 0)
+                } else {
+                    snap(to: distance)
+                }
             }
             .simultaneousGesture(
                 DragGesture(minimumDistance: 1).updating($pullDistance) { value, distance, _ in
@@ -78,6 +83,26 @@ private struct QiShiCollapsingScrollObserver: ViewModifier {
 }
 
 extension View {
+    func qiShiCollapsingRefresh(
+        topInset: CGFloat,
+        collapseDistance: Binding<CGFloat>,
+        contentSelection: AnyHashable?,
+        allowsPullFromRest: Bool = false,
+        action: @escaping () async -> Void
+    ) -> some View {
+        // 原生刷新控件按滚动区顶部边距定位。
+        contentMargins(.top, topInset, for: .scrollContent)
+            .scrollBounceBehavior(.always, axes: .vertical)
+            .refreshable {
+                guard collapseDistance.wrappedValue == 0 else { return }
+                await action()
+            }
+            .modifier(QiShiCollapsingScrollObserver(collapseDistance: collapseDistance,
+                                                  contentSelection: contentSelection,
+                                                  allowsPullFromRest: allowsPullFromRest,
+                                                  restoresHeaderAtTop: true))
+    }
+
     func qiShiCollapsingScrollContent() -> some View {
         background(QiShiScrollBounceDisabler(decelerationRate: .normal, enablesVerticalBounce: true))
     }

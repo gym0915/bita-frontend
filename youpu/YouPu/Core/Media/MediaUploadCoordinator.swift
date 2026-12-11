@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖账号队列、预处理器、媒体 API、对象传输和后台任务控制。
  * [OUTPUT]: 提供三步上传、断点恢复、实体状态和同步回调。
- * [POS]: 串行提交队列变更。按文件与哈希约束在途上传。
+ * [POS]: 串行提交队列变更。按文件与哈希约束上传，并清除过期角色。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -91,6 +91,8 @@ final class MediaUploadCoordinator {
         }
     }
 
+    var networkAvailable: Bool { isNetworkAvailable() }
+
     var hasPendingOrFailedUploads: Bool {
         items.contains { $0.state != .ready }
     }
@@ -138,6 +140,17 @@ final class MediaUploadCoordinator {
         AccountPendingMediaUploadStore.merge(item, into: &next)
         try save(next)
         if let previous { cancel(previous.id) }
+        schedule()
+    }
+
+    func discardObsolete(for ownerEntityId: UUID, filesByRole: [MediaPurpose: String]) {
+        let removed = items.filter {
+            $0.ownerEntityType == .meal && $0.ownerEntityId == ownerEntityId && filesByRole[$0.role] != $0.localFileName
+        }
+        guard !removed.isEmpty else { return }
+        let ids = Set(removed.map(\.id))
+        guard persist({ $0.removeAll { ids.contains($0.id) } }) else { return }
+        for item in removed { cancel(item.id) }
         schedule()
     }
 

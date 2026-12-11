@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖账号路径、同步操作和食谱内容快照。
+ * [INPUT]: 依赖账号路径、同步操作、食谱快照和食记载荷。
  * [OUTPUT]: 提供队列变更、队尾合并及原子文件读写。
  * [POS]: 同步协调器以账号为边界持久化待推变更和幂等键。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -20,6 +20,7 @@ struct PendingSyncMutation: Codable, Equatable, Sendable, Identifiable {
     var baseRevision: Int
     var baseSnapshot: RecipeSyncSnapshot? = nil
     var latestSnapshot: RecipeSyncSnapshot? = nil
+    var mealPayload: MealSyncPayloadDTO? = nil
     var state: PendingSyncMutationState = .queued
     var conflictRetryCount = 0
     var awaitingAcknowledgment = false
@@ -27,7 +28,8 @@ struct PendingSyncMutation: Codable, Equatable, Sendable, Identifiable {
     var dto: SyncPushMutationDTO {
         .init(clientMutationId: clientMutationId, entityType: entityType, entityId: entityId,
               operation: operation, baseRevision: baseRevision,
-              payload: latestSnapshot?.content, plateSeedId: latestSnapshot?.plateSeedID)
+              payload: latestSnapshot?.content, plateSeedId: latestSnapshot?.plateSeedID,
+              mealPayload: mealPayload)
     }
 }
 

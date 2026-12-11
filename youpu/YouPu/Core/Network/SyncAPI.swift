@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 BackendAPIClient 和食谱 v1 内容。
+ * [INPUT]: 依赖 BackendAPIClient、食谱 v1 内容和食记同步契约。
  * [OUTPUT]: 提供同步推送、分页拉取及其请求和响应。
  * [POS]: 同步协调器通过共享客户端发送受保护的同步请求。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -11,7 +11,7 @@ protocol SyncAPIProviding: Sendable {
     func pull(cursor: Int64, limit: Int, deadline: ContinuousClock.Instant) async throws -> SyncPullResponse
 }
 
-enum SyncEntityType: String, Codable, Sendable { case recipe }
+enum SyncEntityType: String, Codable, Sendable { case recipe, meal }
 enum SyncOperation: String, Codable, Sendable { case upsert, delete }
 
 struct SyncPushMutationDTO: Encodable, Sendable {
@@ -22,6 +22,7 @@ struct SyncPushMutationDTO: Encodable, Sendable {
     let baseRevision: Int
     let payload: RecipeDraft?
     let plateSeedId: UUID?
+    var mealPayload: MealSyncPayloadDTO? = nil
 
     private enum CodingKeys: String, CodingKey {
         case clientMutationId, entityType, entityId, operation, baseRevision, payload, plateSeedId
@@ -35,8 +36,12 @@ struct SyncPushMutationDTO: Encodable, Sendable {
         try fields.encode(operation, forKey: .operation)
         try fields.encode(baseRevision, forKey: .baseRevision)
         if operation == .upsert {
-            try fields.encode(payload, forKey: .payload)
-            try fields.encode(plateSeedId?.uuidString.lowercased(), forKey: .plateSeedId)
+            if entityType == .meal {
+                try fields.encode(mealPayload, forKey: .payload)
+            } else {
+                try fields.encode(payload, forKey: .payload)
+                try fields.encode(plateSeedId?.uuidString.lowercased(), forKey: .plateSeedId)
+            }
         }
     }
 }
@@ -57,12 +62,14 @@ struct SyncServerRecipeRecord: Decodable, Sendable {
 enum SyncRejectionReason: String, Decodable, Sendable {
     case notFound = "not_found"
     case entityOwnershipConflict = "entity_ownership_conflict"
+    case invalidMediaReference = "invalid_media_reference"
 }
 
 struct SyncPushResultItem: Decodable, Sendable {
     enum Status: Sendable {
         case applied(revision: Int, syncSeq: Int64)
         case conflict(serverRecord: SyncServerRecipeRecord)
+        case mealConflict(serverRecord: SyncServerMealRecord)
         case rejected(reason: SyncRejectionReason)
     }
 
@@ -94,7 +101,9 @@ struct SyncPushResultItem: Decodable, Sendable {
             .applied(revision: try fields.decode(Int.self, forKey: .revision),
                      syncSeq: try fields.decode(Int64.self, forKey: .syncSeq))
         case .conflict:
-            .conflict(serverRecord: try fields.decode(SyncServerRecipeRecord.self, forKey: .serverRecord))
+            entityType == .meal
+                ? .mealConflict(serverRecord: try fields.decode(SyncServerMealRecord.self, forKey: .serverRecord))
+                : .conflict(serverRecord: try fields.decode(SyncServerRecipeRecord.self, forKey: .serverRecord))
         case .rejected:
             .rejected(reason: try fields.decode(SyncRejectionReason.self, forKey: .reason))
         }
@@ -108,12 +117,22 @@ struct SyncPushResponse: Decodable, Sendable {
 struct SyncPullChange: Decodable, Sendable {
     let entityType: SyncEntityType
     let entityId: UUID
-    let record: SyncServerRecipeRecord
+    private let recipeRecord: SyncServerRecipeRecord?
+    let mealRecord: SyncServerMealRecord?
+    var record: SyncServerRecipeRecord { recipeRecord! }
 
     init(entityType: SyncEntityType, entityId: UUID, record: SyncServerRecipeRecord) {
         self.entityType = entityType
         self.entityId = entityId
-        self.record = record
+        self.recipeRecord = record
+        self.mealRecord = nil
+    }
+
+    init(entityId: UUID, mealRecord: SyncServerMealRecord) {
+        entityType = .meal
+        self.entityId = entityId
+        recipeRecord = nil
+        self.mealRecord = mealRecord
     }
 
     private enum CodingKeys: String, CodingKey { case entityType, entityId }
@@ -122,7 +141,13 @@ struct SyncPullChange: Decodable, Sendable {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         entityType = try fields.decode(SyncEntityType.self, forKey: .entityType)
         entityId = try fields.decode(UUID.self, forKey: .entityId)
-        record = try SyncServerRecipeRecord(from: decoder)
+        if entityType == .meal {
+            mealRecord = try SyncServerMealRecord(from: decoder)
+            recipeRecord = nil
+        } else {
+            recipeRecord = try SyncServerRecipeRecord(from: decoder)
+            mealRecord = nil
+        }
     }
 }
 

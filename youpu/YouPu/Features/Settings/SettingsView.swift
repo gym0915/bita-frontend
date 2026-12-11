@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、设置行、认证和同步协调器。
  * [OUTPUT]: 提供 SettingsView 和 SettingsViewModel。
- * [POS]: 账号区下方显示数据同步状态。Debug 开发区显示游标、队列和会话校验。
+ * [POS]: 账号区汇总记录与图片的同步状态，并重试图片上传。Debug 开发区显示游标、队列和会话校验。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -71,6 +71,8 @@ struct SettingsView: View {
     let onBack: () -> Void
     private let authSession: SessionCoordinator
     private let recipeSync: SyncCoordinator?
+    private let mediaUpload: MediaUploadCoordinator?
+    private let onRetryMealSync: () -> Void
     @State private var syncToast: String?
     @State private var syncToastID = 0
     @State private var confirmsLogout = false
@@ -81,10 +83,13 @@ struct SettingsView: View {
     @State private var destination: SettingsDestination?
 #endif
 
-    init(dependencies: AppDependencies, recipeSync: SyncCoordinator? = nil, onBack: @escaping () -> Void) {
+    init(dependencies: AppDependencies, recipeSync: SyncCoordinator? = nil, mediaUpload: MediaUploadCoordinator? = nil,
+         onRetryMealSync: @escaping () -> Void = {}, onBack: @escaping () -> Void) {
         self.onBack = onBack
         authSession = dependencies.authSession
         self.recipeSync = recipeSync
+        self.mediaUpload = mediaUpload
+        self.onRetryMealSync = onRetryMealSync
 #if DEBUG
         _connection = State(initialValue: DeepSeekConnectionViewModel(
             keyStore: dependencies.apiKeyStore,
@@ -239,7 +244,7 @@ struct SettingsView: View {
     }
 
     private var dataSyncRow: some View {
-        let pending = recipeSync?.hasUnsyncedChanges == true
+        let pending = recipeSync?.hasAnyUnsyncedChanges == true || mediaUpload?.hasPendingOrFailedUploads == true
         return VStack(alignment: .leading, spacing: QiShiSpacing.small) {
             LabeledContent {
                 Text(LocalizedStringKey(pending ? "settings.sync.pending" : "settings.sync.current"))
@@ -255,6 +260,8 @@ struct SettingsView: View {
 
             if pending, let recipeSync {
                 Button {
+                    mediaUpload?.retryFailed()
+                    onRetryMealSync()
                     Task {
                         if case .failed(let message) = await recipeSync.syncManually() {
                             syncToast = message

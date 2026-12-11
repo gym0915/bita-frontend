@@ -7,6 +7,7 @@
 - ObjectStorageTransferClient.swift 使用独立会话把文件传入或传出对象存储，返回脱敏的传输错误。
 - RecipeJobAPI.swift 定义食谱任务提交与详情契约。协调器通过协议注入真实客户端或替身。
 - SingleFlightTokenRefresher.swift 合并并发刷新。仅当前会话代际可持久化刷新结果。
-- SyncAPI.swift 定义食谱推送与拉取契约，通过共享客户端发送带令牌的请求。
+- MealSyncDTO.swift 定义食记同步图片、摆盘和服务端记录。
+- SyncAPI.swift 定义食谱与食记推送及拉取契约，通过共享客户端发送带令牌的请求。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

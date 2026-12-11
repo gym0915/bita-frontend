@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖食记仓储、SwiftData 模型和图片文件。
+ * [OUTPUT]: 提供营养修订、识别、摆盘和贴纸的读写操作。
+ * [POS]: 扩展食记仓储。提交记录后清理无引用的旧图片。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import Foundation
 import SwiftData
 import UIKit
@@ -51,6 +57,7 @@ extension SwiftDataMealPhotoStore {
             meal.nutritionAnalyses.append(revision); meal.currentSnapshotID = revision.id
             input.status = "succeeded"; input.requestID = nil; meal.updatedAt = .now
             try saveContext(context)
+            onMealChanged?(id)
             return true
         } catch { rollbackChanges(); throw error }
     }
@@ -113,6 +120,7 @@ extension SwiftDataMealPhotoStore {
             result.promptVersion = PromptDescriptor.object.version
             meal.recognitions.append(result)
             try saveContext(context)
+            onMealChanged?(id)
             return true
         } catch { rollbackChanges(); throw error }
     }
@@ -145,7 +153,8 @@ extension SwiftDataMealPhotoStore {
             current.pendingStickerBounds = nil
             current.updatedAt = .now
             try saveContext(context)
-            remove(oldURLs)
+            removeUnreferenced(oldURLs)
+            onMealChanged?(id)
         } catch { rollbackChanges(); remove(written); throw error }
     }
 
@@ -185,7 +194,8 @@ extension SwiftDataMealPhotoStore {
             current.pendingStickerBounds = nil
             current.updatedAt = .now
             try saveContext(context)
-            remove(oldURLs)
+            removeUnreferenced(oldURLs)
+            onMealChanged?(id)
         } catch { rollbackChanges(); remove(written); throw error }
     }
 
@@ -236,7 +246,8 @@ extension SwiftDataMealPhotoStore {
             current.pendingStickerBounds = nil
             current.updatedAt = .now
             try saveContext(context)
-            remove(obsoleteURLs)
+            removeUnreferenced(obsoleteURLs)
+            onMealChanged?(id)
         } catch {
             rollbackChanges()
             remove([url])
@@ -262,7 +273,8 @@ extension SwiftDataMealPhotoStore {
             current.images.append(MealImageRecord(role: "display", fileName: newName))
             current.pendingStickerBounds = nil
             try saveContext(context)
-            if let oldName { remove([imageDirectory.appending(path: oldName)]) }
+            if let oldName { removeUnreferenced([imageDirectory.appending(path: oldName)]) }
+            onMealChanged?(id)
         } catch { rollbackChanges(); remove([url]); throw error }
     }
     func snapshot(for id: UUID) throws -> MealSnapshot? {
@@ -288,6 +300,7 @@ extension SwiftDataMealPhotoStore {
             meal.nutritionAnalyses.append(revision); meal.currentSnapshotID = revision.id
             meal.imageRecognitionStatus = "succeeded"; meal.updatedAt = .now
             try saveContext(context)
+            onMealChanged?(id)
         } catch { rollbackChanges(); throw error }
     }
     private func storedRevision(_ model: MealNutritionAnalysisRecord) -> MealStoredRevision {
@@ -333,6 +346,7 @@ extension SwiftDataMealPhotoStore {
             for revision in meal.nutritionAnalyses where revision.id != initial.id { context.delete(revision) }
             meal.updatedAt = .now
             try saveContext(context)
+            onMealChanged?(mealID)
             return true
         } catch { rollbackChanges(); throw error }
     }
@@ -398,6 +412,7 @@ extension SwiftDataMealPhotoStore {
             edit.response = response; edit.status = snapshot == nil ? "unchanged" : "succeeded"
             edit.requestID = nil; edit.updatedAt = .now; meal.updatedAt = .now
             try saveContext(context)
+            onMealChanged?(mealID)
             return true
         } catch {
             QiShiLogger.error(.mealArchive, "mealEdit.finishSaveFailed meal=\(mealID) edit=\(editID) request=\(requestID) error=\(QiShiLogger.describe(error))")

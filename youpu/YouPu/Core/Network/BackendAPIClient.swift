@@ -220,7 +220,7 @@ struct BackendAPIClient: Sendable {
         )
         request.httpMethod = method
         if let body {
-            request.httpBody = try JSONEncoder().encode(body)
+            request.httpBody = try Self.requestEncoder().encode(body)
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let accessToken { request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization") }
@@ -259,6 +259,15 @@ struct BackendAPIClient: Sendable {
             }
         }
     }
+    static func requestEncoder() -> JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .custom { date, encoder in
+            var container = encoder.singleValueContainer()
+            try container.encode(Date.ISO8601FormatStyle(includingFractionalSeconds: true).format(date))
+        }
+        return encoder
+    }
+
     static func responseDecoder() -> JSONDecoder {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .custom { decoder in

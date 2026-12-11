@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖菜谱库模型、任务状态和设计系统。
+ * [INPUT]: 依赖菜谱库模型、任务状态、共用折叠导航和原生刷新。
  * [OUTPUT]: 提供菜谱库列表和瀑布流布局。
- * [POS]: 连接任务卡、墨晕收尾和正式卡。按截止时间刷新长耗时提示。
+ * [POS]: 在分类栏下显示原生下拉刷新。连接任务卡和正式卡。按截止时间刷新长耗时提示。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -18,6 +18,7 @@ struct RecipeLibraryView: View {
     var onBottomNavigationVisibilityChange: (Bool) -> Void = { _ in }
     var onRemoveCookingDish: (UUID) -> Void = { _ in }
     var onEditFailedRecipe: (FailedRecipeGenerationItem) -> Void = { _ in }
+    var onRefresh: () async -> Void = {}
     let onOpenRecipe: (UUID) -> Void
     let onSearchButtonVisibilityChanged: (Bool) -> Void
 
@@ -27,6 +28,7 @@ struct RecipeLibraryView: View {
     @FocusState private var searchIsFocused: Bool
     @State private var entranceInterrupted = false
     @State private var entranceReplay = 0
+    @State private var scrollPosition = ScrollPosition()
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -63,23 +65,20 @@ struct RecipeLibraryView: View {
                         .frame(maxWidth: .infinity,
                                minHeight: showsLibraryControls ? max(0, geometry.size.height - headerInset) : 0,
                                alignment: .top)
-                        .overlay(alignment: .top) {
-                            Color.clear.frame(height: 1).id("recipe-library-content-top")
-                        }
-                        .padding(.top, headerInset)
                         .padding(.bottom, headerCollapseDistance)
-                        .id("recipe-library-top")
                         .qiShiCollapsingScrollContent()
                     }
                     .qiShiStaggerContainer(active: isLibraryTabSelected, interrupted: entranceInterrupted, replay: entranceReplay)
                     .onScrollPhaseChange { _, phase in
                         if phase == .interacting { entranceInterrupted = true }
                     }
-                    .scrollDisabled(!showsLibraryControls)
-                    .qiShiCollapsingScroll(collapseDistance: $headerCollapseDistance,
-                                         contentSelection: viewModel.selectedCategory.map { AnyHashable($0) })
+                    .qiShiCollapsingRefresh(topInset: headerInset,
+                                           collapseDistance: $headerCollapseDistance,
+                                           contentSelection: viewModel.selectedCategory.map { AnyHashable($0) },
+                                           action: onRefresh)
                     .modifier(BottomNavigationScrollObserver(onChange: onBottomNavigationVisibilityChange))
                     .scrollIndicators(.hidden)
+                    .scrollPosition($scrollPosition)
                     .scrollDismissesKeyboard(.interactively)
                     .onScrollGeometryChange(for: Bool.self) { geometry in
                         geometry.contentOffset.y + geometry.contentInsets.top >= QiShiSpacing.xSmall
@@ -95,7 +94,7 @@ struct RecipeLibraryView: View {
                     .onChange(of: showsLibraryControls) { _, visible in
                         guard !visible else { return }
                         headerCollapseDistance = 0
-                        proxy.scrollTo("recipe-library-top", anchor: .top)
+                        scrollPosition.scrollTo(edge: .top)
                         onBottomNavigationVisibilityChange(true)
                     }
                     .onChange(of: searchFocusRequest) { _, _ in
@@ -109,10 +108,9 @@ struct RecipeLibraryView: View {
                             await Task.yield()
                             guard viewModel.selectedCategory == category else { return }
                             if collapseDistance > 0 {
-                                let anchor = UnitPoint(x: 0, y: min(1, (headerInset - collapseDistance) / max(1, geometry.size.height)))
-                                proxy.scrollTo("recipe-library-content-top", anchor: anchor)
+                                scrollPosition.scrollTo(y: collapseDistance)
                             } else {
-                                proxy.scrollTo("recipe-library-top", anchor: .top)
+                                scrollPosition.scrollTo(edge: .top)
                             }
                             await Task.yield()
                             guard viewModel.selectedCategory == category, isSectionActive else { return }

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 MealPhotoStoring 及修订/贴纸/摆盘存储协议、ObjectRecognizing、BoxPromptSegmenting 与后台任务管理器。
  * [OUTPUT]: 提供 MealArchiveViewModel，管理食记分页、按日 LRU 快照缓存、AI 识别、营养修订、贴纸与摆盘状态。
- * [POS]: 食记页状态中枢；列表分页仅加载轻量卡片投影，详情修订按需加载。账号关闭时停止分析、编辑、识别和贴纸任务。
+ * [POS]: 食记页状态中枢。分页和详情按需下载展示图。取消分页时保留当前照片。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -24,6 +24,7 @@ final class MealArchiveViewModel {
     }
 
     private let store: any MealPhotoStoring
+    private let mediaDownload: MediaDownloadCoordinator?
     private let recognizer: any ObjectRecognizing
     private let backgroundActivity: any RecipeBackgroundActivityManaging
     private let segmenter: any BoxPromptSegmenting
@@ -84,6 +85,7 @@ final class MealArchiveViewModel {
         backgroundActivity: any RecipeBackgroundActivityManaging = ImmediateRecipeBackgroundActivityManager(),
         segmenter: any BoxPromptSegmenting = MobileSAMBoxSegmenter.shared,
         onDemandWarmUp: (() async -> Void)? = nil,
+        mediaDownload: MediaDownloadCoordinator? = nil,
         dayCacheLimit: Int = 7,
         loadingIndicatorDelay: Duration = .milliseconds(120)
     ) {
@@ -92,6 +94,7 @@ final class MealArchiveViewModel {
         self.backgroundActivity = backgroundActivity
         self.segmenter = segmenter
         self.onDemandWarmUp = onDemandWarmUp
+        self.mediaDownload = mediaDownload
         self.dayCacheLimit = max(1, dayCacheLimit)
         self.loadingIndicatorDelay = loadingIndicatorDelay
         installMemoryWarningObserver()
@@ -103,6 +106,7 @@ final class MealArchiveViewModel {
         backgroundActivity: any RecipeBackgroundActivityManaging,
         segmenter: any BoxPromptSegmenting = MobileSAMBoxSegmenter.shared,
         onDemandWarmUp: (() async -> Void)? = nil,
+        mediaDownload: MediaDownloadCoordinator? = nil,
         dayCacheLimit: Int = 7,
         loadingIndicatorDelay: Duration = .milliseconds(120)
     ) {
@@ -111,6 +115,7 @@ final class MealArchiveViewModel {
         self.backgroundActivity = backgroundActivity
         self.segmenter = segmenter
         self.onDemandWarmUp = onDemandWarmUp
+        self.mediaDownload = mediaDownload
         self.dayCacheLimit = max(1, dayCacheLimit)
         self.loadingIndicatorDelay = loadingIndicatorDelay
         installMemoryWarningObserver()
@@ -470,6 +475,7 @@ final class MealArchiveViewModel {
     }
 
     func load(date: Date, calendar: Calendar = .autoupdatingCurrent) async {
+        guard !isAccountClosed, !Task.isCancelled else { return }
         if recordedDatesDirty {
             StartupDiagnostics.stage("mealArchive.recordedDates.begin")
             refreshRecordedDates()
@@ -500,8 +506,10 @@ final class MealArchiveViewModel {
         }
 
         let limit = sameDay ? max(pageSize, photos.count + 1) : pageSize
-        if !sameDay { photos = [] }
-        nextOffset = nil
+        if !sameDay {
+            photos = []
+            nextOffset = nil
+        }
         isLoading = true
         if photos.isEmpty {
             scheduleLoadingIndicator(generation: generation)
@@ -511,15 +519,20 @@ final class MealArchiveViewModel {
         await fetchPage(date: date, calendar: calendar, offset: 0, limit: limit, generation: generation, silent: false, sameDay: sameDay)
     }
 
-    func loadMore(after photoID: UUID? = nil) async {
-        guard !isLoading, (photoID == nil || !hasMoreError), let date = selectedDate, let offset = nextOffset,
-              photoID == nil || photos.last?.id == photoID else { return }
+    @discardableResult
+    func loadMore(after photoID: UUID? = nil) async -> Bool {
+        guard !isAccountClosed, !Task.isCancelled, !isLoading,
+              (photoID == nil || !hasMoreError), let date = selectedDate, let offset = nextOffset,
+              photoID == nil || photos.last?.id == photoID else { return true }
         loadGeneration += 1
         let generation = loadGeneration
+        let previousCount = photos.count
         isLoading = true
         hasMoreError = false
         await fetchPage(date: date, calendar: selectedCalendar, offset: offset,
                         limit: pageSize, generation: generation, silent: false, sameDay: true)
+        guard generation == loadGeneration else { return true }
+        return await downloadDisplayImages(Array(photos.dropFirst(previousCount)), for: date)
     }
 
     private func hasMeaningfulPageDifference(
@@ -536,6 +549,9 @@ final class MealArchiveViewModel {
                 old.revisedName != new.revisedName ||
                 old.stickerPending != new.stickerPending ||
                 old.recognitionFailed != new.recognitionFailed ||
+                old.displayAssetID != new.displayAssetID ||
+                old.isDisplayLocalReady != new.isDisplayLocalReady ||
+                old.isSyncedFromRemote != new.isSyncedFromRemote ||
                 old.displayImageURL != new.displayImageURL {
                 return true
             }
@@ -563,6 +579,12 @@ final class MealArchiveViewModel {
     }
 
     private func fetchPage(date: Date, calendar: Calendar, offset: Int, limit: Int, generation: Int, silent: Bool, sameDay: Bool) async {
+        defer {
+            if generation == loadGeneration && !silent {
+                isLoading = false
+                stopLoadingIndicator()
+            }
+        }
         do {
             var currentOffset = offset
             var page: MealPhotoPage
@@ -570,7 +592,7 @@ final class MealArchiveViewModel {
                 StartupDiagnostics.stage("mealArchive.page.begin offset=\(currentOffset) limit=\(limit)")
                 page = try await store.photoPage(on: date, calendar: calendar, offset: currentOffset, limit: limit)
                 StartupDiagnostics.stage("mealArchive.page.end count=\(page.photos.count)")
-                guard generation == loadGeneration else { return }
+                guard generation == loadGeneration, !isAccountClosed, !Task.isCancelled else { return }
                 if page.photos.isEmpty, let next = page.nextOffset { currentOffset = next }
                 else { break }
             } while true
@@ -600,32 +622,32 @@ final class MealArchiveViewModel {
                 refreshDailyBalance(for: date, calendar: calendar)
             }
             hasLoadError = false
-            if !silent {
-                isLoading = false
-                stopLoadingIndicator()
-            }
         } catch {
+            guard generation == loadGeneration, !isAccountClosed, !Task.isCancelled,
+                  !(error is CancellationError) else { return }
             StartupDiagnostics.failure("mealArchive.page", error: error)
-            guard generation == loadGeneration else { return }
             if silent {
                 QiShiLogger.warning(.mealArchive, "食记静默校准失败 错误=\(QiShiLogger.describe(error))")
                 return
             }
-            isLoading = false
-            stopLoadingIndicator()
-            if offset == 0 { hasLoadError = true }
-            else { hasMoreError = true }
+            if offset == 0 {
+                nextOffset = nil
+                hasLoadError = true
+            } else {
+                hasMoreError = true
+            }
             QiShiLogger.error(.mealArchive, "食记分页加载失败 偏移=\(offset) 错误=\(QiShiLogger.describe(error))")
         }
     }
 
-    func startPlatingRecognition(id: UUID) {
+    func startPlatingRecognition(id: UUID, force: Bool = false) {
         guard !isAccountClosed else { return }
         guard platingRecognitionTasks[id] == nil, let platingStore = store as? any MealPlatingStoring else { return }
         do {
             guard let saved = try platingStore.platingRecord(for: id) else { return }
             platingRecords[id] = saved
-            if saved.disabled || saved.recognition != nil { return }
+            let isRemote = photos.first(where: { $0.id == id })?.isSyncedFromRemote == true
+            if saved.disabled || saved.recognition != nil || (!force && isRemote) { return }
         } catch { return }
         let token = UUID()
         platingRecognitionTokens[id] = token
@@ -648,6 +670,77 @@ final class MealArchiveViewModel {
         }
     }
 
+    func reloadSyncedMeals(date: Date) async -> Bool {
+        guard !isAccountClosed, !Task.isCancelled else { return true }
+        dayCache.removeAll()
+        recordedDatesDirty = true
+        await load(date: date, calendar: selectedCalendar)
+        return await downloadMissingDisplayImages(for: date)
+    }
+
+    func downloadMissingDisplayImages(for date: Date) async -> Bool {
+        await downloadDisplayImages(photos, for: date)
+    }
+
+    func downloadDisplayImage(for photo: MealPhoto) async -> Bool {
+        guard let date = selectedDate else { return true }
+        return await downloadDisplayImages([photo], for: date)
+    }
+
+    private func downloadDisplayImages(_ candidates: [MealPhoto], for date: Date) async -> Bool {
+        guard isActiveDate(date) else { return true }
+        let missing = candidates.filter { !$0.isDisplayLocalReady }
+        guard !missing.isEmpty else { return true }
+        var succeeded = true
+        var downloadedAny = false
+        for photo in missing {
+            guard isActiveDate(date) else { return true }
+            do {
+                try await ensureMealImage(id: photo.id, roles: ["display"])
+                downloadedAny = true
+            } catch is CancellationError {
+                continue
+            } catch {
+                succeeded = false
+            }
+        }
+        guard isActiveDate(date) else { return true }
+        if downloadedAny {
+            dayCache.removeAll()
+            await load(date: date, calendar: selectedCalendar)
+        }
+        return !isActiveDate(date) || succeeded
+    }
+
+    private func isActiveDate(_ date: Date) -> Bool {
+        guard !isAccountClosed, !Task.isCancelled, let selectedDate else { return false }
+        return selectedCalendar.isDate(date, inSameDayAs: selectedDate)
+    }
+
+    private func ensurePlatingImage(id: UUID) async throws {
+        try await ensureMealImage(id: id, roles: ["edible", "platingForeground", "foreground"])
+    }
+
+    private func ensureMealImage(id: UUID, roles: [String]) async throws {
+        guard let localStore = store as? SwiftDataMealPhotoStore,
+              let meal = try localStore.record(for: id),
+              let image = roles.lazy.compactMap({ role in meal.images.first { $0.role == role } }).first else { return }
+        guard !image.localFileReady else { return }
+        guard let mediaDownload, let asset = image.mediaAssetID,
+              let mimeString = image.mimeType, let mime = MediaMimeType(rawValue: mimeString),
+              let purpose = MediaPurpose(rawValue: ServerMealMapper.serverRole(image.role)) else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        let role = image.role
+        let descriptor = MediaDownloadDescriptor(assetId: asset, role: purpose,
+            expectedSha256: image.sha256, expectedByteSize: image.byteSize,
+            mimeType: mime, preferredFileName: image.fileName)
+        let url = try await mediaDownload.ensureLocalFile(for: descriptor, priority: .high)
+        guard let latest = try localStore.record(for: id)?.images.first(where: { $0.role == role }),
+              latest.mediaAssetID == asset else { throw CancellationError() }
+        try localStore.markImageLocalReady(mealID: id, role: role, fileName: url.lastPathComponent)
+    }
+
     func platingForegroundPath(id: UUID) -> String? {
         guard let store = store as? any MealPlatingStoring else { return nil }
         return try? store.platingForegroundPath(for: id)
@@ -663,6 +756,7 @@ final class MealArchiveViewModel {
     func loadSavedPlating(id: UUID) async throws -> (PhotoCaptureResult, String, PlateSelection)? {
         guard let store = store as? any MealPlatingStoring,
               let state = try store.platingRecord(for: id), state.recognition?.isPlatable == true else { return nil }
+        try await ensurePlatingImage(id: id)
         let (display, food) = try await store.platingAssets(for: id)
         guard let food, UIImage(data: food) != nil else { return nil }
         try Task.checkCancellation()
@@ -712,7 +806,10 @@ final class MealArchiveViewModel {
                                     name: previous.name, snapshot: previous.snapshot,
                                     imageVersion: UUID().uuidString, stickerPending: false,
                                     displayImageURL: nil, revisedName: previous.revisedName,
-                                    recognitionFailed: previous.recognitionFailed)
+                                    recognitionFailed: previous.recognitionFailed,
+                                    displayAssetID: nil,
+                                    isDisplayLocalReady: true,
+                                    isSyncedFromRemote: previous.isSyncedFromRemote)
             photos[index] = updated
             updateCachedPhoto(id: id) { $0 = updated }
         }
@@ -986,14 +1083,17 @@ final class MealArchiveViewModel {
                                     name: previous.name, snapshot: previous.snapshot,
                                     imageVersion: UUID().uuidString, stickerPending: false,
                                     displayImageURL: nil, revisedName: previous.revisedName,
-                                    recognitionFailed: previous.recognitionFailed)
+                                    recognitionFailed: previous.recognitionFailed,
+                                    displayAssetID: nil,
+                                    isDisplayLocalReady: true,
+                                    isSyncedFromRemote: previous.isSyncedFromRemote)
             photos[index] = updated
             updateCachedPhoto(id: id) { $0 = updated }
         }
         if let selectedDate {
             invalidateDayCache(for: selectedDate, calendar: selectedCalendar)
         }
-        startPlatingRecognition(id: id)
+        startPlatingRecognition(id: id, force: true)
     }
 
     func ensureVisiblePhoto(_ result: PhotoCaptureResult) {
@@ -1005,7 +1105,10 @@ final class MealArchiveViewModel {
                                         name: previous.name, snapshot: previous.snapshot,
                                         imageVersion: previous.imageVersion, stickerPending: previous.stickerPending,
                                         displayImageURL: previous.displayImageURL, revisedName: previous.revisedName,
-                                        recognitionFailed: previous.recognitionFailed)
+                                        recognitionFailed: previous.recognitionFailed,
+                                    displayAssetID: previous.displayAssetID,
+                                    isDisplayLocalReady: previous.isDisplayLocalReady,
+                                    isSyncedFromRemote: previous.isSyncedFromRemote)
                 photos[index] = updated
                 updateCachedPhoto(id: result.id) { $0 = updated }
             }

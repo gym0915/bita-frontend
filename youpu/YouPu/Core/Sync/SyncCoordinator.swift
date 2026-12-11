@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖账号同步 API、队列、游标、食谱和灶单仓库。
+ * [INPUT]: 依赖账号同步 API、队列、游标、食谱与食记仓库。
  * [OUTPUT]: 提供本机变更入队、同步触发、状态和账号关闭。
- * [POS]: 每个账号由一个协调器串行推送并拉取，先写业务库再推进游标。
+ * [POS]: 每个账号串行同步食谱与食记。食记冲突采用服务端版本。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -17,12 +17,21 @@ final class SyncCoordinator {
     private(set) var isSyncing = false
     private(set) var currentCursor: Int64 = 0
     private(set) var libraryRevision = 0
+    private(set) var mealLibraryRevision = 0
+    var mealStore: (any MealSyncStoring)?
+    var mealUpload: MediaUploadCoordinator?
+    var onMealConflictResolved: ((UUID) -> Void)?
 
     var pendingCount: Int { queue.count - failedCount }
     var failedCount: Int { queue.count { $0.state != .queued } }
-    var hasUnsyncedChanges: Bool { !queue.isEmpty || !storageLoaded || needsPullAfterPush || manualSyncFailed }
+    var hasUnsyncedChanges: Bool { !queue.isEmpty || !mealStagingIDs.isEmpty || !storageLoaded || needsPullAfterPush || manualSyncFailed }
+    var hasAnyUnsyncedChanges: Bool { hasUnsyncedChanges || mealUpload?.hasPendingOrFailedUploads == true }
 
     private var queue: [PendingSyncMutation] = []
+    private(set) var mealStagingIDs: Set<UUID> = []
+
+    func beginMealStaging(_ id: UUID) { mealStagingIDs.insert(id) }
+    func endMealStaging(_ id: UUID) { mealStagingIDs.remove(id) }
     private var storageLoaded = false
     private var manualSyncFailed = false
     private var needsPullAfterPush = false
@@ -92,6 +101,24 @@ final class SyncCoordinator {
                 try repository.delete(id: updated.id)
             }
             throw error
+        }
+    }
+
+    func recordMealUpsert(entityId: UUID, baseRevision: Int, payload: MealSyncPayloadDTO) throws {
+        try enqueue(.init(entityType: .meal, entityId: entityId, operation: .upsert,
+                          baseRevision: baseRevision, mealPayload: payload))
+    }
+
+    func recordMealDelete(entityId: UUID, baseRevision: Int?) throws {
+        mealUpload?.cancelAndPurge(for: entityId)
+        if let baseRevision {
+            try enqueue(.init(entityType: .meal, entityId: entityId, operation: .delete,
+                              baseRevision: baseRevision))
+        } else if queue.contains(where: { $0.entityType == .meal && $0.entityId == entityId &&
+            (inFlightIDs.contains($0.id) || $0.awaitingAcknowledgment) }) {
+            try enqueue(.init(entityType: .meal, entityId: entityId, operation: .delete, baseRevision: 0))
+        } else {
+            try saveQueue(queue.filter { !($0.entityType == .meal && $0.entityId == entityId) })
         }
     }
 
@@ -360,6 +387,18 @@ final class SyncCoordinator {
             } else {
                 try markFailed(mutation, code: reason.rawValue)
             }
+        case .mealConflict(let record):
+            guard let mealStore else { throw BackendAPIError.invalidResponse }
+            QiShiLogger.info(.recipeSync, "meal.conflict entityId=\(idTag) serverRev=\(record.revision)")
+            if record.deletedAt != nil {
+                try mealStore.applySyncedMealDeletion(entityId: mutation.entityId)
+            } else if let data = record.data {
+                try mealStore.applySyncedMeal(entityId: mutation.entityId, revision: record.revision, data: data)
+            } else { throw BackendAPIError.invalidResponse }
+            mealUpload?.cancelAndPurge(for: mutation.entityId)
+            onMealConflictResolved?(mutation.entityId)
+            try saveQueue(queue.filter { !($0.entityType == .meal && $0.entityId == mutation.entityId) })
+            mealLibraryRevision += 1
         case .conflict(let record):
             QiShiLogger.info(.recipeSync, "push.conflict entityId=\(idTag) op=\(mutation.operation.rawValue) baseRev=\(mutation.baseRevision) serverRev=\(record.revision) serverDeleted=\(record.deletedAt != nil)")
             if record.deletedAt != nil {
@@ -372,6 +411,18 @@ final class SyncCoordinator {
     }
 
     private func finish(_ mutation: PendingSyncMutation, revision: Int) throws {
+        if mutation.entityType == .meal {
+            try mealStore?.updateMealServerRevision(entityId: mutation.entityId, revision: revision)
+            var remaining = queue.filter { $0.id != mutation.id }
+            if let index = remaining.firstIndex(where: { $0.entityType == .meal && $0.entityId == mutation.entityId }) {
+                remaining[index].baseRevision = revision
+            } else {
+                mealUpload?.markEntitySynced(ownerEntityId: mutation.entityId)
+            }
+            try saveQueue(remaining)
+            mealLibraryRevision += 1
+            return
+        }
         var updated = queue.filter { $0.id != mutation.id }
         if let index = updated.firstIndex(where: { $0.entityId == mutation.entityId }) {
             var next = updated[index]
@@ -445,10 +496,13 @@ final class SyncCoordinator {
                 throw BackendAPIError.invalidResponse
             }
             let protected = Set(queue.map(\.entityId))
+                .union(mealStagingIDs)
+                .union(mealUpload?.items.filter { $0.ownerEntityType == .meal }.map(\.ownerEntityId) ?? [])
             QiShiLogger.info(.recipeSync, "pull.page cursor=\(currentCursor) changes=\(page.changes.count) nextCursor=\(page.nextCursor) hasMore=\(page.hasMore) protected=\(protected.count)")
             for change in page.changes {
-                if protected.contains(change.entityId) {
-                    QiShiLogger.info(.recipeSync, "pull.skipProtected entityId=\(change.entityId.uuidString.lowercased()) rev=\(change.record.revision)")
+                if protected.contains(change.entityId) &&
+                    !(change.entityType == .meal && change.mealRecord?.deletedAt != nil) {
+                    QiShiLogger.info(.recipeSync, "pull.skipProtected entityId=\(change.entityId.uuidString.lowercased())")
                     continue
                 }
                 try apply(change)
@@ -462,6 +516,19 @@ final class SyncCoordinator {
     }
 
     private func apply(_ change: SyncPullChange) throws {
+        if change.entityType == .meal {
+            guard let mealStore, let record = change.mealRecord else { throw BackendAPIError.invalidResponse }
+            if record.deletedAt != nil {
+                try mealStore.applySyncedMealDeletion(entityId: change.entityId)
+                mealUpload?.cancelAndPurge(for: change.entityId)
+                try saveQueue(queue.filter { !($0.entityType == .meal && $0.entityId == change.entityId) })
+            } else if let data = record.data {
+                try mealStore.applySyncedMeal(entityId: change.entityId, revision: record.revision, data: data)
+            } else { throw BackendAPIError.invalidResponse }
+            onMealConflictResolved?(change.entityId)
+            mealLibraryRevision += 1
+            return
+        }
         let record = change.record
         if record.deletedAt != nil {
             try deleteLocalRecipe(id: change.entityId)

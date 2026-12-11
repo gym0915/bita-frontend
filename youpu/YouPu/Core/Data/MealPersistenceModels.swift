@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖 SwiftData、食记快照和摆盘值。
+ * [OUTPUT]: 提供食记模型、展示投影和仓储协议。
+ * [POS]: 食记数据层共享的持久化与视图契约。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import Foundation
 import SwiftData
 import UIKit
@@ -16,6 +22,9 @@ struct MealPhoto: Identifiable {
     var revisedName: String? = nil
     /// 列表投影的识别失败或挂起标记，避免列表页逐条查询详情修订记录。
     var recognitionFailed: Bool = false
+    var displayAssetID: UUID? = nil
+    var isDisplayLocalReady: Bool = true
+    var isSyncedFromRemote: Bool = false
 }
 
 struct MealPhotoPage {
@@ -34,6 +43,9 @@ final class MealRecord {
     var imageRecognitionStatus: String?
     var recognitionInputRole: String?
     var pendingStickerBounds: Data?
+    var serverRevision: Int?
+    var syncedTitle: String?
+    var isSyncedFromRemote: Bool = false
     @Relationship(deleteRule: .cascade, inverse: \MealInitialInputRecord.meal) var initialInputs: [MealInitialInputRecord] = []
     @Relationship(deleteRule: .cascade, inverse: \MealImageRecord.meal) var images: [MealImageRecord] = []
     @Relationship(deleteRule: .cascade, inverse: \MealRecognitionRecord.meal) var recognitions: [MealRecognitionRecord] = []
@@ -69,6 +81,13 @@ final class MealImageRecord {
     var meal: MealRecord?
     var role: String
     var fileName: String
+    var mediaAssetID: UUID?
+    var sha256: String?
+    var mimeType: String?
+    var byteSize: Int?
+    var width: Int?
+    var height: Int?
+    var localFileReady: Bool = true
     var createdAt: Date
     init(role: String, fileName: String) {
         id = UUID(); self.role = role; self.fileName = fileName; createdAt = .now
@@ -296,3 +315,28 @@ protocol MealBalanceStoring {
 }
 
 
+
+struct MealSyncExportRecord {
+    struct Image {
+        let role: String
+        let fileName: String
+        let mediaAssetID: UUID?
+        let localFileReady: Bool
+    }
+    let serverRevision: Int?
+    let pendingSticker: Bool
+    let images: [Image]
+    let payload: MealSyncPayloadDTO?
+}
+
+@MainActor
+protocol MealSyncStoring {
+    func mealSyncExport(for id: UUID) throws -> MealSyncExportRecord?
+    func mealSyncPayload(for id: UUID) throws -> MealSyncPayloadDTO?
+    func updateImageMediaMetadata(mealID: UUID, role: String, assetID: UUID, sha256: String,
+                                  mimeType: String, byteSize: Int, width: Int, height: Int) throws
+    func markImageLocalReady(mealID: UUID, role: String, fileName: String) throws
+    func applySyncedMeal(entityId: UUID, revision: Int, data: MealSyncServerDataDTO) throws
+    func applySyncedMealDeletion(entityId: UUID) throws
+    func updateMealServerRevision(entityId: UUID, revision: Int) throws
+}
