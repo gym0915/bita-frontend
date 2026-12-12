@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖账号路径和媒体请求契约。
  * [OUTPUT]: 提供版本化上传队列、持久化阶段和原子保存。
- * [POS]: 以实体与角色合并队列项。文件名相对 MealImages。
+ * [POS]: 按实体类型、实体 ID 和图片角色合并持久化上传项。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -86,7 +86,7 @@ struct AccountPendingMediaUploadStore {
 
     static func merge(_ item: PendingMediaUploadItem, into items: inout [PendingMediaUploadItem]) {
         if let index = items.firstIndex(where: {
-            $0.ownerEntityId == item.ownerEntityId && $0.role == item.role
+            $0.ownerEntityType == item.ownerEntityType && $0.ownerEntityId == item.ownerEntityId && $0.role == item.role
         }) {
             items[index] = item
         } else {

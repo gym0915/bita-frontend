@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖 AVFoundation、Photos、UIKit 和 CoreImage。
+ * [OUTPUT]: 提供相机预览、拍照、对焦、变焦和 Debug 测试照片。
+ * [POS]: 拍照审核使用相机服务。Debug 测试在缺少样本时生成照片。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 @preconcurrency import AVFoundation
 @preconcurrency import Photos
 import UIKit
@@ -367,11 +373,19 @@ final class FixturePhotoCaptureService: PhotoCaptureService {
     func stop() async {}
     func capture() async throws -> Data {
         if let sampleURL { return try Data(contentsOf: sampleURL) }
-        guard let data = UIImage(named: "ShutterBamboo")?.pngData() else {
+        let image = UIImage(named: "ShutterBamboo") ?? Self.generatedPhoto
+        guard let data = image.pngData() else {
             throw PhotoCaptureError.failed
         }
         return data
     }
+    private static let generatedPhoto = UIGraphicsImageRenderer(size: CGSize(width: 320, height: 480)).image { context in
+        UIColor.systemGray5.setFill()
+        context.fill(CGRect(x: 0, y: 0, width: 320, height: 480))
+        UIColor.systemOrange.setFill()
+        context.cgContext.fillEllipse(in: CGRect(x: 48, y: 128, width: 224, height: 224))
+    }
+
     func recentPhotos() async -> [Data] {
         guard let data = try? await capture() else { return [] }
         return [data, data, data]

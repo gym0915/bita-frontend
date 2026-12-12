@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、导航状态、灶单营养操作、整理队列、入谱提交结果与设计系统
  * [OUTPUT]: 提供底部浮层、拍照流程和详情页装配
- * [POS]: App 的底部操作和拍照流程装配层。将账号草稿键传给入谱页，并在同步落库后重新查询详情。
+ * [POS]: 根视图的浮层、拍照审核与详情入口。将同步版本传给食记详情。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -460,6 +460,7 @@ private struct RunningTimerCapsuleSlot: View {
 struct RootMealCaptureFlowView: View {
     let captureDate: Date
     let mealArchive: MealArchiveViewModel
+    let mealSyncRevision: Int?
     let onDemandWarmUp: () async -> Void
     let onConfirmedNavigateToCalendar: () -> Void
     let onDismiss: () -> Void
@@ -479,6 +480,7 @@ struct RootMealCaptureFlowView: View {
                                    hidesTransitionImage: mealImageHandoff.isActive,
                                    onImageFrame: { mealImageHandoff.destination = $0 },
                                    generatesPendingSticker: false,
+                                   mealSyncRevision: mealSyncRevision,
                                    onBack: onDismiss)
                     .transition(.opacity)
                     .onAppear { mealImageHandoff.land(after: reduceMotion ? 0 : 0.5) }
@@ -673,6 +675,8 @@ struct RecipeDetailScreen: View {
         objectRecognizer: any ObjectRecognizing,
         stickerCoordinator: RecipeStickerCoordinator,
         recipeSync: SyncCoordinator? = nil,
+        mealJobs: MealAnalysisJobCoordinator? = nil,
+        usesServerAnalysis: Bool = false,
         onBack: @escaping () -> Void,
         onDeleted: @escaping () -> Void,
         onPhotoSaved: @escaping () -> Void,
@@ -685,7 +689,9 @@ struct RecipeDetailScreen: View {
             mealStore: mealStore,
             objectRecognizer: objectRecognizer,
             stickerCoordinator: stickerCoordinator,
-            recipeSync: recipeSync
+            recipeSync: recipeSync,
+            mealJobs: mealJobs,
+            usesServerAnalysis: usesServerAnalysis
         ))
         self.recipeSync = recipeSync
         self.foodSubjectExtractor = foodSubjectExtractor

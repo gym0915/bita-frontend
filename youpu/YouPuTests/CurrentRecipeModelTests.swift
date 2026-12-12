@@ -33,7 +33,7 @@ struct RecipeV16ModelTests {
         let draft = try JSONDecoder().decode(RecipeDraft.self, from: data)
         #expect(try draft.validated() == draft)
         let encoded = try JSONEncoder().encode(draft)
-        let output = try JSONDecoder().decode([String: JSONValue].self, from: encoded)
+        let output = try #require(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
         #expect(output["category"] != nil)
         #expect(output["dish_categories"] == nil)
         #expect(output["scenario_tags"] == nil)
@@ -152,12 +152,12 @@ struct RecipeV16ModelTests {
     @Test("风味单值和缺失风味不编造另一种口味")
     func optionalFlavorValues() throws {
         var object = try CurrentRecipeFixture.object()
-        object["flavor"] = .object(["taste": .string("麻辣"), "mouthfeel": .null])
-        let tasteOnly = try JSONDecoder().decode(RecipeDraft.self, from: JSONEncoder().encode(JSONValue.object(object)))
+        object["flavor"] = ["taste": "麻辣", "mouthfeel": NSNull()] as [String: Any]
+        let tasteOnly = try JSONDecoder().decode(RecipeDraft.self, from: JSONSerialization.data(withJSONObject: object))
         #expect(tasteOnly.flavor.taste == "麻辣")
         #expect(tasteOnly.flavor.mouthfeel == nil)
         object.removeValue(forKey: "flavor")
-        let absent = try JSONDecoder().decode(RecipeDraft.self, from: JSONEncoder().encode(JSONValue.object(object)))
+        let absent = try JSONDecoder().decode(RecipeDraft.self, from: JSONSerialization.data(withJSONObject: object))
         #expect(absent.flavor == .init())
         #expect(try Recipe(confirmedDraft: absent).flavor == .init())
     }
@@ -176,10 +176,10 @@ struct RecipeV16ModelTests {
     ])
     func incompleteTime(key: String) throws {
         var object = try CurrentRecipeFixture.object()
-        guard case .object(var time) = object["time"] else { throw CocoaError(.coderReadCorrupt) }
+        var time = try #require(object["time"] as? [String: Any])
         time.removeValue(forKey: key)
-        object["time"] = .object(time)
-        let draft = try JSONDecoder().decode(RecipeDraft.self, from: JSONEncoder().encode(JSONValue.object(object)))
+        object["time"] = time
+        let draft = try JSONDecoder().decode(RecipeDraft.self, from: JSONSerialization.data(withJSONObject: object))
         #expect(try Recipe(confirmedDraft: draft).time.totalMinutes == nil)
     }
 
@@ -492,103 +492,6 @@ struct RecipeV16PersistenceTests {
     }
 }
 
-struct RecipeV16GenerationTests {
-    @Test("完整与分片响应解析后保存菜谱", arguments: [false, true])
-    @MainActor
-    func requestAndSave(fragmented: Bool) async throws {
-        let configuration = DeepSeekConfiguration()
-        let instructions = try configuration.recipePrompt().instructions
-        let source = " \n食谱原文\n "
-        let data = try CurrentRecipeFixture.data()
-        let expectedDraft = try JSONDecoder().decode(RecipeDraft.self, from: data)
-        let json = String(decoding: data, as: UTF8.self)
-        let split = json.index(json.startIndex, offsetBy: json.count / 2)
-        let chunks = fragmented ? [String(json[..<split]), String(json[split...])] : [json]
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "fixture-only")) { _, prompt, input, schema, scene in
-            #expect(prompt == instructions)
-            #expect(input == source)
-            #expect(schema == nil)
-            #expect(scene == .recipeDraft)
-            let request = try DeepSeekTransport(configuration: configuration, urlSession: .shared)
-                .makeRequest(apiKey: "fixture-only", instructions: prompt, input: input, schema: schema, scene: scene)
-            let body = try #require(request.httpBody)
-            let object = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-            #expect(object["input"] as? String == source)
-            let text = try #require(object["text"] as? [String: Any])
-            let format = try #require(text["format"] as? [String: Any])
-            #expect(format["type"] as? String == "json_object")
-            return AsyncThrowingStream { continuation in
-                for chunk in chunks { continuation.yield(chunk) }
-                continuation.finish()
-            }
-        }
-        let draft = try await client.generateDraft(from: source)
-        let recipe = try Recipe(confirmedDraft: draft)
-        let expectedRecipe = try Recipe(confirmedDraft: expectedDraft, id: recipe.id, timestamp: recipe.createdAt)
-        func content(_ value: JSONValue) -> JSONValue {
-            switch value {
-            case .object(let fields): .object(fields.filter { $0.key != "id" }.mapValues(content))
-            case .array(let values): .array(values.map(content))
-            default: value
-            }
-        }
-        let savedPayload = try JSONEncoder().encode(RecipePersistencePayload(recipe: recipe))
-        let expectedPayload = try JSONEncoder().encode(RecipePersistencePayload(recipe: expectedRecipe))
-        #expect(content(try JSONDecoder().decode(JSONValue.self, from: savedPayload)) == content(try JSONDecoder().decode(JSONValue.self, from: expectedPayload)))
-    }
-
-    @Test("空响应与截断响应不返回草稿", arguments: [false, true])
-    @MainActor
-    func invalidResponseDoesNotReturnDraft(truncated: Bool) async throws {
-        let data = try CurrentRecipeFixture.data()
-        let response = truncated ? String(decoding: data.prefix(data.count / 2), as: UTF8.self) : ""
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "fixture-only")) { _, _, _, _, _ in
-            AsyncThrowingStream { continuation in
-                continuation.yield(response)
-                continuation.finish()
-            }
-        }
-        let expected: QiShiAIError = truncated ? .invalidResponse : .emptyResponse
-        await #expect(throws: expected) {
-            try await client.generateDraft(from: "原始菜谱文案")
-        }
-    }
-
-    @Test("额外键不会使 V16 完整响应被拒绝")
-    func extraKeysAccepted() async throws {
-        let data = try CurrentRecipeResponseCase.extraKey.data()
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "fixture-only")) { _, _, _, _, _ in
-            AsyncThrowingStream { continuation in
-                continuation.yield(String(decoding: data, as: UTF8.self))
-                continuation.finish()
-            }
-        }
-        #expect(try await client.generateDraft(from: "原文") == JSONDecoder().decode(RecipeDraft.self, from: data))
-    }
-
-    @Test("取消 V16 流后不交付草稿")
-    func cancelledStream() async throws {
-        let (signal, sender) = AsyncStream<Void>.makeStream()
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "fixture-only")) { _, _, _, _, _ in
-            AsyncThrowingStream { continuation in
-                continuation.yield("{\"name\":")
-                sender.yield(())
-                continuation.onTermination = { _ in sender.finish() }
-            }
-        }
-        let operation = Task { try await client.generateDraft(from: "原文") }
-        for await _ in signal { break }
-        operation.cancel()
-        do {
-            _ = try await operation.value
-            Issue.record("取消后不能返回草稿")
-        } catch let error as QiShiAIError {
-            #expect(error == .cancelled)
-        }
-    }
-
-}
-
 struct RecipeV16DetailPresentationTests {
     private let chinese = Locale(identifier: "zh_Hans_CN")
     private let english = Locale(identifier: "en_US")
@@ -856,15 +759,10 @@ struct RecipeV18ContractTests {
         #expect(Recipe.Ingredient.normalizedCategory("未知类别") == "其他")
     }
 
-    @Test("V28 提示词示范可解码并保存食材 emoji")
+    @Test("食谱样本可解码并保存食材 emoji")
     @MainActor
-    func promptExampleRoundTrip() throws {
-        let url = try #require(Bundle.main.url(forResource: "recipe-structuring-prompt-v1.2.0", withExtension: "md"))
-        let markdown = try String(contentsOf: url, encoding: .utf8)
-        let example = try #require(markdown.range(of: "## 五、示范"))
-        let start = try #require(markdown.range(of: "```json\n", range: example.upperBound..<markdown.endIndex))
-        let end = try #require(markdown.range(of: "\n```", range: start.upperBound..<markdown.endIndex))
-        let data = Data(markdown[start.upperBound..<end.lowerBound].utf8)
+    func recipeSampleRoundTrip() throws {
+        let data = try CurrentRecipeFixture.data()
         let draft = try JSONDecoder().decode(RecipeDraft.self, from: data)
         let stepTips = draft.preparation.flatMap(\.tips) + draft.steps.flatMap(\.tips)
         #expect(stepTips.count == 3)

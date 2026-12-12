@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖认证存储、单飞刷新与 URLSession。
  * [OUTPUT]: 提供鉴权请求、构建地址配置和后端错误类型。
- * [POS]: 统一请求截止时间与受保护请求重试。解析任务并发上限及媒体引用数。
+ * [POS]: 统一请求截止时间与受保护请求重试。区分快照冲突、编辑并发和缺少快照。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -27,7 +27,8 @@ enum BackendAPIError: Error, Equatable, Sendable {
     case networkUnavailable, timeout, serverError(Int), invalidResponse, notConfigured
     case noSession, tokenExpired, tokenInvalid, sessionRevoked, invalidRefreshToken
     case invalidCredentials, validationError(message: String?), takeoverTokenInvalid, takeoverConflict
-    case jobNotFound, idempotencyConflict, jobRetryNotAllowed
+    case jobNotFound, idempotencyConflict, jobRetryNotAllowed, mealAlreadyAnalyzed
+    case mealSnapshotConflict, mealEditInProgress, mealNoNutritionSnapshot
     case mediaNotFound, mediaDeleted, mediaObjectMissing, mediaVerificationFailed
     case mediaInUse(referenceCount: Int?)
     case tooManyActiveJobs(message: String?)
@@ -54,6 +55,10 @@ enum BackendAPIError: Error, Equatable, Sendable {
         case (409, "MEDIA_IN_USE"): return .mediaInUse(referenceCount: payload?.details?.referenceCount)
         case (409, "IDEMPOTENCY_CONFLICT"): return .idempotencyConflict
         case (409, "JOB_RETRY_NOT_ALLOWED"): return .jobRetryNotAllowed
+        case (409, "MEAL_SNAPSHOT_CONFLICT"): return .mealSnapshotConflict
+        case (409, "MEAL_EDIT_IN_PROGRESS"): return .mealEditInProgress
+        case (409, "MEAL_NO_NUTRITION_SNAPSHOT"): return .mealNoNutritionSnapshot
+        case (409, "MEAL_ALREADY_ANALYZED"): return .mealAlreadyAnalyzed
         case (429, "TOO_MANY_ACTIVE_JOBS"): return .tooManyActiveJobs(message: payload?.message)
         case (401, "INVALID_CREDENTIALS"): return .invalidCredentials
         case (401, "TOKEN_EXPIRED"): return .tokenExpired

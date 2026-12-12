@@ -1,7 +1,7 @@
 /**
- * [INPUT]: depends on Foundation and CoreGraphics
- * [OUTPUT]: provides PhotoCaptureResult, PhotoSubject, PhotoSubjectInstanceMetadata, and PhotoCaptureFraming
- * [POS]: capture payload models and viewfinder framing geometry within Features/PhotoCapture; consumed by PhotoCaptureView, PhotoCaptureCanvas, and PlatePicker
+ * [INPUT]: 依赖 Foundation 和 CoreGraphics。
+ * [OUTPUT]: 提供照片、原图拍摄时间、主体与取景框数据。
+ * [POS]: 拍照确认、裁剪、选盘和食记保存共用照片载荷。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -31,6 +31,7 @@ struct PhotoCaptureResult: Sendable {
     /// 合成图使用的器皿标识；无器皿的照片保持为空。
     var vesselID: String? = nil
     var platePlacement: PlatePlacement? = nil
+    var photoTakenAt: Date? = nil
 }
 
 struct PhotoSubject: Sendable {

@@ -232,7 +232,7 @@ struct RecipeDetailView: View {
                     }, onSaved: { self.platingPhoto = nil; photoLanding = nil })
             } else if showsPlatingPreparation {
                 PlatingPreparationView(
-                    imagePath: viewModel.recipe?.foregroundImagePath,
+                    imageURL: viewModel.recipe?.foregroundImagePath.map { RecipeImageReference.url(for: $0) },
                     imageWidth: viewModel.recipe?.platableAnalysis?.imageWidth ?? 0,
                     imageHeight: viewModel.recipe?.platableAnalysis?.imageHeight ?? 0,
                     subjectPoints: viewModel.recipe?.platableAnalysis?.subjectPoints,

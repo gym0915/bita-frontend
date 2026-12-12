@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖本地图片缓存、已解析的文件 URL 与食谱图片引用。
+ * [OUTPUT]: 提供本地图像视图与食物图片尺寸布局。
+ * [POS]: 组件直接读取已解析的文件 URL。食谱路径引用按账号目录解析。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import SwiftUI
 import UIKit
 
@@ -7,6 +13,8 @@ struct LocalImageView: View {
     let imagePath: String?
     /// 图片路径为空或加载失败时使用的资源名称。
     let placeholderImageName: String
+    /// 已解析的本地文件地址。直接用此地址读取图片。
+    var fileURL: URL? = nil
     /// 是否在视图向下拉伸时放大图片。开启减少动态效果时不生效。
     var enableZoomEffect = false
     /// 是否在占位图后显示背景色。
@@ -31,8 +39,8 @@ struct LocalImageView: View {
     @State private var failedPath: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var requestedImageURL: URL? {
-        requestedImagePath.map { RecipeImageReference.url(for: $0) }
+    var requestedImageURL: URL? {
+        fileURL ?? requestedImagePath.map { RecipeImageReference.url(for: $0) }
     }
 
     /// 优先返回已加载状态或同步命中的内存缓存，消除列表复用时的空白闪烁。
@@ -109,6 +117,7 @@ struct LocalImageView: View {
     }
 
     private var requestedImagePath: String? {
+        if let fileURL { return fileURL.path }
         guard let path = imagePath?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else { return nil }
         return path
     }

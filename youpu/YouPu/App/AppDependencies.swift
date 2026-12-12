@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftData、账号存储、后端客户端和认证协调器。
  * [OUTPUT]: 提供应用依赖和 AppSession。
- * [POS]: 认证、入谱、同步和媒体共用后端客户端。登录后装配账号仓库与媒体管线。
+ * [POS]: 认证、入谱、同步和媒体共用后端客户端。登录后装配账号仓库与媒体管线。为账号作用域提供食记任务接口和活跃任务存储。设置界面测试使用内存同步游标。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -27,12 +27,11 @@ struct AppDependencies {
     let cookingCountdownStore: CookingCountdownStore
     let pendingSyncStore: any AccountPendingSyncStoring
     let accountLayout: AccountStorageLayout?
-    let accountModelSession: URLSession?
     let preferencesStore: any AppPreferenceStoring
-    let apiKeyStore: any APIKeyStoring
     let recipeJobAPI: any RecipeJobAPIProviding
     let activeRecipeJobStore: any ActiveRecipeJobStoring
-    let aiConnectionTester: any AIConnectionTesting
+    let mealJobAPI: (any MealJobAPIProviding)?
+    let activeMealJobStore: (any ActiveMealJobStoring)?
     let foodSubjectExtractor: any FoodSubjectExtracting
     let objectRecognizer: any ObjectRecognizing
     let mealPhotoStore: any MealPhotoStoring
@@ -64,14 +63,6 @@ struct AppDependencies {
         authSession: SessionCoordinator? = nil
     ) -> AppDependencies {
         let session = base?.authSession ?? authSession ?? makeLiveSession()
-        let keyStore = base?.apiKeyStore ?? KeychainAPIKeyStore()
-        let invocationStore = makePromptInvocationStore(layout: layout)
-        let accountModelSession = layout.map { _ in URLSession(configuration: .ephemeral) }
-        let client = DeepSeekAIClient(
-            keyStore: keyStore,
-            urlSession: accountModelSession ?? .shared,
-            invocationStore: invocationStore
-        )
         let repositories = layout.map { makeLivePersistentRepositories(at: $0.recipeStore) } ?? (
             recipes: InMemoryRecipeRepository(saveError: .unavailable),
             cookingList: InMemoryCookingListRepository(saveError: .saveFailed),
@@ -92,14 +83,13 @@ struct AppDependencies {
             cookingCountdownStore: base?.cookingCountdownStore ?? CookingCountdownStore(),
             pendingSyncStore: pendingSyncStore,
             accountLayout: layout,
-            accountModelSession: accountModelSession,
             preferencesStore: base?.preferencesStore ?? UserDefaultsAppPreferencesStore(),
-            apiKeyStore: keyStore,
             recipeJobAPI: session.client,
             activeRecipeJobStore: activeJobStore,
-            aiConnectionTester: client,
-            foodSubjectExtractor: FoodSubjectExtractor.live(regionAnalyzer: client),
-            objectRecognizer: client,
+            mealJobAPI: session.client,
+            activeMealJobStore: layout.map { FileActiveMealJobStore(fileURL: $0.activeMealJobs) },
+            foodSubjectExtractor: VisionStickerExtractor(),
+            objectRecognizer: ServerManagedObjectRecognizer(),
             mealPhotoStore: layout.map(makeLiveMealPhotoStore) ?? UnavailableMealPhotoStore(),
             recipeRepository: repositories.recipes,
             cookingListRepository: repositories.cookingList,
@@ -127,13 +117,21 @@ struct AppDependencies {
     }
 
     func makeSyncCoordinator(userId: String) -> SyncCoordinator? {
-        guard let accountLayout else { return nil }
+        let cursorStore: (any SyncCursorStoring)? = {
+#if DEBUG
+            if environment == .uiTest, ProcessInfo.processInfo.arguments.contains("--settings-sync-fixture") {
+                return InMemorySyncCursorStore()
+            }
+#endif
+            return accountLayout.map { FileSyncCursorStore(fileURL: $0.syncCursor) }
+        }()
+        guard let cursorStore else { return nil }
         let session = authSession
         return SyncCoordinator(
             userId: userId,
             api: session.client,
             pendingStore: pendingSyncStore,
-            cursorStore: FileSyncCursorStore(fileURL: accountLayout.syncCursor),
+            cursorStore: cursorStore,
             repository: recipeRepository,
             cookingList: cookingListRepository,
             isSessionActive: {
@@ -176,22 +174,13 @@ struct AppDependencies {
         return dependencies
     }
 
-    private static func makePromptInvocationStore(layout: AccountStorageLayout?) -> any PromptInvocationStoring {
-        guard let layout else { return SwiftDataPromptInvocationStore(inMemory: true) }
-        do {
-            return try SwiftDataPromptInvocationStore(opening: layout.promptStore)
-        } catch {
-            StartupDiagnostics.failure("promptStore.open", error: error)
-            return UnavailablePromptInvocationStore()
-        }
-    }
-
     static func makeLiveMealPhotoStore(_ layout: AccountStorageLayout) -> any MealPhotoStoring {
         StartupDiagnostics.stage("mealStore.open.begin")
         do {
             let store = try SwiftDataMealPhotoStore(
                 storeName: layout.mealStore.lastPathComponent,
                 defersStartupMaintenance: true,
+                defersTaskRecovery: true,
                 baseDirectory: layout.directory,
                 imageDirectory: layout.mealImages
             )

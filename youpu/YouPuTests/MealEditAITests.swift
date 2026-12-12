@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 XCTest、食记编辑解析器与营养快照。
- * [OUTPUT]: 验证食记编辑请求、响应校验与反馈。
+ * [OUTPUT]: 验证营养快照校验和对话反馈。
  * [POS]: 食记编辑 AI 边界的回归测试。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -119,30 +119,17 @@ final class MealEditAITests: XCTestCase {
         XCTAssertEqual(MealEditChatItem.verifiedFeedback(before: original, after: saved, unresolved: []).map(\.text), ["菜未食用"])
     }
 
-    func testMissingNameDoesNotRetry() async throws {
+    func testMissingNameFailsResponseDecoding() throws {
         let original = makeSnapshot(foodID: UUID(), ingredientID: UUID())
-        var updated = original
-        updated.name = "新名称"
-        updated.foods[0].estimatedEatenGrams = 50
-        let result = MealEditResult(snapshot: updated, changes: [.init(foodID: original.foods[0].id, ingredientID: nil,
-            before: "100g", after: "50g", displayText: "更新用量")], unresolved: [], summary: "已修改")
-        let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
-        let valid = try encoder.encode(result)
-        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: valid) as? [String: Any])
+        let result = MealEditResult(snapshot: original, changes: [], unresolved: [], summary: "已修改")
+        let encoder = JSONEncoder()
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(result)) as? [String: Any])
         var snapshot = try XCTUnwrap(json["snapshot"] as? [String: Any])
-        snapshot.removeValue(forKey: "name"); json["snapshot"] = snapshot
+        snapshot.removeValue(forKey: "name")
+        json["snapshot"] = snapshot
         let invalid = try JSONSerialization.data(withJSONObject: json)
-        let replies = MealEditReplySequence(outputs: [String(decoding: invalid, as: UTF8.self), String(decoding: valid, as: UTF8.self)])
-        let transport = MealEditStubTransport(replies: replies)
-        let client = MealEditClient(transport: transport, promptBundle: Bundle(for: Self.self))
-        do {
-            _ = try await client.editMeal(snapshot: original, message: "修改用量")
-            XCTFail("Expected decoding failure")
-        } catch is DecodingError { } catch {
-            XCTFail("Unexpected error: \(error)")
-        }
-        let calls = await replies.count
-        XCTAssertEqual(calls, 1)
+        XCTAssertThrowsError(try MealEditParser.parse(String(decoding: invalid, as: UTF8.self), original: original))
     }
 
     func testUneatenIngredientHasNoConsumedNutrition() throws {
@@ -359,28 +346,5 @@ final class MealEditAITests: XCTestCase {
         let food = MealNutritionSnapshot.Food(id: foodID, name: "菜", category: nil, emoji: nil, quantityText: nil,
             estimatedGrams: 100, estimatedEatenGrams: 100, eaten: true, isDeleted: false, ingredients: [ingredient], nutrition: .unknown, assumption: nil)
         return .init(name: "菜", foods: [food], summary: "")
-    }
-}
-
-private struct MealEditStubTransport: AIModelTransporting {
-    let replies: MealEditReplySequence
-
-    func metadata(for scene: AITaskScene) -> AIModelMetadata {
-        AIModelMetadata(provider: "Stub", modelName: "stub")
-    }
-
-    func generateText(instructions: String, input: String, schema: JSONValue?, scene: AITaskScene) async throws -> AITextGenerationResponse {
-        AITextGenerationResponse(text: try await replies.next(), metadata: metadata(for: scene))
-    }
-}
-
-private actor MealEditReplySequence {
-    private var outputs: [String]
-    private(set) var count = 0
-    init(outputs: [String]) { self.outputs = outputs }
-    func next() throws -> String {
-        count += 1
-        guard !outputs.isEmpty else { throw CocoaError(.coderReadCorrupt) }
-        return outputs.removeFirst()
     }
 }

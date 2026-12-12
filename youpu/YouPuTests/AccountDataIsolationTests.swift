@@ -68,7 +68,6 @@ struct AccountDataIsolationTests {
             let layout = AccountStorageLayout(userId: userId, applicationSupport: support)
             #expect(FileManager.default.fileExists(atPath: layout.recipeStore.path))
             #expect(FileManager.default.fileExists(atPath: layout.mealStore.path))
-            #expect(FileManager.default.fileExists(atPath: layout.promptStore.path))
         }
     }
 

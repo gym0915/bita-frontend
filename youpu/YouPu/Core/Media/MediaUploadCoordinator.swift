@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖账号队列、预处理器、媒体 API、对象传输和后台任务控制。
- * [OUTPUT]: 提供三步上传、断点恢复、实体状态和同步回调。
+ * [OUTPUT]: 提供三步上传、上传权限、断点恢复、实体状态和同步回调。
  * [POS]: 串行提交队列变更。按文件与哈希约束上传，并清除过期角色。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -39,6 +39,8 @@ enum EntityMediaUploadState: Equatable, Sendable {
 final class MediaUploadCoordinator {
     private(set) var items: [PendingMediaUploadItem] = []
     private(set) var queueUnavailable = false
+    var canUploadItem: ((PendingMediaUploadItem) -> Bool)?
+    var failsImmediately: ((PendingMediaUploadItem) -> Bool)?
     var onEntityReadyForSync: ((UUID) -> Void)?
     var onLocalFileNormalized: ((UUID, MediaPurpose, NormalizedMediaFile) -> Void)?
 
@@ -118,7 +120,7 @@ final class MediaUploadCoordinator {
         guard let url = store.layout.mediaFileURL(named: localFileName) else {
             throw CocoaError(.fileWriteInvalidFileName)
         }
-        let previous = items.first { $0.ownerEntityId == ownerEntityId && $0.role == role }
+        let previous = items.first { $0.ownerEntityId == ownerEntityId && $0.ownerEntityType == ownerEntityType && $0.role == role }
         if let previous, previous.localFileName == localFileName,
            let size = previous.byteSize, (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) == size,
            let hash = previous.sha256, (try? MediaUploadPreparer.sha256(of: url)) == hash {
@@ -154,10 +156,12 @@ final class MediaUploadCoordinator {
         schedule()
     }
 
-    func cancelAndPurge(for ownerEntityId: UUID) {
+    func cancelAndPurge(for ownerEntityId: UUID, ownerEntityType: MediaOwnerEntityType? = nil) {
         guard !closed, !queueUnavailable else { return }
-        let removed = items.filter { $0.ownerEntityId == ownerEntityId }
-        guard persist({ $0.removeAll { $0.ownerEntityId == ownerEntityId } }) else { return }
+        let removed = items.filter { $0.ownerEntityId == ownerEntityId &&
+            (ownerEntityType == nil || $0.ownerEntityType == ownerEntityType) }
+        let ids = Set(removed.map(\.id))
+        guard persist({ $0.removeAll { ids.contains($0.id) } }) else { return }
         for item in removed { cancel(item.id) }
         schedule()
     }
@@ -238,7 +242,8 @@ final class MediaUploadCoordinator {
         _ = persist { items in
             for index in items.indices {
                 let item = items[index]
-                guard ownerEntityId == nil || item.ownerEntityId == ownerEntityId,
+                guard canUploadItem?(item) != false,
+                      ownerEntityId == nil || item.ownerEntityId == ownerEntityId,
                       case let .failed(retryable, _, _) = item.state, retryable || includePermanent else { continue }
                 items[index].state = retryable && item.assetId != nil ? .confirming : .pending
                 if items[index].state == .pending { items[index].assetId = nil }
@@ -254,7 +259,7 @@ final class MediaUploadCoordinator {
             finishBackgroundTaskIfIdle()
             return
         }
-        let candidates = items.filter(Self.isQueued).sorted {
+        let candidates = items.filter { Self.isQueued($0) && canUploadItem?($0) != false }.sorted {
             if $0.state != $1.state { return $0.state == .confirming }
             return $0.createdAt < $1.createdAt
         }
@@ -365,7 +370,7 @@ final class MediaUploadCoordinator {
         guard let item = items.first(where: { $0.id == id }) else { return }
         let failure = Failure(error)
         let keepsConfirmation = item.state == .confirming && failure.retryable && !failure.restartsUpload
-        if failure.retryable, item.attemptCount < Self.retryDelays.count {
+        if failsImmediately?(item) != true, failure.retryable, item.attemptCount < Self.retryDelays.count {
             guard update(id, {
                 if !keepsConfirmation { $0.assetId = nil }
                 $0.state = keepsConfirmation ? .confirming : .pending
@@ -399,7 +404,8 @@ final class MediaUploadCoordinator {
     }
 
     private func canContinue(_ id: UUID) -> Bool {
-        !closed && !paused && !queueUnavailable && !Task.isCancelled && items.contains { $0.id == id }
+        !closed && !paused && !queueUnavailable && !Task.isCancelled &&
+        items.contains { $0.id == id && canUploadItem?($0) != false }
     }
 
     private func cancel(_ id: UUID) {

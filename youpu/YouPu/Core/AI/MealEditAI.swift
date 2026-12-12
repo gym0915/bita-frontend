@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 AIModelTransporting、AIJSONResponse 与食记营养快照。
- * [OUTPUT]: 提供食记编辑模型、响应校验器与模型客户端。
- * [POS]: 食记对话修改的 AI 边界，校验快照并交付保存层。
+ * [INPUT]: 依赖 AIJSONResponse 与食记营养快照。
+ * [OUTPUT]: 提供食记快照、编辑结果、追问判定与响应校验。
+ * [POS]: 同步仓储与对话视图共用营养和编辑模型。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -102,6 +102,12 @@ struct MealEditChange: Codable, Equatable, Sendable {
 }
 
 struct MealEditResult: Codable, Equatable, Sendable {
+
+    static func isQuestion(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.hasSuffix("？") || trimmed.hasSuffix("?")
+    }
+
     var snapshot: MealNutritionSnapshot?
     var changes: [MealEditChange]
     var unresolved: [String]
@@ -312,69 +318,6 @@ enum MealEditParser {
     }
 }
 
-/// 食记对话式修改业务用例：仅依赖 AIModelTransporting 传输抽象，与具体模型厂商和 API Key 解耦。
-struct MealEditClient: MealEditing {
-    static let promptVersion = "food-edit-prompt-v1.0.1"
-    let transport: any AIModelTransporting
-    let promptBundle: Bundle
-
-    init(transport: any AIModelTransporting, promptBundle: Bundle = .main) {
-        self.transport = transport
-        self.promptBundle = promptBundle
-    }
-
-    init(
-        keyStore: any APIKeyStoring,
-        configuration: DeepSeekConfiguration = DeepSeekConfiguration(),
-        urlSession: URLSession = .shared,
-        promptBundle: Bundle = .main
-    ) {
-        self.init(
-            transport: DeepSeekModelTransport(keyStore: keyStore, configuration: configuration, urlSession: urlSession),
-            promptBundle: promptBundle
-        )
-    }
-
-    func editMeal(snapshot: MealNutritionSnapshot, message: String, followUp: MealEditFollowUpContext? = nil) async throws -> MealEditResponse {
-        if !snapshot.isValid {
-            QiShiLogger.error(.mealArchive, "mealEdit.inputValidationFailed issues=\(snapshot.validationIssues)")
-        }
-        guard snapshot.isValid, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let url = promptBundle.url(forResource: "food-edit-prompt-v1.0.1", withExtension: "md"),
-              let template = try? String(contentsOf: url, encoding: .utf8) else { throw QiShiAIError.configurationFailure }
-        let encoder = JSONEncoder()
-        encoder.keyEncodingStrategy = .convertToSnakeCase
-        let payload = try encoder.encode(snapshot)
-        guard let snapshotText = String(data: payload, encoding: .utf8) else { throw QiShiAIError.invalidResponse }
-        let escapedMessage = try JSONEncoder().encode(message)
-        let messageText = String(decoding: escapedMessage, as: UTF8.self)
-        let contextText = String(decoding: try JSONEncoder().encode(followUp), as: UTF8.self)
-        let prompt = template.replacingOccurrences(of: "{{snapshot}}", with: snapshotText)
-            .replacingOccurrences(of: "{{message}}", with: messageText)
-            .replacingOccurrences(of: "{{follow_up}}", with: contextText)
-        let response = try await transport.generateText(
-            instructions: prompt,
-            input: "请按要求返回 JSON。",
-            schema: nil,
-            scene: .mealEdit
-        )
-        let result = try MealEditParser.parse(response.text, original: snapshot)
-        return .init(
-            result: result,
-            provider: response.metadata.provider,
-            modelName: response.metadata.modelName,
-            promptVersion: Self.promptVersion
-        )
-    }
-}
-
-extension DeepSeekAIClient: MealEditing {
-    func editMeal(snapshot: MealNutritionSnapshot, message: String, followUp: MealEditFollowUpContext? = nil) async throws -> MealEditResponse {
-        try await MealEditClient(transport: modelTransport)
-            .editMeal(snapshot: snapshot, message: message, followUp: followUp)
-    }
-}
-
 extension MealNutritionSnapshot {
     static func fromRecipe(_ result: RecipeMealNutritionResult, source: MealSnapshot?) throws -> Self {
         func nutrition(_ n: RecipeMealNutritionResult.Nutrition) -> Nutrition {
@@ -440,7 +383,7 @@ extension FixtureObjectRecognizer: MealEditing {
         let result = MealEditResult(snapshot: changes.isEmpty ? nil : updated, changes: changes,
                                     unresolved: changes.isEmpty ? ["无法确定修改内容"] : [],
                                     summary: changes.isEmpty ? "无法确定修改内容。" : "已记录\(updated.foods.flatMap(\.ingredients).filter { !$0.eaten }.map(\.name).joined(separator: "、"))未食用。")
-        return .init(result: result, provider: "Fixture", modelName: "fixture", promptVersion: MealEditClient.promptVersion)
+        return .init(result: result, provider: "Fixture", modelName: "fixture", promptVersion: "food-edit-prompt-v1.0.1")
     }
 }
 #endif

@@ -36,6 +36,7 @@ private struct DevelopmentSyncSection: View {
                 Task { resetOutcome = await sync.resetCursorAndPull() }
             }
             .disabled(sync.isSyncing)
+            .accessibilityIdentifier("settings-debug-reset-sync-cursor")
             if case .failed(let message) = resetOutcome {
                 Text(message)
             }
@@ -49,6 +50,7 @@ private struct DevelopmentSyncSection: View {
                 Text(verbatim: "校验当前会话（/api/v1/me）")
             }
             .disabled(isVerifying)
+            .accessibilityIdentifier("settings-debug-verify-session")
             if let result {
                 Text(verbatim: verificationStatus(result))
             }
@@ -78,10 +80,6 @@ struct SettingsView: View {
     @State private var confirmsLogout = false
     @Environment(AppSession.self) private var session
     @State private var settings: SettingsViewModel
-#if DEBUG
-    @State private var connection: DeepSeekConnectionViewModel
-    @State private var destination: SettingsDestination?
-#endif
 
     init(dependencies: AppDependencies, recipeSync: SyncCoordinator? = nil, mediaUpload: MediaUploadCoordinator? = nil,
          onRetryMealSync: @escaping () -> Void = {}, onBack: @escaping () -> Void) {
@@ -90,12 +88,6 @@ struct SettingsView: View {
         self.recipeSync = recipeSync
         self.mediaUpload = mediaUpload
         self.onRetryMealSync = onRetryMealSync
-#if DEBUG
-        _connection = State(initialValue: DeepSeekConnectionViewModel(
-            keyStore: dependencies.apiKeyStore,
-            connectionTester: dependencies.aiConnectionTester
-        ))
-#endif
         _settings = State(initialValue: SettingsViewModel(
             recipeRepository: dependencies.recipeRepository
         ))
@@ -178,22 +170,6 @@ struct SettingsView: View {
             if let user = authSession.user, let recipeSync {
                 DevelopmentSyncSection(userId: user.userId, sync: recipeSync, session: authSession)
             }
-            Section {
-                QiShiSettingsRow(
-                    icon: .connection,
-                    title: "settings.deepseek.development.title",
-                    value: connection.isConfigured && connection.isVerified
-                        ? "settings.deepseek.summary.configured"
-                        : "settings.deepseek.summary.notConfigured",
-                    action: { destination = .connection }
-                )
-                .listRowBackground(QiShiColor.surfaceCanvas)
-                .accessibilityIdentifier("settings-deepseek-row")
-            } header: {
-                settingsSectionTitle("settings.deepseek.development.section")
-            } footer: {
-                Text("settings.deepseek.development.note")
-            }
 #endif
         }
         .authLogoutAlert(authSession, isPresented: $confirmsLogout)
@@ -214,13 +190,6 @@ struct SettingsView: View {
             }
             .sharedBackgroundVisibility(.hidden)
         }
-#if DEBUG
-        .navigationDestination(isPresented: destinationPresentation) {
-            destinationView(destination)
-        }
-        .task { await connection.loadConfiguration() }
-        .onDisappear { connection.cancelConnectionTest() }
-#endif
         .overlay(alignment: .top) {
             if let syncToast {
                 Text(syncToast)
@@ -287,27 +256,6 @@ struct SettingsView: View {
             .qiShiTypography(.sectionLabel)
             .foregroundStyle(QiShiColor.textSecondary)
     }
-
-#if DEBUG
-    private var destinationPresentation: Binding<Bool> {
-        Binding(
-            get: { destination != nil },
-            set: { isPresented in
-                if !isPresented { destination = nil }
-            }
-        )
-    }
-
-    @ViewBuilder
-    private func destinationView(_ destination: SettingsDestination?) -> some View {
-        switch destination {
-        case .connection:
-            ModelConnectionSettingsView(connection: connection)
-        case nil:
-            EmptyView()
-        }
-    }
-#endif
 
     private var storageSummary: some View {
         HStack(spacing: QiShiSpacing.small) {
@@ -390,232 +338,6 @@ private struct SettingsPageTitle: View {
             .listRowSeparator(.hidden)
     }
 }
-
-#if DEBUG
-private enum SettingsDestination: Equatable {
-    case connection
-}
-
-private struct ModelConnectionSettingsView: View {
-    @Environment(\.dismiss) private var dismiss
-    @Bindable var connection: DeepSeekConnectionViewModel
-
-    var body: some View {
-        DeepSeekConnectionSettingsView(connection: connection)
-            .background(QiShiColor.surfaceCanvas)
-            .tint(QiShiColor.textPrimary)
-            .navigationBarBackButtonHidden()
-            .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    QiShiToolbarIconButton(icon: .back, accessibilityIdentifier: "settings-connection-back") { dismiss() }
-                }
-                .sharedBackgroundVisibility(.hidden)
-            }
-    }
-}
-
-private struct DeepSeekConnectionSettingsView: View {
-    @Environment(AppSession.self) private var session
-    @Bindable var connection: DeepSeekConnectionViewModel
-    @FocusState private var isAPIKeyFieldFocused: Bool
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: QiShiSpacing.large) {
-                VStack(alignment: .leading, spacing: QiShiSpacing.small) {
-                    Text("settings.deepseek.screen.title")
-                        .qiShiTypography(.displayLargeEditorial)
-                        .foregroundStyle(QiShiColor.textPrimary)
-                        .accessibilityIdentifier("deepseek-settings-title")
-
-                    Text("settings.deepseek.screen.subtitle")
-                        .qiShiTypography(.callout)
-                        .foregroundStyle(QiShiColor.textSecondary)
-                }
-
-                VStack(alignment: .leading, spacing: QiShiSpacing.small) {
-                    Text("settings.deepseek.key.label")
-                        .qiShiTypography(.callout)
-                        .foregroundStyle(QiShiColor.textPrimary)
-
-                    Group {
-                        if shouldShowKeyPreview {
-                            Button {
-                                isAPIKeyFieldFocused = true
-                            } label: {
-                                Text(connection.apiKeyPreview)
-                                    .qiShiTypography(.body)
-                                    .foregroundStyle(QiShiColor.textPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .privacySensitive()
-                            .accessibilityLabel("settings.deepseek.key.preview.accessibility")
-                            .accessibilityValue(Text(connection.apiKeyPreview))
-                            .accessibilityHint("settings.deepseek.key.preview.hint")
-                            .accessibilityIdentifier("deepseek-api-key-preview")
-                        } else {
-                            SecureField(
-                                "settings.deepseek.key.placeholder",
-                                text: $connection.apiKeyInput
-                            )
-                            .qiShiTypography(.body)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .privacySensitive()
-                            .focused($isAPIKeyFieldFocused)
-                            .accessibilityLabel("settings.deepseek.key.label")
-                            .accessibilityIdentifier("deepseek-api-key")
-                        }
-                    }
-                    .padding(.horizontal, QiShiSpacing.regular)
-                    .padding(.vertical, QiShiSpacing.regular)
-                    .background(QiShiColor.surfaceCanvas, in: keyFieldShape)
-                    .overlay {
-                        keyFieldShape.strokeBorder(
-                            QiShiColor.borderSubtle,
-                            lineWidth: QiShiBorder.standard
-                        )
-                    }
-                }
-
-                VStack(spacing: QiShiSpacing.small) {
-                    if shouldShowSaveAction {
-                        QiShiButton(role: .primary, action: {
-                            Task {
-                                await connection.saveKey()
-                                isAPIKeyFieldFocused = false
-                                if connection.status == .configured {
-                                    session.emitFeedback(.success)
-                                }
-                            }
-                        }) {
-                            Text(connection.isConfigured ? "settings.deepseek.replace" : "settings.deepseek.save")
-                        }
-                        .disabled(connection.apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .accessibilityIdentifier("deepseek-save-key")
-                    }
-
-                    if connection.isConfigured {
-                        Button {
-                            connection.testConnection()
-                            Task {
-                                await connection.waitForCurrentOperation()
-                                switch connection.status {
-                                case .connected:
-                                    session.emitFeedback(.success)
-                                case .failed:
-                                    session.emitFeedback(.warning)
-                                case .notConfigured, .configured, .testing:
-                                    break
-                                }
-                            }
-                        } label: {
-                            Label("settings.deepseek.test", systemImage: "arrow.clockwise")
-                                .qiShiTypography(.callout)
-                                .foregroundStyle(QiShiColor.textPrimary)
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(connection.status == .testing)
-                        .accessibilityIdentifier("deepseek-test-connection")
-                    }
-                }
-
-                connectionStatus
-
-                if connection.isConfigured {
-                    Button("settings.deepseek.delete", role: .destructive) {
-                        Task {
-                            await connection.deleteKey()
-                            isAPIKeyFieldFocused = false
-                            if connection.status == .notConfigured {
-                                session.emitFeedback(.success)
-                            }
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(QiShiColor.statusError)
-                    .frame(minHeight: 44, alignment: .leading)
-                    .accessibilityIdentifier("deepseek-delete-key")
-                }
-            }
-            .frame(maxWidth: 560, alignment: .leading)
-            .padding(.horizontal, QiShiSpacing.large)
-            .padding(.top, QiShiSpacing.large)
-            .padding(.bottom, QiShiSpacing.xxLarge)
-            .frame(maxWidth: .infinity, alignment: .top)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(QiShiColor.surfaceCanvas)
-        .tint(QiShiColor.textPrimary)
-        .onDisappear { connection.cancelConnectionTest() }
-        .accessibilityIdentifier("settings-deepseek-screen")
-    }
-
-    private var shouldShowSaveAction: Bool {
-        !connection.isConfigured
-            || !connection.apiKeyInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private var shouldShowKeyPreview: Bool {
-        !isAPIKeyFieldFocused
-            && (connection.isConfigured || !connection.apiKeyInput.isEmpty)
-    }
-
-    private var keyFieldShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
-    }
-
-    @ViewBuilder
-    private var connectionStatus: some View {
-        switch connection.status {
-        case .notConfigured:
-            statusText("settings.deepseek.status.notConfigured", symbol: "key")
-        case .configured:
-            EmptyView()
-        case .testing:
-            HStack(spacing: QiShiSpacing.small) {
-                ProgressView()
-                statusText("settings.deepseek.status.testing")
-            }
-        case .connected:
-            statusText(
-                "settings.deepseek.status.connected",
-                symbol: "checkmark.circle.fill",
-                color: QiShiColor.statusSuccess
-            )
-        case .failed(let error):
-            statusText(
-                LocalizedStringKey(error.localizationKey),
-                symbol: "exclamationmark.triangle.fill",
-                color: QiShiColor.statusError
-            )
-        }
-    }
-
-    private func statusText(
-        _ key: LocalizedStringKey,
-        symbol: String? = nil,
-        color: Color = QiShiColor.textSecondary
-    ) -> some View {
-        HStack(spacing: QiShiSpacing.xSmall) {
-            if let symbol {
-                Image(systemName: symbol)
-                    .foregroundStyle(color)
-                    .accessibilityHidden(true)
-            }
-            Text(key)
-                .qiShiTypography(.caption)
-                .foregroundStyle(color)
-                .accessibilityIdentifier("deepseek-connection-status")
-        }
-    }
-}
-
-#endif
 
 @MainActor
 @Observable

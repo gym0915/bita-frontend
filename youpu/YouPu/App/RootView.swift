@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖场景状态、会话协调器和 AppSectionView。
+ * [INPUT]: 依赖场景状态、会话协调器、食记日期键和 AppSectionView。
  * [OUTPUT]: 提供应用根视图 RootView。
- * [POS]: 连接入谱、同步和媒体生命周期。合并手动刷新与同步落库触发的食记重载。
+ * [POS]: 复用账号持有的食记模型。连接入谱、同步和媒体生命周期。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -27,6 +27,8 @@ struct RootView: View {
     private var cookingCountdownStore: CookingCountdownStore { dependencies.cookingCountdownStore }
     @State private var timerNavigationRequest: CookingCountdownStore.NavigationRequest?
     @State private var calendarSelection = Date()
+    @State private var calendarTimezone = TimeZone.current
+    @State private var calendarLoadTask: Task<Void, Never>?
     @State private var isAddingCookingMeals = false
     @State private var cookingDuplicateState: CookingMealDuplicates?
     @State private var cookingMealError = false
@@ -47,6 +49,15 @@ struct RootView: View {
     @Namespace private var cameraPresentationNamespace
     @Namespace private var mealLandingNamespace
 
+    private struct CalendarSelection: Equatable {
+        let date: Date
+        let timezone: TimeZone
+    }
+
+    private var mealCalendarSelection: CalendarSelection {
+        CalendarSelection(date: calendarSelection, timezone: calendarTimezone)
+    }
+
     init(dependencies: AppDependencies, accountScope: ActiveAccountScope? = nil) {
         self.dependencies = dependencies
         self.accountScope = accountScope
@@ -65,11 +76,11 @@ struct RootView: View {
         _recipeGeneration = State(initialValue:
             accountScope?.recipeGeneration ?? dependencies.makeRecipeGenerationCoordinator()
         )
-        _mealArchive = State(initialValue: MealArchiveViewModel(
+        _mealArchive = State(initialValue: accountScope?.mealArchive ?? MealArchiveViewModel(
             store: dependencies.mealPhotoStore, recognizer: dependencies.objectRecognizer,
             backgroundActivity: dependencies.recipeBackgroundActivity,
             onDemandWarmUp: { try? await dependencies.foodSubjectExtractor.warmUp() },
-            mediaDownload: accountScope?.mediaDownload
+            usesServerAnalysis: dependencies.environment == .live
         ))
     }
 
@@ -118,7 +129,7 @@ struct RootView: View {
         }
     }
 
-    var body: some View {
+    private var rootContent: some View {
         GeometryReader { geometry in
             ZStack(alignment: .bottom) {
                 sectionStack(router.selectedSection, bottomInset: geometry.safeAreaInsets.bottom)
@@ -195,9 +206,14 @@ struct RootView: View {
                 if completedRecipeToast?.id == id { dismissCompletionToast() }
             } catch { }
         }
+    }
+
+    var body: some View {
+        rootContent
         .task {
             StartupDiagnostics.stage("root.cookingList.begin")
             cookingList.load()
+            accountScope?.mealJobs?.restoreOnLaunch()
             recipeSync?.syncOnLaunch()
             if scenePhase == .active { mediaUpload?.handleSceneBecameActive() }
             if scenePhase == .background { mediaUpload?.handleSceneDidEnterBackground() }
@@ -221,14 +237,21 @@ struct RootView: View {
                   !photo.stickerPending else { return }
             revealMealSticker(photo.image, for: landing.id)
         }
-        .onChange(of: calendarSelection) { _, date in
+        .onChange(of: mealCalendarSelection) { _, selection in
             mealLanding = nil
-            Task {
-                await mealArchive.load(date: date)
-                if !(await mealArchive.downloadMissingDisplayImages(for: date)) {
+            calendarLoadTask?.cancel()
+            calendarLoadTask = Task {
+                var calendar = Calendar.current
+                calendar.timeZone = selection.timezone
+                await mealArchive.load(date: selection.date, calendar: calendar)
+                guard !Task.isCancelled, mealCalendarSelection == selection else { return }
+                if !(await mealArchive.downloadMissingDisplayImages(for: selection.date)), !Task.isCancelled {
                     showSyncErrorToast()
                 }
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            updateMealCalendarTimezone()
         }
         .onChange(of: router.presentedSheet) { _, sheet in
             if sheet != .recipeEntry { failedRecipeToEdit = nil }
@@ -252,6 +275,7 @@ struct RootView: View {
         }
         .onChange(of: dependencies.authSession.isNetworkAvailable) { _, available in
             recipeGeneration.handleNetworkChanged()
+            accountScope?.mealNetworkChanged()
             if available {
                 recipeSync?.handleNetworkRestored()
                 mediaUpload?.handleNetworkRestored()
@@ -275,6 +299,7 @@ struct RootView: View {
         .onChange(of: dependencies.authSession.state) { previous, current in
             if previous == .authenticated(isOffline: true), current == .authenticated(isOffline: false) {
                 recipeGeneration.handleNetworkChanged()
+                accountScope?.mealNetworkChanged()
                 recipeSync?.handleNetworkRestored()
                 mediaUpload?.handleNetworkRestored()
             }
@@ -290,7 +315,9 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active, mealLanding?.sticker != nil { mealLanding?.styled = true }
             if phase == .active {
+                updateMealCalendarTimezone()
                 recipeGeneration.handleSceneBecameActive()
+                accountScope?.mealJobs?.restoreOnLaunch()
                 recipeSync?.handleSceneBecameActive()
                 mediaUpload?.handleSceneBecameActive()
                 recipeLibrary.load()
@@ -305,12 +332,12 @@ struct RootView: View {
         }
         .onAppear {
             guard let accountScope else { return }
-            accountScope.cancelRootWork = { [weak mealArchive, weak stickerCoordinator = recipeLibrary.stickerCoordinator] in
-                mealArchive?.closeAccount()
+            accountScope.cancelRootWork = { [weak stickerCoordinator = recipeLibrary.stickerCoordinator] in
                 stickerCoordinator?.cancelAll()
             }
         }
         .onDisappear {
+            calendarLoadTask?.cancel()
             manualRefreshTask?.cancel()
             syncedMealReloadTask?.cancel()
             UIApplication.shared.isIdleTimerDisabled = false
@@ -334,6 +361,7 @@ struct RootView: View {
             RootMealCaptureFlowView(
                 captureDate: mealCaptureDate ?? calendarSelection,
                 mealArchive: mealArchive,
+                mealSyncRevision: recipeSync?.mealLibraryRevision,
                 onDemandWarmUp: { try? await dependencies.foodSubjectExtractor.warmUp() },
                 onConfirmedNavigateToCalendar: {
                     router.selectedSection = .calendar
@@ -472,6 +500,20 @@ struct RootView: View {
         await task.value
     }
 
+    private func updateMealCalendarTimezone() {
+        let timezone = TimeZone.current
+        guard timezone != calendarTimezone else { return }
+        var calendar = Calendar.current
+        calendar.timeZone = timezone
+        let selectionKey = MealLocalDateFormatter.localDateString(for: calendarSelection, timeZone: calendarTimezone)
+        calendarSelection = MealLocalDateFormatter.date(fromLocalDate: selectionKey, in: calendar) ?? calendarSelection
+        if let date = mealCaptureDate {
+            let captureKey = MealLocalDateFormatter.localDateString(for: date, timeZone: calendarTimezone)
+            mealCaptureDate = MealLocalDateFormatter.date(fromLocalDate: captureKey, in: calendar) ?? date
+        }
+        calendarTimezone = timezone
+    }
+
     private func reloadSyncedMeals() async -> Bool {
         if let syncedMealReloadTask { return await syncedMealReloadTask.value }
         let task = Task {
@@ -558,6 +600,8 @@ struct RootView: View {
                         objectRecognizer: dependencies.objectRecognizer,
                         stickerCoordinator: recipeLibrary.stickerCoordinator,
                         recipeSync: recipeSync,
+                        mealJobs: accountScope?.mealJobs,
+                        usesServerAnalysis: dependencies.environment == .live,
                         onBack: { router.setPath([], for: .home) },
                         onDeleted: {
                             recipeLibrary.load()
@@ -575,6 +619,7 @@ struct RootView: View {
                 case .mealDetail(let id):
                     MealDetailView(id: id, viewModel: mealArchive,
                                    transitionNamespace: mealLandingNamespace,
+                                   mealSyncRevision: recipeSync?.mealLibraryRevision,
                                    onDisplayDownloadFailure: showSyncErrorToast,
                                    onBack: { router.pop(in: section) })
                 case .settings:

@@ -78,6 +78,13 @@ enum QiShiLogger {
 #endif
     }
 
+    /// 仅在 Debug 记录食记编辑阶段。调用方只传 ID、状态和错误码。
+    static func mealEditTrace(_ message: @autoclosure () -> String) {
+#if DEBUG
+        log(.info, category: .mealArchive, message: "[DEBUG-MEAL-EDIT] \(message())")
+#endif
+    }
+
     static func errorData(_ category: QiShiLogCategory, label: String, data: Data) {
         guard isEnabled else { return }
         let value = String(decoding: data, as: UTF8.self)

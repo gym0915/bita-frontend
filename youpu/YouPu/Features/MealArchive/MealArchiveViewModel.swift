@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 MealPhotoStoring 及修订/贴纸/摆盘存储协议、ObjectRecognizing、BoxPromptSegmenting 与后台任务管理器。
+ * [INPUT]: 依赖 MealPhotoStoring 及修订/贴纸/摆盘存储协议、食记任务协调器、对话模型与 MobileSAM 分割。
  * [OUTPUT]: 提供 MealArchiveViewModel，管理食记分页、按日 LRU 快照缓存、AI 识别、营养修订、贴纸与摆盘状态。
- * [POS]: 食记页状态中枢。分页和详情按需下载展示图。取消分页时保留当前照片。
+ * [POS]: 按归属日期缓存列表。账号协调器提交分析和对话修改。同步与任务事件刷新营养摘要和摆盘。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -13,8 +13,7 @@ import UIKit
 @Observable
 final class MealArchiveViewModel {
     private struct DayCacheKey: Hashable {
-        let dayStart: Date
-        let calendarID: Calendar.Identifier
+        let localDate: String
     }
 
     private struct DayCacheEntry {
@@ -25,6 +24,8 @@ final class MealArchiveViewModel {
 
     private let store: any MealPhotoStoring
     private let mediaDownload: MediaDownloadCoordinator?
+    private let mealJobs: MealAnalysisJobCoordinator?
+    private let usesServerAnalysis: Bool
     private let recognizer: any ObjectRecognizing
     private let backgroundActivity: any RecipeBackgroundActivityManaging
     private let segmenter: any BoxPromptSegmenting
@@ -34,6 +35,7 @@ final class MealArchiveViewModel {
     private(set) var photos: [MealPhoto] = []
     private(set) var recordedDates: [Date] = []
     private var recordedDatesDirty = true
+    private var recordedDatesTimezone: String?
     private(set) var hasLoadError = false
     private var loadGeneration = 0
     private let pageSize = 12
@@ -71,7 +73,9 @@ final class MealArchiveViewModel {
     private(set) var initialMealSummaryDates: [UUID: Date] = [:]
     private(set) var editChats: [UUID: [MealEditChatItem]] = [:]
     private(set) var editErrors: Set<UUID> = []
+#if DEBUG
     private var editTasks: [UUID: Task<Void, Never>] = [:]
+#endif
     private var savedDates: [UUID: Date] = [:]
     private var deletedIDs: Set<UUID> = []
     private var selectedDate: Date?
@@ -86,6 +90,8 @@ final class MealArchiveViewModel {
         segmenter: any BoxPromptSegmenting = MobileSAMBoxSegmenter.shared,
         onDemandWarmUp: (() async -> Void)? = nil,
         mediaDownload: MediaDownloadCoordinator? = nil,
+        mealJobs: MealAnalysisJobCoordinator? = nil,
+        usesServerAnalysis: Bool = false,
         dayCacheLimit: Int = 7,
         loadingIndicatorDelay: Duration = .milliseconds(120)
     ) {
@@ -95,9 +101,12 @@ final class MealArchiveViewModel {
         self.segmenter = segmenter
         self.onDemandWarmUp = onDemandWarmUp
         self.mediaDownload = mediaDownload
+        self.mealJobs = mealJobs
+        self.usesServerAnalysis = usesServerAnalysis || mealJobs != nil
         self.dayCacheLimit = max(1, dayCacheLimit)
         self.loadingIndicatorDelay = loadingIndicatorDelay
         installMemoryWarningObserver()
+        bindMealJobUpdates()
     }
 #else
     init(
@@ -107,6 +116,8 @@ final class MealArchiveViewModel {
         segmenter: any BoxPromptSegmenting = MobileSAMBoxSegmenter.shared,
         onDemandWarmUp: (() async -> Void)? = nil,
         mediaDownload: MediaDownloadCoordinator? = nil,
+        mealJobs: MealAnalysisJobCoordinator? = nil,
+        usesServerAnalysis: Bool = false,
         dayCacheLimit: Int = 7,
         loadingIndicatorDelay: Duration = .milliseconds(120)
     ) {
@@ -116,11 +127,24 @@ final class MealArchiveViewModel {
         self.segmenter = segmenter
         self.onDemandWarmUp = onDemandWarmUp
         self.mediaDownload = mediaDownload
+        self.mealJobs = mealJobs
+        self.usesServerAnalysis = usesServerAnalysis || mealJobs != nil
         self.dayCacheLimit = max(1, dayCacheLimit)
         self.loadingIndicatorDelay = loadingIndicatorDelay
         installMemoryWarningObserver()
+        bindMealJobUpdates()
     }
 #endif
+
+    private func bindMealJobUpdates() {
+        guard let mealJobs else { return }
+        let owner = ObjectIdentifier(self)
+        QiShiLogger.mealEditTrace("refresh.bind owner=\(owner)")
+        mealJobs.onMealUpdated = { [weak self] id in
+            QiShiLogger.mealEditTrace("refresh.callback meal=\(id) owner=\(owner) alive=\(self != nil)")
+            self?.refreshMealRevision(id: id)
+        }
+    }
 
     deinit {
         if let observer = memoryWarningObserver {
@@ -141,7 +165,7 @@ final class MealArchiveViewModel {
     }
 
     private func dayCacheKey(for date: Date, calendar: Calendar) -> DayCacheKey {
-        DayCacheKey(dayStart: calendar.startOfDay(for: date), calendarID: calendar.identifier)
+        DayCacheKey(localDate: MealLocalDateFormatter.localDateString(from: date, in: calendar))
     }
 
     private func nextCacheAccessTick() -> UInt64 {
@@ -165,18 +189,7 @@ final class MealArchiveViewModel {
     }
 
     private func invalidateDayCache(for date: Date, calendar: Calendar? = nil) {
-        if let calendar {
-            dayCache.removeValue(forKey: dayCacheKey(for: date, calendar: calendar))
-            return
-        }
-        let targetKeys = dayCache.keys.filter { key in
-            var cal = Calendar(identifier: key.calendarID)
-            cal.timeZone = selectedCalendar.timeZone
-            return cal.isDate(key.dayStart, inSameDayAs: date)
-        }
-        for key in targetKeys {
-            dayCache.removeValue(forKey: key)
-        }
+        dayCache.removeValue(forKey: dayCacheKey(for: date, calendar: calendar ?? selectedCalendar))
     }
 
     private func updateCachedPhoto(id: UUID, transform: (inout MealPhoto) -> Void) {
@@ -253,15 +266,22 @@ final class MealArchiveViewModel {
         loadingIndicatorTask?.cancel()
         for task in analysisTasks.values { task.cancel() }
         for task in platingRecognitionTasks.values { task.cancel() }
+#if DEBUG
         for task in editTasks.values { task.cancel() }
+#endif
         for task in stickerTasks.values { task.cancel() }
         for id in Array(analysisActivityTokens.keys) { endAnalysisActivity(id: id) }
         analysisTasks.removeAll()
         platingRecognitionTasks.removeAll()
+#if DEBUG
         editTasks.removeAll()
+#endif
         stickerTasks.removeAll()
         do {
-            try (store as? SwiftDataMealPhotoStore)?.recoverInterruptedTasks()
+            try (store as? SwiftDataMealPhotoStore)?.recoverInterruptedTasks(
+                keepingActiveMealIDs: mealJobs?.activeNutritionMeals ?? [],
+                keepingActiveEditIDs: mealJobs?.activeEditIDs ?? []
+            )
         } catch {
             QiShiLogger.error(.mealArchive, "mealAnalysis.closeAccountFailed error=\(QiShiLogger.describe(error))")
         }
@@ -305,6 +325,19 @@ final class MealArchiveViewModel {
     func refreshMealRevision(id: UUID) {
         guard let revisions = store as? any MealRevisionStoring else { return }
         do {
+            if usesServerAnalysis, let meal = try (store as? SwiftDataMealPhotoStore)?.record(for: id) {
+                let status = meal.imageRecognitionStatus
+                analyses[id] = MealAnalysisDisplay(isAnalyzing: status == "analyzing",
+                    name: meal.syncedTitle ?? "", failed: status == "failed" && meal.edible != false)
+                platingRecords[id] = try (store as? any MealPlatingStoring)?.platingRecord(for: id)
+                updateCachedPhoto(id: id) { photo in
+                    photo.edible = meal.edible
+                    photo.initialSummary = meal.initialSummary
+                    photo.imageRecognitionStatus = status
+                    photo.recognitionFailed = status == "failed"
+                    photo.name = meal.syncedTitle ?? photo.name
+                }
+            }
             if let revision = try revisions.currentRevision(for: id) {
                 let snapshot = try JSONDecoder().decode(MealNutritionSnapshot.self, from: revision.payload)
                 nutritionSnapshots[id] = snapshot
@@ -326,13 +359,26 @@ final class MealArchiveViewModel {
                 initialMealSummaries[id] = try JSONDecoder().decode(MealNutritionSnapshot.self, from: initial.payload).summary
                 initialMealSummaryDates[id] = initial.createdAt
             } else {
-                initialMealSummaries[id] = nil
-                initialMealSummaryDates[id] = nil
+                let meal = try (store as? SwiftDataMealPhotoStore)?.record(for: id)
+                initialMealSummaries[id] = meal?.initialSummary
+                initialMealSummaryDates[id] = meal?.createdAt
             }
-            let edits = try revisions.edits(for: id)
+            let storedEdits = try revisions.edits(for: id)
+            let awaiting = storedEdits.first {
+                $0.status == "running" && mealJobs?.isAwaitingEditAcknowledgement($0.id) == true
+            }
+            let visibleIDs = Set(editChats[id, default: []].map(\.id))
+            let edits = storedEdits.filter { edit in
+                guard let awaiting, edit.status == "succeeded" || edit.status == "unchanged",
+                      !visibleIDs.contains(edit.id) else { return true }
+                // 等待受理 ID，避免提前显示同一指令的第二个气泡。
+                return edit.baseSnapshotID != awaiting.baseSnapshotID ||
+                    edit.text != awaiting.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            let isEditing = edits.contains { $0.status == "running" }
             editChats[id] = try edits.map { edit in
                 let result = edit.response.flatMap { try? JSONDecoder().decode(MealEditResult.self, from: $0) }
-                let questions = result?.unresolved.filter { $0.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("？") || $0.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?") } ?? []
+                let questions = result?.unresolved.filter(MealEditResult.isQuestion) ?? []
                 let warnings = result?.unresolved.filter { !questions.contains($0) } ?? []
                 var feedback = warnings.map { MealEditChatItem.Feedback(text: $0, isWarning: true) }
                 let update: MealNutritionUpdate?
@@ -352,37 +398,28 @@ final class MealArchiveViewModel {
                                         nutritionUpdate: update,
                                         summary: reply.isEmpty ? nil : reply,
                                         status: status,
-                                        canRetry: status == .failed && edit.id == edits.last?.id)
+                                        canRetry: status == .failed && !isEditing,
+                                        failureMessage: edit.failureMessage)
             }
+            QiShiLogger.mealEditTrace("refresh.loaded meal=\(id) owner=\(ObjectIdentifier(self)) statuses=\(edits.map(\.status))")
         } catch {
             editErrors.insert(id)
+            QiShiLogger.mealEditTrace("refresh.error meal=\(id) owner=\(ObjectIdentifier(self)) type=\(type(of: error))")
             StartupDiagnostics.failure("mealArchive.revision", error: error)
             QiShiLogger.error(.mealArchive, "mealEdit.loadFailed meal=\(id) error=\(QiShiLogger.describe(error))")
         }
     }
 
-    func canResetMeal(id: UUID) -> Bool {
-        nutritionSnapshots[id] != nil && analyses[id]?.isAnalyzing != true &&
-        editTasks[id] == nil && !(editChats[id] ?? []).isEmpty &&
-        !(editChats[id] ?? []).contains { $0.status == .processing }
-    }
-
-    func resetMeal(id: UUID) throws {
-        guard canResetMeal(id: id), let revisions = store as? any MealRevisionStoring,
-              try revisions.resetMeal(mealID: id) else { throw CocoaError(.fileWriteUnknown) }
-        editErrors.remove(id)
-        refreshMealRevision(id: id)
-    }
-
     @discardableResult
     func submitMealEdit(id: UUID, text: String) -> Bool {
         guard !isAccountClosed else { return false }
-        guard editTasks[id] == nil, let revisions = store as? any MealRevisionStoring else { return false }
+        guard canStartMealEdit(id: id), let revisions = store as? any MealRevisionStoring else { return false }
+        mealJobs?.restoreOnLaunch()
         do {
             let request = try revisions.beginEdit(mealID: id, text: text)
             editErrors.remove(id)
             refreshMealRevision(id: id)
-            performMealEdit(id: id, request: request, revisions: revisions)
+            startMealEdit(id: id, request: request, revisions: revisions)
             return true
         } catch {
             editErrors.insert(id)
@@ -393,19 +430,40 @@ final class MealArchiveViewModel {
 
     func retryMealEdit(id: UUID, editID: UUID) {
         guard !isAccountClosed else { return }
-        guard editTasks[id] == nil, let revisions = store as? any MealRevisionStoring else { return }
+        guard canStartMealEdit(id: id), let revisions = store as? any MealRevisionStoring else { return }
+        mealJobs?.restoreOnLaunch()
         do {
             let request = try revisions.retryEdit(mealID: id, editID: editID)
             editErrors.remove(id)
             refreshMealRevision(id: id)
-            performMealEdit(id: id, request: request, revisions: revisions)
+            startMealEdit(id: id, request: request, revisions: revisions)
         } catch {
             editErrors.insert(id)
             QiShiLogger.error(.mealArchive, "mealEdit.retryFailed meal=\(id) error=\(QiShiLogger.describe(error))")
         }
     }
 
-    private func performMealEdit(id: UUID, request: MealEditRequest, revisions: any MealRevisionStoring) {
+    private func canStartMealEdit(id: UUID) -> Bool {
+        if mealJobs != nil { return true }
+#if DEBUG
+        return !usesServerAnalysis && editTasks[id] == nil && recognizer is any MealEditing
+#else
+        return false
+#endif
+    }
+
+    private func startMealEdit(id: UUID, request: MealEditRequest, revisions: any MealRevisionStoring) {
+        if let mealJobs {
+            mealJobs.startEdit(mealID: id, request: request)
+            return
+        }
+#if DEBUG
+        performFixtureEdit(id: id, request: request, revisions: revisions)
+#endif
+    }
+
+#if DEBUG
+    private func performFixtureEdit(id: UUID, request: MealEditRequest, revisions: any MealRevisionStoring) {
         editTasks[id] = Task {
             defer { editTasks[id] = nil }
             var responseData: Data?
@@ -414,12 +472,9 @@ final class MealArchiveViewModel {
             do {
                 guard let editor = recognizer as? any MealEditing else { throw MealRecognitionError.failed }
                 let snapshot = try JSONDecoder().decode(MealNutritionSnapshot.self, from: request.base.payload)
-                let previous = try revisions.edits(for: id).filter { $0.id != request.editID }.last
+                let previous = try revisions.edits(for: id).last { $0.status == "succeeded" || $0.status == "unchanged" }
                 let previousResult = previous?.response.flatMap { try? JSONDecoder().decode(MealEditResult.self, from: $0) }
-                let question = previousResult?.unresolved.last { text in
-                    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                    return trimmed.hasSuffix("？") || trimmed.hasSuffix("?")
-                }
+                let question = previousResult?.unresolved.last(where: MealEditResult.isQuestion)
                 let followUp = previous.flatMap { edit in question.map { MealEditFollowUpContext(previousMessage: edit.text, question: $0) } }
                 stage = "edit_and_validate"
                 let response = try await editor.editMeal(snapshot: snapshot, message: request.text, followUp: followUp)
@@ -460,14 +515,19 @@ final class MealArchiveViewModel {
         }
     }
 
+#endif
+
     func logPreparationAndCooking(for id: UUID) {
         (store as? any MealProcessLogging)?.logPreparationAndCooking(for: id)
     }
 
-    private func refreshRecordedDates(force: Bool = false) {
-        guard force || recordedDatesDirty else { return }
+    private func refreshRecordedDates(force: Bool = false, calendar: Calendar? = nil) {
+        let calendar = calendar ?? selectedCalendar
+        let timezone = calendar.timeZone.identifier
+        guard force || recordedDatesDirty || recordedDatesTimezone != timezone else { return }
         do {
-            recordedDates = try store.recordedDates()
+            recordedDates = try store.recordedDates(in: calendar)
+            recordedDatesTimezone = timezone
             recordedDatesDirty = false
         } catch {
             StartupDiagnostics.failure("mealArchive.recordedDates", error: error)
@@ -476,9 +536,9 @@ final class MealArchiveViewModel {
 
     func load(date: Date, calendar: Calendar = .autoupdatingCurrent) async {
         guard !isAccountClosed, !Task.isCancelled else { return }
-        if recordedDatesDirty {
+        if recordedDatesDirty || recordedDatesTimezone != calendar.timeZone.identifier {
             StartupDiagnostics.stage("mealArchive.recordedDates.begin")
-            refreshRecordedDates()
+            refreshRecordedDates(calendar: calendar)
             StartupDiagnostics.stage("mealArchive.recordedDates.end")
         }
         let sameDay = selectedDate.map { calendar.isDate($0, inSameDayAs: date) } == true
@@ -549,6 +609,13 @@ final class MealArchiveViewModel {
                 old.revisedName != new.revisedName ||
                 old.stickerPending != new.stickerPending ||
                 old.recognitionFailed != new.recognitionFailed ||
+                old.savedAt != new.savedAt ||
+                old.mealLocalDate != new.mealLocalDate ||
+                old.mealTimezone != new.mealTimezone ||
+                old.photoTakenAt != new.photoTakenAt ||
+                old.edible != new.edible ||
+                old.initialSummary != new.initialSummary ||
+                old.imageRecognitionStatus != new.imageRecognitionStatus ||
                 old.displayAssetID != new.displayAssetID ||
                 old.isDisplayLocalReady != new.isDisplayLocalReady ||
                 old.isSyncedFromRemote != new.isSyncedFromRemote ||
@@ -568,7 +635,10 @@ final class MealArchiveViewModel {
                 }
             }
             guard analysisTasks[photo.id] == nil else { continue }
-            if let revisedName = photo.revisedName, !revisedName.isEmpty {
+            if usesServerAnalysis {
+                analyses[photo.id] = MealAnalysisDisplay(isAnalyzing: photo.imageRecognitionStatus == "analyzing",
+                    name: photo.revisedName ?? photo.name ?? "", failed: photo.recognitionFailed)
+            } else if let revisedName = photo.revisedName, !revisedName.isEmpty {
                 analyses[photo.id] = MealAnalysisDisplay(isAnalyzing: false, name: revisedName)
             } else if let snapshot = nutritionSnapshots[photo.id] {
                 analyses[photo.id] = MealAnalysisDisplay(isAnalyzing: false, name: snapshot.name)
@@ -617,7 +687,7 @@ final class MealArchiveViewModel {
             if offset == 0 {
                 let dateHasRecordedDot = recordedDates.contains { calendar.isDate($0, inSameDayAs: date) }
                 if (!photos.isEmpty && !dateHasRecordedDot) || ((sameDay || silent) && wasEmpty != photos.isEmpty) {
-                    refreshRecordedDates(force: true)
+                    refreshRecordedDates(force: true, calendar: calendar)
                 }
                 refreshDailyBalance(for: date, calendar: calendar)
             }
@@ -642,6 +712,10 @@ final class MealArchiveViewModel {
 
     func startPlatingRecognition(id: UUID, force: Bool = false) {
         guard !isAccountClosed else { return }
+        if usesServerAnalysis {
+            if force { mealJobs?.startReplacementPlating(id) }
+            return
+        }
         guard platingRecognitionTasks[id] == nil, let platingStore = store as? any MealPlatingStoring else { return }
         do {
             guard let saved = try platingStore.platingRecord(for: id) else { return }
@@ -717,15 +791,12 @@ final class MealArchiveViewModel {
         return selectedCalendar.isDate(date, inSameDayAs: selectedDate)
     }
 
-    private func ensurePlatingImage(id: UUID) async throws {
-        try await ensureMealImage(id: id, roles: ["edible", "platingForeground", "foreground"])
-    }
-
     private func ensureMealImage(id: UUID, roles: [String]) async throws {
         guard let localStore = store as? SwiftDataMealPhotoStore,
               let meal = try localStore.record(for: id),
               let image = roles.lazy.compactMap({ role in meal.images.first { $0.role == role } }).first else { return }
-        guard !image.localFileReady else { return }
+        let localURL = localStore.imageDirectory.appending(path: image.fileName)
+        guard !image.localFileReady || !FileManager.default.fileExists(atPath: localURL.path) else { return }
         guard let mediaDownload, let asset = image.mediaAssetID,
               let mimeString = image.mimeType, let mime = MediaMimeType(rawValue: mimeString),
               let purpose = MediaPurpose(rawValue: ServerMealMapper.serverRole(image.role)) else {
@@ -741,11 +812,6 @@ final class MealArchiveViewModel {
         try localStore.markImageLocalReady(mealID: id, role: role, fileName: url.lastPathComponent)
     }
 
-    func platingForegroundPath(id: UUID) -> String? {
-        guard let store = store as? any MealPlatingStoring else { return nil }
-        return try? store.platingForegroundPath(for: id)
-    }
-
     private func savedPlatingSelection(_ state: MealPlatingRecord) -> PlateSelection {
         if let vesselID = state.vesselID, let vessel = PlateTemplate.options.first(where: { $0.id == vesselID }) {
             return state.placement.map { PlateSelection(template: vessel, placement: $0) } ?? PlateSelection(template: vessel)
@@ -756,7 +822,14 @@ final class MealArchiveViewModel {
     func loadSavedPlating(id: UUID) async throws -> (PhotoCaptureResult, String, PlateSelection)? {
         guard let store = store as? any MealPlatingStoring,
               let state = try store.platingRecord(for: id), state.recognition?.isPlatable == true else { return nil }
-        try await ensurePlatingImage(id: id)
+        do {
+            try await ensureMealImage(id: id, roles: ["edible"])
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            QiShiLogger.warning(.plating, "摆盘成品下载失败，改用前景图 meal=\(id) error=\(QiShiLogger.describe(error))")
+            return nil
+        }
         let (display, food) = try await store.platingAssets(for: id)
         guard let food, UIImage(data: food) != nil else { return nil }
         try Task.checkCancellation()
@@ -767,7 +840,8 @@ final class MealArchiveViewModel {
         return (photo, display, savedPlatingSelection(state))
     }
 
-    func preparePlating(id: UUID) async throws -> (PhotoCaptureResult, String, PlateSelection) {
+    func preparePlating(id: UUID, onForegroundReady: (URL, ObjectRecognition) -> Void = { _, _ in }) async throws
+        -> (PhotoCaptureResult, String, PlateSelection) {
         guard let store = store as? any MealPlatingStoring,
               let state = try store.platingRecord(for: id), let recognition = state.recognition,
               recognition.isPlatable == true, let coordinates = recognition.foregroundCoordinates,
@@ -777,10 +851,20 @@ final class MealArchiveViewModel {
         var photo = PhotoCaptureResult(id: UUID(), originalData: Data(), workingImage: Data())
         if let savedFood, UIImage(data: savedFood) != nil { photo.editableFoodImage = savedFood }
         if photo.editableFoodImage == nil {
+            if let localStore = store as? SwiftDataMealPhotoStore,
+               let role = try localStore.platingForegroundRole(for: id) {
+                try await ensureMealImage(id: id, roles: [role])
+            }
             let (foregroundID, data) = try await store.platingForeground(for: id)
             guard foregroundID == state.foregroundID else { throw CocoaError(.fileReadUnknown) }
             let prepared = try await Task.detached { try PhotoSubjectExtractor.prepareImage(data) }.value
             guard prepared.pixelWidth == coordinates.imageWidth, prepared.pixelHeight == coordinates.imageHeight else { throw CocoaError(.fileReadCorruptFile) }
+            try Task.checkCancellation()
+            guard try store.platingRecord(for: id)?.foregroundID == foregroundID else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            let path = try store.platingForegroundPath(for: id)
+            onForegroundReady(URL(fileURLWithPath: path), recognition)
             let box = MobileSAMBox(x0: points[0][0], y0: points[0][1], x1: points[2][0], y1: points[2][1])
             let segmentation = try await segmenter.segment(prepared, box: box, id: photo.id, negativePoints: recognition.negativePoints)
             let subject = try await Task.detached { try PhotoSubjectBuilder.build(photo: prepared, segmentation: segmentation) }.value
@@ -801,15 +885,7 @@ final class MealArchiveViewModel {
         platingRecords[id] = try store.platingRecord(for: id)
         if let index = photos.firstIndex(where: { $0.id == id }),
            let data = result.compositedImage, let image = UIImage(data: data) {
-            let previous = photos[index]
-            let updated = MealPhoto(id: id, savedAt: previous.savedAt, image: image,
-                                    name: previous.name, snapshot: previous.snapshot,
-                                    imageVersion: UUID().uuidString, stickerPending: false,
-                                    displayImageURL: nil, revisedName: previous.revisedName,
-                                    recognitionFailed: previous.recognitionFailed,
-                                    displayAssetID: nil,
-                                    isDisplayLocalReady: true,
-                                    isSyncedFromRemote: previous.isSyncedFromRemote)
+            let updated = photoReplacingDisplay(photos[index], with: image)
             photos[index] = updated
             updateCachedPhoto(id: id) { $0 = updated }
         }
@@ -819,9 +895,25 @@ final class MealArchiveViewModel {
         }
     }
 
+    private func photoReplacingDisplay(_ photo: MealPhoto, with image: UIImage) -> MealPhoto {
+        var updated = photo
+        updated.image = image
+        updated.imageVersion = UUID().uuidString
+        updated.stickerPending = false
+        updated.displayImageURL = nil
+        updated.displayAssetID = nil
+        updated.isDisplayLocalReady = true
+        return updated
+    }
+
     func startAnalysis(_ photo: PhotoCaptureResult) {
         guard !isAccountClosed else { return }
         currentAnalysisID = photo.id
+        if usesServerAnalysis {
+            if let mealJobs { mealJobs.startMeal(photo.id) }
+            else { failUnavailableServerAnalysis(id: photo.id) }
+            return
+        }
         guard analysisTasks[photo.id] == nil,
               (analyses[photo.id] == nil || analyses[photo.id]?.failed == true),
               let image = photo.recognitionImage else { return }
@@ -848,9 +940,7 @@ final class MealArchiveViewModel {
         analysisTasks[id] = Task {
             var output = ""
             do {
-                let stream = try await PromptInvocationContext.$entity.withValue(.init(type: "meal", id: id)) {
-                    try await recognizer.streamMealAnalysis(in: image)
-                }
+                let stream = try await recognizer.streamMealAnalysis(in: image)
                 for try await event in stream {
                     try Task.checkCancellation()
                     switch event {
@@ -903,11 +993,21 @@ final class MealArchiveViewModel {
 
     func retryPreview(_ photo: PhotoCaptureResult) {
         guard analyses[photo.id]?.failed == true, analysisTasks[photo.id] == nil else { return }
+        if usesServerAnalysis {
+            if let mealJobs { mealJobs.startMeal(photo.id, retry: true) }
+            else { failUnavailableServerAnalysis(id: photo.id) }
+            return
+        }
         analyses[photo.id] = nil
         startAnalysis(photo)
     }
 
     func retryAnalysis(id: UUID) async {
+        if usesServerAnalysis {
+            if let mealJobs { mealJobs.startMeal(id, retry: true) }
+            else { failUnavailableServerAnalysis(id: id) }
+            return
+        }
         if photos.first(where: { $0.id == id })?.snapshot?.source == .recipe {
             startRecipeAnalysis(id: id)
             return
@@ -934,6 +1034,11 @@ final class MealArchiveViewModel {
     func startRecipeAnalysis(id: UUID) {
         guard !isAccountClosed else { return }
         recordedDatesDirty = true
+        if usesServerAnalysis {
+            if let mealJobs { mealJobs.startMeal(id) }
+            else { failUnavailableServerAnalysis(id: id) }
+            return
+        }
         guard analysisTasks[id] == nil,
               let repository = store as? any MealRecipeNutritionStoring else { return }
         let requestID = UUID()
@@ -995,6 +1100,11 @@ final class MealArchiveViewModel {
         }
     }
 
+    private func failUnavailableServerAnalysis(id: UUID) {
+        try? (store as? SwiftDataMealPhotoStore)?.setServerAnalysisState("failed", blocksSync: true, for: id)
+        analyses[id] = MealAnalysisDisplay(isAnalyzing: false, failed: true)
+    }
+
     func finishPreview() { currentAnalysisID = nil }
 
     func discardAnalysis(_ id: UUID) {
@@ -1013,6 +1123,7 @@ final class MealArchiveViewModel {
         platingRecognitionTokens[id] = nil
         platingRecords[id] = nil
         try store.delete(id: id)
+        mealJobs?.cancel(targetID: id, targetType: .meal)
         deletedIDs.insert(id)
         refreshRecordedDates(force: true)
         removeCachedPhoto(id: id)
@@ -1028,8 +1139,10 @@ final class MealArchiveViewModel {
         setStickerState(nil, for: id)
         analyses[id] = nil
         results[id] = nil
+#if DEBUG
         editTasks[id]?.cancel()
         editTasks[id] = nil
+#endif
         nutritionSnapshots[id] = nil
         refreshDailyBalance()
         initialMealSummaries[id] = nil
@@ -1078,15 +1191,7 @@ final class MealArchiveViewModel {
         stickerTasks[id] = nil
         setStickerState(.completed, for: id)
         if let index = photos.firstIndex(where: { $0.id == id }), let image = UIImage(data: data) {
-            let previous = photos[index]
-            let updated = MealPhoto(id: previous.id, savedAt: previous.savedAt, image: image,
-                                    name: previous.name, snapshot: previous.snapshot,
-                                    imageVersion: UUID().uuidString, stickerPending: false,
-                                    displayImageURL: nil, revisedName: previous.revisedName,
-                                    recognitionFailed: previous.recognitionFailed,
-                                    displayAssetID: nil,
-                                    isDisplayLocalReady: true,
-                                    isSyncedFromRemote: previous.isSyncedFromRemote)
+            let updated = photoReplacingDisplay(photos[index], with: image)
             photos[index] = updated
             updateCachedPhoto(id: id) { $0 = updated }
         }
@@ -1100,20 +1205,22 @@ final class MealArchiveViewModel {
         guard let landing = PhotoLanding(result) else { return }
         if let index = photos.firstIndex(where: { $0.id == result.id }) {
             if let sticker = landing.sticker {
-                let previous = photos[index]
-                let updated = MealPhoto(id: result.id, savedAt: previous.savedAt, image: sticker,
-                                        name: previous.name, snapshot: previous.snapshot,
-                                        imageVersion: previous.imageVersion, stickerPending: previous.stickerPending,
-                                        displayImageURL: previous.displayImageURL, revisedName: previous.revisedName,
-                                        recognitionFailed: previous.recognitionFailed,
-                                    displayAssetID: previous.displayAssetID,
-                                    isDisplayLocalReady: previous.isDisplayLocalReady,
-                                    isSyncedFromRemote: previous.isSyncedFromRemote)
+                var updated = photos[index]
+                updated.image = sticker
                 photos[index] = updated
                 updateCachedPhoto(id: result.id) { $0 = updated }
             }
         } else {
-            photos.insert(MealPhoto(id: result.id, savedAt: .now, image: landing.sticker ?? landing.subject), at: 0)
+            let meal = try? (store as? SwiftDataMealPhotoStore)?.record(for: result.id)
+            let recordedAt = meal?.mealDate ?? .now
+            let day = savedDates[result.id] ?? recordedAt
+            photos.insert(MealPhoto(id: result.id, savedAt: recordedAt, image: landing.sticker ?? landing.subject,
+                name: meal?.syncedTitle,
+                mealLocalDate: meal?.mealLocalDate ?? MealLocalDateFormatter.localDateString(from: day, in: selectedCalendar),
+                mealTimezone: meal?.mealTimezone ?? MealLocalDateFormatter.recordingTimezoneIdentifier(),
+                photoTakenAt: meal?.photoTakenAt ?? result.photoTakenAt,
+                edible: meal?.edible, initialSummary: meal?.initialSummary,
+                imageRecognitionStatus: meal?.imageRecognitionStatus), at: 0)
         }
     }
 
@@ -1198,9 +1305,11 @@ final class MealArchiveViewModel {
     }
 
     private func summarizeBalance(from start: Date, to end: Date, fallbackDate: Date, calendar: Calendar) -> MealBalanceSummary {
+        let range = MealLocalDateFormatter.localDateRange(from: start, to: end, in: calendar)
         if let balanceStore = store as? any MealBalanceStoring {
             do {
-                let sources = try balanceStore.balanceSources(from: start, to: end)
+                let sources = try balanceStore.balanceSources(fromLocalDate: range.startLocalDate,
+                                                              toExclusiveLocalDate: range.endExclusiveLocalDate)
                 return MealBalanceAggregator.summarize(sources)
             } catch {
                 QiShiLogger.warning(.mealArchive, "饮食均衡统计读取失败 错误=\(QiShiLogger.describe(error))")
@@ -1210,8 +1319,10 @@ final class MealArchiveViewModel {
         let memorySources: [MealBalanceSource] = photos.compactMap { photo in
             guard let snapshot = nutritionSnapshots[photo.id] else { return nil }
             let day = savedDates[photo.id] ?? fallbackDate
-            guard day >= start && day < end else { return nil }
-            return MealBalanceSource(mealID: photo.id, mealDate: day, snapshot: snapshot)
+            let localDate = photo.mealLocalDate.isEmpty
+                ? MealLocalDateFormatter.localDateString(from: day, in: calendar) : photo.mealLocalDate
+            guard localDate >= range.startLocalDate && localDate < range.endExclusiveLocalDate else { return nil }
+            return MealBalanceSource(mealID: photo.id, mealDate: photo.savedAt, snapshot: snapshot)
         }
         return MealBalanceAggregator.summarize(memorySources)
     }

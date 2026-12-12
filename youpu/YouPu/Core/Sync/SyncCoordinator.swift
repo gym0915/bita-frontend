@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖账号同步 API、队列、游标、食谱与食记仓库。
- * [OUTPUT]: 提供本机变更入队、同步触发、状态和账号关闭。
- * [POS]: 每个账号串行同步食谱与食记。食记冲突采用服务端版本。
+ * [OUTPUT]: 提供本机变更入队、按食记重试推送、同步触发、状态和账号关闭。
+ * [POS]: 每个账号串行同步食谱与食记。食记推送遵守分析上传权限。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -21,6 +21,7 @@ final class SyncCoordinator {
     var mealStore: (any MealSyncStoring)?
     var mealUpload: MediaUploadCoordinator?
     var onMealConflictResolved: ((UUID) -> Void)?
+    var canPushMeal: ((UUID) -> Bool)?
 
     var pendingCount: Int { queue.count - failedCount }
     var failedCount: Int { queue.count { $0.state != .queued } }
@@ -107,6 +108,26 @@ final class SyncCoordinator {
     func recordMealUpsert(entityId: UUID, baseRevision: Int, payload: MealSyncPayloadDTO) throws {
         try enqueue(.init(entityType: .meal, entityId: entityId, operation: .upsert,
                           baseRevision: baseRevision, mealPayload: payload))
+    }
+
+    func prepareMealJobPush(id: UUID) throws {
+        try saveQueue(queue.map { mutation in
+            guard mutation.entityType == .meal, mutation.entityId == id,
+                  mutation.operation == .upsert, mutation.state != .queued else { return mutation }
+            var updated = mutation
+            updated.state = .queued
+            return updated
+        })
+    }
+
+    func hasPendingMealPush(id: UUID) -> Bool {
+        queue.contains { $0.entityType == .meal && $0.entityId == id }
+    }
+
+    func syncNow() async throws {
+        guard let task = startSynchronization(reason: "mealJob") else { throw BackendAPIError.networkUnavailable }
+        _ = await task.value
+        try checkCanRequest()
     }
 
     func recordMealDelete(entityId: UUID, baseRevision: Int?) throws {
@@ -285,13 +306,17 @@ final class SyncCoordinator {
         while true {
             var heads: Set<UUID> = []
             let batch = Array(queue.filter {
-                heads.insert($0.entityId).inserted && $0.state == .queued
+                heads.insert($0.entityId).inserted && $0.state == .queued &&
+                ($0.entityType != .meal || $0.operation == .delete || canPushMeal?($0.entityId) != false)
             }.prefix(50))
             guard !batch.isEmpty else { return }
 
             inFlightIDs = Set(batch.map(\.id))
             do {
-                try await push(batch)
+                let permitted = batch.filter {
+                    $0.entityType != .meal || $0.operation == .delete || canPushMeal?($0.entityId) != false
+                }
+                if !permitted.isEmpty { try await push(permitted) }
                 inFlightIDs.removeAll()
             } catch {
                 inFlightIDs.removeAll()
@@ -524,6 +549,9 @@ final class SyncCoordinator {
                 try saveQueue(queue.filter { !($0.entityType == .meal && $0.entityId == change.entityId) })
             } else if let data = record.data {
                 try mealStore.applySyncedMeal(entityId: change.entityId, revision: record.revision, data: data)
+                if !data.edits.isEmpty {
+                    QiShiLogger.mealEditTrace("sync.applied meal=\(change.entityId) seq=\(record.syncSeq) snapshot=\(data.currentSnapshotId?.uuidString ?? "-") edits=\(data.edits.map { "\($0.id):\($0.status)" })")
+                }
             } else { throw BackendAPIError.invalidResponse }
             onMealConflictResolved?(change.entityId)
             mealLibraryRevision += 1

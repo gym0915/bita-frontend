@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖通用布局 Token； depends on SwiftUI, UIKit, MealNutritionSnapshot, MealEditResult, MealSummaryView, ShaderLibrary.latticeOrbit, and QiShi design system tokens/components
- * [OUTPUT]: provides MealEditChatItem, MealNutritionUpdate, MealEditChatView, MealRetryButton, and MealEditComposer
- * [POS]: conversational meal edit history, latticeOrbit thinking indicator, and bottom input composer within Features/MealArchive
+ * [INPUT]: 依赖 SwiftUI、食记营养快照、编辑结果、总结视图和 latticeOrbit。
+ * [OUTPUT]: 提供对话消息、营养对比卡、失败提示、原地重试和输入框。
+ * [POS]: 食记详情按本地编辑状态展示对话历史与 3×3 加载点阵。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -103,6 +103,7 @@ struct MealEditChatItem: Identifiable, Equatable {
     let summary: String?
     let status: Status
     let canRetry: Bool
+    let failureMessage: String?
 }
 
 struct MealNutritionUpdate: Equatable {
@@ -285,7 +286,7 @@ struct MealEditChatView: View {
             }
             if item.status == .failed {
                 HStack(spacing: QiShiSpacing.small) {
-                    Text("mealEdit.failed")
+                    Text(item.failureMessage ?? String(localized: "mealEdit.failed"))
                         .qiShiTypography(.detailStepNumber)
                         .foregroundStyle(QiShiColor.textSecondary)
                     if item.canRetry {
@@ -412,7 +413,6 @@ struct MealRetryButton: View {
 struct MealEditComposer: View {
     let isProcessing: Bool
     var isFocused: FocusState<Bool>.Binding
-    let canSubmit: Bool
     let onSubmit: (String) -> Bool
     let onCamera: () -> Void
     let cameraPresentationNamespace: Namespace.ID
@@ -423,7 +423,7 @@ struct MealEditComposer: View {
     @Environment(AppSession.self) private var session: AppSession?
 
     private var canSend: Bool {
-        canSubmit && !isProcessing && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !isProcessing && !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var body: some View {
@@ -434,7 +434,6 @@ struct MealEditComposer: View {
                     .lineLimit(1...4)
                     .qiShiTypography(.body)
                     .frame(minHeight: 40, alignment: .center)
-                    .disabled(!canSubmit)
                     .allowsHitTesting(!isProcessing)
                     .accessibilityIdentifier("meal-edit-input")
                     .onSubmit(submit)

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 XCTest 和 YouPu 调试启动配置。
- * [OUTPUT]: 验证菜谱库、入谱状态卡、导航和底部开发调试入口。
+ * [OUTPUT]: 验证应用导航、食记菜单、设置页和入谱状态卡。
  * [POS]: YouPuUITests 的端到端界面测试入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -152,101 +152,21 @@ final class YouPuUITests: XCTestCase {
     }
 
     @MainActor
-    func testDeepSeekConnectionSettingsAndStatus() {
-        let app = launchUITestApp()
+    func testSettingsOmitsModelKeyAndShowsDebugSyncControls() {
+        let app = launchUITestApp(settingsSyncFixture: true)
         openSettings(in: app)
-        openDeepSeekConnection(in: app)
-        let deepSeekKey = app.secureTextFields["deepseek-api-key"]
-        XCTAssertTrue(deepSeekKey.waitForExistence(timeout: 5))
-        deepSeekKey.tap()
-        deepSeekKey.typeText("test-key")
-        app.buttons["deepseek-save-key"].tap()
-        app.buttons["deepseek-test-connection"].tap()
-        XCTAssertTrue(app.staticTexts["连接成功"].waitForExistence(timeout: 5))
-        app.buttons["settings-connection-back"].tap()
-        XCTAssertTrue(revealDeepSeekRow(in: app).isHittable)
-        XCTAssertTrue(app.staticTexts["已配置"].waitForExistence(timeout: 5))
-    }
 
-    @MainActor
-    func testDeepSeekKeyLifecycleUsesOfflineMock() {
-        let app = launchUITestApp()
-        openSettings(in: app)
-        openDeepSeekConnection(in: app)
-
-        let keyField = app.secureTextFields["deepseek-api-key"]
-        XCTAssertTrue(keyField.waitForExistence(timeout: 2))
-        XCTAssertTrue(keyField.placeholderValue?.contains("DeepSeek") == true)
-        attachScreenshot("M11-settings-deepseek-unconfigured", from: app)
-        keyField.tap()
-        keyField.typeText("ui-test-placeholder")
-        app.buttons["deepseek-save-key"].tap()
-
-        let preview = element("deepseek-api-key-preview", in: app)
-        XCTAssertTrue(preview.waitForExistence(timeout: 2))
-        XCTAssertEqual(preview.value as? String, "ui-t••••lder")
-
-        app.buttons["deepseek-test-connection"].tap()
-        let status = element("deepseek-connection-status", in: app)
-        let connected = expectation(
-            for: NSPredicate(format: "label == %@", "连接成功"),
-            evaluatedWith: status
-        )
-        wait(for: [connected], timeout: 2)
-        attachScreenshot("M11-settings-deepseek-connected", from: app)
-
-        app.buttons["deepseek-delete-key"].tap()
-        XCTAssertEqual(status.label, "尚未配置密钥")
-    }
-
-    @MainActor
-    func testDeepSeekKeySaveUsesKeychainInSettings() {
-        let app = launchUITestApp(keychainTestAccount: "ui-test-keychain")
-        openSettings(in: app)
-        openDeepSeekConnection(in: app)
-
-        let status = element("deepseek-connection-status", in: app)
-        let deleteButton = app.buttons["deepseek-delete-key"]
-        if deleteButton.exists {
-            deleteButton.tap()
-            XCTAssertEqual(status.label, "尚未配置密钥")
+        let legacyRow = element("settings-deepseek-row", in: app)
+        let verifySession = app.buttons["settings-debug-verify-session"]
+        for _ in 0..<6 {
+            XCTAssertFalse(legacyRow.exists)
+            if verifySession.isHittable { break }
+            app.swipeUp()
         }
 
-        let keyField = app.secureTextFields["deepseek-api-key"]
-        XCTAssertTrue(keyField.waitForExistence(timeout: 2))
-        keyField.tap()
-        keyField.typeText("ui-test-placeholder")
-        app.buttons["deepseek-save-key"].tap()
-
-        let preview = element("deepseek-api-key-preview", in: app)
-        XCTAssertTrue(preview.waitForExistence(timeout: 2))
-        XCTAssertEqual(preview.value as? String, "ui-t••••lder")
-        if deleteButton.exists {
-            deleteButton.tap()
-            XCTAssertEqual(status.label, "尚未配置密钥")
-        }
-    }
-
-    @MainActor
-    func testDeepSeekConnectionFailureUsesOfflineMock() {
-        let app = launchUITestApp(fixture: "failure")
-        openSettings(in: app)
-        openDeepSeekConnection(in: app)
-
-        let keyField = app.secureTextFields["deepseek-api-key"]
-        XCTAssertTrue(keyField.waitForExistence(timeout: 2))
-        keyField.tap()
-        keyField.typeText("ui-test-placeholder")
-        app.buttons["deepseek-save-key"].tap()
-
-        let status = element("deepseek-connection-status", in: app)
-        app.buttons["deepseek-test-connection"].tap()
-
-        let failed = expectation(
-            for: NSPredicate(format: "label == %@", "请求过于频繁，请稍后再试。"),
-            evaluatedWith: status
-        )
-        wait(for: [failed], timeout: 2)
+        XCTAssertFalse(legacyRow.exists)
+        XCTAssertTrue(verifySession.isHittable)
+        XCTAssertTrue(app.buttons["settings-debug-reset-sync-cursor"].exists)
     }
 
     @MainActor
@@ -432,9 +352,8 @@ final class YouPuUITests: XCTestCase {
     }
 
     @MainActor
-    func testV16UpgradePreservesPreferencesAndIsolatedKey() throws {
-        let account = "v16-upgrade-ui-only"
-        let app = launchUITestApp(resetsStore: false, keychainTestAccount: account, upgradeMode: "prepare")
+    func testV16UpgradePreservesPreferences() throws {
+        let app = launchUITestApp(resetsStore: false, upgradeMode: "prepare")
         XCTAssertTrue(element("home-recipe-title-0", in: app).waitForExistence(timeout: 5))
         XCTAssertEqual(element("home-recipe-title-0", in: app).label, "升级前旧菜谱")
         app.buttons["app-section-cookingList"].tap()
@@ -451,18 +370,9 @@ final class YouPuUITests: XCTestCase {
         }
         expectation(for: NSPredicate(format: "value == %@", "0"), evaluatedWith: haptics)
         waitForExpectations(timeout: 3)
-        openDeepSeekConnection(in: app)
-        if app.buttons["deepseek-delete-key"].exists { app.buttons["deepseek-delete-key"].tap() }
-        let key = app.secureTextFields["deepseek-api-key"]
-        XCTAssertTrue(key.waitForExistence(timeout: 3))
-        key.tap()
-        key.typeText("ui-test-placeholder")
-        app.buttons["deepseek-save-key"].tap()
-        XCTAssertTrue(element("deepseek-api-key-preview", in: app).waitForExistence(timeout: 3))
         app.terminate()
 
-        let upgraded = launchUITestApp(resetsStore: false, resetsPreferences: false,
-            keychainTestAccount: account, upgradeMode: "upgrade")
+        let upgraded = launchUITestApp(resetsStore: false, resetsPreferences: false, upgradeMode: "upgrade")
         XCTAssertTrue(upgraded.buttons["home-settings"].waitForExistence(timeout: 5))
         XCTAssertFalse(element("home-recipe-title-0", in: upgraded).exists)
         XCTAssertFalse(element("recipe-organizing-card", in: upgraded).exists)
@@ -473,10 +383,6 @@ final class YouPuUITests: XCTestCase {
         upgraded.buttons["app-section-home"].tap()
         openSettings(in: upgraded)
         XCTAssertEqual(upgraded.switches["settings-haptics"].value as? String, "0")
-        openDeepSeekConnection(in: upgraded)
-        XCTAssertTrue(element("deepseek-api-key-preview", in: upgraded).waitForExistence(timeout: 3))
-        XCTAssertEqual(element("deepseek-api-key-preview", in: upgraded).value as? String, "ui-t••••lder")
-        upgraded.buttons["deepseek-delete-key"].tap()
         upgraded.terminate()
         let json = String(decoding: try JSONSerialization.data(withJSONObject: v16Objects(["s01-beef"])), as: UTF8.self)
         let seeded = launchUITestApp(resetsStore: false, resetsPreferences: false,
@@ -1393,6 +1299,20 @@ final class YouPuUITests: XCTestCase {
     }
 
     @MainActor
+    func testMealDetailMenuOmitsReset() {
+        let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
+        let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 10))
+        meal.tap()
+        let more = app.buttons["meal-detail-more"]
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        XCTAssertTrue(app.buttons["meal-detail-delete"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element("meal-detail-reset", in: app).exists)
+        XCTAssertFalse(app.buttons["重置"].exists)
+    }
+
+    @MainActor
     func testRecipeMealCanBeAddedTwiceAndDeleted() {
         let app = launchUITestApp(fixture: "standard")
         let recipe = app.buttons["recipe-library-card-10000000-0000-0000-0000-000000000001"]
@@ -1428,7 +1348,6 @@ final class YouPuUITests: XCTestCase {
         let more = app.buttons["meal-detail-more"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
-        XCTAssertTrue(app.buttons["重置"].waitForExistence(timeout: 5))
         let delete = app.buttons["meal-detail-delete"]
         XCTAssertTrue(delete.waitForExistence(timeout: 5))
         delete.tap()
@@ -2706,7 +2625,7 @@ final class YouPuUITests: XCTestCase {
         resetsStore: Bool = true,
         resetsPreferences: Bool = true,
         initialSection: String? = "home",
-        keychainTestAccount: String? = nil,
+        settingsSyncFixture: Bool = false,
         photoSample: String? = nil,
         photoSubjectDirectory: String? = nil,
         photoUsesLiveVision: Bool = false,
@@ -2720,6 +2639,7 @@ final class YouPuUITests: XCTestCase {
         slowMealAnalysis: Bool = false,
         recipeMealFailOnce: Bool = false,
         mealFoodLayoutFixture: Bool = false,
+        mealDetailFixture: Bool = false,
         resetMealMicrophoneTip: Bool = false,
         inMemoryTimers: Bool = false,
         recipeDraftFixtures: String? = nil,
@@ -2746,13 +2666,12 @@ final class YouPuUITests: XCTestCase {
         if let initialSection {
             app.launchArguments += ["--section", initialSection]
         }
-        if let keychainTestAccount {
-            app.launchArguments += ["--keychain-test-account", keychainTestAccount]
-        }
+        if settingsSyncFixture { app.launchArguments.append("--settings-sync-fixture") }
         if slowPhotoProcessing { app.launchArguments.append("--photo-processing-slow") }
         if slowMealAnalysis { app.launchArguments.append("--meal-analysis-slow") }
         if recipeMealFailOnce { app.launchArguments.append("--recipe-meal-fail-once") }
         if mealFoodLayoutFixture { app.launchArguments.append("--meal-food-layout-fixture") }
+        if mealDetailFixture { app.launchArguments.append("--meal-detail-fixture") }
         if resetMealMicrophoneTip { app.launchArguments.append("--reset-meal-microphone-tip") }
         if photoUsesLiveVision { app.launchArguments.append("--photo-use-live-vision") }
         if inMemoryTimers { app.launchArguments.append("--in-memory-timers") }
@@ -2795,23 +2714,6 @@ final class YouPuUITests: XCTestCase {
         app.buttons["home-settings"].tap()
 
         XCTAssertTrue(element("settings-screen", in: app).waitForExistence(timeout: 2))
-    }
-
-    @MainActor
-    private func openDeepSeekConnection(in app: XCUIApplication) {
-        let row = revealDeepSeekRow(in: app)
-        XCTAssertTrue(row.isHittable)
-        row.tap()
-        XCTAssertTrue(element("settings-deepseek-screen", in: app).waitForExistence(timeout: 2))
-    }
-
-    @MainActor
-    private func revealDeepSeekRow(in app: XCUIApplication) -> XCUIElement {
-        let row = element("settings-deepseek-row", in: app)
-        for _ in 0..<3 where !row.isHittable {
-            app.swipeUp()
-        }
-        return row
     }
 
     @MainActor

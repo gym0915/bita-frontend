@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖食记仓储、SwiftData 模型和图片文件。
- * [OUTPUT]: 提供营养修订、识别、摆盘和贴纸的读写操作。
- * [POS]: 扩展食记仓储。提交记录后清理无引用的旧图片。
+ * [OUTPUT]: 保存营养修订、对话草稿、服务端编辑绑定、摆盘和贴纸。
+ * [POS]: 读写本地对话状态。同步先到时合并服务端编辑与本地气泡。摆盘按前景绑定读取图片。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -84,25 +84,34 @@ extension SwiftDataMealPhotoStore {
 
     func platingForegroundPath(for id: UUID) throws -> String {
         guard let meal = try record(for: id), let state = try platingRecord(for: id),
-              !state.disabled, let image = meal.images.first(where: { $0.role == "platingForeground" })
-                ?? meal.images.first(where: { $0.role == "foreground" }),
+              !state.disabled, let image = platingForegroundImage(in: meal, state: state),
               state.foregroundID == image.id else { throw CocoaError(.fileNoSuchFile) }
         return imageDirectory.appending(path: image.fileName).path
     }
 
     func platingForeground(for id: UUID) async throws -> (UUID, Data) {
-        guard let meal = try record(for: id),
-              let image = meal.images.first(where: { $0.role == "platingForeground" })
-                ?? meal.images.first(where: { $0.role == "foreground" }),
-              try platingRecord(for: id)?.disabled == false else { throw CocoaError(.fileNoSuchFile) }
+        guard let meal = try record(for: id), let state = try platingRecord(for: id), !state.disabled,
+              let image = platingForegroundImage(in: meal, state: state) else { throw CocoaError(.fileNoSuchFile) }
         let imageID = image.id
         let url = imageDirectory.appending(path: image.fileName)
         let data = try await Task.detached(priority: .userInitiated) { try Data(contentsOf: url) }.value
-        guard let current = try record(for: id),
-              (current.images.first(where: { $0.role == "platingForeground" })
-                ?? current.images.first(where: { $0.role == "foreground" }))?.id == imageID,
-              try platingRecord(for: id)?.disabled == false else { throw CocoaError(.fileNoSuchFile) }
+        guard let current = try record(for: id), let latest = try platingRecord(for: id), !latest.disabled,
+              platingForegroundImage(in: current, state: latest)?.id == imageID else { throw CocoaError(.fileNoSuchFile) }
         return (imageID, data)
+    }
+
+    func platingForegroundRole(for id: UUID) throws -> String? {
+        guard let meal = try record(for: id), let state = try platingRecord(for: id), !state.disabled else { return nil }
+        return platingForegroundImage(in: meal, state: state)?.role
+    }
+
+    private func platingForegroundImage(in meal: MealRecord, state: MealPlatingRecord) -> MealImageRecord? {
+        if let id = state.foregroundID {
+            return meal.images.first { image in
+                image.id == id && (image.role == "platingForeground" || image.role == "foreground")
+            }
+        }
+        return meal.images.first { $0.role == "platingForeground" } ?? meal.images.first { $0.role == "foreground" }
     }
 
     func savePlatingRecognition(_ recognition: ObjectRecognition, foregroundID: UUID, for id: UUID) throws -> Bool {
@@ -117,7 +126,6 @@ extension SwiftDataMealPhotoStore {
             for old in previous { context.delete(old) }
             let result = MealRecognitionRecord(payload: try JSONEncoder().encode(value))
             result.kind = "mealPhotoPlating"; result.imageID = foregroundID
-            result.promptVersion = PromptDescriptor.object.version
             meal.recognitions.append(result)
             try saveContext(context)
             onMealChanged?(id)
@@ -172,7 +180,7 @@ extension SwiftDataMealPhotoStore {
               UIImage(data: composite) != nil, UIImage(data: food) != nil,
               let vesselID = result.vesselID, let platePlacement = result.platePlacement,
               let meal = try record(for: id), imageName("display", in: meal) == expectedDisplay,
-              var state = try platingRecord(for: id), state.recognition?.isPlatable == true else { throw CocoaError(.fileWriteUnknown) }
+              let state = try platingRecord(for: id), state.recognition?.isPlatable == true else { throw CocoaError(.fileWriteUnknown) }
         let images = ["display": composite, "edible": food]
         let temporary = MealRecord(id: id, mealDate: meal.mealDate)
         var written: [URL] = []
@@ -181,16 +189,17 @@ extension SwiftDataMealPhotoStore {
             written = try await writeImages(images, meal: temporary)
             try Task.checkCancellation()
             guard let current = try record(for: id), imageName("display", in: current) == expectedDisplay,
-                  let latest = try platingRecord(for: id), latest.foregroundID == state.foregroundID,
+                  var latest = try platingRecord(for: id), latest.foregroundID == state.foregroundID,
+                  latest.recognition?.isPlatable == true,
                   latest.disabled == false else { throw CocoaError(.fileWriteUnknown) }
             let oldImages = current.images.filter { $0.role == "display" || $0.role == "edible" }
             let oldURLs = oldImages.map { imageDirectory.appending(path: $0.fileName) }
             current.images.removeAll { $0.role == "display" || $0.role == "edible" }
             for old in oldImages { context.delete(old) }
             for image in temporary.images { current.images.append(image) }
-            state.vesselID = vesselID; state.placement = platePlacement
+            latest.vesselID = vesselID; latest.placement = platePlacement
             guard let record = current.recognitions.first(where: { $0.kind == "mealPhotoPlating" }) else { throw CocoaError(.fileWriteUnknown) }
-            record.payload = try JSONEncoder().encode(state)
+            record.payload = try JSONEncoder().encode(latest)
             current.pendingStickerBounds = nil
             current.updatedAt = .now
             try saveContext(context)
@@ -330,25 +339,39 @@ extension SwiftDataMealPhotoStore {
         return meal.edits.sorted { ($0.createdAt, $0.id.uuidString) < ($1.createdAt, $1.id.uuidString) }.map {
             MealStoredEdit(id: $0.id, text: $0.text, status: $0.status, baseSnapshotID: $0.baseSnapshotID,
                            resultSnapshotID: $0.resultSnapshotID, requestID: $0.requestID,
-                           response: $0.response, errorCode: $0.errorCode, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
+                           response: $0.response, errorCode: $0.errorCode, failureMessage: $0.failureMessage, createdAt: $0.createdAt, updatedAt: $0.updatedAt)
         }
     }
 
-    func resetMeal(mealID: UUID) throws -> Bool {
+    func bindServerEdit(mealID: UUID, editID: UUID, requestID: UUID, serverEditID: UUID, serverJobID: UUID) throws {
         guard let meal = try record(for: mealID),
-              let initial = meal.nutritionAnalyses.first(where: { $0.version == 1 }),
-              !meal.edits.isEmpty,
-              !meal.edits.contains(where: { $0.status == "running" }),
-              !meal.initialInputs.contains(where: { $0.status == "analyzing" }) else { return false }
+              let edit = meal.edits.first(where: { $0.id == editID && $0.requestID == requestID }),
+              edit.status == "running" else { return }
         do {
-            meal.currentSnapshotID = initial.id
-            for edit in meal.edits { context.delete(edit) }
-            for revision in meal.nutritionAnalyses where revision.id != initial.id { context.delete(revision) }
-            meal.updatedAt = .now
+            if let synced = meal.edits.first(where: { $0 !== edit && $0.isSyncedFromRemote &&
+                ($0.serverEditID ?? $0.id) == serverEditID }) {
+                edit.status = synced.status
+                edit.baseSnapshotID = synced.baseSnapshotID
+                edit.resultSnapshotID = synced.resultSnapshotID
+                edit.response = synced.response
+                edit.requestID = nil
+                edit.createdAt = synced.createdAt
+                edit.updatedAt = synced.updatedAt
+                edit.isSyncedFromRemote = true
+                meal.edits.removeAll { $0 === synced }
+                context.delete(synced)
+            }
+            edit.serverEditID = serverEditID
+            edit.serverJobID = serverJobID
             try saveContext(context)
-            onMealChanged?(mealID)
-            return true
         } catch { rollbackChanges(); throw error }
+    }
+
+    func hasSyncedEdit(mealID: UUID, serverEditID: UUID, snapshotID: UUID?) throws -> Bool {
+        guard let meal = try record(for: mealID) else { return true }
+        return meal.edits.contains {
+            $0.isSyncedFromRemote && ($0.serverEditID ?? $0.id) == serverEditID
+        } && (snapshotID == nil || meal.nutritionAnalyses.contains { $0.id == snapshotID })
     }
 
     func beginEdit(mealID: UUID, text: String) throws -> MealEditRequest {
@@ -361,8 +384,7 @@ extension SwiftDataMealPhotoStore {
         let requestID = UUID()
         let edit = MealEditRecord(text: text, baseSnapshotID: base.id, requestID: requestID)
         do {
-            for failed in meal.edits.filter({ $0.status == "failed" }) { context.delete(failed) }
-            meal.edits.append(edit); meal.updatedAt = .now
+            meal.edits.append(edit)
             try saveContext(context)
             return MealEditRequest(editID: edit.id, requestID: requestID, base: base, text: text)
         } catch { rollbackChanges(); throw error }
@@ -371,13 +393,14 @@ extension SwiftDataMealPhotoStore {
     func retryEdit(mealID: UUID, editID: UUID) throws -> MealEditRequest {
         guard let meal = try record(for: mealID), let edit = meal.edits.first(where: { $0.id == editID }),
               edit.status == "failed", !meal.edits.contains(where: { $0.status == "running" }),
-              let base = try currentRevision(for: mealID), edit.baseSnapshotID == base.id else {
+              let base = try currentRevision(for: mealID) else {
             QiShiLogger.error(.mealArchive, "mealEdit.retryRejected meal=\(mealID) edit=\(editID) reason=missing_or_stale_edit_or_snapshot_or_running_edit")
             throw CocoaError(.fileWriteUnknown)
         }
         let requestID = UUID()
         do {
-            edit.status = "running"; edit.requestID = requestID; edit.errorCode = nil; edit.updatedAt = .now
+            edit.status = "running"; edit.requestID = requestID; edit.baseSnapshotID = base.id
+            edit.errorCode = nil; edit.failureMessage = nil; edit.updatedAt = .now
             try saveContext(context)
             return MealEditRequest(editID: edit.id, requestID: requestID, base: base, text: edit.text)
         } catch { rollbackChanges(); throw error }
@@ -421,19 +444,17 @@ extension SwiftDataMealPhotoStore {
     }
 
     func failEdit(mealID: UUID, editID: UUID, requestID: UUID, baseSnapshotID: UUID, errorCode: String) throws -> Bool {
-        guard let meal = try record(for: mealID) else {
-            QiShiLogger.error(.mealArchive, "mealEdit.failStatusRejected meal=\(mealID) request=\(requestID) reason=missing_meal")
-            return false
-        }
-        let existingEdit = meal.edits.first(where: { $0.id == editID })
-        guard meal.currentSnapshotID == baseSnapshotID,
-              let edit = existingEdit, edit.status == "running",
-              edit.requestID == requestID, edit.baseSnapshotID == baseSnapshotID else {
-            QiShiLogger.error(.mealArchive, "mealEdit.failStatusRejected meal=\(mealID) edit=\(editID) request=\(requestID) base=\(baseSnapshotID) current=\(String(describing: meal.currentSnapshotID)) editStatus=\(existingEdit?.status ?? "missing") editRequest=\(String(describing: existingEdit?.requestID)) editBase=\(String(describing: existingEdit?.baseSnapshotID)) errorCode=\(errorCode)")
-            return false
-        }
+        try failServerEdit(mealID: mealID, editID: editID, requestID: requestID, errorCode: errorCode)
+    }
+
+    func failServerEdit(mealID: UUID, editID: UUID, requestID: UUID, errorCode: String,
+                        failureMessage: String? = nil) throws -> Bool {
+        guard let meal = try record(for: mealID),
+              let edit = meal.edits.first(where: { $0.id == editID && $0.requestID == requestID }),
+              edit.status == "running" else { return false }
         do {
             edit.status = "failed"; edit.requestID = nil; edit.errorCode = errorCode; edit.updatedAt = .now
+            edit.failureMessage = failureMessage
             try saveContext(context); return true
         } catch { rollbackChanges(); throw error }
     }

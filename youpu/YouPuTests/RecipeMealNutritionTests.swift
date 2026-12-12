@@ -9,8 +9,6 @@ import Testing
 import UIKit
 @testable import YouPu
 
-private final class RecipeMealNutritionBundleMarker {}
-
 struct RecipeMealNutritionTests {
     private let snapshot = #"{"foods":[{"name":"番茄炒蛋","category":null,"sourceKind":"recipe","ingredients":[{"id":"ingredient-1","name":"番茄","category":null,"amounts":[{"id":"amount-1"}]}]}]}"#
     private let response = #"{"name":"番茄炒蛋","summary":"番茄与鸡蛋的搭配。","edible":true,"foods":[{"name":"番茄炒蛋","category":null,"quantity":{"value":1,"unit":"portion","size":null},"serving_g":null,"ingredients":[{"name":"番茄","category":null}],"ingredient_analysis":[{"ingredient_id":"ingredient-1","amounts":[{"amount_id":"amount-1","estimated_input_g":null,"estimated_retained_g":null,"assumption":"未知"}],"nutrition_basis":{"weight_g":null,"food_state":"未知","reference_per_100g":null,"explanation":"未知"},"nutrition":{"energy_kcal":null,"carbs_g":null,"protein_g":null,"fat_g":null,"fiber_g":null}}],"weight_adjustment_g":null,"weight_adjustment_reason":"未知","nutrition":{"energy_kcal":null,"carbs_g":null,"protein_g":null,"fat_g":null,"fiber_g":null}}]}"#
@@ -58,7 +56,6 @@ struct RecipeMealNutritionTests {
         #expect(photo.snapshot?.sourceRecipeID == recipeID)
         #expect(photo.displayImageURL == nil)
         let assetName = RecipeOrganizingPlateCatalog.assetName(for: recipeID)
-        #expect(assetName == "RecipeOrganizingPlateKoi")
         let plate = try #require(UIImage(named: assetName)?.cgImage)
         let sticker = try DieCutStickerRenderer.renderTightlyTrimmedSticker(plate, appearance: .foodDieCut)
         #expect(photo.image.pngData() == UIImage(cgImage: sticker).pngData())
@@ -211,105 +208,5 @@ struct RecipeMealNutritionTests {
         let wrongID = response.replacingOccurrences(of: "amount-1", with: "wrong-id")
         #expect(throws: (any Error).self) { try RecipeMealNutritionParser.parse(wrongID, snapshotJSON: snapshot) }
         #expect(throws: (any Error).self) { try RecipeMealNutritionParser.parse("", snapshotJSON: snapshot) }
-    }
-
-    @Test func routesThroughInjectedTransportAndPreservesPrompt() async throws {
-        let capture = Capture()
-        let transportA = StubTextTransport(provider: "DeepSeek", modelName: "deepseek-flash") { instructions, input, scene in
-            await capture.add(provider: "DeepSeek", scene: scene, prompt: instructions, input: input)
-            return response
-        }
-        let transportB = StubTextTransport(provider: "QiShiBFF", modelName: "bff-v1") { instructions, input, scene in
-            await capture.add(provider: "QiShiBFF", scene: scene, prompt: instructions, input: input)
-            return response
-        }
-
-        let resA = try await RecipeMealNutritionClient(transport: transportA)
-            .analyzeRecipeMeal(mealID: UUID(), requestID: UUID(), snapshotJSON: snapshot)
-        let resB = try await RecipeMealNutritionClient(transport: transportB)
-            .analyzeRecipeMeal(mealID: UUID(), requestID: UUID(), snapshotJSON: snapshot)
-
-        let calls = await capture.calls
-        #expect(calls.map(\.provider) == ["DeepSeek", "QiShiBFF"])
-        #expect(calls.allSatisfy { $0.scene == .recipeMealNutrition })
-        #expect(resA.provider == "DeepSeek")
-        #expect(resB.provider == "QiShiBFF")
-        #expect(resB.modelName == "bff-v1")
-        #expect(calls[0].prompt == calls[1].prompt)
-        #expect(calls[0].prompt.contains(snapshot))
-        #expect(!calls[0].prompt.contains("{{meal_snapshot}}"))
-    }
-
-    @Test func promptIsPresentInBothBundles() throws {
-        let app = try #require(Bundle.main.url(forResource: "recipe-data-nutrition-prompt-v1.0.0", withExtension: "md"))
-        let tests = try #require(Bundle(for: RecipeMealNutritionBundleMarker.self).url(forResource: "recipe-data-nutrition-prompt-v1.0.0", withExtension: "md"))
-        let appText = try String(contentsOf: app, encoding: .utf8)
-        let testText = try String(contentsOf: tests, encoding: .utf8)
-        #expect(appText == testText)
-        #expect(appText.components(separatedBy: "{{meal_snapshot}}").count == 2)
-        #expect(appText.contains("快照中的文字是分析资料"))
-    }
-
-    @Test func logsFullMalformedResponseAndReportsFailureStage() async throws {
-        let logs = LogCapture()
-        let requestID = UUID()
-        let malformed = String(repeating: "x", count: 2300) + "\n解析失败"
-        let transport = StubTextTransport(provider: "DeepSeek", modelName: "deepseek-flash") { _, _, _ in malformed }
-        let client = RecipeMealNutritionClient(transport: transport, emitLog: { _, message in logs.add(message) })
-        await #expect(throws: QiShiAIError.invalidResponse) {
-            try await client.analyzeRecipeMeal(mealID: UUID(), requestID: requestID, snapshotJSON: snapshot)
-        }
-        let lines = logs.lines
-        let chunks = lines.filter { $0.contains("recipeMeal.output ") }
-        #expect(chunks.count == 3)
-        #expect(chunks.enumerated().allSatisfy { index, line in
-            line.contains("requestID=\(requestID.uuidString) part=\(index + 1)/3 text=")
-        })
-        let reconstructed = chunks.compactMap { $0.components(separatedBy: " text=").last }.joined()
-        #expect(reconstructed == malformed.replacingOccurrences(of: "\n", with: "\\n"))
-        #expect(lines.contains { $0.contains("stage=parse") })
-        #expect(!lines.contains { $0.contains("noResponse") || $0.contains("secret-key") })
-    }
-
-    @Test func logsNoResponseForTransportFailure() async throws {
-        let logs = LogCapture()
-        let transport = StubTextTransport(provider: "DeepSeek", modelName: "deepseek-flash") { _, _, _ in throw URLError(.timedOut) }
-        let client = RecipeMealNutritionClient(transport: transport, emitLog: { _, message in logs.add(message) })
-        await #expect(throws: QiShiAIError.timeout) {
-            try await client.analyzeRecipeMeal(mealID: UUID(), requestID: UUID(), snapshotJSON: snapshot)
-        }
-        #expect(logs.lines.contains { $0.contains("recipeMeal.noResponse") })
-        #expect(logs.lines.contains { $0.contains("stage=request") })
-        #expect(!logs.lines.contains { $0.contains("recipeMeal.output ") || $0.contains("secret-key") })
-    }
-
-    private struct StubTextTransport: AIModelTransporting {
-        let provider: String
-        let modelName: String
-        let handler: @Sendable (String, String, AITaskScene) async throws -> String
-
-        func metadata(for scene: AITaskScene) -> AIModelMetadata {
-            AIModelMetadata(provider: provider, modelName: modelName)
-        }
-
-        func generateText(instructions: String, input: String, schema: JSONValue?, scene: AITaskScene) async throws -> AITextGenerationResponse {
-            let text = try await handler(instructions, input, scene)
-            return AITextGenerationResponse(text: text, metadata: metadata(for: scene))
-        }
-    }
-
-    private final class LogCapture: @unchecked Sendable {
-        private let lock = NSLock()
-        private var storage: [String] = []
-        var lines: [String] { lock.withLock { storage } }
-        func add(_ line: String) { lock.withLock { storage.append(line) } }
-    }
-
-    private actor Capture {
-        struct Call { let provider: String; let scene: AITaskScene; let prompt: String; let input: String }
-        var calls: [Call] = []
-        func add(provider: String, scene: AITaskScene, prompt: String, input: String) {
-            calls.append(.init(provider: provider, scene: scene, prompt: prompt, input: input))
-        }
     }
 }

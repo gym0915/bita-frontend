@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖菜谱请求快照、菜谱草稿和图像识别模型。
  * [OUTPUT]: 提供 AI 服务协议、流式事件和错误类型。
- * [POS]: 定义 AI 客户端与业务入口之间的调用契约。
+ * [POS]: 提供食谱与图片识别的领域契约及 Debug 测试替身所需的协议。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -92,11 +92,8 @@ extension ObjectRecognizing {
             do {
                 try Task.checkCancellation()
                 QiShiLogger.info(.llm, "前景识别请求 \(context) 次数=\(attempt)/3")
-                let entity = recordID.map { PromptInvocationContext.Entity(type: source == "食谱详情" ? "recipe" : "meal", id: $0) }
-                var result = try await PromptInvocationContext.$entity.withValue(entity) {
-                    try await ObjectRecognitionLogContext.$requestID.withValue(requestID) {
-                        try await recognizeObject(in: upload, language: language)
-                    }
+                var result = try await ObjectRecognitionLogContext.$requestID.withValue(requestID) {
+                    try await recognizeObject(in: upload, language: language)
                 }
                 try Task.checkCancellation()
                 if result.isPlatable != nil {
@@ -132,6 +129,13 @@ extension ObjectRecognizing {
 
 }
 
+/// 线上环境的识别、营养与摆盘全部由服务端任务完成，本机不再持有任何模型客户端。
+struct ServerManagedObjectRecognizer: ObjectRecognizing {
+    func recognizeObject(in image: Data, language: String) async throws -> ObjectRecognition {
+        throw QiShiAIError.serverUnavailable
+    }
+}
+
 #if DEBUG
 struct FixtureObjectRecognizer: ObjectRecognizing {
     var isPlatable: Bool = false
@@ -163,12 +167,7 @@ struct FixtureObjectRecognizer: ObjectRecognizing {
 }
 #endif
 
-protocol AIConnectionTesting: Sendable {
-    func testConnection() async throws
-}
-
 enum QiShiAIError: Error, Equatable, Sendable, CustomStringConvertible {
-    case apiKeyNotConfigured
     case offline
     case unauthorized
     case rateLimited
@@ -177,14 +176,11 @@ enum QiShiAIError: Error, Equatable, Sendable, CustomStringConvertible {
     case cancelled
     case emptyResponse
     case invalidResponse
-    case configurationFailure
     case validationFailed
-    case storageFailure
     case unknown
 
     var description: String {
         switch self {
-        case .apiKeyNotConfigured: "AI API key is not configured"
         case .offline: "The network is unavailable"
         case .unauthorized: "AI authentication failed"
         case .rateLimited: "The AI service rate limit was reached"
@@ -193,28 +189,23 @@ enum QiShiAIError: Error, Equatable, Sendable, CustomStringConvertible {
         case .cancelled: "The AI request was cancelled"
         case .emptyResponse: "The AI service returned no content"
         case .invalidResponse: "The AI response could not be decoded"
-        case .configurationFailure: "The recipe prompt is missing or invalid"
         case .validationFailed: "The recipe draft failed validation"
-        case .storageFailure: "Secure key storage failed"
         case .unknown: "The AI request failed"
         }
     }
 
     var localizationKey: String {
         switch self {
-        case .apiKeyNotConfigured: "settings.deepseek.error.notConfigured"
-        case .offline: "settings.deepseek.error.offline"
-        case .unauthorized: "settings.deepseek.error.unauthorized"
-        case .rateLimited: "settings.deepseek.error.rateLimited"
-        case .serverUnavailable: "settings.deepseek.error.serverUnavailable"
-        case .timeout: "settings.deepseek.error.timeout"
-        case .cancelled: "settings.deepseek.error.cancelled"
-        case .emptyResponse: "settings.deepseek.error.emptyResponse"
-        case .invalidResponse: "settings.deepseek.error.invalidResponse"
-        case .configurationFailure: "settings.deepseek.error.configurationFailure"
-        case .validationFailed: "settings.deepseek.error.validationFailed"
-        case .storageFailure: "settings.deepseek.error.storageFailure"
-        case .unknown: "settings.deepseek.error.unknown"
+        case .offline: "ai.error.offline"
+        case .unauthorized: "ai.error.unauthorized"
+        case .rateLimited: "ai.error.rateLimited"
+        case .serverUnavailable: "ai.error.serverUnavailable"
+        case .timeout: "ai.error.timeout"
+        case .cancelled: "ai.error.cancelled"
+        case .emptyResponse: "ai.error.emptyResponse"
+        case .invalidResponse: "ai.error.invalidResponse"
+        case .validationFailed: "ai.error.validationFailed"
+        case .unknown: "ai.error.unknown"
         }
     }
 }

@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖食记仓储、服务端食记和图片元数据。
- * [OUTPUT]: 提供食记同步导出、远端更新和图片状态回写。
- * [POS]: 在同一 SwiftData 事务中更新食记和摆盘前景绑定。
+ * [INPUT]: 依赖食记仓储、服务端食记正文和图片元数据。
+ * [OUTPUT]: 导出食记可写字段，回写服务端时间、营养、对话和摆盘。
+ * [POS]: 用服务端编辑 ID 就地更新对话。在同一事务中写入食记及其子记录，保留已有营养快照。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -42,29 +42,28 @@ extension SwiftDataMealPhotoStore {
         }
         var plating: MealSyncPlating?
         if let state = try platingRecord(for: id) {
-            let foreground = meal.images.first { $0.id == state.foregroundID &&
-                ($0.role == "foreground" || $0.role == "platingForeground") && $0.mediaAssetID != nil }
+            let role = try platingForegroundRole(for: id)
+            let foreground = meal.images.first { $0.role == role && $0.mediaAssetID != nil }
             plating = MealSyncPlating(disabled: state.disabled, vesselId: state.vesselID,
                 placement: state.placement, foregroundRole: foreground.map { ServerMealMapper.serverRole($0.role) },
                 foregroundAssetId: foreground?.mediaAssetID,
                 recognition: state.recognition.map(ServerMealMapper.recognition))
         }
-        let initial = meal.initialInputs.first.flatMap { try? JSONDecoder().decode(MealSnapshot.self, from: $0.payload) }
-        let revised = meal.currentSnapshotID.flatMap { id in
-            meal.nutritionAnalyses.first(where: { $0.id == id }).flatMap {
-                try? JSONDecoder().decode(MealNutritionSnapshot.self, from: $0.payload).name
-            }
+        let recipe = try meal.initialInputs.first(where: { $0.sourceKind == "recipe" }).map {
+            try JSONDecoder().decode(MealSnapshot.self, from: $0.payload)
         }
+        let initialInput = try meal.sourceKind == "recipe" ? recipe.map(ServerMealMapper.initialInput) : nil
         let bounds = meal.pendingStickerBounds.flatMap { try? JSONDecoder().decode(CGRect.self, from: $0) }
-        return MealSyncPayloadDTO(mealDate: meal.mealDate, sourceKind: meal.sourceKind,
-            title: (revised ?? initial?.name ?? meal.syncedTitle).map(Self.syncTitle),
+        return MealSyncPayloadDTO(mealDate: meal.mealDate, mealLocalDate: meal.mealLocalDate,
+            mealTimezone: meal.mealTimezone, photoTakenAt: meal.photoTakenAt, sourceKind: meal.sourceKind,
+            title: (meal.syncedTitle ?? recipe?.name).map(Self.syncTitle),
             recognitionInputRole: meal.recognitionInputRole, images: bindings, plating: plating,
             pendingStickerBounds: bounds.map { MealSyncRect(
                 x: ServerMealMapper.clampUnit($0.origin.x),
                 y: ServerMealMapper.clampUnit($0.origin.y),
                 width: ServerMealMapper.clampUnit($0.width),
                 height: ServerMealMapper.clampUnit($0.height)
-            ) })
+            ) }, initialInput: initialInput)
     }
 
     func updateImageMediaMetadata(mealID: UUID, role: String, assetID: UUID,
@@ -108,12 +107,31 @@ extension SwiftDataMealPhotoStore {
     func applySyncedMeal(entityId: UUID, revision: Int, data: MealSyncServerDataDTO) throws {
         let existing = try record(for: entityId)
         if let current = existing?.serverRevision, current > revision { return }
-        let meal = existing ?? MealRecord(id: entityId, mealDate: data.mealDate, sourceKind: data.sourceKind, createdAt: data.mealDate)
+        let meal = existing ?? MealRecord(id: entityId, mealDate: data.mealDate, sourceKind: data.sourceKind,
+            createdAt: data.mealDate, mealLocalDate: data.mealLocalDate, mealTimezone: data.mealTimezone,
+            photoTakenAt: data.photoTakenAt)
         if existing == nil { context.insert(meal); meal.isSyncedFromRemote = true }
         let oldImages = meal.images
         var used: Set<UUID> = []
         do {
             meal.mealDate = data.mealDate; meal.sourceKind = data.sourceKind
+            meal.mealLocalDate = data.mealLocalDate
+            meal.mealTimezone = data.mealTimezone
+            meal.photoTakenAt = data.photoTakenAt
+            meal.edible = data.edible
+            meal.initialSummary = data.initialSummary
+            let hasLocalAttempt = meal.blocksAutomaticAnalysisSync &&
+                (meal.imageRecognitionStatus == "analyzing" || meal.imageRecognitionStatus == "failed")
+            let isServerPending = data.imageRecognitionStatus == nil || data.imageRecognitionStatus == "pending"
+            if !(hasLocalAttempt && isServerPending) {
+                meal.imageRecognitionStatus = data.imageRecognitionStatus
+            }
+            if data.currentSnapshotId != nil || data.edible == false {
+                meal.blocksAutomaticAnalysisSync = false
+            }
+            meal.currentSnapshotID = data.currentSnapshotId
+            try replaceSyncedNutrition(in: meal, with: data.nutritionAnalyses)
+            try replaceSyncedEdits(in: meal, with: data.edits, analyses: data.nutritionAnalyses)
             if meal.isSyncedFromRemote { meal.createdAt = data.mealDate }
             meal.syncedTitle = data.title; meal.recognitionInputRole = data.recognitionInputRole
             meal.serverRevision = revision
@@ -153,12 +171,20 @@ extension SwiftDataMealPhotoStore {
             for item in previous { context.delete(item) }
             if let remote = data.plating {
                 let foregroundCandidates = meal.images.filter { $0.role == "foreground" || $0.role == "platingForeground" }
-                let foreground = foregroundCandidates.first {
-                    remote.foregroundRole != nil && ServerMealMapper.serverRole($0.role) == remote.foregroundRole &&
-                    (remote.foregroundAssetId == nil || $0.mediaAssetID == remote.foregroundAssetId)
+                let foreground: MealImageRecord?
+                if remote.foregroundRole != nil || remote.foregroundAssetId != nil {
+                    foreground = foregroundCandidates.first { image in
+                        (remote.foregroundRole == nil || ServerMealMapper.serverRole(image.role) == remote.foregroundRole)
+                            && (remote.foregroundAssetId == nil || image.mediaAssetID == remote.foregroundAssetId)
+                    }
+                } else if let coordinates = remote.recognition?.foregroundCoordinates {
+                    let matching = foregroundCandidates.filter {
+                        $0.width == coordinates.imageWidth && $0.height == coordinates.imageHeight
+                    }
+                    foreground = matching.count == 1 ? matching.first : nil
+                } else {
+                    foreground = nil
                 }
-                    ?? foregroundCandidates.first { remote.foregroundAssetId != nil && $0.mediaAssetID == remote.foregroundAssetId }
-                    ?? foregroundCandidates.first { remote.foregroundRole != nil && ServerMealMapper.serverRole($0.role) == remote.foregroundRole }
                 let state = MealPlatingRecord(recognition: remote.recognition.map(ServerMealMapper.recognition),
                     foregroundID: foreground?.id, disabled: remote.disabled,
                     vesselID: remote.vesselId, placement: remote.placement)
@@ -169,5 +195,60 @@ extension SwiftDataMealPhotoStore {
             try saveContext(context)
             removeUnreferenced(urls)
         } catch { rollbackChanges(); throw error }
+    }
+
+    private func replaceSyncedNutrition(in meal: MealRecord, with analyses: [MealSyncedNutritionAnalysisDTO]) throws {
+        let local = Dictionary(uniqueKeysWithValues: meal.nutritionAnalyses.map { ($0.id, $0) })
+        let remoteIDs = Set(analyses.map(\.id))
+        let removed = meal.nutritionAnalyses.filter { !remoteIDs.contains($0.id) }
+        meal.nutritionAnalyses.removeAll { !remoteIDs.contains($0.id) }
+        for analysis in removed { context.delete(analysis) }
+
+        let encoder = JSONEncoder()
+        for remote in analyses.sorted(by: { $0.version < $1.version }) where local[remote.id] == nil {
+            let payload = try encoder.encode(remote.snapshot)
+            let analysis = MealNutritionAnalysisRecord(version: remote.version,
+                previousSnapshotID: remote.previousSnapshotId, payload: payload, provider: remote.provider,
+                modelName: remote.modelName, promptVersion: remote.promptVersion)
+            analysis.id = remote.id
+            analysis.formatVersion = remote.formatVersion
+            analysis.totalsPayload = try encoder.encode(remote.totals)
+            analysis.createdAt = remote.createdAt
+            meal.nutritionAnalyses.append(analysis)
+        }
+    }
+
+    private func replaceSyncedEdits(in meal: MealRecord, with edits: [MealSyncedEditDTO],
+                                    analyses: [MealSyncedNutritionAnalysisDTO]) throws {
+        let local = Dictionary(uniqueKeysWithValues: meal.edits.map { ($0.serverEditID ?? $0.id, $0) })
+        let remoteIDs = Set(edits.map(\.id))
+        let removed = meal.edits.filter { $0.isSyncedFromRemote && !remoteIDs.contains($0.serverEditID ?? $0.id) }
+        meal.edits.removeAll { $0.isSyncedFromRemote && !remoteIDs.contains($0.serverEditID ?? $0.id) }
+        for edit in removed { context.delete(edit) }
+
+        let snapshots = Dictionary(uniqueKeysWithValues: analyses.map { ($0.id, $0.snapshot) })
+        let encoder = JSONEncoder()
+        for remote in edits {
+            let edit = local[remote.id] ?? MealEditRecord(text: remote.instructionText,
+                baseSnapshotID: remote.baseSnapshotId, requestID: nil)
+            let snapshot = remote.resultSnapshotId.flatMap { snapshots[$0] }
+            if local[remote.id] == nil { edit.id = remote.id }
+            edit.serverEditID = remote.id
+            edit.text = remote.instructionText
+            edit.status = remote.status
+            edit.baseSnapshotID = remote.baseSnapshotId
+            edit.resultSnapshotID = remote.resultSnapshotId
+            edit.response = try remote.response.map {
+                try encoder.encode(MealEditResult(snapshot: snapshot, changes: $0.changes,
+                    unresolved: $0.unresolved, summary: $0.summary))
+            }
+            edit.requestID = nil
+            edit.errorCode = nil
+            edit.failureMessage = nil
+            edit.createdAt = remote.createdAt
+            edit.updatedAt = remote.updatedAt
+            edit.isSyncedFromRemote = true
+            if local[remote.id] == nil { meal.edits.append(edit) }
+        }
     }
 }

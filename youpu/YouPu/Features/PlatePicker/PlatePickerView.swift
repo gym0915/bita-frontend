@@ -448,7 +448,7 @@ struct PlatePickerView: View {
 
 /// 食谱和食记共用的可食部分提取过渡界面：仅保留顶部左侧返回按钮与液态折射涟漪聚焦 Shader。
 struct PlatingPreparationView: View {
-    let imagePath: String?
+    let imageURL: URL?
     let imageWidth: Int
     let imageHeight: Int
     let subjectPoints: [[Int]]?
@@ -504,7 +504,7 @@ struct PlatingPreparationView: View {
                         if imageWidth > 0, imageHeight > 0 {
                             let imageSize = CGSize(width: imageWidth, height: imageHeight)
                             let imageRect = PhotoCaptureImageLayout.aspectFitRect(imageSize: imageSize, in: geometry.size)
-                            LocalImageView(imagePath: imagePath, placeholderImageName: "",
+                            LocalImageView(imagePath: nil, placeholderImageName: "", fileURL: imageURL,
                                            showsPlaceholderBackground: false, fitsTransparentImage: true,
                                            showsTransparentImageShadow: false)
                                 .frame(width: imageRect.width, height: imageRect.height)
@@ -521,7 +521,7 @@ struct PlatingPreparationView: View {
                                 .scaleEffect(breatheScale)
                                 .position(x: imageRect.midX, y: imageRect.midY)
                         } else {
-                            LocalImageView(imagePath: imagePath, placeholderImageName: "",
+                            LocalImageView(imagePath: nil, placeholderImageName: "", fileURL: imageURL,
                                            showsPlaceholderBackground: false, fitsTransparentImage: true,
                                            showsTransparentImageShadow: false)
                                 .visualEffect { content, proxy in

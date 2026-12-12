@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖食谱、灶单、图片、食记仓库和账号同步。
+ * [INPUT]: 依赖食谱、灶单、图片、食记仓库、账号同步和食谱摆盘任务。
  * [OUTPUT]: 提供食谱详情状态、操作与食记快照写入器。
- * [POS]: 详情状态层将本机删除交给共用灶单规则，并将业务变更交给账号同步。
+ * [POS]: 详情将实拍前景交给账号任务协调器，将本机删除交给共用灶单与同步规则。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -130,6 +130,8 @@ final class RecipeDetailViewModel {
     let recipeSync: SyncCoordinator?
     private let imageStore: any RecipeImageStoring
     private let objectRecognizer: any ObjectRecognizing
+    private let mealJobs: MealAnalysisJobCoordinator?
+    private let usesServerAnalysis: Bool
     private let segmenter: any BoxPromptSegmenting
     private var platableTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
@@ -160,10 +162,14 @@ final class RecipeDetailViewModel {
         objectRecognizer: any ObjectRecognizing = FixtureObjectRecognizer(),
         segmenter: any BoxPromptSegmenting = MobileSAMBoxSegmenter.shared,
         stickerCoordinator: RecipeStickerCoordinator? = nil,
-        recipeSync: SyncCoordinator? = nil
+        recipeSync: SyncCoordinator? = nil,
+        mealJobs: MealAnalysisJobCoordinator? = nil,
+        usesServerAnalysis: Bool = false
     ) {
         self.imageStore = imageStore
         self.objectRecognizer = objectRecognizer
+        self.mealJobs = mealJobs
+        self.usesServerAnalysis = usesServerAnalysis || mealJobs != nil
         self.segmenter = segmenter
         self.recipeID = recipeID
         self.repository = repository
@@ -182,10 +188,14 @@ final class RecipeDetailViewModel {
         objectRecognizer: any ObjectRecognizing,
         segmenter: any BoxPromptSegmenting = MobileSAMBoxSegmenter.shared,
         stickerCoordinator: RecipeStickerCoordinator? = nil,
-        recipeSync: SyncCoordinator? = nil
+        recipeSync: SyncCoordinator? = nil,
+        mealJobs: MealAnalysisJobCoordinator? = nil,
+        usesServerAnalysis: Bool = false
     ) {
         self.imageStore = imageStore
         self.objectRecognizer = objectRecognizer
+        self.mealJobs = mealJobs
+        self.usesServerAnalysis = usesServerAnalysis || mealJobs != nil
         self.segmenter = segmenter
         self.recipeID = recipeID
         self.repository = repository
@@ -390,6 +400,12 @@ final class RecipeDetailViewModel {
     }
 
     private func startPlatableAnalysis(subject: Data?, imagePath: String, language: String, usesOriginal: Bool = false) {
+        if usesServerAnalysis {
+            guard !usesOriginal, recipe?.foregroundImagePath == imagePath else { return }
+            mealJobs?.startRecipePlating(id: recipeID, foregroundFileName: imagePath, language: language)
+            return
+        }
+#if DEBUG
         platableTask?.cancel()
         guard let subject else { return }
         let analyzer = objectRecognizer
@@ -433,6 +449,7 @@ final class RecipeDetailViewModel {
                 }
             }
         }
+#endif
     }
 
     /// 返回保存的模型字段；不包含内部尺寸或提示词元数据。
@@ -631,6 +648,7 @@ final class RecipeDetailViewModel {
             isInCookingList = false
             stickerCoordinator.cancel(recipeID)
             platableTask?.cancel()
+            mealJobs?.cancel(targetID: recipeID, targetType: .recipe)
             if let deleted { Task { [imageStore] in await imageStore.removeImages(of: deleted) } }
             return true
         } catch {

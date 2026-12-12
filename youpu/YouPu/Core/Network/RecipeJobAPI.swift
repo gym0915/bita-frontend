@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖受保护请求与食谱草稿契约。
- * [OUTPUT]: 提供食谱任务提交和单任务查询接口。
- * [POS]: 状态协调器通过此接口访问后端或测试夹具。
+ * [INPUT]: 依赖受保护请求、食谱草稿与食记任务结果契约。
+ * [OUTPUT]: 提供食谱任务提交和通用任务详情。
+ * [POS]: 入谱和食记任务共用任务标识、状态、查询和结果解码。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -48,6 +48,15 @@ struct BackendJobSummary: Decodable, Sendable {
     let completedAt: Date?
     let createdAt: Date
     let updatedAt: Date
+    var targetEntityType: String? = nil
+    var targetEntityId: UUID? = nil
+    var result: BackendJobResult? = nil
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, status, clientRequestId, retryOfJobId, resultRecipeId
+        case errorCode, errorMessage, attemptCount, maxAttempts
+        case startedAt, completedAt, createdAt, updatedAt, targetEntityType, targetEntityId
+    }
 }
 
 struct BackendRecipeRecord: Decodable, Sendable {
@@ -63,6 +72,18 @@ struct BackendRecipeRecord: Decodable, Sendable {
 struct BackendJobDetailResponse: Decodable, Sendable {
     let job: BackendJobSummary
     let recipe: BackendRecipeRecord?
+    var result: BackendJobResult? = nil
+}
+
+extension BackendJobDetailResponse {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        job = try fields.decode(BackendJobSummary.self, forKey: .job)
+        recipe = try fields.decodeIfPresent(BackendRecipeRecord.self, forKey: .recipe)
+        result = try BackendJobResult.decode(jobType: job.type, from: fields, forKey: .result)
+    }
+
+    private enum CodingKeys: String, CodingKey { case job, recipe, result }
 }
 
 extension BackendAPIClient: RecipeJobAPIProviding {

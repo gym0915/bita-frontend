@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 SwiftData、食记快照和摆盘值。
- * [OUTPUT]: 提供食记模型、展示投影和仓储协议。
+ * [INPUT]: 依赖 SwiftData、食记日期键、食记快照和摆盘值。
+ * [OUTPUT]: 提供食记时区、拍摄时间、分析状态、服务端任务绑定及仓储契约。
  * [POS]: 食记数据层共享的持久化与视图契约。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -11,7 +11,7 @@ import UIKit
 struct MealPhoto: Identifiable {
     let id: UUID
     let savedAt: Date
-    let image: UIImage
+    var image: UIImage
     var name: String? = nil
     var snapshot: MealSnapshot? = nil
     var imageVersion: String = ""
@@ -25,6 +25,12 @@ struct MealPhoto: Identifiable {
     var displayAssetID: UUID? = nil
     var isDisplayLocalReady: Bool = true
     var isSyncedFromRemote: Bool = false
+    var mealLocalDate: String = ""
+    var mealTimezone: String = MealLocalDateFormatter.recordingTimezoneIdentifier()
+    var photoTakenAt: Date? = nil
+    var edible: Bool? = nil
+    var initialSummary: String? = nil
+    var imageRecognitionStatus: String? = nil
 }
 
 struct MealPhotoPage {
@@ -34,8 +40,15 @@ struct MealPhotoPage {
 
 @Model
 final class MealRecord {
+    #Index<MealRecord>([\.mealLocalDate])
     @Attribute(.unique) var id: UUID
     var mealDate: Date
+    var mealLocalDate: String
+    var mealTimezone: String
+    var photoTakenAt: Date?
+    var edible: Bool?
+    var initialSummary: String?
+    var blocksAutomaticAnalysisSync: Bool = false
     var createdAt: Date
     var updatedAt: Date
     var sourceKind: String
@@ -51,9 +64,15 @@ final class MealRecord {
     @Relationship(deleteRule: .cascade, inverse: \MealRecognitionRecord.meal) var recognitions: [MealRecognitionRecord] = []
     @Relationship(deleteRule: .cascade, inverse: \MealNutritionAnalysisRecord.meal) var nutritionAnalyses: [MealNutritionAnalysisRecord] = []
     @Relationship(deleteRule: .cascade, inverse: \MealEditRecord.meal) var edits: [MealEditRecord] = []
-    init(id: UUID = UUID(), mealDate: Date, sourceKind: String = "image", createdAt: Date = .now) {
+    init(id: UUID = UUID(), mealDate: Date, sourceKind: String = "image", createdAt: Date = .now,
+         mealLocalDate: String? = nil,
+         mealTimezone: String = MealLocalDateFormatter.recordingTimezoneIdentifier(), photoTakenAt: Date? = nil) {
         self.id = id; self.mealDate = mealDate; self.sourceKind = sourceKind
         self.createdAt = createdAt; self.updatedAt = createdAt
+        let timeZone = TimeZone(identifier: mealTimezone) ?? .autoupdatingCurrent
+        self.mealLocalDate = mealLocalDate ?? MealLocalDateFormatter.localDateString(for: mealDate, timeZone: timeZone)
+        self.mealTimezone = mealTimezone
+        self.photoTakenAt = photoTakenAt
     }
 }
 
@@ -117,6 +136,7 @@ final class MealNutritionAnalysisRecord {
     var previousSnapshotID: UUID?
     var formatVersion: Int
     var payload: Data
+    var totalsPayload: Data?
     var provider: String?
     var modelName: String?
     var promptVersion: String?
@@ -141,7 +161,11 @@ final class MealEditRecord {
     var errorCode: String?
     var createdAt: Date
     var updatedAt: Date
-    init(text: String, baseSnapshotID: UUID, requestID: UUID) {
+    var isSyncedFromRemote: Bool = false
+    var serverEditID: UUID?
+    var serverJobID: UUID?
+    var failureMessage: String?
+    init(text: String, baseSnapshotID: UUID, requestID: UUID?) {
         id = UUID(); self.text = text; status = "running"; self.baseSnapshotID = baseSnapshotID
         self.requestID = requestID; let now = Date(); createdAt = now; updatedAt = now
     }
@@ -163,6 +187,7 @@ struct MealStoredEdit: Identifiable {
     let requestID: UUID?
     let response: Data?
     let errorCode: String?
+    let failureMessage: String?
     let createdAt: Date
     let updatedAt: Date
 }
@@ -180,7 +205,6 @@ protocol MealRevisionStoring {
     func initialRevision(for mealID: UUID) throws -> MealStoredRevision?
     func revision(for mealID: UUID, id: UUID) throws -> MealStoredRevision?
     func edits(for mealID: UUID) throws -> [MealStoredEdit]
-    func resetMeal(mealID: UUID) throws -> Bool
     func beginEdit(mealID: UUID, text: String) throws -> MealEditRequest
     func retryEdit(mealID: UUID, editID: UUID) throws -> MealEditRequest
     func finishEdit(mealID: UUID, editID: UUID, requestID: UUID, baseSnapshotID: UUID,
@@ -196,11 +220,13 @@ protocol MealPhotoStoring {
     func photos(on date: Date, calendar: Calendar) async throws -> [MealPhoto]
     func photoPage(on date: Date, calendar: Calendar, offset: Int, limit: Int) async throws -> MealPhotoPage
     func recordedDates() throws -> [Date]
+    func recordedDates(in calendar: Calendar) throws -> [Date]
     func performDeferredMaintenance() async
 }
 
 extension MealPhotoStoring {
     func recordedDates() throws -> [Date] { [] }
+    func recordedDates(in calendar: Calendar) throws -> [Date] { try recordedDates() }
     func performDeferredMaintenance() async {}
 
     func photoPage(on date: Date, calendar: Calendar, offset: Int, limit: Int) async throws -> MealPhotoPage {
@@ -311,7 +337,7 @@ protocol MealProcessLogging {
 /// 按日期区间读取最新营养修订快照，供饮食均衡盆栽与周统计聚合（不加载图片）。
 @MainActor
 protocol MealBalanceStoring {
-    func balanceSources(from start: Date, to end: Date) throws -> [MealBalanceSource]
+    func balanceSources(fromLocalDate start: String, toExclusiveLocalDate end: String) throws -> [MealBalanceSource]
 }
 
 

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖共用折叠导航和原生刷新。读取食记照片、日历选择、分析状态和饮食摘要。
+ * [INPUT]: 依赖共用折叠导航和原生刷新。读取食记照片、归属日期、分析状态和饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas 和 MealMicrophoneTip。
  * [POS]: 食记页在日历下显示原生下拉刷新与照片瀑布流。空态显示加载错误。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -206,15 +206,16 @@ struct MealArchiveCanvas: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 0) {
-                        if analyses[photo.id]?.isAnalyzing == true {
+                        switch MealCardLabel(photo: photo, analysis: analyses[photo.id]) {
+                        case .analyzing:
                             MealNameSticker(name: Text("mealArchive.card.analyzing"), cacheKey: "analyzing", id: photo.id)
                                 .accessibilityIdentifier("meal-photo-analyzing")
-                        } else if !photo.isSyncedFromRemote && (analyses[photo.id]?.failed == true || (photo.name?.isEmpty != false && analyses[photo.id]?.name.isEmpty != false)) {
+                        case .retry:
                             MealNameSticker(name: Text("mealArchive.card.retry"), cacheKey: "retry", id: photo.id)
-                        } else if let name = analyses[photo.id]?.name, !name.isEmpty {
+                        case .name(let name):
                             MealNameSticker(name: Text(verbatim: name), cacheKey: name, id: photo.id)
-                        } else if let name = photo.name, !name.isEmpty {
-                            MealNameSticker(name: Text(verbatim: name), cacheKey: name, id: photo.id)
+                        case .none:
+                            EmptyView()
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .center)

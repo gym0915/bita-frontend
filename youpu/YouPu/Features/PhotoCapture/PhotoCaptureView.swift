@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖通用布局 Token； depends on PhotosUI, SwiftUI, UIKit, AppSession, PhotoCaptureViewModel, PhotoCaptureCanvas, PhotoCaptureFraming, PlatePickerView, PhotoCropView, and QiShi design system tokens/components
- * [OUTPUT]: provides PhotoLanding, PhotoCaptureView, and PhotoCaptureImageLayout
- * [POS]: main camera capture and subject review screen within Features/PhotoCapture
+ * [INPUT]: 依赖 SwiftUI、PhotosUI、拍照审核状态、主体裁剪与选盘。
+ * [OUTPUT]: 提供拍照、相册选图、审核与照片落地视图。
+ * [POS]: 相册入口传入原图数据与资产标识。审核状态沿用相机流程。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import PhotosUI
@@ -388,10 +388,13 @@ struct PhotoCaptureView: View {
         }
         .background(QiShiPaperTextureBackground())
         .photosPicker(isPresented: $isPhotoPickerPresented, selection: $selectedPhotos,
-                      maxSelectionCount: 1, selectionBehavior: .ordered, matching: .images)
+                      maxSelectionCount: 1, selectionBehavior: .ordered, matching: .images,
+                      preferredItemEncoding: .current)
         .task(id: selectedPhotos) {
             guard let photo = selectedPhotos.first else { return }
-            await viewModel.selectPhoto { try await photo.loadTransferable(type: Data.self) }
+            await viewModel.selectPhoto(assetIdentifier: photo.itemIdentifier) {
+                try await photo.loadTransferable(type: Data.self)
+            }
             selectedPhotos = []
         }
         .onChange(of: viewModel.reviewPhase) { _, phase in

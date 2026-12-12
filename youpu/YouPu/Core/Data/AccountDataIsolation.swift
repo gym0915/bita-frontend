@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Application Support 和认证提供的用户 ID。
- * [OUTPUT]: 提供账号存储、同步队列、媒体队列、缓存索引和临时路径。
+ * [OUTPUT]: 提供账号业务库、活跃任务、同步队列、媒体队列、缓存索引和临时路径。
  * [POS]: 业务库、图片和队列按账号隔离。媒体文件名相对 MealImages。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -17,11 +17,11 @@ struct AccountStorageLayout: Sendable {
     }
 
     var activeRecipeJobs: URL { directory.appending(path: "active-recipe-jobs.json") }
+    var activeMealJobs: URL { directory.appending(path: "active-meal-jobs.json") }
     var recipeStore: URL { directory.appending(path: "YouPuMobileSAM.store") }
-    var mealStore: URL { directory.appending(path: "MealRecords-v4.store") }
+    var mealStore: URL { directory.appending(path: "MealRecords-v5.store") }
     var mealImages: URL { directory.appending(path: "MealImages", directoryHint: .isDirectory) }
     var recipeImages: URL { directory.appending(path: "RecipeImages", directoryHint: .isDirectory) }
-    var promptStore: URL { directory.appending(path: "PromptInvocations.store") }
     var pendingSync: URL { directory.appending(path: "pending-sync.json") }
 
     var syncCursor: URL { directory.appending(path: "sync-cursor.json") }

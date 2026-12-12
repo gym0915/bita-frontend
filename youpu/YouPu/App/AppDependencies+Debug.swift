@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖启动参数、测试夹具和会话协调器。
  * [OUTPUT]: 提供 Debug、预览、单测和 UI 测试依赖。
- * [POS]: 为预览和测试注入食谱任务接口替身与内存任务存储。
+ * [POS]: 为预览和测试注入食谱任务接口替身与内存任务存储。食记菜单测试使用已分析的食记。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 #if DEBUG
@@ -26,7 +26,6 @@ struct AppLaunchConfiguration: Equatable {
     let fixture: AppFixture?
     let resetsStore: Bool
     var resetsPreferences = false
-    var keychainTestAccount: String? = nil
     let initialSection: AppSection
     var testsAuthentication = false
     let showsDesignSystemGallery: Bool
@@ -36,7 +35,6 @@ struct AppLaunchConfiguration: Equatable {
             fixture: fixtureValue(in: arguments),
             resetsStore: arguments.contains("--reset-store") || arguments.contains("-reset-store"),
             resetsPreferences: arguments.contains("--reset-preferences"),
-            keychainTestAccount: value(afterAnyOf: ["--keychain-test-account"], in: arguments),
             initialSection: sectionValue(in: arguments) ?? .calendar,
             testsAuthentication: arguments.contains("--auth-testing"),
             showsDesignSystemGallery: arguments.contains("--design-system-gallery")
@@ -95,8 +93,7 @@ extension AppDependencies {
             resetsStore: false,
             initialSection: .home,
             showsDesignSystemGallery: false
-        ),
-        apiKeyStore: InMemoryAPIKeyStore()
+        )
     )
 
     static let test = mock(
@@ -106,28 +103,16 @@ extension AppDependencies {
             resetsStore: true,
             initialSection: .home,
             showsDesignSystemGallery: false
-        ),
-        apiKeyStore: InMemoryAPIKeyStore()
+        )
     )
 
     static func uiTest(configuration: AppLaunchConfiguration) -> AppDependencies {
-        let apiKeyStore: any APIKeyStoring
-        if let account = configuration.keychainTestAccount {
-            apiKeyStore = KeychainAPIKeyStore(account: account)
-        } else {
-            apiKeyStore = InMemoryAPIKeyStore()
-        }
-        return mock(
-            environment: .uiTest,
-            configuration: configuration,
-            apiKeyStore: apiKeyStore
-        )
+        mock(environment: .uiTest, configuration: configuration)
     }
 
     private static func mock(
         environment: AppRuntimeEnvironment,
-        configuration: AppLaunchConfiguration,
-        apiKeyStore: any APIKeyStoring
+        configuration: AppLaunchConfiguration
     ) -> AppDependencies {
         let responses: [MockRecipeDraftGenerator.Response]
         switch configuration.fixture {
@@ -149,7 +134,7 @@ extension AppDependencies {
         case .persistenceFailure:
             responses = [.init(outcome: .draft(.fixture))]
         case .empty, .none:
-            responses = [.init(outcome: .connectionSuccess)]
+            responses = [.init(outcome: .failure(.invalidResponse))]
         }
         let generator = MockRecipeDraftGenerator(responses: responses)
         let fixtureResponses = ProcessInfo.processInfo.environment["YOUPU_RECIPE_RESPONSES"]
@@ -210,6 +195,16 @@ extension AppDependencies {
             cookingListRepository = InMemoryCookingListRepository()
         }
 
+        let mealPhotoStore = try? SwiftDataMealPhotoStore(
+            inMemory: environment != .uiTest,
+            storeName: "MealPhotosUITests.store",
+            resetsStore: environment == .uiTest && configuration.resetsStore
+        )
+        if environment == .uiTest, ProcessInfo.processInfo.arguments.contains("--meal-detail-fixture"),
+           let mealPhotoStore {
+            do { try seedMealDetail(in: mealPhotoStore) }
+            catch { StartupDiagnostics.failure("mealDetailFixture", error: error) }
+        }
         return AppDependencies(
             environment: environment,
             launchConfiguration: configuration,
@@ -217,14 +212,13 @@ extension AppDependencies {
             cookingCountdownStore: CookingCountdownStore(),
             pendingSyncStore: InMemoryAccountPendingSyncStore(),
             accountLayout: nil,
-            accountModelSession: nil,
             preferencesStore: environment == .uiTest
                 ? UserDefaultsAppPreferencesStore(reset: configuration.resetsPreferences)
                 : InMemoryAppPreferencesStore(),
-            apiKeyStore: apiKeyStore,
             recipeJobAPI: jobAPI,
             activeRecipeJobStore: InMemoryActiveRecipeJobStore(),
-            aiConnectionTester: generator,
+            mealJobAPI: nil,
+            activeMealJobStore: nil,
             foodSubjectExtractor: foodSubjectExtractor,
             objectRecognizer: ProcessInfo.processInfo.arguments.contains("--meal-food-layout-fixture")
                 ? MealFoodLayoutFixture() as any ObjectRecognizing
@@ -234,13 +228,35 @@ extension AppDependencies {
                     isPlatable: ProcessInfo.processInfo.arguments.contains("--platable-analysis-true"),
                     slowMealAnalysis: ProcessInfo.processInfo.arguments.contains("--meal-analysis-slow")
                 ),
-            mealPhotoStore: (try? SwiftDataMealPhotoStore(inMemory: environment != .uiTest,
-                                                          storeName: "MealPhotosUITests.store",
-                                                          resetsStore: environment == .uiTest && configuration.resetsStore)) ?? UnavailableMealPhotoStore(),
+            mealPhotoStore: mealPhotoStore ?? UnavailableMealPhotoStore(),
             recipeRepository: repository,
             cookingListRepository: cookingListRepository,
             recipeBackgroundActivity: ImmediateRecipeBackgroundActivityManager()
         )
+    }
+
+    private static func seedMealDetail(in store: SwiftDataMealPhotoStore) throws {
+        let id = UUID(uuidString: "92000000-0000-0000-0000-000000000001")!
+        let date = Date()
+        let calendar = Calendar.autoupdatingCurrent
+        let totals = MealNutritionSnapshot.Nutrition(energyKcal: 100, proteinG: 3, fatG: 1, carbsG: 20, fiberG: 1)
+        let food = MealNutritionSnapshot.Food(id: UUID(), name: "米饭", category: "grains_tubers",
+            emoji: nil, quantityText: "一碗", estimatedGrams: 100, estimatedEatenGrams: 100,
+            eaten: true, isDeleted: false, ingredients: [], nutrition: totals, assumption: nil)
+        let snapshot = MealNutritionSnapshot(name: "米饭", foods: [food], summary: "一碗米饭。")
+        let analysis = MealSyncedNutritionAnalysisDTO(id: UUID(), version: 1, previousSnapshotId: nil,
+            formatVersion: 1, snapshot: snapshot, totals: totals, provider: nil, modelName: nil,
+            promptVersion: nil, createdAt: date)
+        let edit = MealSyncedEditDTO(id: UUID(), instructionText: "这是米饭吗？", status: "unchanged",
+            baseSnapshotId: analysis.id, resultSnapshotId: nil,
+            response: .init(changes: [], unresolved: [], summary: "这是一碗米饭。"),
+            createdAt: date, updatedAt: date)
+        try store.applySyncedMeal(entityId: id, revision: 1, data: .init(mealDate: date,
+            mealLocalDate: MealLocalDateFormatter.localDateString(from: date, in: calendar),
+            mealTimezone: calendar.timeZone.identifier, photoTakenAt: nil, sourceKind: "recipe",
+            title: snapshot.name, recognitionInputRole: nil, images: [], plating: nil, pendingStickerBounds: nil,
+            edible: true, initialSummary: snapshot.summary, imageRecognitionStatus: "succeeded",
+            currentSnapshotId: analysis.id, nutritionAnalyses: [analysis], edits: [edit]))
     }
 
     private static func makeDebugPersistentRepositories(

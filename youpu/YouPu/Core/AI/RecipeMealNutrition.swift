@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖食谱领域模型、食记快照和 JSON 响应提取。
+ * [OUTPUT]: 提供食谱转食记的冻结输入和营养结果校验。
+ * [POS]: 冻结输入供服务端任务提交。营养模型供业务视图与测试共用。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import Foundation
 
 protocol RecipeMealNutritionAnalyzing: Sendable {
@@ -159,98 +165,6 @@ enum RecipeMealNutritionParser {
     }
 }
 
-/// 菜谱转食记营养分析业务用例：仅依赖 AIModelTransporting 传输抽象，不耦合具体模型厂商与 API Key。
-struct RecipeMealNutritionClient: RecipeMealNutritionAnalyzing {
-    static let promptVersion = "recipe-data-nutrition-prompt-v1.0.0"
-    let transport: any AIModelTransporting
-    let promptBundle: Bundle
-    let emitLog: @Sendable (Bool, String) -> Void
-
-    init(
-        transport: any AIModelTransporting,
-        promptBundle: Bundle = .main,
-        emitLog: @escaping @Sendable (Bool, String) -> Void = { isError, message in
-            if isError { QiShiLogger.error(.llm, message) } else { QiShiLogger.info(.llm, message) }
-        }
-    ) {
-        self.transport = transport
-        self.promptBundle = promptBundle
-        self.emitLog = emitLog
-    }
-
-    init(
-        keyStore: any APIKeyStoring,
-        configuration: DeepSeekConfiguration = DeepSeekConfiguration(),
-        urlSession: URLSession = .shared,
-        promptBundle: Bundle = .main,
-        emitLog: @escaping @Sendable (Bool, String) -> Void = { isError, message in
-            if isError { QiShiLogger.error(.llm, message) } else { QiShiLogger.info(.llm, message) }
-        }
-    ) {
-        self.init(
-            transport: DeepSeekModelTransport(keyStore: keyStore, configuration: configuration, urlSession: urlSession),
-            promptBundle: promptBundle,
-            emitLog: emitLog
-        )
-    }
-
-    func analyzeRecipeMeal(mealID: UUID, requestID: UUID, snapshotJSON: String) async throws -> RecipeMealNutritionResponse {
-        let initialMeta = transport.metadata(for: .recipeMealNutrition)
-        let requestIDString = requestID.uuidString
-        let context = "mealID=\(mealID.uuidString) requestID=\(requestIDString) promptVersion=\(Self.promptVersion) provider=\(initialMeta.provider) model=\(initialMeta.modelName)"
-        emitLog(false, "recipeMeal.request \(context)")
-        Self.log(snapshotJSON, stage: "input", requestID: requestIDString, emit: emitLog)
-        var stage = "configuration"
-        var received = false
-        do {
-            guard let url = promptBundle.url(forResource: "recipe-data-nutrition-prompt-v1.0.0", withExtension: "md"),
-                  let template = try? String(contentsOf: url, encoding: .utf8),
-                  template.components(separatedBy: "{{meal_snapshot}}").count == 2 else { throw QiShiAIError.configurationFailure }
-            stage = "request"
-            let prompt = template.replacingOccurrences(of: "{{meal_snapshot}}", with: snapshotJSON)
-            let response = try await transport.generateText(
-                instructions: prompt,
-                input: "请分析食记快照并返回 JSON。",
-                schema: nil,
-                scene: .recipeMealNutrition
-            )
-            received = true
-            Self.log(response.text, stage: "output", requestID: requestIDString, emit: emitLog)
-            stage = "parse"
-            let (result, json) = try RecipeMealNutritionParser.parse(response.text, snapshotJSON: snapshotJSON, requestID: requestIDString)
-            emitLog(false, "recipeMeal.parsed \(context) status=success")
-            return RecipeMealNutritionResponse(
-                result: result,
-                rawJSON: json,
-                promptVersion: Self.promptVersion,
-                provider: response.metadata.provider,
-                modelName: response.metadata.modelName
-            )
-        } catch {
-            if !received { emitLog(false, "recipeMeal.noResponse \(context)") }
-            emitLog(true, "recipeMeal.failed \(context) stage=\(stage) errorType=\(String(reflecting: type(of: error)))")
-            throw DeepSeekAIClient.map(error)
-        }
-    }
-    private static func log(_ value: String, stage: String, requestID: String, emit: @Sendable (Bool, String) -> Void) {
-        let escaped = value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\r", with: "\\r").replacingOccurrences(of: "\n", with: "\\n")
-        let characters = Array(escaped)
-        let count = max(1, (characters.count + 999) / 1000)
-        for index in 0..<count {
-            let start = min(index * 1000, characters.count)
-            let end = min(start + 1000, characters.count)
-            emit(false, "recipeMeal.\(stage) requestID=\(requestID) part=\(index + 1)/\(count) text=\(String(characters[start..<end]))")
-        }
-    }
-}
-
-extension DeepSeekAIClient: RecipeMealNutritionAnalyzing {
-    func analyzeRecipeMeal(mealID: UUID, requestID: UUID, snapshotJSON: String) async throws -> RecipeMealNutritionResponse {
-        try await RecipeMealNutritionClient(transport: modelTransport)
-            .analyzeRecipeMeal(mealID: mealID, requestID: requestID, snapshotJSON: snapshotJSON)
-    }
-}
-
 #if DEBUG
 extension FixtureObjectRecognizer: RecipeMealNutritionAnalyzing {
     func analyzeRecipeMeal(mealID: UUID, requestID: UUID, snapshotJSON: String) async throws -> RecipeMealNutritionResponse {
@@ -273,7 +187,7 @@ extension FixtureObjectRecognizer: RecipeMealNutritionAnalyzing {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let rawJSON = String(decoding: try encoder.encode(result), as: UTF8.self)
-        return RecipeMealNutritionResponse(result: result, rawJSON: rawJSON, promptVersion: RecipeMealNutritionClient.promptVersion, provider: "Fixture", modelName: "fixture")
+        return RecipeMealNutritionResponse(result: result, rawJSON: rawJSON, promptVersion: "recipe-data-nutrition-prompt-v1.0.0", provider: "Fixture", modelName: "fixture")
     }
 }
 #endif

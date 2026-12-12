@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖食记展示投影、分析状态和 SwiftUI。
+ * [OUTPUT]: 提供营养界面状态、卡片贴纸、食物分类与识别进度。
+ * [POS]: 食记列表与详情共用分析状态的渲染规则。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import Foundation
 import Observation
 import SwiftUI
@@ -121,6 +127,37 @@ struct MealAnalysisDisplay {
     var failed = false
     var startedAt = Date()
     var messageChoices = [5, 3, 3, 3, 3, 4].map { Int.random(in: 0..<$0) }
+}
+
+enum MealNutritionPresentation: Equatable {
+    case analyzing, inedible, completed, retry
+
+    init(photo: MealPhoto, analysis: MealAnalysisDisplay?, hasNutrition: Bool) {
+        if analysis?.isAnalyzing == true || photo.imageRecognitionStatus == "analyzing" {
+            self = .analyzing
+        } else if (photo.edible ?? photo.snapshot?.recognition?.edible ?? analysis?.recognition?.edible) == false {
+            self = .inedible
+        } else {
+            self = hasNutrition ? .completed : .retry
+        }
+    }
+}
+
+enum MealCardLabel: Equatable {
+    case analyzing, name(String), retry, none
+
+    init(photo: MealPhoto, analysis: MealAnalysisDisplay?) {
+        let state = MealNutritionPresentation(photo: photo, analysis: analysis, hasNutrition: photo.revisedName != nil)
+        let name = [photo.revisedName, analysis?.name, photo.name].compactMap { $0 }.first { !$0.isEmpty }
+        if state == .analyzing {
+            self = .analyzing
+        } else if state != .inedible && state != .completed &&
+                    (photo.imageRecognitionStatus == "failed" || photo.recognitionFailed || analysis?.failed == true) {
+            self = .retry
+        } else {
+            self = name.map(Self.name) ?? .none
+        }
+    }
 }
 
 enum MealStickerGenerationState: String {

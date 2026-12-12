@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 Foundation 和食记摆盘值。
- * [OUTPUT]: 定义食记同步图片、摆盘和服务端记录。
- * [POS]: 与后端食记同步契约保持相同字段和图片角色。
+ * [INPUT]: 依赖食记摆盘值、营养快照和对话变更。
+ * [OUTPUT]: 提供食记推送正文、食谱冻结输入及完整服务端食记正文。
+ * [POS]: 任务提交和食记推送共用冻结输入。拉取和冲突共用服务端食记正文。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -58,24 +58,121 @@ struct MealSyncImage: Codable, Equatable, Sendable {
     var height: Int
 }
 
+struct MealInitialInputDTO: Codable, Equatable, Sendable {
+    struct Food: Codable, Equatable, Sendable {
+        let name: String?
+        let category: String?
+        var sourceKind = "recipe"
+        let cookingMethods: [String]?
+        let ingredients: [Ingredient]
+        let steps: [Step]
+    }
+
+    struct Ingredient: Codable, Equatable, Sendable {
+        let id: String
+        let name: String
+        let category: String?
+        let isEstimated: Bool?
+        let amounts: [Amount]
+    }
+
+    struct Amount: Codable, Equatable, Sendable {
+        let id: String?
+        let value: Double?
+        let unit: String?
+        let modifier: String?
+        let sourceStepCode: String?
+        let sourceAnchor: String?
+        let stepID: String?
+    }
+
+    struct Step: Codable, Equatable, Sendable {
+        let id: String
+        let phase: String
+        let sortOrder: Int
+        let sourceStepCode: String?
+        let details: String
+    }
+
+    let foods: [Food]
+}
+
 struct MealSyncPayloadDTO: Codable, Equatable, Sendable {
     var mealDate: Date
+    var mealLocalDate: String
+    var mealTimezone: String
+    var photoTakenAt: Date? = nil
     var sourceKind: String
     var title: String?
     var recognitionInputRole: String?
     var images: [MealSyncImageBinding]
     var plating: MealSyncPlating?
     var pendingStickerBounds: MealSyncRect?
+    var initialInput: MealInitialInputDTO? = nil
+
+    func encode(to encoder: Encoder) throws {
+        var fields = encoder.container(keyedBy: CodingKeys.self)
+        try fields.encode(mealDate, forKey: .mealDate)
+        try fields.encode(mealLocalDate, forKey: .mealLocalDate)
+        try fields.encode(mealTimezone, forKey: .mealTimezone)
+        try fields.encode(photoTakenAt, forKey: .photoTakenAt)
+        try fields.encode(sourceKind, forKey: .sourceKind)
+        try fields.encodeIfPresent(title, forKey: .title)
+        try fields.encodeIfPresent(recognitionInputRole, forKey: .recognitionInputRole)
+        try fields.encode(images, forKey: .images)
+        try fields.encodeIfPresent(plating, forKey: .plating)
+        try fields.encodeIfPresent(pendingStickerBounds, forKey: .pendingStickerBounds)
+        try fields.encodeIfPresent(initialInput, forKey: .initialInput)
+    }
 }
 
 struct MealSyncServerDataDTO: Codable, Equatable, Sendable {
     var mealDate: Date
+    var mealLocalDate: String
+    var mealTimezone: String
+    var photoTakenAt: Date?
     var sourceKind: String
     var title: String?
     var recognitionInputRole: String?
     var images: [MealSyncImage]
     var plating: MealSyncPlating?
     var pendingStickerBounds: MealSyncRect?
+    var edible: Bool?
+    var initialSummary: String?
+    var imageRecognitionStatus: String?
+    var currentSnapshotId: UUID?
+    var nutritionAnalyses: [MealSyncedNutritionAnalysisDTO]
+    var edits: [MealSyncedEditDTO]
+}
+
+struct MealSyncedNutritionAnalysisDTO: Codable, Equatable, Sendable {
+    let id: UUID
+    let version: Int
+    let previousSnapshotId: UUID?
+    let formatVersion: Int
+    let snapshot: MealNutritionSnapshot
+    let totals: MealNutritionSnapshot.Nutrition
+    let provider: String?
+    let modelName: String?
+    let promptVersion: String?
+    let createdAt: Date
+}
+
+struct MealEditResponsePayloadDTO: Codable, Equatable, Sendable {
+    let changes: [MealEditChange]
+    let unresolved: [String]
+    let summary: String
+}
+
+struct MealSyncedEditDTO: Codable, Equatable, Sendable {
+    let id: UUID
+    let instructionText: String
+    let status: String
+    let baseSnapshotId: UUID
+    let resultSnapshotId: UUID?
+    let response: MealEditResponsePayloadDTO?
+    let createdAt: Date
+    let updatedAt: Date
 }
 
 struct SyncServerMealRecord: Decodable, Sendable {

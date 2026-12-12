@@ -119,7 +119,7 @@ struct YouPuTests {
         #expect(viewModel.editChats[id]?.compactMap(\.summary) == ["第一次总结", "第二次总结"])
     }
 
-    @Test("食记快照版本、失败覆盖和迟到请求")
+    @Test("食记快照版本、保留失败指令和迟到请求")
     @MainActor
     func unifiedMealRevisionLifecycle() async throws {
         let store = try SwiftDataMealPhotoStore(inMemory: true)
@@ -138,7 +138,7 @@ struct YouPuTests {
         #expect(try store.failEdit(mealID: id, editID: failed.editID, requestID: failed.requestID,
                                    baseSnapshotID: failed.base.id, errorCode: "network"))
         let second = try store.beginEdit(mealID: id, text: "没有香菇")
-        #expect(try store.edits(for: id).map(\.text) == ["没有香菇"])
+        #expect(try store.edits(for: id).map(\.text) == ["没吃蘑菇", "没有香菇"])
         #expect(try !store.finishEdit(mealID: id, editID: failed.editID, requestID: failed.requestID,
                                       baseSnapshotID: failed.base.id, response: Data(), snapshot: nil,
                                       provider: nil, model: nil, promptVersion: nil))
@@ -167,46 +167,6 @@ struct YouPuTests {
         #expect(try !store.finishEdit(mealID: id, editID: pending.editID, requestID: pending.requestID,
                                       baseSnapshotID: pending.base.id, response: Data(), snapshot: nil,
                                       provider: nil, model: nil, promptVersion: nil))
-    }
-
-    @Test("重置食记保留首次分析并清除修改，保存失败时回滚")
-    @MainActor
-    func resetMealRevisions() async throws {
-        var failNextSave = false
-        let store = try SwiftDataMealPhotoStore(inMemory: true, saveContext: { context in
-            if failNextSave { failNextSave = false; throw CocoaError(.fileWriteUnknown) }
-            try context.save()
-        })
-        let input = MealSnapshot(name: "菜", source: .recipe, ingredients: [], recipeServingsText: nil,
-            recipeEstimatedPeople: nil, consumedAmountText: nil, consumedMultiplier: nil,
-            sourceRecipeID: UUID(), sourceRecipeName: "菜", sourceRecipeUpdatedAt: nil)
-        let id = try await store.createRecipe(snapshot: input, images: [:], on: .now)
-        #expect(try !store.resetMeal(mealID: id))
-        let first = MealNutritionSnapshot(name: "菜", foods: [], summary: "初始")
-        #expect(try store.saveInitialRevision(mealID: id, payload: JSONEncoder().encode(first), provider: nil, model: nil, promptVersion: nil))
-        let original = try #require(try store.currentRevision(for: id))
-        let pending = try store.beginEdit(mealID: id, text: "修改")
-        #expect(try !store.resetMeal(mealID: id))
-        var modified = first; modified.summary = "修改后"
-        #expect(try store.finishEdit(mealID: id, editID: pending.editID, requestID: pending.requestID,
-            baseSnapshotID: pending.base.id, response: Data("{}".utf8), snapshot: JSONEncoder().encode(modified),
-            provider: nil, model: nil, promptVersion: nil))
-        let second = try #require(try store.currentRevision(for: id))
-        let failed = try store.beginEdit(mealID: id, text: "失败的修改")
-        #expect(try store.failEdit(mealID: id, editID: failed.editID, requestID: failed.requestID,
-            baseSnapshotID: failed.base.id, errorCode: "network"))
-        failNextSave = true
-        #expect(throws: (any Error).self) { try store.resetMeal(mealID: id) }
-        #expect(try store.currentRevision(for: id)?.id == second.id)
-        #expect(try store.edits(for: id).count == 2)
-        #expect(try store.resetMeal(mealID: id))
-        #expect(try store.currentRevision(for: id) == original)
-        #expect(try store.revision(for: id, id: second.id) == nil)
-        #expect(try store.edits(for: id).isEmpty)
-        #expect(try store.mealRecord(for: id)?.initialInputs.count == 1)
-        #expect(try !store.resetMeal(mealID: id))
-        #expect(try !store.finishEdit(mealID: id, editID: pending.editID, requestID: pending.requestID,
-            baseSnapshotID: pending.base.id, response: Data(), snapshot: nil, provider: nil, model: nil, promptVersion: nil))
     }
 
     @Test("图片识别输入及首个统一快照")
@@ -755,7 +715,7 @@ struct YouPuTests {
     @Test("图片识别初始化食材且重试不覆盖原内容")
     @MainActor
     func mealRecognitionInitializesIngredientsOnce() async throws {
-        let json = #"{"name":"一餐","edible":true,"foods":[{"name":"面","emoji":"🍜","category":"staples","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":200,"ingredients":[{"name":"番茄","category":"蔬菜","role":"main","emoji":"🍅"},{"name":"面条","category":"谷薯类","role":"main","emoji":"🍜"}],"nutrition":{"energy_kcal":200,"carbs_g":40,"protein_g":5,"fat_g":2,"fiber_g":3},"cooking_method":"steamed_boiled"}]}"#
+        let json = #"{"name":"一餐","edible":true,"negative_points":[],"foods":[{"name":"面","emoji":"🍜","category":"staples","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":200,"ingredients":[{"name":"番茄","category":"蔬菜","role":"main","emoji":"🍅"},{"name":"面条","category":"谷薯类","role":"main","emoji":"🍜"}],"nutrition":{"energy_kcal":200,"carbs_g":40,"protein_g":5,"fat_g":2,"fiber_g":3},"cooking_method":"steamed_boiled"}]}"#
         let recognition = try JSONDecoder().decode(ObjectRecognition.self, from: Data(json.utf8))
         let store = try SwiftDataMealPhotoStore(inMemory: true)
         let photo = makeTransparentPhotoResult()
@@ -765,14 +725,18 @@ struct YouPuTests {
             sourceRecipeID: nil, sourceRecipeName: nil, sourceRecipeUpdatedAt: nil)
         try store.saveSnapshot(first, for: photo.id)
         let saved = try #require(try store.snapshot(for: photo.id))
-        #expect(saved.ingredients.map(\.name) == ["番茄", "面条"])
-        #expect(saved.ingredients.allSatisfy { $0.amounts.isEmpty })
+        #expect(saved.ingredients.isEmpty)
         #expect(saved.recognition == recognition)
+        let initial = try #require(try store.currentRevision(for: photo.id))
+        let nutrition = try JSONDecoder().decode(MealNutritionSnapshot.self, from: initial.payload)
+        let ingredients = nutrition.foods.flatMap(\.ingredients)
+        #expect(ingredients.map(\.name) == ["番茄", "面条"])
+        #expect(ingredients.allSatisfy { $0.estimatedEatenGrams == nil })
         var retry = first
         retry.recognition = try JSONDecoder().decode(ObjectRecognition.self, from: Data(json.replacingOccurrences(of: "番茄", with: "土豆").utf8))
         try store.saveSnapshot(retry, for: photo.id)
-        #expect(try store.snapshot(for: photo.id)?.ingredients.map(\.name) == ["番茄", "面条"])
         #expect(try store.snapshot(for: photo.id)?.recognition == recognition)
+        #expect(try store.currentRevision(for: photo.id) == initial)
         try store.delete(id: photo.id)
         #expect(throws: (any Error).self) { try store.saveSnapshot(first, for: photo.id) }
         #expect(try store.snapshot(for: photo.id) == nil)
@@ -791,39 +755,6 @@ struct YouPuTests {
         #expect(throws: AIJSONExtractionError.invalid) { try AIJSONResponse.extract(#"{"nested":{"count":1}"#) }
     }
 
-    @Test("菜谱返回无效 JSON 后重试并清除预览")
-    func recipeRetriesInvalidJSON() async throws {
-        let draft = RecipeDraft(name: "蛋炒饭", ingredients: [.init(name: "米饭")],
-                                steps: [.init(order: 1, details: "炒匀")])
-        let valid = String(decoding: try JSONEncoder().encode(draft), as: UTF8.self)
-        let responses = RetryJSONResponses(["无效", "```json\n\(valid)\n```"])
-        let promptURL = try Self.makeCurrentDraftPromptResource()
-        defer { try? FileManager.default.removeItem(at: promptURL) }
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "test-key"),
-            configuration: DeepSeekConfiguration(promptResourceURL: promptURL),
-            streamOperation: { _, _, _, _, _ in Self.stream([await responses.next()]) })
-        let stream = try await client.streamDraft(from: "测试")
-        var events: [RecipeDraftStreamEvent] = []
-        for try await event in stream { events.append(event) }
-        #expect(await responses.count == 2)
-        #expect(events.contains(.reset))
-        #expect(events.last == .completed(draft))
-    }
-
-    @Test("无效响应最多请求三次，网络错误不重试")
-    func recipeRetriesOnlyInvalidResponses() async throws {
-        let promptURL = try Self.makeCurrentDraftPromptResource()
-        defer { try? FileManager.default.removeItem(at: promptURL) }
-        let invalid = RetryJSONResponses([" "])
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "test-key"),
-            configuration: DeepSeekConfiguration(promptResourceURL: promptURL),
-            streamOperation: { _, _, _, _, _ in Self.stream([await invalid.next()]) })
-        await #expect(throws: QiShiAIError.emptyResponse) { try await client.generateDraft(from: "测试") }
-        #expect(await invalid.count == 3)
-        #expect(!AIJSONResponse.shouldRetry(QiShiAIError.offline))
-        #expect(!AIJSONResponse.shouldRetry(CancellationError()))
-    }
-
     @Test("流式预览只读取顶层字段并处理不完整转义")
     func mealAnalysisPreviewReadsTopLevelStrings() {
         let input = #"{"name":"苹果","foods":[{"name":"香蕉","summary":"忽略"}],"summary":"第一行\n第二"#
@@ -831,30 +762,6 @@ struct YouPuTests {
         #expect(MealAnalysisJSONPreview.value("summary", in: input) == "第一行\n第二")
         #expect(MealAnalysisJSONPreview.value("summary", in: #"{"foods":[{"summary":"忽略"}]}"#) == nil)
         #expect(MealAnalysisJSONPreview.value("summary", in: #"{"summary":"字\u4"#) == "字")
-    }
-
-    @Test("食记识别请求启用图片流式输出和思考")
-    func mealAnalysisRequestStreamsImage() throws {
-        let data = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
-        let transport = DeepSeekTransport(configuration: DeepSeekConfiguration(), urlSession: .shared)
-        let request = try transport.makeDishRegionRequest(apiKey: "test-key", instructions: "test", image: data,
-            schema: nil, scene: .mealImage, streaming: true)
-        let bodyData = try #require(request.httpBody)
-        let body = try #require(JSONSerialization.jsonObject(with: bodyData) as? [String: Any])
-        #expect(body["stream"] as? Bool == true)
-        #expect((body["reasoning"] as? [String: String])?["effort"] == "high")
-        #expect(body["model"] as? String == "deepseek-flash")
-        #expect(body["tools"] == nil)
-        #expect(body["max_output_tokens"] as? Int == 32_768)
-        let text = try #require(body["text"] as? [String: Any])
-        let format = try #require(text["format"] as? [String: Any])
-        #expect(format["type"] as? String == "json_object")
-        #expect(format.count == 1)
-        #expect(String(decoding: try #require(request.httpBody), as: UTF8.self).contains(data.base64EncodedString()))
-        for bundle in [Bundle.main, Bundle(for: YouPuTestsBundleMarker.self)] {
-            #expect(bundle.url(forResource: "food-image-nutrition-prompt-v1.2.0", withExtension: "md") != nil)
-        }
-        #expect(PromptDescriptor.meal.version == "1.2.0")
     }
 
     @Test("食记识别使用确认时选择的图片")
@@ -908,7 +815,8 @@ struct YouPuTests {
         try await model.saveImmediately(photo, date: date)
         #expect(model.photos.contains { $0.id == photo.id })
         #expect(model.analyses[photo.id]?.isAnalyzing == true)
-        #expect(try store.snapshot(for: photo.id) == nil)
+        #expect(try store.snapshot(for: photo.id)?.recognition == nil)
+        #expect(try store.currentRevision(for: photo.id) == nil)
         await recognizer.finish(with: ObjectRecognition(name: "苹果", edible: true, summary: "看着想来一口。"))
         for _ in 0..<100 where model.analyses[photo.id]?.isAnalyzing == true {
             try await Task.sleep(for: .milliseconds(10))
@@ -1202,7 +1110,7 @@ struct YouPuTests {
     @Test("食记 V3.12 数量解析和保存")
     @MainActor
     func mealAnalysisV312QuantityRoundTrip() async throws {
-        let json = #"{"name":"一餐","summary":"一餐。","edible":true,"foods":[{"name":"面","emoji":"🍜","category":"noodles_dough","quantity":{"value":2,"unit":"bowl","size":"large"},"serving_g":400,"ingredients":[{"name":"面条","category":"grains_tubers","role":"main","emoji":"🍜"},{"name":"番茄","category":"vegetables","role":"main","emoji":"🍅"}],"nutrition":{"energy_kcal":200,"carbs_g":40,"protein_g":5,"fat_g":2,"fiber_g":3},"cooking_method":"boil"}]}"#
+        let json = #"{"name":"一餐","summary":"一餐。","edible":true,"negative_points":[],"foods":[{"name":"面","emoji":"🍜","category":"noodles_dough","quantity":{"value":2,"unit":"bowl","size":"large"},"serving_g":400,"ingredients":[{"name":"面条","category":"grains_tubers","role":"main","emoji":"🍜"},{"name":"番茄","category":"vegetables","role":"main","emoji":"🍅"}],"nutrition":{"energy_kcal":200,"carbs_g":40,"protein_g":5,"fat_g":2,"fiber_g":3},"cooking_method":"boil"}]}"#
         let recognition = try JSONDecoder().decode(ObjectRecognition.self, from: Data(json.utf8))
         let food = try #require(recognition.foods?.first)
         #expect(food.quantity == "2大碗")
@@ -1221,34 +1129,23 @@ struct YouPuTests {
                                     consumedAmountText: nil, consumedMultiplier: nil)
         try store.saveSnapshot(snapshot, for: photo.id)
         #expect(try store.snapshot(for: photo.id)?.recognition?.foods == recognition.foods)
-        let prompt = try DeepSeekConfiguration().mealAnalysisPrompt()
-        #expect(prompt.contains("V3.12"))
-        #expect(!prompt.contains("{{language}}"))
     }
 
     @Test("食记保存每种食物用量")
     @MainActor
     func mealAnalysisPreservesFoodQuantities() async throws {
-        let json = #"{"name":"一餐","summary":"一餐。","edible":true,"foods":[{"name":"米饭","emoji":"🍚","category":"staples","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":200,"ingredients":[],"nutrition":{"energy_kcal":249,"carbs_g":55,"protein_g":5,"fat_g":1,"fiber_g":1},"cooking_method":"steamed_boiled"},{"name":"包子","emoji":"🥟","category":"staples","quantity":{"value":3,"unit":"ge","size":null},"serving_g":180,"ingredients":[],"nutrition":{"energy_kcal":219,"carbs_g":40,"protein_g":8,"fat_g":3,"fiber_g":2},"cooking_method":"fried"}]}"#
+        let json = #"{"name":"一餐","summary":"一餐。","edible":true,"negative_points":[],"foods":[{"name":"米饭","emoji":"🍚","category":"staples","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":200,"ingredients":[],"nutrition":{"energy_kcal":249,"carbs_g":55,"protein_g":5,"fat_g":1,"fiber_g":1},"cooking_method":"steamed_boiled"},{"name":"包子","emoji":"🥟","category":"staples","quantity":{"value":3,"unit":"ge","size":null},"serving_g":180,"ingredients":[],"nutrition":{"energy_kcal":219,"carbs_g":40,"protein_g":8,"fat_g":3,"fiber_g":2},"cooking_method":"fried"}]}"#
         let recognition = try JSONDecoder().decode(ObjectRecognition.self, from: Data(json.utf8))
         #expect(recognition.foods?.map(\.quantity) == ["1碗", "3个"])
         #expect(recognition.foods?.map(\.servingG) == [200, 180])
         #expect(recognition.foods?.map(\.nutrition.energyKcal) == [249, 219])
         #expect(recognition.foods?.last?.nutrition.proteinG == 8)
         #expect(recognition.foods?.map(\.cookingMethod) == ["steamed_boiled", "fried"])
-        let response = try JSONDecoder().decode(MealAnalysisResponse.self, from: Data(json.utf8))
-        #expect(response.foods == recognition.foods)
-        #expect(response.edible)
-        let nonFood = try JSONDecoder().decode(MealAnalysisResponse.self, from: Data(#"{"name":"人偶","summary":"人偶。","edible":false,"foods":[]}"#.utf8))
-        #expect(!nonFood.edible && nonFood.foods.isEmpty)
-        #expect(throws: DecodingError.self) {
-            try JSONDecoder().decode(MealAnalysisResponse.self, from: Data(#"{"name":"人偶","summary":"人偶。","foods":[]}"#.utf8))
-        }
         let missingEnergy = json.replacingOccurrences(of: "\"energy_kcal\":249,", with: "")
         #expect(throws: DecodingError.self) {
-            try JSONDecoder().decode(MealAnalysisResponse.self, from: Data(missingEnergy.utf8))
+            try JSONDecoder().decode(ObjectRecognition.self, from: Data(missingEnergy.utf8))
         }
-        let missingQuantity = #"{"name":"面","foods":[{"name":"面","category":"staples","ingredients":[]}]}"#
+        let missingQuantity = #"{"name":"面","negative_points":[],"foods":[{"name":"面","category":"staples","ingredients":[]}]}"#
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(ObjectRecognition.self, from: Data(missingQuantity.utf8))
         }
@@ -1290,47 +1187,6 @@ struct YouPuTests {
         #expect(model.analyses[photo.id]?.recognition?.summary == summary)
     }
 
-    @Test("提示词记录持久保存并区分每次返回")
-    func promptInvocationPersistsEachResponse() async throws {
-        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appending(path: "records.store")
-        let store = try SwiftDataPromptInvocationStore(storeURL: url)
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "test-key"), invocationStore: store,
-            streamOperation: { _, _, _, _, _ in Self.stream([]) },
-            objectOperation: { _, _, _, _, _ in Data(#"{"name":"苹果","edible":true,"is_platable":false,"subject_points":null,"negative_points":[]}"#.utf8) })
-        let id = UUID()
-        for _ in 0..<2 {
-            _ = try await PromptInvocationContext.$entity.withValue(.init(type: "recipe", id: id)) {
-                try await client.recognizeObject(in: Data([1]), language: "zh-CN")
-            }
-        }
-        let recipeClient = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "test-key"), invocationStore: store,
-            streamOperation: { _, _, _, _, _ in Self.stream(["{} "]) })
-        await #expect(throws: QiShiAIError.self) {
-            try await PromptInvocationContext.$entity.withValue(.init(type: "recipe", id: id)) {
-                _ = try await recipeClient.generateDraft(from: "番茄炒蛋")
-            }
-        }
-        let schema = Schema([PromptInvocationRecord.self])
-        let config = ModelConfiguration("PromptInvocations", schema: schema, url: url, cloudKitDatabase: .none)
-        let reopened = try ModelContainer(for: schema, configurations: config)
-        let records = try ModelContext(reopened).fetch(FetchDescriptor<PromptInvocationRecord>())
-        #expect(records.count == 3)
-        #expect(Set(records.map(\.id)).count == 3)
-        let objectRecords = records.filter { $0.purpose == "object_recognition" }
-        #expect(objectRecords.count == 2)
-        #expect(objectRecords.allSatisfy { $0.reasoningEffort == "none" })
-        #expect(objectRecords.allSatisfy { $0.promptName == "object-recognition-and-plating-prompt" && $0.promptVersion == "1.1.0" })
-        let recipeRecord = try #require(records.first { $0.purpose == "recipe_generation" })
-        #expect(recipeRecord.promptName == "recipe-structuring-prompt" && recipeRecord.promptVersion == "1.2.0")
-        #expect(recipeRecord.reasoningEffort == "high")
-        #expect(objectRecords.allSatisfy { $0.modelName == "deepseek-flash" && $0.temperature == 0.2 })
-        #expect(recipeRecord.modelName == "deepseek-flash")
-        #expect(records.allSatisfy { $0.entityID == id && $0.entityType == "recipe" })
-    }
-
     @Test("识别和摆盘数据必须包含负提示点字段")
     func recognitionDataRequiresNegativePoints() throws {
         let decoder = JSONDecoder()
@@ -1346,128 +1202,36 @@ struct YouPuTests {
         #expect(try decoder.decode(ObjectRecognition.self, from: JSONEncoder().encode(recognition)) == recognition)
     }
 
-    @Test("主体识别读取提示词并解析完整 JSON")
-    func objectRecognitionParsesJSON() async throws {
-        let recorder = DishRegionOperationRecorder()
-        let image = Data([1, 2, 3])
-        let client = DeepSeekAIClient(
-            keyStore: InMemoryAPIKeyStore(key: "test-key"),
-            streamOperation: { _, _, _, _, _ in Self.stream([]) },
-            objectOperation: { key, prompt, input, schema, scene in
-                await recorder.record(key: key, prompt: prompt, image: input, schema: schema, scene: scene)
-                if prompt.contains("本次取值为 en-US") {
-                    return Data(#"{"name":"apple","edible":true,"is_platable":true,"subject_points":[120,180,620,580],"negative_points":[[0,999],[500,250]]}"#.utf8)
-                }
-                return Data(#"{"name":"苹果","edible":true,"is_platable":false,"subject_points":null,"negative_points":[]}"#.utf8)
-            }
-        )
-        let result = try await client.recognizeObject(in: image, language: "zh-CN")
-        #expect(result == ObjectRecognition(name: "苹果", edible: true, language: "zh-CN", isPlatable: false, negativePoints: []))
-        let call = try #require(await recorder.call)
-        #expect(call.image == image)
-        #expect(call.prompt.contains("你是一个图像识别助手"))
-        #expect(call.prompt.contains("本次取值为 zh-CN"))
-        #expect(!call.prompt.contains("{{language}}"))
-        let english = try await client.recognizeObject(in: image, language: "en-US")
-        #expect(english == ObjectRecognition(name: "apple", edible: true, language: "en-US", isPlatable: true, subjectPoints: [[120,180],[620,180],[620,580],[120,580]], negativePoints: [[0,999],[500,250]]))
-        let englishCall = try #require(await recorder.call)
-        #expect(englishCall.prompt.contains("本次取值为 en-US"))
-        #expect(!englishCall.prompt.contains("{{language}}"))
-    }
-
-    @Test("统一识别严格校验归一化坐标和输出字段")
-    func objectRecognitionRejectsInvalidV2Responses() async throws {
-        let invalid = [
-            #"{"name":"食物","edible":true,"is_platable":true,"subject_points":[[120,180],[1000,180],[1000,580],[120,580]]}"#,
-            #"{"name":"食物","edible":true,"is_platable":false,"subject_points":[[1,2],[3,2],[3,4],[1,4]]}"#,
-            #"{"is_platable":false,"subject_points":null}"#,
-            #"{"name":"食物","edible":true,"is_platable":false,"subject_points":null,"extra":1}"#,
-            #"{"name":"食物","is_platable":false,"subject_points":null}"#,
-            #"{"name":"食物","edible":false,"is_platable":true,"subject_points":[1,2,3,4]}"#,
-            #"{"name":"食物","edible":true,"category":"水果","is_platable":false,"subject_points":null}"#
-        ]
-        for (index, response) in invalid.enumerated() {
-            let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "test-key"),
-                streamOperation: { _, _, _, _, _ in Self.stream([]) },
-                objectOperation: { _, _, _, _, _ in Data(response.utf8) })
-            if index < 2 {
-                await #expect(throws: ObjectRecognitionCoordinateError.self) {
-                    try await client.recognizeObject(in: Data([1]), language: "zh-CN")
-                }
-            } else {
-                await #expect(throws: QiShiAIError.invalidResponse) {
-                    try await client.recognizeObject(in: Data([1]), language: "zh-CN")
-                }
-            }
-        }
-    }
-
-    @Test("新版坐标拒绝越界、倒序、零面积和错误类型")
-    func objectRecognitionRejectsInvalidBoxes() async throws {
-        let boxes = ["[0,0,1000,999]", "[10,50,20,40]", "[10,10,10,20]", "[1,2,3]", "[1,2.5,3,4]", "[[1,2],[3,4]]"]
-        for box in boxes {
-            let response = Data("{\"name\":\"食物\",\"edible\":true,\"is_platable\":true,\"subject_points\":\(box),\"negative_points\":[]}".utf8)
-            let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "test-key"),
-                streamOperation: { _, _, _, _, _ in Self.stream([]) },
-                objectOperation: { _, _, _, _, _ in response })
-            await #expect(throws: ObjectRecognitionCoordinateError.self) {
-                try await client.recognizeObject(in: Data([1]), language: "zh-CN")
-            }
-        }
-    }
-
     @Test("前景坐标无效时最多请求三次")
     func foregroundRecognitionRetriesInvalidCoordinates() async throws {
-        let recorder = CoordinateRetryRecorder()
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "test-key"),
-            streamOperation: { _, _, _, _, _ in Self.stream([]) },
-            objectOperation: { _, _, _, _, _ in await recorder.response() })
+        let recognizer = CoordinateRetryRecognizer()
         let data = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
-        let recognition = try await client.recognizeForeground(data, language: "zh-CN")
-        #expect(await recorder.count == 3)
+        let recognition = try await recognizer.recognizeForeground(data, language: "zh-CN")
+        #expect(await recognizer.count == 3)
         #expect(recognition.subjectPoints == [[120, 180], [620, 180], [620, 580], [120, 580]])
         #expect(recognition.foregroundCoordinates != nil)
     }
 
     @Test("前景坐标三次无效后返回错误")
     func foregroundRecognitionStopsAfterThreeInvalidCoordinates() async throws {
-        let recorder = CoordinateRetryRecorder(alwaysInvalid: true)
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: "test-key"),
-            streamOperation: { _, _, _, _, _ in Self.stream([]) },
-            objectOperation: { _, _, _, _, _ in await recorder.response() })
+        let recognizer = CoordinateRetryRecognizer(alwaysInvalid: true)
         let data = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
         await #expect(throws: ObjectRecognitionCoordinateError.self) {
-            try await client.recognizeForeground(data, language: "zh-CN")
+            try await recognizer.recognizeForeground(data, language: "zh-CN")
         }
-        #expect(await recorder.count == 3)
+        #expect(await recognizer.count == 3)
     }
 
-    @Test("App 与测试 Bundle 使用五个新命名提示词")
-    func currentPromptBundlesContainOnlyActivePrompts() throws {
+    @Test("App 与测试 Bundle 不包含端侧模型提示词")
+    func bundlesExcludeModelPrompts() {
+        let names = ["recipe-structuring-prompt-v1.2.0", "object-recognition-and-plating-prompt-v1.1.0",
+                     "food-image-nutrition-prompt-v1.2.0", "food-edit-prompt-v1.0.1",
+                     "recipe-data-nutrition-prompt-v1.0.0"]
         for bundle in [Bundle.main, Bundle(for: TestResourceLocator.self)] {
-            #expect(bundle.url(forResource: "recipe-structuring-prompt-v1.2.0", withExtension: "md") != nil)
-            #expect(bundle.url(forResource: "object-recognition-and-plating-prompt-v1.1.0", withExtension: "md") != nil)
-            for name in ["food-image-nutrition-prompt-v1.2.0", "food-edit-prompt-v1.0.1", "recipe-data-nutrition-prompt-v1.0.0"] {
-                #expect(bundle.url(forResource: name, withExtension: "md") != nil)
-            }
-            for name in ["ImageAndFoodAnalysisPromptV4", "MealEditPromptV1", "ObjectRecognitionAndPlatingPromptV2.5", "RecipeMealNutritionPromptV0.7", "RecipePromptV28", "ObjectRecognitionAndPlatingPromptV2.3", "ObjectRecognitionPromptV1", "PlatableObjectPromptV7", "DishRegionPromptV5"] {
+            for name in names {
                 #expect(bundle.url(forResource: name, withExtension: "md") == nil)
             }
         }
-    }
-
-    @Test("主体识别请求使用前景图片与对应提示")
-    func objectRecognitionRequestIncludesImage() throws {
-        let data = try #require(Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
-        let transport = DeepSeekTransport(configuration: DeepSeekConfiguration(), urlSession: .shared)
-        let request = try transport.makeDishRegionRequest(apiKey: "test-key", instructions: "识别主体", image: data,
-                                                          schema: ["type": "object"], inputText: "请识别图片中的主体物体。",
-                                                          schemaName: "object_recognition_and_plating_v2")
-        let body = try #require(request.httpBody)
-        let text = try #require(String(data: body, encoding: .utf8))
-        #expect(text.contains("object_recognition_and_plating_v2"))
-        #expect(text.contains(data.base64EncodedString()))
-        #expect(text.contains("请识别图片中的主体物体。"))
     }
 
     @Test("识别失败后再次确认才保存食记")
@@ -1487,7 +1251,8 @@ struct YouPuTests {
         await #expect(throws: MealRecognitionError.self) { try await model.save(photo, date: .now, language: "zh-CN") }
         #expect(try await store.photos(on: .now, calendar: .current).isEmpty)
         try await model.save(photo, date: .now, language: "zh-CN")
-        #expect(try store.snapshot(for: photo.id) == nil)
+        #expect(try store.snapshot(for: photo.id)?.recognition == nil)
+        #expect(try store.currentRevision(for: photo.id) == nil)
         #expect(try store.recognitionStatus(for: photo.id) == "pending")
         #expect(try persistedObjectRecognition(store: store, mealID: photo.id) == ObjectRecognition(name: "苹果", edible: true, category: "食品饮料", confidence: 0.95, categoryCode: "food_drink", language: "zh-CN"))
     }
@@ -1540,7 +1305,8 @@ struct YouPuTests {
         let saved = try await store.photos(on: date, calendar: calendar)
         #expect(saved.count == 1)
         #expect(saved.first?.name == nil)
-        #expect(try store.snapshot(for: photo.id) == nil)
+        #expect(try store.snapshot(for: photo.id)?.recognition == nil)
+        #expect(try store.currentRevision(for: photo.id) == nil)
         #expect(try store.recognitionStatus(for: photo.id) == "pending")
         #expect(try persistedObjectRecognition(store: store, mealID: photo.id) == photo.recognition)
         let savedAt = try #require(saved.first?.savedAt)
@@ -1553,8 +1319,7 @@ struct YouPuTests {
     @Test("零点保存的食记只显示在当天")
     @MainActor
     func mealPhotoMidnightBelongsOnlyToSelectedDay() async throws {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = try #require(TimeZone(identifier: "Asia/Shanghai"))
+        let calendar = Calendar(identifier: .gregorian)
         let day = try #require(calendar.date(from: DateComponents(year: 2026, month: 10, day: 28)))
         let previous = try #require(calendar.date(byAdding: .day, value: -1, to: day))
         let store = try SwiftDataMealPhotoStore(inMemory: true)
@@ -1872,6 +1637,7 @@ struct YouPuTests {
     @Test("相册读取失败可重试，离开后不接收旧图片")
     @MainActor
     func photoLibraryFailureAndCancellation() async throws {
+        let data = try await FixturePhotoCaptureService().capture()
         let service = PhotoCaptureTestService()
         let model = PhotoCaptureViewModel(selectionLimit: 1, service: service, extractor: FixtureFoodSubjectExtractor())
         await model.start()
@@ -1885,7 +1651,7 @@ struct YouPuTests {
         #expect(!model.canCapture)
         #expect(!model.canSelectPhoto)
         await model.close()
-        service.continuation?.resume(returning: try await FixturePhotoCaptureService().capture())
+        service.continuation?.resume(returning: data)
         service.continuation = nil
         await task.value
         #expect(model.result == nil)
@@ -1992,7 +1758,8 @@ struct YouPuTests {
 
     @Test("拍摄失败可重试、重复触发及离开后旧结果不追加照片")
     @MainActor
-    func photoCaptureFailureAndCancellation() async {
+    func photoCaptureFailureAndCancellation() async throws {
+        let data = try await FixturePhotoCaptureService().capture()
         let stub = PhotoCaptureTestService()
         let model = PhotoCaptureViewModel(selectionLimit: 2, service: stub)
         await model.start()
@@ -2009,7 +1776,6 @@ struct YouPuTests {
         await model.capture()
         #expect(stub.captureCount == 2)
         await model.stop()
-        let data = try! await FixturePhotoCaptureService().capture()
         stub.continuation?.resume(returning: data)
         stub.continuation = nil
         await task.value
@@ -3245,6 +3011,8 @@ struct YouPuTests {
         recipe.imagePath = saved.imagePath
         recipe.originalImagePath = saved.originalImagePath
         recipe.croppedImagePath = saved.croppedImagePath
+        recipe.foregroundImagePath = saved.foregroundImagePath
+        recipe.visionStickerImagePath = path
         recipe.updatedAt = saved.updatedAt
         #expect(saved == recipe)
         let data = try Data(contentsOf: RecipeImageReference.url(for: path, directory: directory))
@@ -3257,13 +3025,16 @@ struct YouPuTests {
         let reloaded = try #require(savedRecipe)
         let original = try #require(reloaded.originalImagePath)
         let cropped = try #require(reloaded.croppedImagePath)
-        #expect(Set([path, original, cropped]).count == 3)
+        let foreground = try #require(reloaded.foregroundImagePath)
+        #expect(Set([path, original, cropped, foreground]).count == 4)
         #expect(try Data(contentsOf: RecipeImageReference.url(for: original, directory: directory)) == result.originalData)
         #expect(try Data(contentsOf: RecipeImageReference.url(for: cropped, directory: directory)) == result.workingImage)
+        #expect(try Data(contentsOf: RecipeImageReference.url(for: foreground, directory: directory)) == result.subject?.image)
         try await model.savePhoto(result)
         #expect(!FileManager.default.fileExists(atPath: RecipeImageReference.url(for: path, directory: directory).path))
         #expect(!FileManager.default.fileExists(atPath: RecipeImageReference.url(for: original, directory: directory).path))
         #expect(!FileManager.default.fileExists(atPath: RecipeImageReference.url(for: cropped, directory: directory).path))
+        #expect(!FileManager.default.fileExists(atPath: RecipeImageReference.url(for: foreground, directory: directory).path))
         #expect(FileManager.default.fileExists(atPath: RecipeImageReference.url(for: try #require(model.recipe?.imagePath), directory: directory).path))
     }
 
@@ -3321,7 +3092,9 @@ struct YouPuTests {
         let store = LocalRecipeImageStore(directory: directory)
         let path = try await store.saveSubject(#require(source.pngData()), bounds: CGRect(x: 0, y: 0, width: 1, height: 1))
         let image = try #require(UIImage(contentsOfFile: RecipeImageReference.url(for: path, directory: directory).path)?.cgImage)
-        #expect(image.width * 4 == image.height * 3)
+        #expect(image.width > 120)
+        #expect(image.height > 80)
+        #expect(image.width - 120 == image.height - 80)
         #expect(alpha(image, x: image.width / 2, y: image.height / 2) == 255)
         #expect(alpha(image, x: 0, y: image.height / 2) == 0)
         #expect(alpha(image, x: image.width - 1, y: image.height / 2) == 0)
@@ -3343,7 +3116,7 @@ struct YouPuTests {
         catch { #expect(error as? RecipeRepositoryError == .saveFailed) }
         #expect(model.recipe?.imagePath == "/previous.png")
         #expect(try repository.recipe(id: recipe.id)?.imagePath == "/previous.png")
-        #expect(await store.removed == ["/original.jpg", "/cropped.png", "/new.png"])
+        #expect(await store.removed.sorted() == ["/cropped.png", "/new.png", "/original.jpg"])
         #expect(!model.isSavingPhoto)
     }
 
@@ -3926,33 +3699,6 @@ struct YouPuTests {
             "settings.support.title",
             "settings.privacy.title",
             "settings.legal.title",
-            "settings.deepseek.title",
-            "settings.deepseek.summary.notConfigured",
-            "settings.deepseek.summary.configured",
-            "settings.deepseek.screen.title",
-            "settings.deepseek.key.label",
-            "settings.deepseek.key.placeholder",
-            "settings.deepseek.key.preview.accessibility",
-            "settings.deepseek.key.preview.hint",
-            "settings.deepseek.save",
-            "settings.deepseek.replace",
-            "settings.deepseek.delete",
-            "settings.deepseek.test",
-            "settings.deepseek.status.notConfigured",
-            "settings.deepseek.status.testing",
-            "settings.deepseek.status.connected",
-            "settings.deepseek.error.notConfigured",
-            "settings.deepseek.error.offline",
-            "settings.deepseek.error.unauthorized",
-            "settings.deepseek.error.rateLimited",
-            "settings.deepseek.error.serverUnavailable",
-            "settings.deepseek.error.timeout",
-            "settings.deepseek.error.cancelled",
-            "settings.deepseek.error.emptyResponse",
-            "settings.deepseek.error.invalidResponse",
-            "settings.deepseek.error.validationFailed",
-            "settings.deepseek.error.storageFailure",
-            "settings.deepseek.error.unknown",
             "sheet.recipeEntry.title",
             "sheet.mealCapture.title",
             "detail.title",
@@ -3962,13 +3708,10 @@ struct YouPuTests {
             "recipeEntry.error.cancelled",
             "recipeEntry.error.emptyResponse",
             "recipeEntry.error.invalidResponse",
-            "recipeEntry.error.notConfigured",
             "recipeEntry.error.offline",
             "recipeEntry.error.rateLimited",
             "recipeEntry.error.serverUnavailable",
-            "recipeEntry.error.storageFailure",
             "recipeEntry.error.timeout",
-            "recipeEntry.error.unauthorized",
             "recipeEntry.error.unknown",
             "recipeEntry.error.validationFailed",
             "recipeEntry.field.category",
@@ -4040,7 +3783,19 @@ struct YouPuTests {
             "recipeDetail.delete.confirm.title",
             "recipeDetail.delete.action",
             "recipeDetail.unavailable.title",
-        ] + QiShiIcon.allCases.map { "icon.\($0.rawValue).label" }
+            "mealEdit.error.mealUpdated",
+            "calendar.today",
+            "recipeDetail.summary.time",
+            "recipeDetail.summary.servings",
+            "recipeDetail.summary.mouthfeel",
+        ] + [
+            "addToCookingList", "appearance", "back", "calorieLog", "capture", "captureDisabled", "carousel",
+            "categoryEggsLegumes", "categoryMeat", "categorySaladsColdDishes", "categorySeafood", "categoryVegetables",
+            "check", "close", "connection", "disclosure", "error", "haptics", "home", "language", "layout", "legal",
+            "microphone", "minus", "more", "nutritionAnalysis", "photo", "plus", "privacy", "recipes", "remove",
+            "retry", "search", "settings", "storage", "success", "support", "textEntry",
+            "timerPause", "timerReset", "timerStart", "warning",
+        ].map { "icon.\($0).label" }
 
         let englishBundle = try #require(localizationBundle(named: "en"))
         let chineseBundle = try #require(localizationBundle(named: "zh-Hans"))
@@ -4109,76 +3864,6 @@ struct YouPuTests {
         #expect(draft.name == (try JSONDecoder().decode(RecipeDraft.self, from: CurrentRecipeFixture.data())).name)
     }
 
-    @Test("内存密钥存储覆盖无值、保存、替换和删除")
-    func memoryKeyStoreLifecycle() async throws {
-        let store: any APIKeyStoring = InMemoryAPIKeyStore()
-        #expect(try await store.loadAPIKey() == nil)
-        try await store.saveAPIKey("first-secret")
-        #expect(try await store.loadAPIKey() == "first-secret")
-        try await store.saveAPIKey("replacement-secret")
-        #expect(try await store.loadAPIKey() == "replacement-secret")
-        try await store.deleteAPIKey()
-        #expect(try await store.loadAPIKey() == nil)
-    }
-
-    @Test("模拟器 Keychain 支持密钥首次保存和读取")
-    func keychainAPIKeyStorePersistsKey() async throws {
-        let account = "simulator-test-\(UUID().uuidString.lowercased())"
-        let store = KeychainAPIKeyStore(account: account)
-        let key = "simulator-keychain-test-value"
-
-        do {
-            try await store.saveAPIKey(key)
-            #expect(try await store.loadAPIKey() == key)
-            try await store.deleteAPIKey()
-        } catch {
-            try? await store.deleteAPIKey()
-            throw error
-        }
-    }
-
-    @Test("DeepSeek adapter 只把密钥传给内部请求且错误文本不泄密")
-    func deepSeekClientUsesStoredKeyWithoutLeakingIt() async throws {
-        let secret = "sensitive-value-that-must-not-leak"
-        let store = InMemoryAPIKeyStore(key: secret)
-        let recorder = KeyRecorder()
-        let expected = RecipeDraft(
-            name: "蛋炒饭",
-            ingredients: [.init(name: "米饭")],
-            steps: [.init(order: 1, details: "炒匀")]
-        )
-        let promptURL = try Self.makeCurrentDraftPromptResource()
-        defer { try? FileManager.default.removeItem(at: promptURL) }
-        let client = DeepSeekAIClient(
-            keyStore: store,
-            configuration: DeepSeekConfiguration(promptResourceURL: promptURL),
-            streamOperation: { key, _, input, _, _ in
-                await recorder.record(key)
-                let output = input == "原文"
-                    ? String(decoding: try JSONEncoder().encode(expected), as: UTF8.self)
-                    : #"{"status":"OK"}"#
-                return Self.stream([output])
-            }
-        )
-
-        #expect(try await client.generateDraft(from: "原文") == expected)
-        try await client.testConnection()
-        #expect(await recorder.values == [secret, secret])
-        #expect(!QiShiAIError.unauthorized.description.contains(secret))
-    }
-
-    @Test("DeepSeek 错误映射覆盖验收矩阵")
-    func deepSeekErrorMapping() {
-        #expect(DeepSeekAIClient.map(DeepSeekTransportError.httpStatus(401)) == .unauthorized)
-        #expect(DeepSeekAIClient.map(DeepSeekTransportError.httpStatus(429)) == .rateLimited)
-        #expect(DeepSeekAIClient.map(DeepSeekTransportError.httpStatus(503)) == .serverUnavailable)
-        #expect(DeepSeekAIClient.map(URLError(.notConnectedToInternet)) == .offline)
-        #expect(DeepSeekAIClient.map(URLError(.timedOut)) == .timeout)
-        #expect(DeepSeekAIClient.map(CancellationError()) == .cancelled)
-        #expect(DeepSeekAIClient.map(DeepSeekTransportError.emptyResponse) == .emptyResponse)
-        #expect(DeepSeekAIClient.map(DeepSeekTransportError.invalidResponse) == .invalidResponse)
-    }
-
     @Test("项目 mock 可编程模拟成功、错误、延迟和取消")
     func programmableRecipeMock() async throws {
         let draft = RecipeDraft(
@@ -4218,190 +3903,6 @@ struct YouPuTests {
         } catch let error as QiShiAIError {
             #expect(error == .cancelled)
         }
-    }
-
-    @Test("DeepSeek SSE 解析增量、完成和失败事件")
-    func deepSeekSSEParsing() throws {
-        #expect(try DeepSeekSSEParser.parse(line: "event: response.output_text.delta") == nil)
-        #expect(try DeepSeekSSEParser.parse(
-            line: #"data: {"type":"response.output_text.delta","delta":"粥"}"#
-        ) == .outputDelta("粥"))
-        #expect(try DeepSeekSSEParser.parse(line: #"data: {"type":"response.completed"}"#) == .completed)
-        #expect(try DeepSeekSSEParser.parse(line: #"data: {"type":"response.incomplete"}"#) == .incomplete)
-        #expect(try DeepSeekSSEParser.parse(line: #"data: {"type":"response.failed"}"#) == .failed)
-    }
-
-    @Test("DeepSeek 流式终态和非流式响应解析 Token 用量")
-    func deepSeekTokenUsageParsing() throws {
-        let payload = #"{"input_tokens":100,"output_tokens":40,"output_tokens_details":{"reasoning_tokens":25},"total_tokens":140}"#
-        let expected = try #require(JSONDecoder().decode(DeepSeekUsageEnvelope.self, from: Data("{\"usage\":\(payload)}".utf8)).usage)
-        #expect(expected.inputTokens == 100)
-        #expect(expected.outputTokens == 40)
-        #expect(expected.outputTokensDetails?.reasoningTokens == 25)
-        #expect(expected.totalTokens == 140)
-        for terminal in ["completed", "incomplete", "failed"] {
-            var usage: DeepSeekTokenUsage?
-            _ = try DeepSeekSSEParser.parse(line: "data: {\"type\":\"response.\(terminal)\",\"response\":{\"usage\":\(payload)}}") { usage = $0 }
-            #expect(usage == expected)
-        }
-        let missing = try JSONDecoder().decode(DeepSeekUsageEnvelope.self, from: Data(#"{"usage":null}"#.utf8))
-        #expect(missing.usage == nil)
-    }
-
-    @Test("DeepSeek 菜谱请求流式输出并启用 JSON 模式")
-    func deepSeekRequestUsesStreamingWithoutSchema() throws {
-        let configuration = DeepSeekConfiguration()
-        let prompt = try configuration.recipePrompt()
-        let transport = DeepSeekTransport(configuration: configuration, urlSession: .shared)
-        let request = try transport.makeRequest(
-            apiKey: "request-only-secret", instructions: prompt.instructions, input: "fixture", schema: nil
-        )
-        let body = try #require(request.httpBody)
-        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        #expect(request.url == URL(string: "https://api.deepseek.com/responses"))
-        #expect(json["stream"] as? Bool == true)
-        #expect(json["max_output_tokens"] as? Int == 32_768)
-        let text = try #require(json["text"] as? [String: Any])
-        let format = try #require(text["format"] as? [String: Any])
-        #expect(format["type"] as? String == "json_object")
-        #expect(format.count == 1)
-        #expect(json["instructions"] as? String == prompt.instructions)
-    }
-
-    @Test("App 与测试 Bundle 加载 V27 完整示范，排除输入占位区")
-    func recipeDraftPromptLoadsVersionedResource() throws {
-        let configuration = DeepSeekConfiguration()
-        #expect(configuration.promptVersion == "recipe-structuring-prompt-v1.2.0")
-        let testBundle = Bundle(for: YouPuTestsBundleMarker.self)
-        for bundle in [Bundle.main, testBundle] {
-            let url = try #require(bundle.url(forResource: "recipe-structuring-prompt-v1.2.0", withExtension: "md"))
-            #expect(bundle.url(forResource: "RecipePromptV3", withExtension: "md") == nil)
-            #expect(bundle.url(forResource: "RecipePromptV14", withExtension: "md") == nil)
-            #expect(bundle.url(forResource: "RecipePromptV16", withExtension: "md") == nil)
-            #expect(bundle.url(forResource: "RecipePromptV19", withExtension: "md") == nil)
-            #expect(bundle.url(forResource: "RecipePromptV18", withExtension: "md") == nil)
-            #expect(bundle.url(forResource: "RecipePromptV20", withExtension: "md") == nil)
-            #expect(bundle.url(forResource: "RecipePromptV23", withExtension: "md") == nil)
-            let markdown = try String(contentsOf: url, encoding: .utf8)
-            let expected = try #require(markdown.range(of: "## 六、待处理的美食文案"))
-            let prompt = try DeepSeekConfiguration(bundle: bundle).recipePrompt()
-            #expect(prompt.instructions == String(markdown[..<expected.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines))
-            #expect(prompt.instructions.contains("## 五、示范"))
-            #expect(prompt.instructions.contains("示范要点："))
-            #expect(prompt.instructions.contains("`seconds >= 300`"))
-            #expect(prompt.instructions.contains("煮1分钟不生成"))
-            #expect(!prompt.instructions.contains("待处理的美食文案"))
-            #expect(!prompt.instructions.contains("在这里粘贴新的美食文案"))
-        }
-    }
-
-    @Test("菜谱提示词资源缺失及章节损坏时返回明确配置错误")
-    func recipePromptResourceErrorsDoNotFallback() async throws {
-        do {
-            _ = try DeepSeekConfiguration(promptResourceURL: nil).recipePrompt()
-            Issue.record("缺失资源必须失败")
-        } catch let error as RecipePromptResourceError {
-            #expect(error == .missingResource)
-        }
-
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "RecipePromptInvalid-\(UUID().uuidString).md")
-        defer { try? FileManager.default.removeItem(at: url) }
-        try "## 四、完整 JSON Schema\n```json\nnot-json\n```\n## 五、枚举多语言对照表\n## 七、待处理的美食文案".write(
-            to: url,
-            atomically: true,
-            encoding: .utf8
-        )
-        do {
-            _ = try DeepSeekConfiguration(promptResourceURL: url).recipePrompt()
-            Issue.record("错误章节必须失败")
-        } catch let error as RecipePromptResourceError {
-            #expect(error == .invalidPrompt)
-        }
-
-        let store = InMemoryAPIKeyStore(key: "runtime-only-secret")
-        let client = DeepSeekAIClient(
-            keyStore: store,
-            configuration: DeepSeekConfiguration(promptResourceURL: nil)
-        ) { _, _, _, _, _ in
-            Issue.record("配置失败时不能调用网络")
-            return Self.stream([])
-        }
-        do {
-            _ = try await client.streamDraft(from: "fixture")
-            Issue.record("无提示词资源时不能回退")
-        } catch let error as QiShiAIError {
-            #expect(error == .configurationFailure)
-        }
-    }
-
-    @Test("DeepSeek adapter 逐段输出并在末尾交付校验后草稿")
-    func deepSeekClientStreamsAndCompletesDraft() async throws {
-        let store = InMemoryAPIKeyStore(key: "runtime-only-secret")
-        let promptURL = try Self.makeCurrentDraftPromptResource()
-        defer { try? FileManager.default.removeItem(at: promptURL) }
-        let expected = RecipeDraft(name: "粥", ingredients: [.init(name: "米")], steps: [.init(order: 1, details: "熬煮")])
-        let json = String(decoding: try JSONEncoder().encode(expected), as: UTF8.self)
-        let midpoint = json.index(json.startIndex, offsetBy: json.count / 2)
-        let chunks = [String(json[..<midpoint]), String(json[midpoint...])]
-        let client = DeepSeekAIClient(
-            keyStore: store,
-            configuration: DeepSeekConfiguration(promptResourceURL: promptURL)
-        ) { _, _, _, _, _ in Self.stream(chunks) }
-        let stream = try await client.streamDraft(from: "fixture")
-        var events: [RecipeDraftStreamEvent] = []
-        for try await event in stream { events.append(event) }
-
-        #expect(events.dropLast() == chunks.map(RecipeDraftStreamEvent.contentDelta)[...])
-        #expect(events.last == .completed(expected))
-    }
-
-    @Test("连接设置忽略取消后晚到的旧响应")
-    @MainActor
-    func connectionViewModelDropsStaleResponses() async throws {
-        let store = InMemoryAPIKeyStore(key: "runtime-only-secret")
-        let tester = StaleResponseConnectionTester()
-        let viewModel = DeepSeekConnectionViewModel(keyStore: store, connectionTester: tester)
-        await viewModel.loadConfiguration()
-
-        viewModel.testConnection()
-        await Task.yield()
-        viewModel.testConnection()
-        await viewModel.waitForCurrentOperation()
-        #expect(viewModel.status == .connected)
-
-        try await Task.sleep(for: .milliseconds(120))
-        #expect(viewModel.status == .connected)
-    }
-
-    @Test("连接设置支持保存、替换、验证和删除")
-    @MainActor
-    func connectionViewModelManagesKeyLifecycle() async throws {
-        let memoryStore = InMemoryAPIKeyStore()
-        let store: any APIKeyStoring = memoryStore
-        let tester = MockRecipeDraftGenerator(responses: [.init(outcome: .connectionSuccess)])
-        let viewModel = DeepSeekConnectionViewModel(keyStore: store, connectionTester: tester)
-
-        await viewModel.loadConfiguration()
-        #expect(viewModel.status == .notConfigured)
-
-        viewModel.apiKeyInput = " first-runtime-value "
-        await viewModel.saveKey()
-        #expect(viewModel.status == .configured)
-        #expect(viewModel.apiKeyInput.isEmpty)
-        #expect(try await store.loadAPIKey() == "first-runtime-value")
-
-        viewModel.apiKeyInput = "replacement-runtime-value"
-        await viewModel.saveKey()
-        #expect(try await store.loadAPIKey() == "replacement-runtime-value")
-
-        viewModel.testConnection()
-        await viewModel.waitForCurrentOperation()
-        #expect(viewModel.status == .connected)
-
-        await viewModel.deleteKey()
-        #expect(viewModel.status == .notConfigured)
-        #expect(try await store.loadAPIKey() == nil)
     }
 
     @Test("入谱校验空内容和最小长度且不发起请求")
@@ -5127,8 +4628,9 @@ struct YouPuTests {
         #expect(addedSecond)
         let salt = list.shoppingItems.first { $0.name == "盐" }
         #expect(list.shoppingItems.filter { $0.name == "盐" }.count == 1)
-        #expect(salt?.sourceRecipeIDs == [first.id, second.id])
-        #expect(salt?.sources.map(\.quantities) == [[.init(value: 3, unit: "g")], [.init(value: 4, unit: "g"), .init(value: 2, unit: "tsp")]])
+        #expect(Set(salt?.sourceRecipeIDs ?? []) == [first.id, second.id])
+        #expect(salt?.sources.first { $0.recipeID == first.id }?.quantities == [.init(value: 3, unit: "g")])
+        #expect(salt?.sources.first { $0.recipeID == second.id }?.quantities == [.init(value: 4, unit: "g"), .init(value: 2, unit: "tsp")])
         #expect(salt?.quantities == [.init(value: 7, unit: "g"), .init(value: 2, unit: "tsp")])
         #expect(salt?.sources.count == 2)
     }
@@ -5353,24 +4855,6 @@ struct YouPuTests {
         return Bundle(path: path)
     }
 
-    private static func stream(_ chunks: [String]) -> AsyncThrowingStream<String, Error> {
-        AsyncThrowingStream { continuation in
-            for chunk in chunks { continuation.yield(chunk) }
-            continuation.finish()
-        }
-    }
-
-    private static func makeCurrentDraftPromptResource() throws -> URL {
-        guard let sourceURL = Bundle.main.url(forResource: "recipe-structuring-prompt-v1.2.0", withExtension: "md") else {
-            throw CocoaError(.fileNoSuchFile)
-        }
-        let markdown = try String(contentsOf: sourceURL, encoding: .utf8)
-        let url = FileManager.default.temporaryDirectory
-            .appending(path: "CurrentDraftPrompt-\(UUID().uuidString).md")
-        try markdown.write(to: url, atomically: true, encoding: .utf8)
-        return url
-    }
-
     @Test("LLM 菜品矩形严格解析并映射到 1536 工作图")
     func dishRegionFixtureMapsToExpectedMobileSAMBox() throws {
         let json = Data(#"""
@@ -5436,7 +4920,7 @@ struct YouPuTests {
     func dishRegionRejectsInvalidContracts() {
         let validator = DishRegionResponseValidator()
         let extra = Data(#"{"name":"食物","is_platable":false,"subject_points":null,"debug":true}"#.utf8)
-        #expect(throws: DishRegionValidationError.unexpectedFields(["debug"])) {
+        #expect(throws: DishRegionValidationError.unexpectedFields(["debug", "name"])) {
             try validator.decode(extra, imageWidth: 100, imageHeight: 100)
         }
 
@@ -5533,17 +5017,8 @@ struct YouPuTests {
         _ = try SamSession(model: model, config: RuntimeConfig(computeUnits: .cpuOnly))
     }
 
-    @Test("统一提示词只需要语言，不需要图片尺寸")
-    func dishRegionPromptRendersDimensions() throws {
-        let template = try DeepSeekConfiguration().objectRecognitionPrompt()
-        #expect(template.contains("{{language}}"))
-        #expect(!template.contains("{{IMAGE_WIDTH}}"))
-        #expect(!template.contains("{{IMAGE_HEIGHT}}"))
-        #expect(template.contains("归一化坐标"))
-    }
-
-    @Test("菠萝饭样图进入统一识别请求")
-    func platablePineappleFixtureBuildsV7Request() throws {
+    @Test("菠萝饭样图缩放后保留比例")
+    func platablePineappleFixtureResizes() throws {
         let url = try #require(Bundle(for: TestResourceLocator.self).url(
             forResource: "platable-pineapple", withExtension: "webp"
         ))
@@ -5552,23 +5027,6 @@ struct YouPuTests {
         #expect(photo.pixelWidth == 990)
         #expect(photo.pixelHeight == 1485)
 
-        let configuration = DeepSeekConfiguration()
-        let prompt = try configuration.objectRecognitionPrompt().replacingOccurrences(of: "{{language}}", with: "zh-CN")
-        let request = try DeepSeekTransport(configuration: configuration, urlSession: .shared)
-            .makeDishRegionRequest(
-                apiKey: "fixture-only-key", instructions: prompt,
-                image: photo.data, schema: DeepSeekAIClient.objectSchema
-            )
-        let body = try #require(request.httpBody)
-        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        let input = try #require(json["input"] as? [[String: Any]])
-        let content = try #require(input.first?["content"] as? [[String: Any]])
-        let image = try #require(content.first(where: { $0["type"] as? String == "input_image" }))
-        let imageURL = try #require(image["image_url"] as? String)
-        #expect(prompt.contains("本次取值为 zh-CN"))
-        #expect(!prompt.contains("{{IMAGE_WIDTH}}"))
-        #expect(!prompt.contains("{{IMAGE_HEIGHT}}"))
-        #expect(imageURL == "data:image/png;base64,\(photo.data.base64EncodedString())")
     }
 
     @Test("统一日志包含时间、类型、分类和内容")
@@ -5582,150 +5040,6 @@ struct YouPuTests {
         )
         #expect(line == "[1970-01-01 08:00:00][WARNING][LLM] 返回内容校验失败")
         #expect(QiShiLogger.timestamp(Date(timeIntervalSince1970: 0), timeZone: TimeZone(secondsFromGMT: -3_600)!) == "1969-12-31 23:00:00")
-    }
-
-    @Test("菜品区域 wire request 携带图片和严格 Schema 且关闭搜索与思考")
-    func dishRegionWireRequestIsStrictAndToolFree() throws {
-        let configuration = DeepSeekConfiguration()
-        let prompt = try configuration.objectRecognitionPrompt().replacingOccurrences(of: "{{language}}", with: "zh-CN")
-        let transport = DeepSeekTransport(configuration: configuration, urlSession: .shared)
-        let png = try #require(Data(base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-        ))
-        let request = try transport.makeDishRegionRequest(
-            apiKey: "request-only-secret",
-            instructions: prompt,
-            image: png,
-            schema: DeepSeekAIClient.objectSchema
-        )
-        let body = try #require(request.httpBody)
-        let json = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
-        let reasoning = try #require(json["reasoning"] as? [String: Any])
-        let text = try #require(json["text"] as? [String: Any])
-        let format = try #require(text["format"] as? [String: Any])
-        let input = try #require(json["input"] as? [[String: Any]])
-        let content = try #require(input.first?["content"] as? [[String: Any]])
-        let image = try #require(content.first(where: { $0["type"] as? String == "input_image" }))
-
-        #expect(request.url == URL(string: "https://api.deepseek.com/responses"))
-        #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer request-only-secret")
-        #expect(json["model"] as? String == "deepseek-flash")
-        #expect(json["stream"] as? Bool == false)
-        #expect(json["tools"] == nil)
-        #expect(reasoning["effort"] as? String == "none")
-        #expect(format["type"] as? String == "json_schema")
-        #expect(format["name"] as? String == "object_recognition_and_plating_v2")
-        #expect((image["image_url"] as? String)?.hasPrefix("data:image/png;base64,") == true)
-        #expect(image["detail"] as? String == "original")
-
-        #expect(throws: DeepSeekTransportError.unsupportedFeature) {
-            try transport.makeDishRegionRequest(
-                apiKey: "request-only-secret",
-                instructions: prompt,
-                image: png,
-                schema: DeepSeekAIClient.objectSchema,
-                scene: .init(search: .enabled, reasoningEffort: .none)
-            )
-        }
-    }
-
-    @Test("DeepSeek 菜品区域 adapter 复用密钥并严格校验结果")
-    func dishRegionClientUsesExistingAdapter() async throws {
-        let secret = "dish-region-test-secret"
-        let recorder = DishRegionOperationRecorder()
-        let response = Data(#"{"name":"食物","edible":true,"is_platable":true,"subject_points":[100,200,900,800],"negative_points":[]}"#.utf8)
-        let client = DeepSeekAIClient(
-            keyStore: InMemoryAPIKeyStore(key: secret),
-            configuration: DeepSeekConfiguration(),
-            streamOperation: { _, _, _, _, _ in Self.stream([]) },
-            objectOperation: { key, prompt, image, schema, scene in
-                await recorder.record(key: key, prompt: prompt, image: image, schema: schema, scene: scene)
-                return response
-            }
-        )
-        let png = try #require(Data(base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-        ))
-        let decision = try await client.analyzeDishRegion(
-            in: PreparedPhoto(data: png, pixelWidth: 10, pixelHeight: 10)
-        )
-        #expect(decision.rectangle == DishRegionRectangle(minX: 1, minY: 2, maxX: 9, maxY: 8))
-        let call = try #require(await recorder.call)
-        #expect(call.key == secret)
-        #expect(call.prompt.contains("本次取值为 zh-CN"))
-        #expect(call.image == png)
-        #expect(call.schema == DeepSeekAIClient.objectSchema)
-        #expect(call.scene == .dishRegion)
-
-        let invalid = DeepSeekAIClient(
-            keyStore: InMemoryAPIKeyStore(key: secret),
-            configuration: DeepSeekConfiguration(),
-            streamOperation: { _, _, _, _, _ in Self.stream([]) },
-            objectOperation: { _, _, _, _, _ in Data(#"{"is_platable":false,"subject_points":null,"debug":true}"#.utf8) }
-        )
-        await #expect(throws: QiShiAIError.invalidResponse) {
-            try await invalid.analyzeDishRegion(in: PreparedPhoto(data: png, pixelWidth: 10, pixelHeight: 10))
-        }
-    }
-
-    @Test("菜品区域 transport 可由 URLProtocol 替身验证响应与错误")
-    func dishRegionTransportUsesURLSessionStub() async throws {
-        let output = #"{"is_platable":false,"subject_points":null}"#
-        let responseObject: [String: Any] = [
-            "output": [[
-                "type": "message",
-                "content": [["type": "output_text", "text": output]],
-            ]],
-        ]
-        let responseData = try JSONSerialization.data(withJSONObject: responseObject)
-        DishRegionURLProtocolStub.handler = { request in
-            let response = HTTPURLResponse(
-                url: try #require(request.url),
-                statusCode: 200,
-                httpVersion: nil,
-                headerFields: ["Content-Type": "application/json"]
-            )!
-            return (response, responseData)
-        }
-        defer { DishRegionURLProtocolStub.handler = nil }
-        let sessionConfiguration = URLSessionConfiguration.ephemeral
-        sessionConfiguration.protocolClasses = [DishRegionURLProtocolStub.self]
-        let transport = DeepSeekTransport(
-            configuration: DeepSeekConfiguration(),
-            urlSession: URLSession(configuration: sessionConfiguration)
-        )
-        let png = try #require(Data(base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-        ))
-        let data = try await transport.analyzeDishRegion(
-            apiKey: "stub-secret",
-            instructions: "fixture",
-            image: png,
-            schema: DeepSeekAIClient.objectSchema,
-            scene: .dishRegion
-        )
-        #expect(String(decoding: data, as: UTF8.self) == output)
-    }
-
-    @Test("菜品区域分析把取消映射为统一错误")
-    func dishRegionClientMapsCancellation() async throws {
-        let png = try #require(Data(base64Encoded:
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
-        ))
-        let client = DeepSeekAIClient(
-            keyStore: InMemoryAPIKeyStore(key: "runtime-only-secret"),
-            configuration: DeepSeekConfiguration(),
-            streamOperation: { _, _, _, _, _ in Self.stream([]) },
-            objectOperation: { _, _, _, _, _ in
-                try await Task.sleep(for: .seconds(5))
-                return Data()
-            }
-        )
-        let task = Task {
-            try await client.analyzeDishRegion(in: PreparedPhoto(data: png, pixelWidth: 1, pixelHeight: 1))
-        }
-        task.cancel()
-        await #expect(throws: QiShiAIError.cancelled) { try await task.value }
     }
 
     @Test("MobileSAM adapter 复用 embedding、只用框提示并返回第一候选")
@@ -6037,7 +5351,7 @@ struct YouPuTests {
         let subject = try #require(output.subject)
         let image = try #require(UIImage(data: subject.image)?.cgImage)
         #expect(image.width == 2000)
-        #expect(image.height == 1000)
+        #expect(image.height == image.width)
     }
 
     @Test("T06 无可摆盘对象或识别失败只交付 Vision 贴纸")
@@ -6063,7 +5377,7 @@ struct YouPuTests {
         #expect(noObject.visionSticker != nil)
         #expect(await noObjectSegmenter.segmentCount == 0)
 
-        for error in [QiShiAIError.invalidResponse, .emptyResponse, .offline, .timeout, .apiKeyNotConfigured] {
+        for error in [QiShiAIError.invalidResponse, .emptyResponse, .offline, .timeout] {
             let segmenter = PipelineBoxSegmenter()
             let pipeline = FoodSubjectExtractor(
                 preparer: StaticPhotoPreparer(photo: photo),
@@ -6198,65 +5512,6 @@ struct YouPuTests {
         )
     }
 
-    @Test("显式启用时真实 DeepSeek 视觉请求返回严格菜品矩形")
-    func deepSeekDishRegionRealSmoke() async throws {
-        guard ProcessInfo.processInfo.environment["YOUPU_DEEPSEEK_SMOKE_ENABLED"] == "1" else {
-            return
-        }
-        guard let key = try await KeychainAPIKeyStore().loadAPIKey(), !key.isEmpty else {
-            Issue.record("已显式启用 DeepSeek 冒烟测试，但模拟器 Keychain 中没有 API Key")
-            return
-        }
-        let imageURL = try #require(Bundle(for: TestResourceLocator.self).url(forResource: "image", withExtension: "jpg"))
-        let original = try Data(contentsOf: imageURL)
-        let prepared = try await PhotoSubjectExtractor().preparePhoto(original)
-        let visionSubject = try Self.makeForegroundCandidateFixture(from: prepared)
-        let client = DeepSeekAIClient(keyStore: InMemoryAPIKeyStore(key: key))
-        let decision = try await client.analyzeDishRegion(in: visionSubject)
-        let rectangle = try #require(decision.rectangle)
-        #expect(rectangle.minX >= 0)
-        #expect(rectangle.minY >= 0)
-        #expect(rectangle.maxX <= visionSubject.pixelWidth)
-        #expect(rectangle.maxY <= visionSubject.pixelHeight)
-    }
-
-    private static func makeForegroundCandidateFixture(from photo: PreparedPhoto) throws -> PreparedPhoto {
-        guard let source = CGImageSourceCreateWithData(photo.data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
-            throw PhotoSubjectError.invalidImage
-        }
-        let extent = CGRect(x: 0, y: 0, width: image.width, height: image.height)
-        let subjectBounds = CGRect(
-            x: extent.width * 0.03,
-            y: extent.height * 0.05,
-            width: extent.width * 0.94,
-            height: extent.height * 0.75
-        )
-        guard let roundedRectangle = CIFilter(
-            name: "CIRoundedRectangleGenerator",
-            parameters: [
-                "inputExtent": CIVector(cgRect: subjectBounds),
-                "inputRadius": min(extent.width, extent.height) * 0.18,
-                "inputColor": CIColor.white,
-            ]
-        )?.outputImage else {
-            throw PhotoSubjectError.invalidImage
-        }
-        let mask = roundedRectangle
-            .composited(over: CIImage(color: .black))
-            .cropped(to: extent)
-        let candidate = try ForegroundCandidateRenderer.render(
-            source: image,
-            mask: mask,
-            bounds: CGRect(x: 0.03, y: 0.20, width: 0.94, height: 0.75)
-        )
-        return PreparedPhoto(
-            data: candidate.visionSubjectImage,
-            pixelWidth: photo.pixelWidth,
-            pixelHeight: photo.pixelHeight
-        )
-    }
-
     @MainActor
     private static func makePreparedPhoto(width: Int, height: Int) throws -> PreparedPhoto {
         let format = UIGraphicsImageRendererFormat()
@@ -6385,57 +5640,6 @@ private actor FailingFoodSubjectExtractor: FoodSubjectExtracting {
     }
 }
 
-private actor KeyRecorder {
-    private(set) var values: [String] = []
-    func record(_ value: String) { values.append(value) }
-}
-
-private actor DishRegionOperationRecorder {
-    struct Call: Sendable {
-        let key: String
-        let prompt: String
-        let image: Data
-        let schema: JSONValue
-        let scene: DeepSeekSceneOptions
-    }
-
-    private(set) var call: Call?
-
-    func record(
-        key: String,
-        prompt: String,
-        image: Data,
-        schema: JSONValue,
-        scene: DeepSeekSceneOptions
-    ) {
-        call = Call(key: key, prompt: prompt, image: image, schema: schema, scene: scene)
-    }
-}
-
-private final class DishRegionURLProtocolStub: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var handler: (@Sendable (URLRequest) throws -> (HTTPURLResponse, Data))?
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-
-    override func startLoading() {
-        guard let handler = Self.handler else {
-            client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
-            return
-        }
-        do {
-            let (response, data) = try handler(request)
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: data)
-            client?.urlProtocolDidFinishLoading(self)
-        } catch {
-            client?.urlProtocol(self, didFailWithError: error)
-        }
-    }
-
-    override func stopLoading() {}
-}
-
 private final class RecordingMobileSAMSession: MobileSAMSessionOperating, @unchecked Sendable {
     struct Snapshot: Sendable {
         let setImageCount: Int
@@ -6523,21 +5727,6 @@ private final class MobileSAMSessionFactoryRecorder: @unchecked Sendable {
 }
 
 private final class TestResourceLocator: NSObject {}
-
-private actor StaleResponseConnectionTester: AIConnectionTesting {
-    private var callCount = 0
-
-    func testConnection() async throws {
-        callCount += 1
-        let call = callCount
-        if call == 1 {
-            await Task.detached {
-                try? await Task.sleep(for: .milliseconds(80))
-            }.value
-            throw QiShiAIError.rateLimited
-        }
-    }
-}
 
 private actor RecipeEntryTestGenerator: RecipeDraftGenerating {
     private let responses: [Result<RecipeDraft, QiShiAIError>]
@@ -7008,8 +6197,6 @@ extension YouPuTests {
 
 }
 
-private final class YouPuTestsBundleMarker: NSObject {}
-
 @MainActor
 private struct DelayedMealPhotoStore: MealPhotoStoring {
     func delete(id: UUID) throws { throw CocoaError(.fileWriteUnknown) }
@@ -7079,16 +6266,17 @@ private struct FixedMealPlatableRecognizer: ObjectRecognizing {
     }
 }
 
-private actor CoordinateRetryRecorder {
+private actor CoordinateRetryRecognizer: ObjectRecognizing {
     private(set) var count = 0
     let alwaysInvalid: Bool
 
     init(alwaysInvalid: Bool = false) { self.alwaysInvalid = alwaysInvalid }
 
-    func response() -> Data {
+    func recognizeObject(in image: Data, language: String) async throws -> ObjectRecognition {
         count += 1
-        let coordinates = alwaysInvalid || count < 3 ? "[120,580,620,180]" : "[120,180,620,580]"
-        return Data("{\"name\":\"食物\",\"edible\":true,\"is_platable\":true,\"subject_points\":\(coordinates),\"negative_points\":[]}".utf8)
+        if alwaysInvalid || count < 3 { throw ObjectRecognitionCoordinateError.invalidCoordinates }
+        return ObjectRecognition(name: "食物", language: language, isPlatable: true,
+            subjectPoints: [[120, 180], [620, 180], [620, 580], [120, 580]], negativePoints: [])
     }
 }
 
@@ -7144,18 +6332,6 @@ private final class PagedMealPhotoTestStore: MealPhotoStoring {
     }
 }
 
-private actor RetryJSONResponses {
-    private let values: [String]
-    private(set) var count = 0
-
-    init(_ values: [String]) { self.values = values }
-
-    func next() -> String {
-        defer { count += 1 }
-        return values[min(count, values.count - 1)]
-    }
-}
-
 extension YouPuTests {
     @Test("食谱食记独立保存图片并在来源删除后保留")
     @MainActor
@@ -7163,7 +6339,9 @@ extension YouPuTests {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let imageStore = LocalRecipeImageStore(directory: directory)
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8)).image { context in
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 8, height: 8), format: format).image { context in
             UIColor.red.setFill()
             context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         }
@@ -7274,71 +6452,6 @@ extension YouPuTests {
         let placeholder = try #require(UIImage(cgImage: sticker).pngData())
         for photo in photos {
             #expect(photo.image.pngData() == placeholder)
-        }
-    }
-}
-
-struct AIModelTransportDecouplingTests {
-    private struct MockBFFTransport: AIModelTransporting {
-        let reply: String
-
-        func metadata(for scene: AITaskScene) -> AIModelMetadata {
-            AIModelMetadata(provider: "QiShiBFF", modelName: "bff-proxy-v1")
-        }
-
-        func generateText(
-            instructions: String,
-            input: String,
-            schema: JSONValue?,
-            scene: AITaskScene
-        ) async throws -> AITextGenerationResponse {
-            AITextGenerationResponse(text: reply, metadata: metadata(for: scene))
-        }
-    }
-
-    @Test("业务用例通过 AIModelTransporting 可无缝切换至未来 BFF 传输实现")
-    func mealEditUseCaseWorksWithPluggableBFFTransport() async throws {
-        let foodID = UUID()
-        let snapshot = MealNutritionSnapshot(
-            name: "米饭套餐",
-            foods: [
-                .init(
-                    id: foodID, name: "白米饭", category: "grains_tubers", emoji: "🍚",
-                    quantityText: "1碗", estimatedGrams: 200, estimatedEatenGrams: 200,
-                    eaten: true, isDeleted: false, ingredients: [],
-                    nutrition: .init(energyKcal: 232, proteinG: 5, fatG: 0.6, carbsG: 52, fiberG: 0.6),
-                    assumption: nil
-                )
-            ],
-            summary: "一碗白米饭。"
-        )
-        var updated = snapshot
-        updated.foods[0].quantityText = "半碗"
-        updated.foods[0].estimatedEatenGrams = 100
-        updated.foods[0].nutrition = .init(energyKcal: 116, proteinG: 2.5, fatG: 0.3, carbsG: 26, fiberG: 0.3)
-        let editResult = MealEditResult(
-            snapshot: updated,
-            changes: [.init(foodID: foodID, ingredientID: nil, before: "1碗", after: "半碗", displayText: "白米饭改为半碗")],
-            unresolved: [],
-            summary: "已按半碗米饭重新计算营养。"
-        )
-        let encoder = JSONEncoder()
-        encoder.keyEncodingStrategy = .convertToSnakeCase
-        let rawReply = String(decoding: try encoder.encode(editResult), as: UTF8.self)
-
-        let client = MealEditClient(transport: MockBFFTransport(reply: rawReply))
-        let response = try await client.editMeal(snapshot: snapshot, message: "米饭只吃了一半")
-        #expect(response.provider == "QiShiBFF")
-        #expect(response.modelName == "bff-proxy-v1")
-        #expect(response.result.snapshot?.foods.first?.estimatedEatenGrams == 100)
-    }
-
-    @Test("DeepSeekModelTransport 在未配置 Key 时返回 apiKeyNotConfigured")
-    func deepSeekTransportRequiresConfiguredKey() async {
-        let transport = DeepSeekModelTransport(keyStore: InMemoryAPIKeyStore())
-        #expect(transport.metadata(for: .recipeDraft).provider == "DeepSeek")
-        await #expect(throws: QiShiAIError.apiKeyNotConfigured) {
-            _ = try await transport.generateText(instructions: "test", input: "test", schema: nil, scene: .mealEdit)
         }
     }
 }

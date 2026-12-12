@@ -23,6 +23,11 @@ struct AuthSession: Codable, Equatable, Sendable {
     let refreshToken: String
 }
 
+enum AuthSessionStoreError: Error, Equatable, Sendable {
+    case unexpectedStatus(OSStatus)
+    case invalidData
+}
+
 protocol AuthSessionStoring: Sendable {
     func loadSession() throws -> AuthSession?
     func saveSession(_ session: AuthSession) throws
@@ -75,7 +80,7 @@ struct KeychainAuthSessionStore: AuthSessionStoring {
 
     private func decodeInstallationID(_ data: Data) throws -> String {
         guard let id = String(data: data, encoding: .utf8), UUID(uuidString: id) != nil else {
-            throw APIKeyStoreError.invalidData
+            throw AuthSessionStoreError.invalidData
         }
         return id
     }
@@ -88,7 +93,7 @@ struct KeychainAuthSessionStore: AuthSessionStoring {
         let status = SecItemCopyMatching(attributes as CFDictionary, &result)
         if status == errSecItemNotFound { return nil }
         try check(status)
-        guard let data = result as? Data else { throw APIKeyStoreError.invalidData }
+        guard let data = result as? Data else { throw AuthSessionStoreError.invalidData }
         return data
     }
 
@@ -108,7 +113,7 @@ struct KeychainAuthSessionStore: AuthSessionStoring {
     }
 
     private func check(_ status: OSStatus) throws {
-        guard status == errSecSuccess else { throw APIKeyStoreError.unexpectedStatus(status) }
+        guard status == errSecSuccess else { throw AuthSessionStoreError.unexpectedStatus(status) }
     }
 }
 

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、应用依赖、会话协调器和启动诊断。
  * [OUTPUT]: 提供应用入口与账号生命周期。
- * [POS]: 按账号装配食记同步。关闭账号时停止同步和媒体传输。
+ * [POS]: 按账号持有食记模型与任务协调器。关闭账号时停止食记、同步和媒体任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -48,6 +48,14 @@ final class ActiveAccountScope {
     let recipeSync: SyncCoordinator?
     var cancelRootWork: (() -> Void)?
     private var mealSyncBridge: MealSyncBridge?
+    private(set) var mealJobs: MealAnalysisJobCoordinator?
+    private(set) lazy var mealArchive = MealArchiveViewModel(
+        store: dependencies.mealPhotoStore, recognizer: dependencies.objectRecognizer,
+        backgroundActivity: dependencies.recipeBackgroundActivity,
+        onDemandWarmUp: { [dependencies] in try? await dependencies.foodSubjectExtractor.warmUp() },
+        mediaDownload: mediaDownload, mealJobs: mealJobs,
+        usesServerAnalysis: dependencies.environment == .live
+    )
 
     private var media: (api: any MediaAPIProviding, upload: MediaUploadCoordinator,
                         download: MediaDownloadCoordinator)?
@@ -72,8 +80,22 @@ final class ActiveAccountScope {
             }
         )
         if let store = dependencies.mealPhotoStore as? SwiftDataMealPhotoStore,
-           let upload = media?.upload, let recipeSync {
-            mealSyncBridge = MealSyncBridge(store: store, upload: upload, sync: recipeSync)
+           let upload = media?.upload, let recipeSync,
+           let api = dependencies.mealJobAPI, let jobs = dependencies.activeMealJobStore {
+            let bridge = MealSyncBridge(store: store, upload: upload, sync: recipeSync)
+            mealSyncBridge = bridge
+            mealJobs = MealAnalysisJobCoordinator(
+                api: api, jobs: jobs,
+                store: store, recipes: dependencies.recipeRepository,
+                prepareMeal: { try await bridge.prepareForAnalysis($0) },
+                prepareRecipe: { id, path in
+                    try await bridge.prepareRecipeForeground(id, path: path, recipes: dependencies.recipeRepository)
+                },
+                pull: { try await recipeSync.syncNow() },
+                online: { dependencies.authSession.isNetworkAvailable },
+                sessionActive: { [weak self] in self?.canSendMediaRequests == true },
+                onSessionInvalidated: { await dependencies.authSession.handleSessionInvalidated() }
+            )
             store.removeUnusedMedia = { [weak download = media?.download] names, references in
                 try download?.removeUnusedFiles(names, referencedFileNames: references)
             }
@@ -83,19 +105,25 @@ final class ActiveAccountScope {
         }
     }
 
+    func mealNetworkChanged() {
+        if !dependencies.authSession.isNetworkAvailable { mealSyncBridge?.networkLost() }
+        mealJobs?.networkChanged()
+    }
+
     func retryMealSync() { mealSyncBridge?.retryPending() }
 
     func close() {
         guard !isClosed else { return }
         isClosed = true
+        mealJobs?.close()
         mealSyncBridge?.close()
         closeMedia()
         recipeSync?.closeAccount()
         recipeGeneration.closeAccount()
+        mealArchive.closeAccount()
         cancelRootWork?()
         cancelRootWork = nil
         dependencies.cookingCountdownStore.cancelAll()
-        dependencies.accountModelSession?.invalidateAndCancel()
         if dependencies.accountLayout != nil {
             RecipeImageReference.setActiveDirectory(nil)
         }

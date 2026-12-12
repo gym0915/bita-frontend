@@ -394,7 +394,6 @@ private final class CountingMealStore: MealPhotoStoring, MealRevisionStoring {
         editsCalls += 1
         return []
     }
-    func resetMeal(mealID: UUID) throws -> Bool { false }
     func beginEdit(mealID: UUID, text: String) throws -> MealEditRequest { throw CocoaError(.fileWriteUnknown) }
     func retryEdit(mealID: UUID, editID: UUID) throws -> MealEditRequest { throw CocoaError(.fileWriteUnknown) }
     func finishEdit(mealID: UUID, editID: UUID, requestID: UUID, baseSnapshotID: UUID, response: Data, snapshot: Data?, provider: String?, model: String?, promptVersion: String?) throws -> Bool { false }

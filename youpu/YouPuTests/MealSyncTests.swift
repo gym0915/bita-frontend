@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖食记仓储、SwiftData 模型和本地图片文件。
- * [OUTPUT]: 验证食记共享图片的引用保护。
- * [POS]: 食记同步的文件清理测试。
+ * [INPUT]: 依赖食记仓储、同步契约、媒体传输与分割替身。
+ * [OUTPUT]: 验证食记同步、营养版本、图片引用与跨设备摆盘。
+ * [POS]: 覆盖从服务端食记正文到列表、详情与摆盘编辑的路径。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -10,6 +10,16 @@ import UIKit
 @testable import YouPu
 
 struct MealSyncTests {
+    private func remoteMeal(mealDate: Date, sourceKind: String, title: String?, recognitionInputRole: String?,
+                            images: [MealSyncImage], plating: MealSyncPlating?,
+                            pendingStickerBounds: MealSyncRect?) -> MealSyncServerDataDTO {
+        .init(mealDate: mealDate, mealLocalDate: MealLocalDateFormatter.localDateString(from: mealDate, in: .current),
+              mealTimezone: TimeZone.current.identifier, photoTakenAt: nil, sourceKind: sourceKind, title: title,
+              recognitionInputRole: recognitionInputRole, images: images, plating: plating,
+              pendingStickerBounds: pendingStickerBounds, edible: nil, initialSummary: nil,
+              imageRecognitionStatus: nil, currentSnapshotId: nil, nutritionAnalyses: [], edits: [])
+    }
+
     @Test("删除食记时保留其他食记引用的图片")
     @MainActor
     func deletingMealPreservesSharedImage() throws {
@@ -38,7 +48,7 @@ struct MealSyncTests {
         #expect(ServerMealMapper.localRole("foreground") == "foreground")
     }
 
-    @Test("远端食记重绑前景并保留本机营养和编辑")
+    @Test("远端食记重绑前景，替换营养历史并保留本机草稿")
     @MainActor
     func applyRemoteMealPreservesLocalRecords() throws {
         let store = try SwiftDataMealPhotoStore(inMemory: true)
@@ -53,7 +63,7 @@ struct MealSyncTests {
         try store.context.save()
         let asset = UUID()
         let placement = PlatePlacement(foodScale: 1.15, offsetX: 0.1, offsetY: -0.2, plateAngle: 0.3)
-        let data = MealSyncServerDataDTO(mealDate: .now, sourceKind: "image", title: "晚餐",
+        let data = remoteMeal(mealDate: .now, sourceKind: "image", title: "晚餐",
             recognitionInputRole: "foreground", images: [MealSyncImage(role: "plating_foreground",
                 assetId: asset, sha256: String(repeating: "a", count: 64), mimeType: "image/png",
                 byteSize: 100, width: 30, height: 40)],
@@ -68,16 +78,99 @@ struct MealSyncTests {
         #expect(plating.foregroundID == image.id)
         #expect(plating.vesselID == "plate")
         #expect(plating.placement == placement)
-        #expect(updated.currentSnapshotID == nutrition.id)
-        #expect(updated.nutritionAnalyses.count == 1)
+        #expect(updated.currentSnapshotID == nil)
+        #expect(updated.nutritionAnalyses.isEmpty)
         #expect(updated.edits.count == 1)
+    }
+
+    @Test("拉取多版本营养与对话，刷新详情和饮食均衡")
+    @MainActor
+    func pullsNutritionRevisionsEditsAndBalance() async throws {
+        let store = try SwiftDataMealPhotoStore(inMemory: true)
+        let date = Date(timeIntervalSince1970: 1_765_350_000)
+        let takenAt = date.addingTimeInterval(-600)
+        let id = UUID(), firstID = UUID(), secondID = UUID(), editID = UUID()
+        let totals = MealNutritionSnapshot.Nutrition(energyKcal: 120, proteinG: 4, fatG: 2, carbsG: 20, fiberG: 4)
+        let ingredient = MealNutritionSnapshot.Ingredient(id: UUID(), name: "西兰花", category: "vegetables",
+            emoji: nil, estimatedRetainedGrams: 90, estimatedEatenGrams: 80, eaten: true, isDeleted: false,
+            nutrition: totals, assumption: nil)
+        let food = MealNutritionSnapshot.Food(id: UUID(), name: "清炒西兰花", category: "vegetables", emoji: nil,
+            quantityText: nil, estimatedGrams: 90, estimatedEatenGrams: 80, eaten: true, isDeleted: false,
+            ingredients: [ingredient], nutrition: totals, assumption: nil)
+        let initial = MealNutritionSnapshot(name: food.name, foods: [food], summary: "初始估算")
+        var revised = initial
+        revised.summary = "按实际摄入量调整"
+        let first = MealSyncedNutritionAnalysisDTO(id: firstID, version: 1, previousSnapshotId: nil,
+            formatVersion: 1, snapshot: initial, totals: totals, provider: "provider", modelName: "model",
+            promptVersion: "v1", createdAt: date)
+        let second = MealSyncedNutritionAnalysisDTO(id: secondID, version: 2, previousSnapshotId: firstID,
+            formatVersion: 1, snapshot: revised, totals: totals, provider: "provider", modelName: "model",
+            promptVersion: "v2", createdAt: date)
+        let change = MealEditChange(foodID: food.id, ingredientID: ingredient.id, before: "90克", after: "80克",
+                                    displayText: "吃了80克", status: "modify")
+        let edit = MealSyncedEditDTO(id: editID, instructionText: change.displayText, status: "succeeded",
+            baseSnapshotId: firstID, resultSnapshotId: secondID,
+            response: .init(changes: [change], unresolved: [], summary: revised.summary),
+            createdAt: date, updatedAt: date)
+        var remote = remoteMeal(mealDate: date, sourceKind: "image", title: food.name, recognitionInputRole: nil,
+                                images: [], plating: nil, pendingStickerBounds: nil)
+        remote.photoTakenAt = takenAt
+        remote.currentSnapshotId = secondID
+        remote.imageRecognitionStatus = "succeeded"
+        remote.edible = true
+        remote.initialSummary = initial.summary
+        remote.nutritionAnalyses = [second, first]
+        remote.edits = [edit]
+        let data = try BackendAPIClient.requestEncoder().encode(remote)
+        let decoded = try BackendAPIClient.responseDecoder().decode(MealSyncServerDataDTO.self, from: data)
+        try store.applySyncedMeal(entityId: id, revision: 4, data: decoded)
+        try store.applySyncedMeal(entityId: id, revision: 4, data: decoded)
+
+        let row = try #require(try store.mealRecord(for: id))
+        #expect(row.edible == true)
+        #expect(row.photoTakenAt == takenAt)
+        #expect(row.mealLocalDate == remote.mealLocalDate)
+        #expect(row.mealTimezone == remote.mealTimezone)
+        #expect(row.initialSummary == initial.summary)
+        #expect(row.imageRecognitionStatus == "succeeded")
+        #expect(Set(row.nutritionAnalyses.map(\.id)) == [firstID, secondID])
+        let current = try #require(row.nutritionAnalyses.first { $0.id == secondID })
+        #expect(current.previousSnapshotID == firstID)
+        let storedTotals = try #require(current.totalsPayload)
+        #expect(try JSONDecoder().decode(MealNutritionSnapshot.Nutrition.self, from: storedTotals) == totals)
+        let storedEdits = try store.edits(for: id)
+        #expect(storedEdits.count == 1)
+        let storedEdit = try #require(storedEdits.first)
+        let response = try #require(storedEdit.response)
+        #expect(try JSONDecoder().decode(MealEditResult.self, from: response).snapshot == revised)
+
+        let viewModel = MealArchiveViewModel(store: store)
+        await viewModel.load(date: date)
+        viewModel.refreshMealRevision(id: id)
+        #expect(viewModel.nutritionSnapshots[id] == revised)
+        #expect(viewModel.dailyBalance.mealCount == 1)
+
+        remote.currentSnapshotId = nil
+        remote.edible = false
+        remote.initialSummary = "这张照片里没有食物"
+        remote.nutritionAnalyses = []
+        remote.edits = []
+        try store.applySyncedMeal(entityId: id, revision: 5, data: remote)
+        #expect(row.edible == false)
+        #expect(row.initialSummary == remote.initialSummary)
+        #expect(row.nutritionAnalyses.isEmpty)
+        #expect(row.edits.isEmpty)
+        viewModel.refreshMealRevision(id: id)
+        #expect(viewModel.nutritionSnapshots[id] == nil)
+        #expect(viewModel.dailyBalance.isEmpty)
     }
 
 
     @Test("食记请求不包含食谱盘面字段")
     func mealWirePayload() throws {
         let id = UUID(), asset = UUID()
-        let payload = MealSyncPayloadDTO(mealDate: Date(timeIntervalSince1970: 0), sourceKind: "image",
+        let payload = MealSyncPayloadDTO(mealDate: Date(timeIntervalSince1970: 0),
+            mealLocalDate: "1970-01-01", mealTimezone: "UTC", sourceKind: "image",
             title: nil, recognitionInputRole: "foreground",
             images: [.init(role: "plating_foreground", assetId: asset)],
             plating: .init(disabled: false, vesselId: nil, placement: nil,
@@ -115,7 +208,7 @@ struct MealSyncTests {
         meal.serverRevision = 1; meal.syncedTitle = "本机"
         store.context.insert(meal)
         try store.context.save()
-        let data = MealSyncServerDataDTO(mealDate: .now, sourceKind: "image", title: "服务端",
+        let data = remoteMeal(mealDate: .now, sourceKind: "image", title: "服务端",
             recognitionInputRole: nil, images: [], plating: nil, pendingStickerBounds: nil)
         let record = SyncServerMealRecord(revision: 2, syncSeq: 2, updatedAt: .now,
                                           deletedAt: tombstone ? .now : nil, data: tombstone ? nil : data)
@@ -188,6 +281,9 @@ struct MealSyncTests {
             UIColor.red.setFill(); context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
         }.pngData())
         let meal = MealRecord(mealDate: .now)
+        let pendingPlating = MealRecognitionRecord(payload: try JSONEncoder().encode(MealPlatingRecord()))
+        pendingPlating.kind = "mealPhotoPlating"
+        meal.recognitions.append(pendingPlating)
         meal.pendingStickerBounds = try JSONEncoder().encode(CGRect(x: 0, y: 0, width: 1, height: 1))
         for role in ["original", "foreground", "display"] {
             let name = "\(role).png"
@@ -218,6 +314,10 @@ struct MealSyncTests {
         let queued = try queue.records(for: "ready")
         #expect(queued.count == 1)
         #expect(queued.first?.mealPayload?.images.count == 3)
+        let body = try #require(queued.first?.mealPayload)
+        let foreground = try #require(body.images.first { $0.role == "foreground" })
+        #expect(body.plating?.foregroundRole == foreground.role)
+        #expect(body.plating?.foregroundAssetId == foreground.assetId)
         #expect(try store.mealRecord(for: meal.id)?.images.first(where: { $0.role == "display" })?.mediaAssetID != nil)
         #expect(sync.hasAnyUnsyncedChanges)
         network.isAvailable = true
@@ -268,7 +368,7 @@ struct MealSyncTests {
     }
 
 
-    @Test("远端摆盘按需下载食物图并恢复选盘参数")
+    @Test("远端摆盘恢复保存参数并为二次编辑导出新图片")
     @MainActor
     func downloadsEdibleAndRestoresPlacement() async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -286,13 +386,16 @@ struct MealSyncTests {
         let placement = PlatePlacement(foodScale: 1.15, offsetX: 0.1, offsetY: -0.2, plateAngle: 0.3)
         let recognition = MealSyncRecognition(name: "餐", edible: true, language: nil, isPlatable: true,
             subjectPoints: [], negativePoints: [], foregroundCoordinates: nil)
-        let data = MealSyncServerDataDTO(mealDate: .now, sourceKind: "image", title: "餐", recognitionInputRole: nil,
+        var data = remoteMeal(mealDate: .now, sourceKind: "image", title: "餐", recognitionInputRole: nil,
             images: [MealSyncImage(role: "display", assetId: displayID, sha256: hash, mimeType: "image/png",
                 byteSize: png.count, width: 2, height: 2),
                 MealSyncImage(role: "edible", assetId: edibleID, sha256: hash, mimeType: "image/png",
                 byteSize: png.count, width: 2, height: 2)],
             plating: MealSyncPlating(disabled: false, vesselId: vessel.id, placement: placement,
                 foregroundRole: nil, foregroundAssetId: nil, recognition: recognition), pendingStickerBounds: nil)
+        data.photoTakenAt = data.mealDate.addingTimeInterval(-600)
+        data.imageRecognitionStatus = "succeeded"
+        data.edible = true
         try store.applySyncedMeal(entityId: id, revision: 1, data: data)
         let download = MediaDownloadCoordinator(layout: layout,
             api: DownloadMealMediaAPI(data: png, hash: hash), transfer: DownloadMealTransfer(data: png))
@@ -303,6 +406,28 @@ struct MealSyncTests {
         #expect(result.2.placement == placement)
         #expect(result.0.editableFoodImage == png)
         #expect(try store.mealRecord(for: id)?.images.first(where: { $0.role == "edible" })?.localFileReady == true)
+        let newPlacement = PlatePlacement(foodScale: 1.4, offsetX: -0.08, offsetY: 0.04, plateAngle: 0.6)
+        var edited = result.0
+        edited.compositedImage = png
+        edited.vesselID = vessel.id
+        edited.platePlacement = newPlacement
+        try await viewModel.savePlating(id: id, result: edited, expectedDisplay: result.1)
+        let beforeUpload = try #require(try store.mealSyncExport(for: id))
+        #expect(beforeUpload.images.count == 2)
+        #expect(beforeUpload.images.allSatisfy { $0.mediaAssetID == nil })
+        #expect(beforeUpload.payload == nil)
+        let uploaded = [UUID(), UUID()]
+        for (image, assetID) in zip(beforeUpload.images, uploaded) {
+            try store.updateImageMediaMetadata(mealID: id, role: image.role, assetID: assetID,
+                sha256: hash, mimeType: "image/png", byteSize: png.count, width: 2, height: 2)
+        }
+        let outgoing = try #require(try store.mealSyncPayload(for: id))
+        #expect(Set(outgoing.images.map(\.assetId)) == Set(uploaded))
+        #expect(outgoing.plating?.placement == newPlacement)
+        #expect(outgoing.mealLocalDate == data.mealLocalDate)
+        #expect(outgoing.mealTimezone == data.mealTimezone)
+        #expect(outgoing.photoTakenAt == data.photoTakenAt)
+        #expect(try store.mealRecord(for: id)?.imageRecognitionStatus == "succeeded")
     }
 
 
@@ -324,7 +449,7 @@ struct MealSyncTests {
             repository: InMemoryRecipeRepository(), cookingList: InMemoryCookingListRepository())
         sync.mealStore = store
         defer { sync.closeAccount() }
-        let payload = MealSyncPayloadDTO(mealDate: .now, sourceKind: "image", title: nil,
+        let payload = MealSyncPayloadDTO(mealDate: .now, mealLocalDate: "2025-12-10", mealTimezone: "Asia/Shanghai", sourceKind: "image", title: nil,
             recognitionInputRole: nil, images: [], plating: nil, pendingStickerBounds: nil)
         try sync.recordMealUpsert(entityId: first.id, baseRevision: 1, payload: payload)
         #expect(await sync.syncManually() == .succeeded)
@@ -335,30 +460,36 @@ struct MealSyncTests {
     }
 
 
-    @Test("摆盘前景按需下载后校验像素尺寸")
+    @Test("下载绑定前景后按服务端像素坐标分割", arguments: [true, false])
     @MainActor
-    func downloadedForegroundMustMatchSavedCoordinates() async throws {
+    func downloadedForegroundMustMatchSavedCoordinates(dimensionsMatch: Bool) async throws {
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let layout = AccountStorageLayout(userId: "foreground", applicationSupport: root)
         let store = try SwiftDataMealPhotoStore(inMemory: true, imageDirectory: layout.mealImages)
-        let png = try #require(UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { context in
-            UIColor.red.setFill(); context.fill(CGRect(x: 0, y: 0, width: 2, height: 2))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: 24, height: 24)
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
+        let png = try #require(renderer.image { context in
+            UIColor.red.setFill(); context.fill(CGRect(origin: .zero, size: size))
+        }.pngData())
+        let mask = try #require(renderer.image { context in
+            UIColor.white.setFill(); context.fill(CGRect(origin: .zero, size: size))
         }.pngData())
         let id = UUID(), displayID = UUID(), foregroundID = UUID()
         let displayFile = layout.mealImages.appending(path: "\(id.uuidString)-\(displayID.uuidString).png")
         try png.write(to: displayFile)
         let hash = try MediaFileDigest.sha256(of: displayFile)
-        let points = [MealSyncPoint(x: 0, y: 0), MealSyncPoint(x: 2, y: 0),
-                      MealSyncPoint(x: 2, y: 2), MealSyncPoint(x: 0, y: 2)]
+        let points = [MealSyncPoint(x: 2, y: 3), MealSyncPoint(x: 21, y: 20)]
         let recognition = MealSyncRecognition(name: "餐", edible: true, language: nil, isPlatable: true,
             subjectPoints: [], negativePoints: [], foregroundCoordinates:
-                .init(imageWidth: 3, imageHeight: 3, subjectPoints: points))
-        let data = MealSyncServerDataDTO(mealDate: .now, sourceKind: "image", title: "餐", recognitionInputRole: nil,
+                .init(imageWidth: dimensionsMatch ? 24 : 25, imageHeight: 24, subjectPoints: points))
+        let data = remoteMeal(mealDate: .now, sourceKind: "image", title: "餐", recognitionInputRole: nil,
             images: [MealSyncImage(role: "display", assetId: displayID, sha256: hash, mimeType: "image/png",
-                byteSize: png.count, width: 2, height: 2),
+                byteSize: png.count, width: 24, height: 24),
                 MealSyncImage(role: "plating_foreground", assetId: foregroundID, sha256: hash, mimeType: "image/png",
-                byteSize: png.count, width: 2, height: 2)],
+                byteSize: png.count, width: 24, height: 24)],
             plating: MealSyncPlating(disabled: false, vesselId: nil, placement: nil,
                 foregroundRole: "plating_foreground", foregroundAssetId: foregroundID, recognition: recognition),
             pendingStickerBounds: nil)
@@ -366,16 +497,37 @@ struct MealSyncTests {
         let download = MediaDownloadCoordinator(layout: layout,
             api: DownloadMealMediaAPI(data: png, hash: hash), transfer: DownloadMealTransfer(data: png))
         defer { download.close() }
-        let viewModel = MealArchiveViewModel(store: store, mediaDownload: download)
+        let segmenter = RecordingMealBoxSegmenter(mask: mask)
+        let viewModel = MealArchiveViewModel(store: store, segmenter: segmenter, mediaDownload: download)
         if let _ = try await viewModel.loadSavedPlating(id: id) {
             Issue.record("缺少食物图时不能直接恢复")
         }
-        #expect(try store.mealRecord(for: id)?.images.first(where: { $0.role == "platingForeground" })?.localFileReady == true)
-        do {
-            _ = try await viewModel.preparePlating(id: id)
-            Issue.record("尺寸不一致时不能进入摆盘")
-        } catch let error as CocoaError {
-            #expect(error.code == .fileReadCorruptFile)
+        let pendingForeground = try #require(try store.mealRecord(for: id)?.images.first(where: { $0.role == "platingForeground" }))
+        #expect(!pendingForeground.localFileReady)
+        if dimensionsMatch {
+            var previewURL: URL?
+            let prepared = try await viewModel.preparePlating(id: id) { url, preview in
+                previewURL = url
+                #expect(preview.foregroundCoordinates?.imageWidth == 24)
+                #expect(FileManager.default.fileExists(atPath: url.path))
+            }
+            let url = try #require(previewURL)
+            #expect(url.deletingLastPathComponent().standardizedFileURL.path == layout.mealImages.standardizedFileURL.path)
+            #expect(RecipeImageReference.url(for: url.path, directory: layout.recipeImages).path != url.path)
+            let imageView = LocalImageView(imagePath: nil, placeholderImageName: "", fileURL: url)
+            #expect(imageView.requestedImageURL == url)
+            #expect(prepared.0.editableFoodImage != nil)
+            #expect(await segmenter.box == MobileSAMBox(x0: 2, y0: 3, x1: 21, y1: 20))
+        } else {
+            do {
+                _ = try await viewModel.preparePlating(id: id) { _, _ in
+                    Issue.record("尺寸不一致时不能显示提取画布")
+                }
+                Issue.record("尺寸不一致时不能进入摆盘")
+            } catch let error as CocoaError {
+                #expect(error.code == .fileReadCorruptFile)
+            }
+            #expect(await segmenter.box == nil)
         }
     }
 
@@ -391,7 +543,7 @@ struct MealSyncTests {
         let recognition = MealSyncRecognition(name: "番茄蛋", edible: true, language: "zh-Hans", isPlatable: true,
             subjectPoints: [MealSyncPoint(x: 0.5, y: 0.5)], negativePoints: [], foregroundCoordinates: nil)
         let mealDate = Date(timeIntervalSince1970: 1_765_350_000)
-        let data = MealSyncServerDataDTO(mealDate: mealDate, sourceKind: "image", title: "番茄蛋",
+        let data = remoteMeal(mealDate: mealDate, sourceKind: "image", title: "番茄蛋",
             recognitionInputRole: "foreground",
             images: [
                 MealSyncImage(role: "display", assetId: sharedAssetID, sha256: hash, mimeType: "image/png",
@@ -437,13 +589,13 @@ struct MealSyncTests {
         let id = UUID()
         let image = MealSyncImage(role: "display", assetId: UUID(), sha256: hash, mimeType: "image/png",
                                   byteSize: png.count, width: 2, height: 2)
-        let remote = MealSyncServerDataDTO(mealDate: date, sourceKind: "image", title: "餐",
+        let remote = remoteMeal(mealDate: date, sourceKind: "image", title: "餐",
                                           recognitionInputRole: nil, images: [image],
                                           plating: nil, pendingStickerBounds: nil)
         try store.applySyncedMeal(entityId: id, revision: 1, data: remote)
         if throughPagination {
             for newer in 1...12 {
-                let meal = MealSyncServerDataDTO(mealDate: date.addingTimeInterval(Double(newer)),
+                let meal = remoteMeal(mealDate: date.addingTimeInterval(Double(newer)),
                                                 sourceKind: "image", title: nil, recognitionInputRole: nil,
                                                 images: [], plating: nil, pendingStickerBounds: nil)
                 try store.applySyncedMeal(entityId: UUID(), revision: 1, data: meal)
@@ -469,17 +621,31 @@ struct MealSyncTests {
         #expect(try Data(contentsOf: url) == png)
     }
 
-    @Test("后端请求编码器将食记 mealDate 编码为带时区 ISO-8601 字符串")
-    func requestEncoderFormatsMealDateAsISO8601() throws {
+    @Test("推送冻结食谱与四个时间字段，省略服务端权威字段")
+    @MainActor
+    func pushesFrozenRecipeAndReadOnlyNutrition() async throws {
+        let store = try SwiftDataMealPhotoStore(inMemory: true)
         let date = Date(timeIntervalSince1970: 1_765_350_000.125)
-        let payload = MealSyncPayloadDTO(
-            mealDate: date, sourceKind: "image", title: "测试",
-            recognitionInputRole: "foreground",
-            images: [MealSyncImageBinding(role: "display", assetId: UUID())],
-            plating: nil, pendingStickerBounds: nil
-        )
+        let ingredientID = UUID(), amountID = UUID(), stepID = UUID()
+        let ingredient = MealSnapshot.Ingredient(id: ingredientID, name: "米", category: nil,
+            amounts: [.init(value: 90, unit: "g", modifier: nil, stepID: stepID, id: amountID)],
+            sourceRecipeIngredientID: UUID())
+        let snapshot = MealSnapshot(name: "米饭", source: .recipe, ingredients: [ingredient],
+            steps: [.init(id: stepID, phase: "cook", sortOrder: 0, sourceStepID: UUID(),
+                          sourceStepCode: nil, details: "蒸煮")])
+        let id = try await store.createRecipe(snapshot: snapshot, images: [:], on: date)
+        let row = try #require(try store.mealRecord(for: id))
+        row.mealLocalDate = "2025-12-10"
+        row.mealTimezone = "Asia/Shanghai"
+        row.photoTakenAt = date.addingTimeInterval(-600)
+        row.edible = true
+        row.initialSummary = "服务端总结"
+        row.imageRecognitionStatus = "succeeded"
+        row.currentSnapshotID = UUID()
+        try store.context.save()
+        let payload = try #require(try store.mealSyncPayload(for: id))
         let dto = SyncPushMutationDTO(
-            clientMutationId: UUID(), entityType: .meal, entityId: UUID(),
+            clientMutationId: UUID(), entityType: .meal, entityId: id,
             operation: .upsert, baseRevision: 0, payload: nil, plateSeedId: nil, mealPayload: payload
         )
         let data = try BackendAPIClient.requestEncoder().encode(SyncPushRequest(mutations: [dto]))
@@ -489,8 +655,39 @@ struct MealSyncTests {
         let mealDate = try #require(encodedPayload["mealDate"] as? String)
         #expect(mealDate.hasSuffix("Z"))
         #expect(mealDate.contains("T"))
+        #expect(encodedPayload["mealLocalDate"] as? String == row.mealLocalDate)
+        #expect(encodedPayload["mealTimezone"] as? String == row.mealTimezone)
+        #expect((encodedPayload["photoTakenAt"] as? String)?.hasSuffix("Z") == true)
+        let initial = try #require(encodedPayload["initialInput"] as? [String: Any])
+        let foods = try #require(initial["foods"] as? [[String: Any]])
+        #expect(foods.count == 1)
+        let food = try #require(foods.first)
+        #expect(food["sourceKind"] as? String == "recipe")
+        let ingredients = try #require(food["ingredients"] as? [[String: Any]])
+        #expect(ingredients.first?["id"] as? String == ingredientID.uuidString.lowercased())
+        #expect(ingredients.first?["sourceRecipeIngredientID"] == nil)
+        let amounts = try #require(ingredients.first?["amounts"] as? [[String: Any]])
+        #expect(amounts.first?["id"] as? String == amountID.uuidString.lowercased())
+        #expect(amounts.first?["stepID"] as? String == stepID.uuidString.lowercased())
+        let forbidden = ["nutritionAnalyses", "edits", "edible", "initialSummary", "imageRecognitionStatus", "currentSnapshotId"]
+        #expect(forbidden.allSatisfy { encodedPayload[$0] == nil })
     }
 
+}
+
+private actor RecordingMealBoxSegmenter: BoxPromptSegmenting {
+    let mask: Data
+    private(set) var box: MobileSAMBox?
+
+    init(mask: Data) { self.mask = mask }
+
+    func segment(_ photo: PreparedPhoto, box: MobileSAMBox, id: UUID,
+                 negativePoints: [[Int]]) async throws -> MobileSAMSegmentation {
+        self.box = box
+        return .init(mask: mask, pixelSize: photo.pixelSize, selectedScore: 1, candidateScores: [1])
+    }
+
+    func discard() async {}
 }
 
 

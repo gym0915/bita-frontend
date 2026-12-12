@@ -1,4 +1,11 @@
+/**
+ * [INPUT]: 依赖相机服务、照片元数据、相册资产和本地主体提取器。
+ * [OUTPUT]: 提供拍照审核状态、裁剪结果和原图拍摄时刻。
+ * [POS]: 拍照和选图共用原图预处理。裁剪沿用原图拍摄时刻。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import Observation
+import Photos
 import UIKit
 
 @MainActor @Observable
@@ -38,6 +45,7 @@ final class PhotoCaptureViewModel {
     private(set) var coordinateDiagnostics: FoodSubjectCoordinateDiagnostics?
     private var preparedPhoto: PreparedPhoto?
     private var cropSource: PreparedPhoto?
+    private var sourcePhotoTakenAt: Date?
     private(set) var cropRect: CGRect?
     var cropSourceImage: UIImage? { cropSource.flatMap { UIImage(data: $0.data) } }
     private var stagedOriginalURL: URL?
@@ -175,6 +183,7 @@ final class PhotoCaptureViewModel {
 
     func capture() async {
         guard canCapture else { return }
+        let shutterAt = Date()
         isCapturing = true
         reviewPhase = .capturing
         endZoomGesture()
@@ -190,7 +199,7 @@ final class PhotoCaptureViewModel {
             let data = try await service.capture()
             guard current == generation, !Task.isCancelled else { return }
             QiShiLogger.info(.photoCapture, "拍照确认完成，原始图片字节数=\(data.count)")
-            try await preparePhoto(data, generation: current, fillsViewport: true)
+            try await preparePhoto(data, generation: current, fillsViewport: true, shutterAt: shutterAt)
         } catch {
             QiShiLogger.error(.photoCapture, "拍照处理异常：\(QiShiLogger.describe(error))")
             if current == generation, !Task.isCancelled {
@@ -201,7 +210,7 @@ final class PhotoCaptureViewModel {
         }
     }
 
-    func selectPhoto(load: () async throws -> Data?) async {
+    func selectPhoto(assetIdentifier: String? = nil, load: () async throws -> Data?) async {
         guard canSelectPhoto else { return }
         isCapturing = true
         reviewPhase = .capturing
@@ -211,7 +220,7 @@ final class PhotoCaptureViewModel {
             guard let data = try await load() else { throw PhotoCaptureError.failed }
             guard current == generation, !Task.isCancelled else { return }
             QiShiLogger.info(.photoCapture, "相册照片确认完成，原始图片字节数=\(data.count)")
-            try await preparePhoto(data, generation: current, fillsViewport: false)
+            try await preparePhoto(data, generation: current, fillsViewport: false, assetIdentifier: assetIdentifier)
         } catch {
             QiShiLogger.error(.photoCapture, "相册照片处理异常：\(QiShiLogger.describe(error))")
             if current == generation, !Task.isCancelled {
@@ -222,16 +231,18 @@ final class PhotoCaptureViewModel {
         }
     }
 
-    private func preparePhoto(_ data: Data, generation current: Int, fillsViewport: Bool) async throws {
+    private func preparePhoto(_ data: Data, generation current: Int, fillsViewport: Bool,
+                              shutterAt: Date? = nil, assetIdentifier: String? = nil) async throws {
         if let stagedOriginalURL { try? FileManager.default.removeItem(at: stagedOriginalURL) }
         stagedOriginalURL = nil
         let temporaryURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("YouPuPhotoSessions", isDirectory: true)
             .appendingPathComponent(UUID().uuidString).appendingPathExtension("photo")
-        try await Task.detached(priority: .userInitiated) {
+        let takenAt = try await Task.detached(priority: .userInitiated) {
             try FileManager.default.createDirectory(at: temporaryURL.deletingLastPathComponent(),
                                                     withIntermediateDirectories: true)
             try data.write(to: temporaryURL, options: .atomic)
+            return PhotoMetadataExtractor.extractTakenAt(from: data)
         }.value
         guard current == generation, !Task.isCancelled else {
             try? FileManager.default.removeItem(at: temporaryURL)
@@ -241,11 +252,13 @@ final class PhotoCaptureViewModel {
         let prepared = try await extractor.prepare(data)
         guard current == generation, !Task.isCancelled else { return }
         guard let image = UIImage(data: prepared.data) else { throw PhotoCaptureError.failed }
+        sourcePhotoTakenAt = takenAt ?? shutterAt ?? Self.assetCreationDate(for: assetIdentifier)
         photos.append(image)
         previewFillsViewport = fillsViewport
         workingPreviewImage = image
         frozenPreviewImage = nil
-        result = PhotoCaptureResult(id: UUID(), originalData: data, workingImage: prepared.data)
+        result = PhotoCaptureResult(id: UUID(), originalData: data, workingImage: prepared.data,
+                                    photoTakenAt: sourcePhotoTakenAt)
         preparedPhoto = prepared
         cropSource = prepared
         cropRect = nil
@@ -256,6 +269,12 @@ final class PhotoCaptureViewModel {
         coordinateDiagnostics = nil
         delivered = false
         reviewPhase = .extracting
+    }
+
+    private static func assetCreationDate(for identifier: String?) -> Date? {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+        guard let identifier, status == .authorized || status == .limited else { return nil }
+        return PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil).firstObject?.creationDate
     }
 
     func applyCrop(_ rect: CGRect, previewRect: CGRect? = nil) async throws {
@@ -279,7 +298,8 @@ final class PhotoCaptureViewModel {
         guard current == generation, !Task.isCancelled else { throw CancellationError() }
         cropRect = rect
         cropPreviewRect = previewRect
-        result = PhotoCaptureResult(id: UUID(), originalData: data, workingImage: prepared.data)
+        result = PhotoCaptureResult(id: UUID(), originalData: data, workingImage: prepared.data,
+                                    photoTakenAt: sourcePhotoTakenAt)
         preparedPhoto = prepared
         workingPreviewImage = image
         visionSubjectImage = nil
@@ -355,6 +375,7 @@ final class PhotoCaptureViewModel {
         coordinateDiagnostics = nil
         preparedPhoto = nil
         cropSource = nil
+        sourcePhotoTakenAt = nil
         cropRect = nil
         cropPreviewRect = nil
         photos = []
@@ -372,6 +393,7 @@ final class PhotoCaptureViewModel {
         stagedOriginalURL = nil
         preparedPhoto = nil
         cropSource = nil
+        sourcePhotoTakenAt = nil
         cropRect = nil
         cropPreviewRect = nil
         extractionFailure = nil
@@ -397,6 +419,7 @@ final class PhotoCaptureViewModel {
         photos = []
         preparedPhoto = nil
         cropSource = nil
+        sourcePhotoTakenAt = nil
         cropRect = nil
         cropPreviewRect = nil
         extractionFailure = nil
@@ -435,6 +458,7 @@ final class PhotoCaptureViewModel {
         stagedOriginalURL = nil
         preparedPhoto = nil
         cropSource = nil
+        sourcePhotoTakenAt = nil
         cropRect = nil
         cropPreviewRect = nil
         extractionFailure = nil
