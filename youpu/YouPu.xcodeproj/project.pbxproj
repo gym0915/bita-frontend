@@ -12,7 +12,6 @@
 
 /* Begin PBXBuildFile section */
 		91E2E00817B44B988ABFE201 /* RecipeSourceValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 91E2E00817B44B988ABFE202 /* RecipeSourceValidation.swift */; };
-		AA12E6BC30C566A900EB0983 /* PikaIconKit in Frameworks */ = {isa = PBXBuildFile; productRef = AA12E6BB30C566A900EB0983 /* PikaIconKit */; };
 		AB1234000000000000000001 /* ../Components/Stagger.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1234000000000000000002 /* ../Components/Stagger.swift */; };
 		AE1400000000000000000003 /* AuthSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000002 /* AuthSessionStore.swift */; };
 		AE1400000000000000000005 /* SessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000004 /* SessionCoordinator.swift */; };
@@ -446,7 +445,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				B40000000000000000000007 /* SAMKit in Frameworks */,
-				AA12E6BC30C566A900EB0983 /* PikaIconKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -984,7 +982,6 @@
 			name = YouPu;
 			packageProductDependencies = (
 				800000000000000000000002 /* SAMKit */,
-				AA12E6BB30C566A900EB0983 /* PikaIconKit */,
 			);
 			productName = YouPu;
 			productReference = C00000000000000000000006 /* YouPu.app */;
@@ -1063,7 +1060,6 @@
 			mainGroup = 100000000000000000000001;
 			packageReferences = (
 				700000000000000000000002 /* XCLocalSwiftPackageReference "../runtime/apple" */,
-				AA12E6BA30C566A900EB0983 /* XCLocalSwiftPackageReference "../../../docs/pikaIcon/PikaIconKit" */,
 			);
 			productRefGroup = 100000000000000000000007 /* Products */;
 			projectDirPath = "";
@@ -1532,10 +1528,6 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../runtime/apple;
 		};
-		AA12E6BA30C566A900EB0983 /* XCLocalSwiftPackageReference "../../../docs/pikaIcon/PikaIconKit" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = ../../../docs/pikaIcon/PikaIconKit;
-		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1543,10 +1535,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 700000000000000000000002 /* XCLocalSwiftPackageReference "../runtime/apple" */;
 			productName = SAMKit;
-		};
-		AA12E6BB30C566A900EB0983 /* PikaIconKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			productName = PikaIconKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

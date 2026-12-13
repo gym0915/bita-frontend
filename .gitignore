@@ -30,3 +30,11 @@ build/
 
 # 用户提供的本地真实图片，仅用于人工/集成验证。
 /image.jpg
+
+# 设计稿、文档与非 iOS 运行时保留在本地
+/designs/
+/docs/
+/runtime/android/
+*.md
+*.markdown
+!/.github/**/*.md
