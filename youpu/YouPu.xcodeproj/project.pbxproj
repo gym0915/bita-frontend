@@ -1063,7 +1063,7 @@
 			mainGroup = 100000000000000000000001;
 			packageReferences = (
 				700000000000000000000002 /* XCLocalSwiftPackageReference "../runtime/apple" */,
-				AA12E6BA30C566A900EB0983 /* XCLocalSwiftPackageReference "../../../docs/pikaIcon/PikaIconKit" */,
+				AA12E6BA30C566A900EB0983 /* XCLocalSwiftPackageReference "Packages/PikaIconKit" */,
 			);
 			productRefGroup = 100000000000000000000007 /* Products */;
 			projectDirPath = "";
@@ -1532,9 +1532,9 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = ../runtime/apple;
 		};
-		AA12E6BA30C566A900EB0983 /* XCLocalSwiftPackageReference "../../../docs/pikaIcon/PikaIconKit" */ = {
+		AA12E6BA30C566A900EB0983 /* XCLocalSwiftPackageReference "Packages/PikaIconKit" */ = {
 			isa = XCLocalSwiftPackageReference;
-			relativePath = ../../../docs/pikaIcon/PikaIconKit;
+			relativePath = Packages/PikaIconKit;
 		};
 /* End XCLocalSwiftPackageReference section */
 
