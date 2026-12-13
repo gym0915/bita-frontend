@@ -50,11 +50,11 @@ jobs:
 
       - name: Build Debug
         run: |
-          xcodebuild build             -project youpu/YouPu.xcodeproj             -scheme YouPu             -configuration Debug             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"             -derivedDataPath .derived-data-ci             CODE_SIGNING_ALLOWED=NO
+          xcodebuild build             -project youpu/YouPu.xcodeproj             -scheme YouPu             -configuration Debug             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"             -derivedDataPath .derived-data-ci             CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
 
       - name: Build Release & Verify No Debug/LocalNetworking Leak
         run: |
-          xcodebuild build             -project youpu/YouPu.xcodeproj             -scheme YouPu             -configuration Release             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"             -derivedDataPath .derived-data-release-ci             CODE_SIGNING_ALLOWED=NO
+          xcodebuild build             -project youpu/YouPu.xcodeproj             -scheme YouPu             -configuration Release             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"             -derivedDataPath .derived-data-release-ci             CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
           PLIST=".derived-data-release-ci/Build/Products/Release-iphonesimulator/YouPu.app/Info.plist"
           if /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" "$PLIST" 2>/dev/null | grep -qi "true"; then
             echo "ERROR: NSAllowsLocalNetworking must not be enabled in Release!"
@@ -90,4 +90,4 @@ jobs:
             -testLanguage zh-Hans \
             -testRegion CN \
             -only-testing:YouPuTests \
-            CODE_SIGNING_ALLOWED=NO
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
