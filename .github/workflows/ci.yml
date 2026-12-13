@@ -61,6 +61,23 @@ jobs:
             exit 1
           fi
 
+      - name: Create placeholder image.jpg for YouPuTests bundle
+        run: |
+          if [ ! -f image.jpg ]; then
+            python3 - <<'EOF'
+          import zlib, struct
+          # Generate a minimal 64x64 PNG then convert to JPEG via macOS sips
+          w, h = 64, 64
+          raw = b"".join(b"\x00" + b"\x80\x80\x80" * w for _ in range(h))
+          def chunk(t, d):
+              return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+          open("placeholder.png", "wb").write(png)
+          EOF
+            sips -s format jpeg placeholder.png --out image.jpg >/dev/null
+            rm -f placeholder.png
+          fi
+
       - name: Run Unit Tests
         run: |
           xcodebuild test             -project youpu/YouPu.xcodeproj             -scheme YouPu             -configuration Debug             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"             -derivedDataPath .derived-data-ci             -only-testing:YouPuTests             CODE_SIGNING_ALLOWED=NO
