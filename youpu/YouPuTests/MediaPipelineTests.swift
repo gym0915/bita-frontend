@@ -622,7 +622,7 @@ struct MediaPipelineTests {
 
 private enum TestFailure: Error { case unexpectedCall, timedOut }
 
-private final class MediaTestDirectory {
+final class MediaTestDirectory {
     let support = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
     let layout: AccountStorageLayout
 
@@ -714,7 +714,7 @@ private func descriptor(
           mimeType: .png, preferredFileName: fileName)
 }
 
-private func downloadFakes(
+func downloadFakes(
     content: Data, download: (@Sendable (Int) throws -> Data)? = nil
 ) -> (FakeMediaAPI, FakeObjectStorageTransferClient) {
     let hash = digest(content)
@@ -731,7 +731,7 @@ private func downloadFakes(
     return (api, transfer)
 }
 
-private actor FakeMediaAPI: MediaAPIProviding {
+actor FakeMediaAPI: MediaAPIProviding {
     private(set) var uploadRequests: [MediaUploadRequestDTO] = []
     private(set) var completedIDs: [UUID] = []
     private(set) var downloadBatches: [[UUID]] = []
@@ -780,7 +780,7 @@ private actor FakeMediaAPI: MediaAPIProviding {
     }
 }
 
-private actor FakeObjectStorageTransferClient: ObjectStorageTransferring {
+actor FakeObjectStorageTransferClient: ObjectStorageTransferring {
     private(set) var uploads: [URL] = []
     private(set) var downloads: [URL] = []
     private let upload: @Sendable (Int) async throws -> Void

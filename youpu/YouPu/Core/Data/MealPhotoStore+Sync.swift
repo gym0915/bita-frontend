@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖食记仓储、服务端食记正文和图片元数据。
+ * [INPUT]: 依赖食记仓储、服务端食记正文、图片元数据和共用摆盘映射。
  * [OUTPUT]: 导出食记可写字段，回写服务端时间、营养、对话和摆盘。
  * [POS]: 用服务端编辑 ID 就地更新对话。在同一事务中写入食记及其子记录，保留已有营养快照。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -44,10 +44,10 @@ extension SwiftDataMealPhotoStore {
         if let state = try platingRecord(for: id) {
             let role = try platingForegroundRole(for: id)
             let foreground = meal.images.first { $0.role == role && $0.mediaAssetID != nil }
-            plating = MealSyncPlating(disabled: state.disabled, vesselId: state.vesselID,
-                placement: state.placement, foregroundRole: foreground.map { ServerMealMapper.serverRole($0.role) },
-                foregroundAssetId: foreground?.mediaAssetID,
-                recognition: state.recognition.map(ServerMealMapper.recognition))
+            plating = PlatingStateMapper.state(disabled: state.disabled, vesselID: state.vesselID,
+                placement: state.placement, foreground: foreground.flatMap { image in
+                    image.mediaAssetID.map { .init(role: ServerMealMapper.serverRole(image.role), assetId: $0) }
+                }, recognition: state.recognition)
         }
         let recipe = try meal.initialInputs.first(where: { $0.sourceKind == "recipe" }).map {
             try JSONDecoder().decode(MealSnapshot.self, from: $0.payload)
@@ -58,12 +58,7 @@ extension SwiftDataMealPhotoStore {
             mealTimezone: meal.mealTimezone, photoTakenAt: meal.photoTakenAt, sourceKind: meal.sourceKind,
             title: (meal.syncedTitle ?? recipe?.name).map(Self.syncTitle),
             recognitionInputRole: meal.recognitionInputRole, images: bindings, plating: plating,
-            pendingStickerBounds: bounds.map { MealSyncRect(
-                x: ServerMealMapper.clampUnit($0.origin.x),
-                y: ServerMealMapper.clampUnit($0.origin.y),
-                width: ServerMealMapper.clampUnit($0.width),
-                height: ServerMealMapper.clampUnit($0.height)
-            ) }, initialInput: initialInput)
+            pendingStickerBounds: bounds.map(PlatingStateMapper.bounds), initialInput: initialInput)
     }
 
     func updateImageMediaMetadata(mealID: UUID, role: String, assetID: UUID,
@@ -136,8 +131,7 @@ extension SwiftDataMealPhotoStore {
             meal.syncedTitle = data.title; meal.recognitionInputRole = data.recognitionInputRole
             meal.serverRevision = revision
             if let bounds = data.pendingStickerBounds {
-                meal.pendingStickerBounds = try JSONEncoder().encode(CGRect(x: bounds.x, y: bounds.y,
-                                                                             width: bounds.width, height: bounds.height))
+                meal.pendingStickerBounds = try JSONEncoder().encode(PlatingStateMapper.bounds(bounds))
             } else { meal.pendingStickerBounds = nil }
             let allImages = try context.fetch(FetchDescriptor<MealImageRecord>())
             for remote in data.images {
@@ -185,9 +179,9 @@ extension SwiftDataMealPhotoStore {
                 } else {
                     foreground = nil
                 }
-                let state = MealPlatingRecord(recognition: remote.recognition.map(ServerMealMapper.recognition),
+                let state = MealPlatingRecord(recognition: remote.recognition.map(PlatingStateMapper.recognition),
                     foregroundID: foreground?.id, disabled: remote.disabled,
-                    vesselID: remote.vesselId, placement: remote.placement)
+                    vesselID: remote.vesselId.map(PlatingStateMapper.vesselID), placement: remote.placement)
                 let item = MealRecognitionRecord(payload: try JSONEncoder().encode(state))
                 item.kind = "mealPhotoPlating"; item.imageID = foreground?.id
                 meal.recognitions.append(item)

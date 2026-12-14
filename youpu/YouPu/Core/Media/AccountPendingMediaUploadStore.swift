@@ -1,13 +1,13 @@
 /**
  * [INPUT]: 依赖账号路径和媒体请求契约。
  * [OUTPUT]: 提供版本化上传队列、持久化阶段和原子保存。
- * [POS]: 按实体类型、实体 ID 和图片角色合并持久化上传项。
+ * [POS]: 分开保存食谱同步、食记同步和临时识别上传项。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
 
 enum MediaOwnerEntityType: String, Codable, Sendable {
-    case meal, recipe
+    case meal, recipe, recipeAnalysis
 }
 
 enum MediaUploadItemState: Codable, Equatable, Sendable {

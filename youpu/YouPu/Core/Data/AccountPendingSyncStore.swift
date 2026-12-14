@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖账号路径、同步操作、食谱快照和食记载荷。
- * [OUTPUT]: 提供队列变更、队尾合并及原子文件读写。
+ * [OUTPUT]: 持久化待推变更和食谱待上传图片路径。
  * [POS]: 同步协调器以账号为边界持久化待推变更和幂等键。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -9,6 +9,11 @@ import Foundation
 enum PendingSyncMutationState: Codable, Equatable, Sendable {
     case queued
     case failed(code: String, message: String?)
+}
+
+struct SyncEntityKey: Hashable {
+    let entityType: SyncEntityType
+    let entityId: UUID
 }
 
 struct PendingSyncMutation: Codable, Equatable, Sendable, Identifiable {
@@ -20,22 +25,29 @@ struct PendingSyncMutation: Codable, Equatable, Sendable, Identifiable {
     var baseRevision: Int
     var baseSnapshot: RecipeSyncSnapshot? = nil
     var latestSnapshot: RecipeSyncSnapshot? = nil
+    var recipeMediaPaths: [MediaPurpose: String]? = nil
+    var didResetRejectedRecipeMedia: Bool? = nil
     var mealPayload: MealSyncPayloadDTO? = nil
     var state: PendingSyncMutationState = .queued
     var conflictRetryCount = 0
     var awaitingAcknowledgment = false
 
+    var entityKey: SyncEntityKey { .init(entityType: entityType, entityId: entityId) }
+
     var dto: SyncPushMutationDTO {
         .init(clientMutationId: clientMutationId, entityType: entityType, entityId: entityId,
               operation: operation, baseRevision: baseRevision,
               payload: latestSnapshot?.content, plateSeedId: latestSnapshot?.plateSeedID,
+              images: latestSnapshot?.images ?? [],
+              plating: latestSnapshot?.plating,
+              pendingStickerBounds: latestSnapshot?.pendingStickerBounds,
               mealPayload: mealPayload)
     }
 }
 
 extension Array where Element == PendingSyncMutation {
     mutating func enqueue(_ incoming: PendingSyncMutation, inFlightIDs: Set<UUID>) {
-        let last = lastIndex { $0.entityId == incoming.entityId }
+        let last = lastIndex { $0.entityKey == incoming.entityKey }
         guard let last, !inFlightIDs.contains(self[last].id) else {
             if incoming.operation == .upsert || incoming.baseRevision > 0 || last != nil {
                 append(incoming)
@@ -46,10 +58,17 @@ extension Array where Element == PendingSyncMutation {
         let original = self[last]
         if original.operation == .delete, incoming.operation == .delete { return }
 
+        // 图片绑定已发出但结果未知时，先用原幂等键确认，再推送新图片。
+        if original.entityType == .recipe, original.awaitingAcknowledgment,
+           original.latestSnapshot?.images.isEmpty == false || incoming.recipeMediaPaths?.isEmpty == false {
+            append(incoming)
+            return
+        }
+
         // 仅当离线新建且从未尝试发包时，删除直接抵消；若曾发包结果未知则保留删除发给服务端收口。
         if incoming.operation == .delete, original.baseRevision == 0,
            !original.awaitingAcknowledgment,
-           !prefix(last).contains(where: { $0.entityId == incoming.entityId }) {
+           !prefix(last).contains(where: { $0.entityKey == incoming.entityKey }) {
             remove(at: last)
             return
         }

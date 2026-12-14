@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖食记摆盘值、营养快照和对话变更。
- * [OUTPUT]: 提供食记推送正文、食谱冻结输入及完整服务端食记正文。
+ * [INPUT]: 依赖摆盘值、食记营养快照和对话变更。
+ * [OUTPUT]: 提供共用摆盘和媒体契约、食记同步正文与食谱冻结输入。
  * [POS]: 任务提交和食记推送共用冻结输入。拉取和冲突共用服务端食记正文。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -56,6 +56,8 @@ struct MealSyncImage: Codable, Equatable, Sendable {
     var byteSize: Int
     var width: Int
     var height: Int
+
+    var binding: MealSyncImageBinding { .init(role: role, assetId: assetId) }
 }
 
 struct MealInitialInputDTO: Codable, Equatable, Sendable {
@@ -208,7 +210,7 @@ extension MealSyncPlating {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(disabled, forKey: .disabled)
-        try c.encode(vesselId, forKey: .vesselId)
+        try c.encode(vesselId.map { UUID(uuidString: $0)?.uuidString.lowercased() ?? $0 }, forKey: .vesselId)
         try c.encode(placement, forKey: .placement)
         try c.encode(foregroundRole, forKey: .foregroundRole)
         try c.encode(foregroundAssetId?.uuidString.lowercased(), forKey: .foregroundAssetId)

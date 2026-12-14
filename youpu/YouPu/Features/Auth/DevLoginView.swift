@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftUI、会话协调器和认证文案。
- * [OUTPUT]: 提供开发登录表单。
+ * [OUTPUT]: 提供开发登录表单与未同步提示。
  * [POS]: 在 Debug 构建收集凭证并保留接管失败后的账号输入。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -19,6 +19,9 @@ struct DevLoginView: View {
 
     var body: some View {
         Form {
+            if let notice = session.pendingChangesNotice {
+                Section { PendingSyncChangesBanner(count: notice.count) }
+            }
             Section {
                 TextField("auth.account.title", text: $account)
                     .textContentType(.username)

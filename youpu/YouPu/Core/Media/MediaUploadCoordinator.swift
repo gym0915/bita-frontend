@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖账号队列、预处理器、媒体 API、对象传输和后台任务控制。
+ * [INPUT]: 依赖账号媒体队列、缓存索引和对象存储传输。
  * [OUTPUT]: 提供三步上传、上传权限、断点恢复、实体状态和同步回调。
  * [POS]: 串行提交队列变更。按文件与哈希约束上传，并清除过期角色。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -42,9 +42,11 @@ final class MediaUploadCoordinator {
     var canUploadItem: ((PendingMediaUploadItem) -> Bool)?
     var failsImmediately: ((PendingMediaUploadItem) -> Bool)?
     var onEntityReadyForSync: ((UUID) -> Void)?
+    var onRecipeReadyForSync: ((UUID) -> Void)?
     var onLocalFileNormalized: ((UUID, MediaPurpose, NormalizedMediaFile) -> Void)?
 
     private let store: AccountPendingMediaUploadStore
+    private let cacheIndex: AccountMediaCacheIndex
     private let api: any MediaAPIProviding
     private let transfer: any ObjectStorageTransferring
     private let backgroundTasks: any BackgroundTaskControlling
@@ -72,12 +74,14 @@ final class MediaUploadCoordinator {
         layout: AccountStorageLayout,
         api: any MediaAPIProviding,
         transfer: any ObjectStorageTransferring,
+        cacheIndex: AccountMediaCacheIndex? = nil,
         backgroundTasks: any BackgroundTaskControlling = SystemBackgroundTaskController(),
         isNetworkAvailable: @escaping @MainActor () -> Bool = { true },
         onSessionInvalidated: @escaping @MainActor () async -> Void = {},
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
     ) {
         store = AccountPendingMediaUploadStore(layout: layout)
+        self.cacheIndex = cacheIndex ?? AccountMediaCacheIndex(layout: layout)
         self.api = api
         self.transfer = transfer
         self.backgroundTasks = backgroundTasks
@@ -145,9 +149,10 @@ final class MediaUploadCoordinator {
         schedule()
     }
 
-    func discardObsolete(for ownerEntityId: UUID, filesByRole: [MediaPurpose: String]) {
+    func discardObsolete(for ownerEntityId: UUID, ownerEntityType: MediaOwnerEntityType = .meal,
+                         filesByRole: [MediaPurpose: String]) {
         let removed = items.filter {
-            $0.ownerEntityType == .meal && $0.ownerEntityId == ownerEntityId && filesByRole[$0.role] != $0.localFileName
+            $0.ownerEntityType == ownerEntityType && $0.ownerEntityId == ownerEntityId && filesByRole[$0.role] != $0.localFileName
         }
         guard !removed.isEmpty else { return }
         let ids = Set(removed.map(\.id))
@@ -166,9 +171,9 @@ final class MediaUploadCoordinator {
         schedule()
     }
 
-    func markEntitySynced(ownerEntityId: UUID) {
+    func markEntitySynced(ownerEntityId: UUID, ownerEntityType: MediaOwnerEntityType = .meal) {
         guard !closed, !queueUnavailable else { return }
-        _ = persist { $0.removeAll { $0.ownerEntityId == ownerEntityId && $0.state == .ready } }
+        _ = persist { $0.removeAll { $0.ownerEntityId == ownerEntityId && $0.ownerEntityType == ownerEntityType && $0.state == .ready } }
     }
 
     func retryFailed(for ownerEntityId: UUID? = nil) {
@@ -203,6 +208,7 @@ final class MediaUploadCoordinator {
         endBackgroundTask()
         items.removeAll()
         onEntityReadyForSync = nil
+        onRecipeReadyForSync = nil
         onLocalFileNormalized = nil
     }
 
@@ -308,11 +314,16 @@ final class MediaUploadCoordinator {
                 $0.width = prepared.request.width
                 $0.height = prepared.request.height
             }) else { return }
-            if prepared.didMutateLocalFile {
+            if prepared.didMutateLocalFile, item.ownerEntityType == .meal {
                 onLocalFileNormalized?(item.ownerEntityId, item.role, prepared.normalizedFile)
             }
             guard canContinue(id), claimHash(prepared.request.sha256, for: id) else { return }
 
+            if item.ownerEntityType == .recipe,
+               let cachedAsset = cacheIndex.uploadedAsset(for: prepared.normalizedFile) {
+                completeLocally(id, assetId: cachedAsset)
+                return
+            }
             let response = try await api.requestUpload(prepared.request, deadline: .now + Self.requestTimeout)
             guard canContinue(id) else { return }
             switch response.status {
@@ -360,10 +371,25 @@ final class MediaUploadCoordinator {
 
     private func ready(_ id: UUID, asset: MediaAssetDTO) throws {
         guard asset.status == .ready else { throw BackendAPIError.invalidResponse }
-        guard update(id, { $0.assetId = asset.id; $0.state = .ready }),
-              let item = items.first(where: { $0.id == id }),
-              entityUploadState(for: item.ownerEntityId) == .completed else { return }
-        onEntityReadyForSync?(item.ownerEntityId)
+        if let item = items.first(where: { $0.id == id }), item.ownerEntityType != .recipeAnalysis {
+            try cacheIndex.record(assetId: asset.id, entry: .init(fileName: item.localFileName,
+                sha256: asset.sha256, byteSize: asset.byteSize, mimeType: asset.mimeType))
+        }
+        completeLocally(id, assetId: asset.id)
+    }
+
+    private func completeLocally(_ id: UUID, assetId: UUID) {
+        guard update(id, { $0.assetId = assetId; $0.state = .ready }),
+              let item = items.first(where: { $0.id == id }) else { return }
+        let ready = items.allSatisfy {
+            $0.ownerEntityType != item.ownerEntityType || $0.ownerEntityId != item.ownerEntityId || $0.state == .ready
+        }
+        guard ready else { return }
+        switch item.ownerEntityType {
+        case .recipe: onRecipeReadyForSync?(item.ownerEntityId)
+        case .meal: onEntityReadyForSync?(item.ownerEntityId)
+        case .recipeAnalysis: break
+        }
     }
 
     private func recordFailure(_ error: Error, for id: UUID) {

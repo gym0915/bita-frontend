@@ -13292,6 +13292,22 @@
     },
     "餐桌小点缀" : {
 
+    },
+    "auth.login.pendingSyncNotice" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This device has %lld unsynced changes. Sign in to this account again to upload them automatically."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此设备有 %lld 项改动未同步。重新登录此账号后自动上传。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

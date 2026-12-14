@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 使用账号任务文件、食记仓储、媒体上传、同步协调器与食记任务 API。
+ * [INPUT]: 使用账号任务文件、食记仓储、媒体上传、同步协调器、共用摆盘映射与食记任务 API。
  * [OUTPUT]: 提交食记营养、摆盘与对话修改任务，恢复已受理的轮询，并回写食谱摆盘坐标。
- * [POS]: 每个账号只在新建或显式重试时准备素材。服务端受理后由轮询和拉取更新本地库。
+ * [POS]: 每个账号只在新建或显式重试时准备素材。关闭时保留已受理任务并将未受理提交标为失败。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -12,6 +12,7 @@ final class MealAnalysisJobCoordinator {
     private let jobs: any ActiveMealJobStoring
     private let store: SwiftDataMealPhotoStore
     private let recipes: any RecipeRepository
+    private let saveRecipeEdit: (Recipe, Recipe) throws -> Void
     private let prepareMeal: (UUID) async throws -> MealSyncPayloadDTO
     private let prepareRecipe: (UUID, String) async throws -> UUID
     private let pull: () async throws -> Void
@@ -32,6 +33,7 @@ final class MealAnalysisJobCoordinator {
          prepareMeal: @escaping (UUID) async throws -> MealSyncPayloadDTO,
          prepareRecipe: @escaping (UUID, String) async throws -> UUID,
          pull: @escaping () async throws -> Void,
+         saveRecipeEdit: ((Recipe, Recipe) throws -> Void)? = nil,
          online: @escaping () -> Bool,
          sessionActive: @escaping () -> Bool = { true },
          onSessionInvalidated: @escaping () async -> Void = {},
@@ -40,6 +42,7 @@ final class MealAnalysisJobCoordinator {
         self.jobs = jobs
         self.store = store
         self.recipes = recipes
+        self.saveRecipeEdit = saveRecipeEdit ?? { _, updated in try recipes.save(updated) }
         self.prepareMeal = prepareMeal
         self.prepareRecipe = prepareRecipe
         self.pull = pull
@@ -233,7 +236,9 @@ final class MealAnalysisJobCoordinator {
             let asset = try await prepareRecipe(id, foregroundFileName)
             try checkActive()
             guard online() else { throw BackendAPIError.networkUnavailable }
-            guard try recipes.recipe(id: id)?.foregroundImagePath == foregroundFileName else {
+            guard let recipe = try recipes.recipe(id: id),
+                  recipe.foregroundImagePath == foregroundFileName ||
+                    recipe.syncedImages.contains(where: { $0.assetId == asset && $0.role == "foreground" }) else {
                 try remove(localID)
                 return
             }
@@ -260,6 +265,13 @@ final class MealAnalysisJobCoordinator {
         closed = true
         for task in preparingMeals.values { task.cancel() }
         for entry in tasks.values { entry.task.cancel() }
+        if !restored {
+            do { records = try jobs.loadAll() } catch { log(error) }
+        }
+        for record in records where record.status == .submitting && record.serverJobId == nil {
+            do { try update(record.localID) { $0.status = .failed; $0.errorCode = "sessionInvalidated" } }
+            catch { log(error) }
+        }
         onMealUpdated = nil
     }
 
@@ -372,6 +384,9 @@ final class MealAnalysisJobCoordinator {
                     fail(id, code: detail.job.errorCode ?? "failed", message: detail.job.errorMessage, serverJobFailed: true)
                     return
                 }
+            } catch BackendAPIError.jobNotFound {
+                try remove(id)
+                return
             } catch let error as BackendAPIError where record.jobType != .mealEdit && isTransient(error) {
                 if !online() { return }
             }
@@ -448,20 +463,17 @@ final class MealAnalysisJobCoordinator {
 
     private func saveRecipePlating(_ value: MealSyncRecognition, record: ActiveMealJobRecord) throws {
         let id = record.targetID
-        guard var recipe = try recipes.recipe(id: id), let path = record.foregroundFileName,
-              recipe.foregroundImagePath == path else { return }
-        let result = ServerMealMapper.recognition(value)
-        if value.isPlatable && result.foregroundCoordinates == nil {
+        guard let previous = try recipes.recipe(id: id), let path = record.foregroundFileName,
+              previous.foregroundImagePath == path || previous.syncedImages.contains(where: {
+                  $0.assetId == record.foregroundAssetId && $0.role == "foreground"
+              }) else { return }
+        let analysis = PlatingStateMapper.recipeAnalysis(value)
+        if value.isPlatable && analysis.imageWidth == 0 {
             throw BackendAPIError.invalidResponse
         }
-        recipe.platableAnalysis = .init(isPlatable: value.isPlatable,
-            subjectPoints: result.foregroundCoordinates?.subjectPoints,
-            imageWidth: result.foregroundCoordinates?.imageWidth ?? 0,
-            imageHeight: result.foregroundCoordinates?.imageHeight ?? 0,
-            promptVersion: "server-plating-recognition", name: value.name, language: value.language,
-            coordinateSpace: "foreground_pixels_v1", normalizedSubjectPoints: result.subjectPoints,
-            edible: value.edible, negativePoints: result.negativePoints)
-        try recipes.save(recipe)
+        var updated = previous
+        updated.platableAnalysis = analysis
+        try saveRecipeEdit(previous, updated)
         NotificationCenter.default.post(name: .recipePlatableAnalysisSaved, object: nil, userInfo: ["recipeID": id])
     }
 

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖同步协调器、可控 API 和账号存储。
- * [OUTPUT]: 验证离线合并、飞行保护、冲突、异常隔离、分页和会话关闭。
+ * [OUTPUT]: 验证队列、冲突、分页和摆盘展示图的增量上传。
  * [POS]: 同步测试使用独立的内存仓库和临时账号目录。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -607,7 +607,7 @@ struct RecipeSyncTests {
         #expect(harness.queue.first?.state == .failed(code: "not_found", message: nil))
     }
 
-    @Test func pullPagesKeepPhotosAndSkipFailedLocalEdits() async throws {
+    @Test func pullPagesClearMediaAndSkipFailedLocalEdits() async throws {
         var photo = try Self.recipe()
         photo.plateSeedID = UUID()
         photo.imagePath = "封面"
@@ -658,12 +658,10 @@ struct RecipeSyncTests {
         #expect(stored.name == "云端修改")
         #expect(stored.serverRevision == 2)
         #expect(stored.createdAt == photo.createdAt && stored.updatedAt == remote.updatedAt)
-        #expect(stored.plateSeedID == photo.plateSeedID)
-        #expect(stored.imagePath == photo.imagePath && stored.originalImagePath == photo.originalImagePath)
-        #expect(stored.croppedImagePath == photo.croppedImagePath && stored.foregroundImagePath == photo.foregroundImagePath)
-        #expect(stored.visionStickerImagePath == photo.visionStickerImagePath && stored.pendingStickerBounds == photo.pendingStickerBounds)
-        #expect(stored.foodImagePath == photo.foodImagePath && stored.platableAnalysis == photo.platableAnalysis)
-        #expect(stored.platePlacement == photo.platePlacement && stored.vesselID == photo.vesselID)
+        #expect(stored.plateSeedID == remote.plateSeedId)
+        #expect(stored.imagePaths.isEmpty && stored.syncedImages.isEmpty)
+        #expect(stored.pendingStickerBounds == nil && stored.platableAnalysis == nil)
+        #expect(stored.platePlacement == nil && stored.vesselID == nil)
         #expect(try harness.repository.recipe(id: localID) == locallyEdited)
         #expect(try harness.repository.recipe(id: tombstoneRecipe.id) == nil)
         #expect(try !harness.cookingList.load().contains(recipeID: tombstoneRecipe.id))
@@ -789,6 +787,158 @@ struct RecipeSyncTests {
         #expect(await api.cursors.isEmpty)
     }
 
+    @Test func recipeMediaRetriesAndUploadsOnlyTheNewDisplayForPlacementEdits() async throws {
+        let fixture = try MediaTestDirectory()
+        let foreground = try fixture.png()
+        let food = try Data(contentsOf: foreground)
+        try FileManager.default.createDirectory(at: fixture.layout.recipeImages, withIntermediateDirectories: true)
+        try food.write(to: fixture.layout.recipeImages.appending(path: "foreground.png"))
+        try food.write(to: fixture.layout.recipeImages.appending(path: "food.png"))
+        let oldDisplay = fixture.layout.mealImages.appending(path: "old-display.png")
+        try food.write(to: oldDisplay)
+        let composite = try Data(contentsOf: fixture.png(width: 48))
+        let index = AccountMediaCacheIndex(layout: fixture.layout)
+        var initial = try Self.recipe()
+        let retainedRoles: [MediaPurpose] = [.original, .crop, .platingForeground, .visionSticker, .edible]
+        initial.syncedImages = ([.display] + retainedRoles).map { role in
+            .init(role: role.rawValue, assetId: UUID(), sha256: String(repeating: "a", count: 64),
+                  mimeType: "image/png", byteSize: food.count, width: 32, height: 24)
+        }
+        initial.imagePath = RecipeImageReference.sharedMediaPath(for: oldDisplay.lastPathComponent)
+        initial.foodImagePath = "food.png"
+        initial.foregroundRole = .foreground
+        initial.vesselID = "vessel_builtin_000001"
+        initial.platePlacement = .init(foodScale: 1, offsetX: 0, offsetY: 0, plateAngle: 0)
+        let repository = InMemoryRecipeRepository(recipes: [initial])
+        let pending = FileAccountPendingSyncStore(applicationSupport: fixture.support)
+        let foregroundID = UUID()
+        let displayID = UUID()
+        let mediaAPI = FakeMediaAPI(upload: { request, attempt in
+            if attempt == 1 { throw BackendAPIError.validationError(message: "图片暂时拒绝") }
+            let asset = MediaAssetDTO(id: request.purpose == .display ? displayID : foregroundID,
+                sha256: request.sha256, mimeType: request.mimeType,
+                byteSize: request.byteSize, width: request.width, height: request.height, purpose: request.purpose,
+                status: .ready, verifiedAt: .now, createdAt: .now)
+            return .init(status: .reused, asset: asset, upload: nil)
+        })
+        let echoReady = SyncGate()
+        let recipeID = initial.id
+        let retainedImages = initial.syncedImages.filter { $0.role != MediaPurpose.display.rawValue }
+        let content = try ServerRecipeMapper.toSnapshot(initial).content
+        let placement = PlatePlacement(foodScale: 1, offsetX: 0.2, offsetY: 0, plateAngle: 30)
+        let vesselID = try #require(initial.vesselID)
+        let api = FakeSyncAPI(push: { request, index in
+            if index == 1 { await echoReady.open() }
+            return FakeSyncAPI.applied(request, revision: index + 2)
+        }, pull: { cursor, _ in
+            guard cursor < 3, await echoReady.isOpen else {
+                return .init(changes: [], nextCursor: cursor, hasMore: false)
+            }
+            let uploaded = await mediaAPI.uploadRequests.dropFirst().map { request in
+                MealSyncImage(role: request.purpose.rawValue,
+                    assetId: request.purpose == .display ? displayID : foregroundID,
+                    sha256: request.sha256, mimeType: request.mimeType.rawValue,
+                    byteSize: request.byteSize, width: request.width, height: request.height)
+            }
+            let plating = PlatingStateMapper.state(disabled: false, vesselID: vesselID, placement: placement,
+                foreground: uploaded.first { $0.role == MediaPurpose.foreground.rawValue }?.binding, recognition: nil)
+            let record = SyncServerRecipeRecord(revision: 3, syncSeq: 3, updatedAt: .now, deletedAt: nil,
+                plateSeedId: nil, data: content, images: retainedImages + uploaded, plating: plating)
+            return .init(changes: [.init(entityType: .recipe, entityId: recipeID, record: record)],
+                         nextCursor: 3, hasMore: false)
+        })
+        let cookingList = InMemoryCookingListRepository()
+        let imageStore = LocalRecipeImageStore(directory: fixture.layout.recipeImages)
+        let sync = SyncCoordinator(userId: "media-test", api: api, pendingStore: pending,
+            cursorStore: InMemorySyncCursorStore(), repository: repository, cookingList: cookingList,
+            imageStore: imageStore)
+        let upload = MediaUploadCoordinator(layout: fixture.layout, api: mediaAPI,
+            transfer: FakeObjectStorageTransferClient(), cacheIndex: index)
+        let meals = try SwiftDataMealPhotoStore(inMemory: true, imageDirectory: fixture.layout.mealImages)
+        let mealID = try await meals.createRecipe(snapshot: .init(name: initial.name, source: .recipe, ingredients: []),
+                                                   images: [:], on: .now)
+        let meal = try #require(try meals.mealRecord(for: mealID))
+        meal.images.append(MealImageRecord(role: "display", fileName: oldDisplay.lastPathComponent))
+        try meals.context.save()
+        let download = MediaDownloadCoordinator(layout: fixture.layout, api: mediaAPI,
+            transfer: FakeObjectStorageTransferClient())
+        sync.recipeMedia = RecipeSharedMediaStore(repository: repository, mealStore: meals,
+            download: download, layout: fixture.layout)
+        sync.recipeBridge = RecipeSyncBridge(layout: fixture.layout, upload: upload, index: index, cleanup: { _ in })
+        upload.onRecipeReadyForSync = { [weak sync] _ in sync?.recipeMediaReady() }
+        defer {
+            sync.closeAccount()
+            upload.close()
+        }
+
+        var photographed = initial
+        photographed.foregroundImagePath = "foreground.png"
+        photographed.pendingStickerBounds = CGRect(x: 0, y: 0, width: 0.5, height: 1)
+        try sync.recordRecipeUpsert(previous: initial, updated: photographed)
+        sync.syncOnLaunch()
+        for _ in 0..<200 {
+            if case .failed = upload.entityUploadState(for: initial.id) { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        guard case .failed = upload.entityUploadState(for: initial.id) else {
+            Issue.record("上传未进入失败状态")
+            return
+        }
+        #expect(await api.pushes.isEmpty)
+        #expect(try pending.records(for: "media-test").first?.recipeMediaPaths == [.foreground: "foreground.png"])
+
+        _ = await sync.syncManually()
+        #expect(try await Self.waitForFirstPush(api))
+        let first = try #require(await api.pushes.first?.mutations.first)
+        let binding = try #require(first.images.first { $0.role == MediaPurpose.foreground.rawValue })
+        let display = try #require(first.images.first { $0.role == MediaPurpose.display.rawValue })
+        #expect(first.plating?.foregroundAssetId == binding.assetId)
+        #expect(first.pendingStickerBounds?.width == 0.5)
+
+        let stored = try #require(try repository.recipe(id: initial.id))
+        let model = RecipeDetailViewModel(recipeID: stored.id, repository: repository,
+            cookingListRepository: cookingList, imageStore: imageStore, recipeSync: sync)
+        var adjusted = PhotoCaptureResult(id: UUID(), originalData: Data(), workingImage: Data())
+        adjusted.editableFoodImage = food
+        adjusted.compositedImage = composite
+        adjusted.vesselID = stored.vesselID
+        adjusted.platePlacement = placement
+        try await model.savePlating(adjusted, expectedImagePath: stored.imagePath)
+        let saved = try #require(try repository.recipe(id: initial.id))
+        #expect(saved.imagePath != stored.imagePath)
+        #expect(FileManager.default.fileExists(atPath: oldDisplay.path))
+        try meals.applySyncedMealDeletion(entityId: mealID)
+        #expect(!FileManager.default.fileExists(atPath: oldDisplay.path))
+        _ = await sync.syncManually()
+        for _ in 0..<200 {
+            if try repository.recipe(id: initial.id)?.syncedImages.contains(where: { $0.assetId == displayID }) == true {
+                break
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let echoed = try #require(try repository.recipe(id: initial.id))
+        #expect(echoed.syncedImages.contains { $0.assetId == displayID })
+        #expect(echoed.imagePath == saved.imagePath)
+        let last = try #require(await api.pushes.last?.mutations.first)
+        let newDisplay = try #require(last.images.first { $0.role == MediaPurpose.display.rawValue })
+        #expect(newDisplay.assetId != display.assetId)
+        #expect(last.images.filter { $0.role != MediaPurpose.display.rawValue }
+            == first.images.filter { $0.role != MediaPurpose.display.rawValue })
+        #expect(last.plating?.placement?.plateAngle == 30)
+
+        var another = try Self.recipe(revision: 0)
+        another.foregroundImagePath = "foreground.png"
+        try sync.recordRecipeUpsert(previous: nil, updated: another)
+        _ = await sync.syncManually()
+        for _ in 0..<200 {
+            if await api.pushes.count == 3 { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(await api.pushes.last?.mutations.first?.entityId == another.id)
+        #expect(await api.pushes.last?.mutations.first?.images == [binding])
+        #expect(await mediaAPI.uploadRequests.map(\.purpose) == [.foreground, .foreground, .display])
+    }
+
     @Test func backendUsesExactWireFieldsAndServerDates() async throws {
         let user = AuthUser(userId: "test", account: "test", displayName: "测试")
         let store = InMemoryAuthSessionStore(session: .init(user: user, sessionId: "id", accessToken: "access", refreshToken: "refresh"))
@@ -808,7 +958,8 @@ struct RecipeSyncTests {
                 let body = try #require(request.httpBody)
                 let fields = try #require(JSONSerialization.jsonObject(with: body) as? [String: Any])
                 let mutations = try #require(fields["mutations"] as? [[String: Any]])
-                #expect(Set(mutations[0].keys) == ["clientMutationId", "entityType", "entityId", "operation", "baseRevision", "payload", "plateSeedId"])
+                #expect(Set(mutations[0].keys) == ["clientMutationId", "entityType", "entityId", "operation", "baseRevision", "payload", "plateSeedId",
+                                                    "images", "plating", "pendingStickerBounds"])
                 #expect(Set(mutations[1].keys) == ["clientMutationId", "entityType", "entityId", "operation", "baseRevision"])
                 #expect(mutations[0]["clientMutationId"] as? String == upsert.clientMutationId.uuidString.lowercased())
                 #expect(mutations[0]["entityId"] as? String == id.uuidString.lowercased())
@@ -834,7 +985,7 @@ struct RecipeSyncTests {
                 ])
                 json = """
                 {"changes":[{"entityType":"recipe","entityId":"\(id.uuidString.lowercased())","revision":2,"syncSeq":3000000001,
-                "updatedAt":"2026-12-09T06:07:08.123Z","deletedAt":"2026-12-09T06:07:08.123Z","plateSeedId":null,"data":null}],
+                "updatedAt":"2026-12-09T06:07:08.123Z","deletedAt":"2026-12-09T06:07:08.123Z","plateSeedId":null,"images":[],"plating":null,"pendingStickerBounds":null,"data":null}],
                 "nextCursor":3000000001,"hasMore":false}
                 """
             }
@@ -855,7 +1006,7 @@ struct RecipeSyncTests {
 
     @Test func recipeDraftRoundTripPreservesServerContentAndLocalPayloadRevision() throws {
         let draft = Self.draft()
-        let record = BackendRecipeRecord(id: UUID(), title: draft.name, schemaVersion: "v1", content: draft,
+        let record = BackendRecipeRecord(id: UUID(), title: draft.name, schemaVersion: "v1", content: draft, plateSeedId: nil,
                                          revision: 7, createdAt: .distantPast, updatedAt: .now)
         let seed = UUID()
         let recipe = try ServerRecipeMapper.recipe(from: record, plateSeedID: seed)
@@ -967,7 +1118,7 @@ private actor FakeSyncAPI: SyncAPIProviding {
 }
 
 private actor SyncGate {
-    private var isOpen = false
+    private(set) var isOpen = false
     private var continuation: CheckedContinuation<Void, Never>?
 
     func wait() async {

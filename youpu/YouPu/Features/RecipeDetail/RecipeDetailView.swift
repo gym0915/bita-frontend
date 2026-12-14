@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖通用布局 Token； depends on RecipeDetailViewModel, RecipeDetailHeroStage, RecipeDetailHeroMetrics, RecipeDetailOverview, RecipeDetailSectionContainer, RecipeDetailIngredientsCard, RecipeDetailEquipmentChips, RecipeDetailStepList, RecipeDetailTipsCard from Features/RecipeDetail; depends on PhotoCaptureView, PlatePickerView, PlatingPreparationView from Features; depends on Core/DesignSystem tokens and components
- * [OUTPUT]: 提供食谱详情和单条用量编辑入口。
+ * [OUTPUT]: 提供食谱详情、顶图装配、媒体下载、拍照和食谱删除入口。
  * [POS]: primary detail page pushed from RecipeLibraryView via RecipeDetailScreen in RootOverlays
  * 标题滚动位置控制 QiShiTopNavigationBackdrop 的渐显进度。
  * 通过 AppSession 向根视图同步相机与照片落地状态。
@@ -29,8 +29,11 @@ struct RecipeDetailView: View {
     @State private var platingRequestID: UUID?
     @State private var platingImagePath: String?
     @State private var platingError = false
+    @State private var mediaRetry = 0
+    @State private var failedMediaRequest: RecipeDetailMediaRequest?
     @StateObject private var imageHandoff = PhotoImageHandoff()
     @State private var photoLanding: PhotoLanding?
+    @State private var landingOriginalPath: String?
     @State private var stickerRevealTask: Task<Void, Never>?
     @State private var detailScrollPosition = ScrollPosition()
     @Namespace private var cameraPresentationNamespace
@@ -43,6 +46,7 @@ struct RecipeDetailView: View {
     @State private var bottomActionBarHeight: CGFloat = 0
     private static let bottomActionBarDirectionThreshold: CGFloat = 12
     private static let bottomActionBarScrollStart: CGFloat = 80
+    private var mediaRequest: RecipeDetailMediaRequest { viewModel.mediaRequest(retry: mediaRetry) }
     private var navigationContent: some View {
         Group {
             switch viewModel.phase {
@@ -150,13 +154,19 @@ struct RecipeDetailView: View {
         navigationContent
         .task {
             cookingList.load()
-            if viewModel.phase == .idle {
-                viewModel.load()
+            await viewModel.loadAsync()
+        }
+        .task(id: mediaRequest) {
+            let request = mediaRequest
+            guard request.needsFiles, request.isOnline else { return }
+            do {
+                try await viewModel.hydrateMedia()
+            } catch {
+                if !Task.isCancelled { failedMediaRequest = request }
             }
         }
-        .task(id: viewModel.recipe?.platableAnalysis?.isPlatable == true && viewModel.recipe?.foodImagePath == nil) {
-            guard viewModel.recipe?.platableAnalysis?.isPlatable == true,
-                  viewModel.recipe?.foodImagePath == nil else { return }
+        .task(id: viewModel.recipe?.needsFoodExtraction) {
+            guard viewModel.recipe?.needsFoodExtraction == true else { return }
             try? await foodSubjectExtractor.warmUp()
         }
         .onChange(of: viewModel.recipeID) { _, _ in
@@ -173,6 +183,12 @@ struct RecipeDetailView: View {
             guard !isPhotoCapturePresented, let path, let landing = photoLanding, !landing.usesOriginal,
                   let sticker = UIImage(contentsOfFile: RecipeImageReference.url(for: path).path) else { return }
             revealSticker(sticker, for: landing.id)
+        }
+        .onChange(of: viewModel.recipe?.originalImagePath) { _, path in
+            if path != landingOriginalPath { photoLanding = nil }
+        }
+        .onChange(of: viewModel.recipe?.platePlacement) { _, placement in
+            if placement != nil { photoLanding = nil }
         }
         .onChange(of: viewModel.stickerCoordinator.revision) { _, _ in
             viewModel.refreshSticker()
@@ -283,7 +299,11 @@ struct RecipeDetailView: View {
                         rawScrollOffset: rawScrollOffset,
                         photoLanding: photoLanding,
                         imageHandoff: imageHandoff,
-                        onStartPlating: { startPlating(recipe) }
+                        imageStore: viewModel.imageStore,
+                        mediaLoadFailed: !mediaRequest.isOnline || failedMediaRequest == mediaRequest,
+                        retryMedia: { mediaRetry += 1 },
+                        onStartPlating: { startPlating(recipe) },
+                        artworkCache: viewModel.artworkCache
                     )
                     .offset(y: -pageTopInset + heroPullFollowOffset)
                     VStack(alignment: .leading, spacing: 0) {
@@ -508,16 +528,28 @@ struct RecipeDetailView: View {
         }
     }
     private func startPlating(_ recipe: Recipe) {
-        guard platingTask == nil else {
-            QiShiLogger.info(.plating, "忽略重复点击 recipeID=\(recipe.id)")
-            return
-        }
-        platingImagePath = recipe.imagePath
+        guard platingTask == nil else { return }
         let requestID = UUID()
         QiShiLogger.info(.plating, "点击摆盘 recipeID=\(recipe.id) 请求ID=\(requestID)")
         platingRequestID = requestID
         platingTask = Task {
+            defer {
+                if platingRequestID == requestID {
+                    platingTask = nil
+                    platingRequestID = nil
+                    showsPlatingPreparation = false
+                }
+            }
             do {
+                let needsDisplay = recipe.imagePath == nil && recipe.hasMediaBinding(.display)
+                let needsFood = recipe.foodImagePath == nil
+                    && (recipe.hasMediaBinding(.edible) || recipe.foregroundImagePath == nil)
+                if needsDisplay || needsFood {
+                    try await viewModel.hydrateMedia()
+                }
+                try Task.checkCancellation()
+                guard platingRequestID == requestID, viewModel.recipe?.id == recipe.id else { return }
+                platingImagePath = viewModel.recipe?.imagePath
                 let saved = try await viewModel.loadSavedPlating()
                 try Task.checkCancellation()
                 guard platingRequestID == requestID else { return }
@@ -529,17 +561,13 @@ struct RecipeDetailView: View {
                     result = try await viewModel.preparePlating()
                 }
                 try Task.checkCancellation()
-                guard platingRequestID == requestID else {
-                    QiShiLogger.info(.plating, "忽略过期请求 请求ID=\(requestID)")
-                    return
-                }
+                guard platingRequestID == requestID else { return }
                 platingPhoto = result
                 QiShiLogger.info(.plating, "进入选盘 请求ID=\(requestID) 初始选择=\(viewModel.savedPlateSelection.template.id)")
             } catch {
                 QiShiLogger.error(.plating, "准备失败 请求ID=\(requestID) 已取消=\(Task.isCancelled) 错误=\(QiShiLogger.describe(error))")
                 if !Task.isCancelled && platingRequestID == requestID { platingError = true }
             }
-            if platingRequestID == requestID { platingTask = nil; platingRequestID = nil; showsPlatingPreparation = false }
         }
     }
     private func landPhoto(_ result: PhotoCaptureResult) {
@@ -560,6 +588,7 @@ struct RecipeDetailView: View {
         transaction.disablesAnimations = true
         withTransaction(transaction) {
             detailScrollPosition.scrollTo(edge: .top)
+            landingOriginalPath = viewModel.recipe?.originalImagePath
             photoLanding = landing
         }
         isPhotoCapturePresented = false

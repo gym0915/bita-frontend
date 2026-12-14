@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftData、账号存储、后端客户端和认证协调器。
- * [OUTPUT]: 提供应用依赖和 AppSession。
+ * [OUTPUT]: 装配账号仓库、同步协调器及共用媒体缓存。
  * [POS]: 认证、入谱、同步和媒体共用后端客户端。登录后装配账号仓库与媒体管线。为账号作用域提供食记任务接口和活跃任务存储。设置界面测试使用内存同步游标。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -90,7 +90,9 @@ struct AppDependencies {
             activeMealJobStore: layout.map { FileActiveMealJobStore(fileURL: $0.activeMealJobs) },
             foodSubjectExtractor: VisionStickerExtractor(),
             objectRecognizer: ServerManagedObjectRecognizer(),
-            mealPhotoStore: layout.map(makeLiveMealPhotoStore) ?? UnavailableMealPhotoStore(),
+            mealPhotoStore: layout.map {
+                makeLiveMealPhotoStore($0, recipeRepository: repositories.recipes)
+            } ?? UnavailableMealPhotoStore(),
             recipeRepository: repositories.recipes,
             cookingListRepository: repositories.cookingList,
             recipeBackgroundActivity: base?.recipeBackgroundActivity ?? SystemRecipeBackgroundActivityManager()
@@ -146,17 +148,20 @@ struct AppDependencies {
     func makeMediaPipeline(
         isSessionActive: @escaping @MainActor @Sendable () -> Bool,
         onSessionInvalidated: @escaping @MainActor @Sendable () async -> Void
-    ) -> (api: any MediaAPIProviding, upload: MediaUploadCoordinator, download: MediaDownloadCoordinator)? {
+    ) -> (api: any MediaAPIProviding, upload: MediaUploadCoordinator, download: MediaDownloadCoordinator,
+          index: AccountMediaCacheIndex)? {
         guard let accountLayout else { return nil }
         let session = authSession
         let api = SessionReportingMediaAPI(api: session.client, isSessionActive: isSessionActive,
                                           onSessionInvalidated: onSessionInvalidated)
         let transfer = ObjectStorageTransferClient.shared
+        let index = AccountMediaCacheIndex(layout: accountLayout)
         return (
             api,
-            MediaUploadCoordinator(layout: accountLayout, api: api, transfer: transfer,
+            MediaUploadCoordinator(layout: accountLayout, api: api, transfer: transfer, cacheIndex: index,
                                    isNetworkAvailable: { session.isNetworkAvailable }),
-            MediaDownloadCoordinator(layout: accountLayout, api: api, transfer: transfer)
+            MediaDownloadCoordinator(layout: accountLayout, api: api, transfer: transfer, cacheIndex: index),
+            index
         )
     }
 
@@ -174,7 +179,9 @@ struct AppDependencies {
         return dependencies
     }
 
-    static func makeLiveMealPhotoStore(_ layout: AccountStorageLayout) -> any MealPhotoStoring {
+    static func makeLiveMealPhotoStore(
+        _ layout: AccountStorageLayout, recipeRepository: any RecipeRepository
+    ) -> any MealPhotoStoring {
         StartupDiagnostics.stage("mealStore.open.begin")
         do {
             let store = try SwiftDataMealPhotoStore(
@@ -182,7 +189,13 @@ struct AppDependencies {
                 defersStartupMaintenance: true,
                 defersTaskRecovery: true,
                 baseDirectory: layout.directory,
-                imageDirectory: layout.mealImages
+                imageDirectory: layout.mealImages,
+                referencedRecipeMediaFileNames: {
+                    guard recipeRepository is SwiftDataRecipeRepository else {
+                        throw RecipeRepositoryError.unavailable
+                    }
+                    return try recipeRepository.referencedSharedMediaFileNames()
+                }
             )
             StartupDiagnostics.stage("mealStore.open.end")
             return store

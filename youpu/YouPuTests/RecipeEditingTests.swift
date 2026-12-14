@@ -1,11 +1,12 @@
 /**
  * [INPUT]: 依赖食谱编辑、详情状态、内存仓库和墨晕阶段。
- * [OUTPUT]: 验证单条用量、快照隔离与墨晕时钟。
+ * [OUTPUT]: 验证用量、摆盘展示图与首帧缓存、墨晕时钟。
  * [POS]: 覆盖食谱编辑和整理卡动画计算。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Testing
 import XCTest
+import UIKit
 @testable import YouPu
 
 final class RecipeEditingTests: XCTestCase {
@@ -76,6 +77,169 @@ final class RecipeDetailEditingTests: XCTestCase {
     }
 }
 
+@MainActor
+struct RecipeDetailMediaEditingTests {
+    @Test("离线摆盘保存新展示图并保留可食图和贴纸")
+    func placementEditReplacesDisplay() async throws {
+        let directory = RecipeImageReference.defaultDirectory
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let foodPath = "\(UUID().uuidString).png"
+        let displayPath = "\(UUID().uuidString).png"
+        let food = try #require(testComposite().pngData())
+        let originalDisplay = try #require(testComposite(color: .blue).pngData())
+        var savedDisplayPath: String?
+        defer {
+            for path in [foodPath, displayPath, savedDisplayPath].compactMap({ $0 }) {
+                RecipeImageReference.removeLocalImage(path, directory: directory)
+            }
+        }
+        try food.write(to: directory.appending(path: foodPath))
+        try originalDisplay.write(to: directory.appending(path: displayPath))
+        var recipe = try makeSyncedRecipe()
+        recipe.foodImagePath = foodPath
+        recipe.imagePath = displayPath
+        recipe.visionStickerImagePath = foodPath
+        recipe.syncedImages = [remoteImage(.display), remoteImage(.edible), remoteImage(.visionSticker)]
+        recipe.vesselID = "vessel_builtin_000001"
+        recipe.platePlacement = PlatePlacement(foodScale: 1, offsetX: 0, offsetY: 0, plateAngle: 0)
+        let repository = InMemoryRecipeRepository(recipes: [recipe])
+        let cookingList = InMemoryCookingListRepository()
+        let pending = InMemoryAccountPendingSyncStore()
+        let sync = makeOfflineSync(repository: repository, cookingList: cookingList, pending: pending)
+        defer { sync.closeAccount() }
+        let model = RecipeDetailViewModel(recipeID: recipe.id, repository: repository,
+            cookingListRepository: cookingList, imageStore: LocalRecipeImageStore(directory: directory), recipeSync: sync)
+        let oldArtwork = try #require(RecipePlatedArtwork(recipe: recipe))
+        model.artworkCache.store(testComposite(color: .blue), for: oldArtwork)
+        var edited = PhotoCaptureResult(id: UUID(), originalData: Data(), workingImage: Data())
+        edited.editableFoodImage = food
+        let composite = try #require(testComposite(color: .green).pngData())
+        edited.compositedImage = composite
+        edited.vesselID = recipe.vesselID
+        edited.platePlacement = PlatePlacement(foodScale: 1, offsetX: 0, offsetY: 0, plateAngle: 45)
+
+        try await model.savePlating(edited, expectedImagePath: displayPath)
+
+        let saved = try #require(try repository.recipe(id: recipe.id))
+        let newPath = try #require(saved.imagePath)
+        savedDisplayPath = newPath
+        let newURL = try #require(saved.displayImageURL)
+        let snapshot = try #require(pending.records(for: "editor").last?.latestSnapshot)
+        let retained = recipe.syncedImages.filter { $0.role != MediaPurpose.display.rawValue }
+        #expect(newPath != displayPath)
+        #expect(try Data(contentsOf: newURL) == composite)
+        #expect(saved.foodImagePath == foodPath && saved.visionStickerImagePath == foodPath)
+        #expect(saved.syncedImages == retained)
+        #expect(snapshot.images.sorted { $0.role < $1.role } == retained.map(\.binding).sorted { $0.role < $1.role })
+        #expect(snapshot.plating?.placement?.plateAngle == 45)
+        #expect(QiShiImagePipeline.shared.cachedImage(
+            for: newURL, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension
+        ) != nil)
+        let savedArtwork = try #require(RecipePlatedArtwork(recipe: saved))
+        #expect(model.artworkCache.image(for: savedArtwork) != nil)
+        #expect(model.artworkCache.image(for: oldArtwork) == nil)
+
+        let reopened = RecipeDetailViewModel(recipeID: saved.id, repository: repository,
+            cookingListRepository: cookingList, initialRecipe: saved, artworkCache: model.artworkCache)
+        #expect(reopened.phase == .content)
+        #expect(reopened.artworkCache.image(for: savedArtwork) != nil)
+    }
+
+    @Test("合成图按食谱、可食图版本和摆盘匹配，账号关闭后撤销")
+    func platedArtworkCacheIdentity() throws {
+        var recipe = try makeSyncedRecipe()
+        recipe.vesselID = "vessel_builtin_000001"
+        recipe.platePlacement = PlatePlacement(foodScale: 1, offsetX: 0, offsetY: 0, plateAngle: 0)
+        recipe.foodImagePath = "food.png"
+        recipe.syncedImages = [remoteImage(.edible)]
+        let request = try #require(RecipePlatedArtwork(recipe: recipe))
+        let image = testComposite()
+        let cache = RecipePlatedArtworkCache()
+        cache.store(image, for: request)
+        #expect(cache.image(for: request) === image)
+        #expect(RecipePlatedArtworkCache().image(for: request) == nil)
+
+        var edited = recipe
+        edited.syncedImages = [remoteImage(.edible)]
+        #expect(cache.image(for: RecipePlatedArtwork(recipe: edited)) == nil)
+        edited = recipe
+        edited.foodImagePath = "replacement.png"
+        #expect(cache.image(for: RecipePlatedArtwork(recipe: edited)) == nil)
+        edited = recipe
+        edited.platePlacement?.offsetX = 0.1
+        #expect(cache.image(for: RecipePlatedArtwork(recipe: edited)) == nil)
+
+        cache.retainCurrent(RecipePlatedArtwork(recipe: edited), for: recipe.id)
+        #expect(cache.image(for: request) == nil)
+        cache.store(image, for: request)
+        cache.close()
+        cache.store(image, for: request)
+        #expect(cache.image(for: request) == nil)
+    }
+
+    @Test("列表已解码的展示图可初始化详情，随后重查仓库")
+    func detailSeedsFromCardCache() async throws {
+        var snapshot = try makeSyncedRecipe()
+        let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)-hero-test.png")
+        defer {
+            QiShiImagePipeline.shared.invalidate(url: file)
+            try? FileManager.default.removeItem(at: file)
+        }
+        try #require(testComposite().pngData()).write(to: file)
+        snapshot.imagePath = file.path
+        let displayURL = try #require(snapshot.displayImageURL)
+        _ = try #require(await QiShiImagePipeline.shared.load(
+            url: displayURL, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension
+        ))
+
+        var latest = snapshot
+        latest.imagePath = nil
+        let repository = InMemoryRecipeRepository(recipes: [latest])
+        let model = RecipeDetailViewModel(recipeID: snapshot.id, repository: repository,
+            cookingListRepository: InMemoryCookingListRepository(), initialRecipe: snapshot)
+        #expect(model.phase == .content)
+        #expect(model.recipe?.imagePath == file.path)
+        await model.loadAsync()
+        #expect(model.phase == .content)
+        #expect(model.recipe?.imagePath == nil)
+    }
+
+    private func testComposite(color: UIColor = .red) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { context in
+            color.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+        }
+    }
+
+    private func makeSyncedRecipe() throws -> Recipe {
+        let draft = try JSONDecoder().decode(RecipeDraft.self, from: CurrentRecipeFixture.data())
+        return try ServerRecipeMapper.recipe(entityId: UUID(),
+            from: .init(revision: 1, syncSeq: 1, updatedAt: .now, deletedAt: nil, plateSeedId: nil, data: draft),
+            existing: nil)
+    }
+
+    private func remoteImage(_ role: MediaPurpose) -> MealSyncImage {
+        MealSyncImage(role: role.rawValue, assetId: UUID(), sha256: String(repeating: "a", count: 64),
+                      mimeType: "image/png", byteSize: 3, width: 1, height: 1)
+    }
+
+    private func makeOfflineSync(repository: InMemoryRecipeRepository, cookingList: InMemoryCookingListRepository,
+                                 pending: InMemoryAccountPendingSyncStore) -> SyncCoordinator {
+        SyncCoordinator(userId: "editor", api: OfflineEditingSyncAPI(), pendingStore: pending,
+            cursorStore: InMemorySyncCursorStore(), repository: repository, cookingList: cookingList,
+            isNetworkAvailable: { false })
+    }
+}
+
+private struct OfflineEditingSyncAPI: SyncAPIProviding {
+    func push(_ request: SyncPushRequest, deadline: ContinuousClock.Instant) async throws -> SyncPushResponse {
+        throw BackendAPIError.networkUnavailable
+    }
+
+    func pull(cursor: Int64, limit: Int, deadline: ContinuousClock.Instant) async throws -> SyncPullResponse {
+        throw BackendAPIError.networkUnavailable
+    }
+}
 
 struct RecipeOrganizingBloomTests {
     private let start = Date(timeIntervalSinceReferenceDate: 100)

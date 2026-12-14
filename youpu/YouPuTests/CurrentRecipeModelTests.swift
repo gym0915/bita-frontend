@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖食谱样本、领域模型、JSON 载荷和 SwiftData。
- * [OUTPUT]: 验证食谱映射、盘面载荷兼容性及业务库行为。
+ * [OUTPUT]: 验证食谱映射、媒体摆盘同步契约与业务库行为。
  * [POS]: 当前食谱模型与旧载荷的测试入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -25,6 +25,101 @@ struct RecipeV16ModelTests {
         let legacyRecipe = try JSONDecoder().decode(RecipePersistencePayload.self, from: legacyData).recipe()
         #expect(legacyRecipe.plateSeedID == nil)
         #expect(legacyRecipe.effectivePlateID == recipe.id)
+    }
+
+    @Test("食谱同步恢复六个图片路径和摆盘状态", arguments: [MediaPurpose.foreground, .platingForeground])
+    func recipeMediaRoundTrip(foreground: MediaPurpose) throws {
+        let draft = try JSONDecoder().decode(RecipeDraft.self, from: CurrentRecipeFixture.data())
+        let seed = UUID()
+        let vessel = try #require(UUID(uuidString: "11111111-ABCD-4000-8000-123456789ABC"))
+        let placement = PlatePlacement(foodScale: 1.25, offsetX: -0.2, offsetY: 0.15, plateAngle: 30)
+        let roles: [MediaPurpose] = [.display, .original, .crop, foreground, .visionSticker, .edible]
+        let pathByRole = Dictionary(uniqueKeysWithValues: roles.map { ($0, "\($0.rawValue).png") })
+        let images = roles.map {
+            MealSyncImage(role: $0.rawValue, assetId: UUID(), sha256: String(repeating: "a", count: 64),
+                mimeType: "image/png", byteSize: 32, width: 200, height: 100)
+        }
+        let foregroundID = try #require(images.first { $0.role == foreground.rawValue }?.assetId)
+        let recognized = MealSyncRecognition(name: "食材", edible: true, language: "zh",
+            isPlatable: true, subjectPoints: [.init(x: -0.1, y: 0.2), .init(x: 1.1, y: 0.8)],
+            negativePoints: [.init(x: 1.2, y: -0.2)], foregroundCoordinates: .init(
+                imageWidth: 200, imageHeight: 100, subjectPoints: [.init(x: 40, y: 20), .init(x: 160, y: 80)]))
+        let record = SyncServerRecipeRecord(revision: 2, syncSeq: 3, updatedAt: .now, deletedAt: nil,
+            plateSeedId: seed, data: draft, images: images, plating: .init(disabled: true,
+                vesselId: vessel.uuidString, placement: placement, foregroundRole: foreground.rawValue,
+                foregroundAssetId: foregroundID, recognition: recognized),
+            pendingStickerBounds: .init(x: -0.2, y: 0.25, width: 2, height: 0.5))
+        let recipe = try ServerRecipeMapper.recipe(entityId: UUID(), from: record, existing: nil, pathsByRole: pathByRole)
+        #expect(recipe.plateSeedID == seed)
+        #expect(recipe.vesselID == vessel.uuidString.lowercased())
+        #expect(recipe.platePlacement == placement)
+        #expect(recipe.platingDisabled)
+        #expect(recipe.imagePath == "display.png")
+        #expect(recipe.originalImagePath == "original.png")
+        #expect(recipe.croppedImagePath == "crop.png")
+        #expect(recipe.foregroundImagePath == pathByRole[foreground])
+        #expect(recipe.visionStickerImagePath == "vision_sticker.png")
+        #expect(recipe.foodImagePath == "edible.png")
+        #expect(recipe.platableAnalysis?.subjectPoints == [[40, 20], [160, 20], [160, 80], [40, 80]])
+        #expect(recipe.platableAnalysis?.negativePoints == [[999, 0]])
+
+        let snapshot = try ServerRecipeMapper.toSnapshot(recipe)
+        #expect(snapshot.images == images.map(\.binding))
+        #expect(snapshot.plating?.foregroundAssetId == foregroundID)
+        #expect(snapshot.plating?.foregroundRole == foreground.rawValue)
+        #expect(snapshot.plating?.recognition?.subjectPoints.first?.x == 0)
+        #expect(snapshot.plating?.recognition?.subjectPoints.last?.x == 1)
+        #expect(snapshot.pendingStickerBounds == .init(x: 0, y: 0.25, width: 1, height: 0.5))
+
+        let cleared = SyncServerRecipeRecord(revision: 3, syncSeq: 4, updatedAt: .now, deletedAt: nil,
+            plateSeedId: seed, data: draft)
+        let updated = try ServerRecipeMapper.recipe(entityId: recipe.id, from: cleared, existing: recipe)
+        #expect(updated.plateSeedID == seed)
+        #expect(updated.vesselID == nil)
+        #expect(updated.platePlacement == nil)
+        #expect(updated.platableAnalysis == nil)
+        #expect(updated.pendingStickerBounds == nil)
+        #expect(!updated.platingDisabled)
+        #expect(updated.syncedImages.isEmpty)
+        #expect(ServerRecipeMapper.imagePaths(updated).isEmpty)
+    }
+
+    @Test("食谱媒体和摆盘位于同步正文外层")
+    func recipeMediaWireContract() throws {
+        let seed = try #require(UUID(uuidString: "11111111-ABCD-4000-8000-123456789ABC"))
+        let asset = try #require(UUID(uuidString: "22222222-ABCD-4000-8000-123456789ABC"))
+        let mutation = SyncPushMutationDTO(clientMutationId: UUID(), entityType: .recipe,
+            entityId: UUID(), operation: .upsert, baseRevision: 1,
+            payload: try JSONDecoder().decode(RecipeDraft.self, from: CurrentRecipeFixture.data()),
+            plateSeedId: seed, images: [.init(role: "vision_sticker", assetId: asset)])
+        let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(mutation)) as? [String: Any])
+        let content = try #require(object["payload"] as? [String: Any])
+        let images = try #require(object["images"] as? [[String: String]])
+        #expect(object["plateSeedId"] as? String == seed.uuidString.lowercased())
+        #expect(images == [["role": "vision_sticker", "assetId": asset.uuidString.lowercased()]])
+        #expect(object["plating"] is NSNull)
+        #expect(object["pendingStickerBounds"] is NSNull)
+        #expect(content["images"] == nil)
+        #expect(content["plating"] == nil)
+        #expect(content["pendingStickerBounds"] == nil)
+
+        let decoder = JSONDecoder()
+        let tombstone: [String: Any] = [
+            "revision": 2, "syncSeq": 3, "updatedAt": 1000, "deletedAt": 1000,
+            "plateSeedId": NSNull(), "images": [String](), "plating": NSNull(),
+            "pendingStickerBounds": NSNull(), "data": NSNull()
+        ]
+        let record = try decoder.decode(SyncServerRecipeRecord.self,
+            from: JSONSerialization.data(withJSONObject: tombstone))
+        #expect(record.images.isEmpty)
+        #expect(record.plating == nil)
+        #expect(record.pendingStickerBounds == nil)
+        for field in ["images", "plating", "pendingStickerBounds"] {
+            var missing = tombstone
+            missing.removeValue(forKey: field)
+            let json = try JSONSerialization.data(withJSONObject: missing)
+            #expect(throws: DecodingError.self) { try decoder.decode(SyncServerRecipeRecord.self, from: json) }
+        }
     }
 
     @Test("生产 DTO 解码 V27 JSON")
@@ -630,6 +725,17 @@ struct RecipeV16DetailPresentationTests {
         #expect(store.entries["step"]?.remaining(at: start.addingTimeInterval(910)) == 590)
         store.cancel("step")
         #expect(store.entries["step"] == nil)
+    }
+
+    @Test("清空全部倒计时")
+    @MainActor
+    func cancelAllClearsCountdowns() {
+        let store = CookingCountdownStore()
+        store.toggle("first", duration: 60)
+        store.toggle("second", duration: 120)
+        store.cancelAll()
+        #expect(store.entries.isEmpty)
+        #expect(store.nextRunningTimer(at: .now) == nil)
     }
 
     @Test("底栏显示最先到时的运行中倒计时")

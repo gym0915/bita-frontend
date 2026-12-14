@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖当前账号图片目录和系统图片编解码。
- * [OUTPUT]: 提供菜谱图片路径、元数据、读写和食谱删图。
+ * [OUTPUT]: 提供食谱图片路径、共享媒体路径、元数据和本地图片读写。
  * [POS]: 路径解析跟随激活账号。写入实例固定创建时的目录。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -73,11 +73,25 @@ enum RecipeImageReference {
         activeDirectory.withLock { $0 = directory }
     }
 
+    static func sharedMediaPath(for fileName: String) -> String { "MealImages/\(fileName)" }
+
+    static func sharedMediaFileName(for path: String) -> String? {
+        let prefix = "MealImages/"
+        guard path.hasPrefix(prefix) else { return nil }
+        let name = String(path.dropFirst(prefix.count))
+        guard !name.isEmpty, name != ".", name != "..",
+              !name.contains("/"), !name.contains("\\"), !name.contains("\0") else { return nil }
+        return name
+    }
+
     static func url(for path: String, directory: URL? = nil) -> URL {
         let active = activeDirectory.withLock { $0 }
         let directory = directory ?? active ?? fallbackDirectory
         let name = URL(fileURLWithPath: path).lastPathComponent
         if directory.deletingLastPathComponent().deletingLastPathComponent().lastPathComponent == "Accounts" {
+            if let sharedName = sharedMediaFileName(for: path) {
+                return directory.deletingLastPathComponent().appending(path: sharedMediaPath(for: sharedName))
+            }
             return directory.appending(path: name == "." || name == ".." || name == "/" ? "" : name)
         }
         // 历史绝对路径仅重定位本服务管理的 UUID 图片，其他来源保持原路径。
@@ -86,6 +100,14 @@ enum RecipeImageReference {
             return directory.appendingPathComponent(name)
         }
         return URL(fileURLWithPath: path)
+    }
+
+    static func removeLocalImage(_ path: String, directory: URL) {
+        let url = url(for: path, directory: directory).standardizedFileURL
+        guard url.deletingLastPathComponent() == directory.standardizedFileURL,
+              UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil else { return }
+        try? FileManager.default.removeItem(at: url)
+        QiShiImagePipeline.shared.invalidate(url: url)
     }
 }
 
@@ -295,12 +317,7 @@ actor LocalRecipeImageStore: RecipeImageStoring {
     }
 
     func remove(_ path: String) {
-        let url = RecipeImageReference.url(for: path, directory: directory).standardizedFileURL
-        // 只清理本服务生成的文件，不能删除旧数据中指向其他位置的用户图片。
-        guard url.deletingLastPathComponent() == directory.standardizedFileURL,
-              UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil else { return }
-        try? FileManager.default.removeItem(at: url)
-        QiShiImagePipeline.shared.invalidate(url: url)
+        RecipeImageReference.removeLocalImage(path, directory: directory)
     }
 }
 
@@ -338,8 +355,6 @@ enum RecipeStickerBacking {
 
 extension RecipeImageStoring {
     func removeImages(of recipe: Recipe) async {
-        let paths = [recipe.imagePath, recipe.originalImagePath, recipe.croppedImagePath,
-                     recipe.foregroundImagePath, recipe.foodImagePath, recipe.visionStickerImagePath]
-        for path in Set(paths.compactMap { $0 }) { await remove(path) }
+        for path in recipe.imagePaths { await remove(path) }
     }
 }

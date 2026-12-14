@@ -1,11 +1,128 @@
 /**
- * [INPUT]: 依赖食谱有效盘面 ID、盘面目录、器皿样式和设计系统。
- * [OUTPUT]: 提供详情顶部菜盘舞台和滚动度量。
- * [POS]: 实拍图缺失时使用与正式卡相同的盘面。保留下拉微放与摆盘按钮。
+ * [INPUT]: 依赖食谱媒体绑定、本地图像管线和选盘合成器。
+ * [OUTPUT]: 提供详情菜盘舞台、账号合成图缓存与滚动度量。
+ * [POS]: 优先显示当前合成图，其次显示本机展示图。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 import UIKit
+
+struct RecipePlatedArtwork: Equatable {
+    let recipeID: UUID
+    let selection: PlateSelection
+    let foodPath: String?
+    let foodAsset: MealSyncImage?
+
+    init?(recipe: Recipe) {
+        guard let vesselID = recipe.vesselID, let placement = recipe.platePlacement,
+              let vessel = PlateTemplate.options.first(where: { $0.id == vesselID }),
+              recipe.foodImagePath != nil || recipe.hasMediaBinding(.edible) else { return nil }
+        recipeID = recipe.id
+        selection = PlateSelection(template: vessel, placement: placement)
+        foodPath = recipe.foodImagePath
+        foodAsset = recipe.syncedImages.first { $0.role == MediaPurpose.edible.rawValue }
+    }
+
+    func compose(food: Data) async throws -> Data {
+        var photo = PhotoCaptureResult(id: UUID(), originalData: Data(), workingImage: Data())
+        photo.editableFoodImage = food
+        return try await PlateImageComposer().compose(photo, selection: selection)
+    }
+}
+
+/// 每个账号持有一个实例。每道食谱只保留最近写入的合成结果。
+@MainActor
+final class RecipePlatedArtworkCache {
+    fileprivate final class Entry {
+        let request: RecipePlatedArtwork
+        var image: UIImage?
+
+        init(request: RecipePlatedArtwork) { self.request = request }
+    }
+
+    private let entries = NSCache<NSUUID, Entry>()
+    private var closed = false
+
+    init() {
+        entries.countLimit = 12
+        entries.totalCostLimit = 32 * 1024 * 1024
+    }
+
+    func image(for request: RecipePlatedArtwork?) -> UIImage? {
+        guard let request, let entry = entries.object(forKey: request.recipeID as NSUUID),
+              entry.request == request else { return nil }
+        return entry.image
+    }
+
+    func store(_ image: UIImage, for request: RecipePlatedArtwork) {
+        guard let entry = begin(request) else { return }
+        finish(entry, with: image)
+    }
+
+    fileprivate func begin(_ request: RecipePlatedArtwork) -> Entry? {
+        guard !closed else { return nil }
+        let entry = Entry(request: request)
+        entries.setObject(entry, forKey: request.recipeID as NSUUID)
+        return entry
+    }
+
+    fileprivate func finish(_ entry: Entry, with image: UIImage) {
+        let key = entry.request.recipeID as NSUUID
+        guard entries.object(forKey: key) === entry else { return }
+        entry.image = image
+        let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+        entries.setObject(entry, forKey: key, cost: cost)
+    }
+
+    func invalidate(recipeID: UUID) {
+        entries.removeObject(forKey: recipeID as NSUUID)
+    }
+
+    func retainCurrent(_ request: RecipePlatedArtwork?, for recipeID: UUID) {
+        let key = recipeID as NSUUID
+        if let entry = entries.object(forKey: key), entry.request != request {
+            entries.removeObject(forKey: key)
+        }
+    }
+
+    func close() {
+        closed = true
+        entries.removeAllObjects()
+    }
+}
+
+extension Recipe {
+    var displayImageURL: URL? {
+        guard let path = imagePath?.trimmingCharacters(in: .whitespacesAndNewlines), !path.isEmpty else { return nil }
+        return RecipeImageReference.url(for: path)
+    }
+}
+
+extension Recipe {
+    func hasMediaBinding(_ role: MediaPurpose) -> Bool {
+        syncedImages.contains { $0.role == role.rawValue }
+    }
+
+    var hasUncachedMedia: Bool {
+        let paths = ServerRecipeMapper.imagePaths(self)
+        return syncedImages.contains { image in
+            guard let role = MediaPurpose(rawValue: image.role) else { return false }
+            switch role {
+            case .foreground, .platingForeground: return foregroundImagePath == nil
+            default: return paths[role] == nil
+            }
+        }
+    }
+
+    var canEditPlating: Bool {
+        guard !platingDisabled else { return false }
+        return platableAnalysis?.isPlatable == true || RecipePlatedArtwork(recipe: self) != nil
+    }
+
+    var needsFoodExtraction: Bool {
+        canEditPlating && foodImagePath == nil && !hasMediaBinding(.edible)
+    }
+}
 
 enum RecipeDetailHeroMetrics {
     static let pullScaleDivisor: CGFloat = 900
@@ -67,9 +184,64 @@ struct RecipeDetailHeroStage: View {
     let rawScrollOffset: CGFloat
     let photoLanding: PhotoLanding?
     @ObservedObject var imageHandoff: PhotoImageHandoff
+    let imageStore: any RecipeImageStoring
+    let mediaLoadFailed: Bool
+    let retryMedia: () -> Void
     let onStartPlating: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let artworkCache: RecipePlatedArtworkCache
+
+    @State private var preparedArtwork: PreparedArtwork?
+    @State private var preparedDisplay: PreparedDisplay?
+
+    private struct PreparedArtwork {
+        let request: RecipePlatedArtwork
+        let image: UIImage?
+    }
+
+    private struct PreparedDisplay {
+        let url: URL
+        let image: DecodedLocalImage?
+        let layer: ArtworkLayer
+    }
+
+    private enum ArtworkLayer: Hashable {
+        case placeholder, preview, display, plated
+    }
+
+    private var artworkRequest: RecipePlatedArtwork? { RecipePlatedArtwork(recipe: recipe) }
+
+    private var platedImage: UIImage? {
+        if let cached = artworkCache.image(for: artworkRequest) { return cached }
+        return preparedArtwork?.request == artworkRequest ? preparedArtwork?.image : nil
+    }
+
+    private var displayRequest: URL? { platedImage == nil ? recipe.displayImageURL : nil }
+
+    private var displayArtwork: (image: DecodedLocalImage?, layer: ArtworkLayer) {
+        guard let url = recipe.displayImageURL else { return (nil, .placeholder) }
+        if preparedDisplay?.url == url, let image = preparedDisplay?.image {
+            return (image, preparedDisplay?.layer ?? .display)
+        }
+        let pipeline = QiShiImagePipeline.shared
+        if let image = pipeline.cachedImage(for: url, maxPixelDimension: RecipeArtworkVariant.hero.maxPixelDimension) {
+            return (image, .display)
+        }
+        if let image = pipeline.cachedImage(for: url, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension) {
+            return (image, .preview)
+        }
+        return (nil, .placeholder)
+    }
+
+    private var isArtworkLoading: Bool {
+        guard photoLanding == nil, platedImage == nil, displayArtwork.image == nil else { return false }
+        if let artworkRequest {
+            return artworkRequest.foodPath == nil || preparedArtwork?.request != artworkRequest
+        }
+        if let url = recipe.displayImageURL { return preparedDisplay?.url != url }
+        return recipe.hasMediaBinding(.display)
+    }
 
     var body: some View {
         let fullHeight = viewportSize.height + safeAreaInsets.top + safeAreaInsets.bottom
@@ -125,11 +297,25 @@ struct RecipeDetailHeroStage: View {
             .scaleEffect(dishScale)
             .rotationEffect(.degrees(dishRotation))
             .offset(y: dishOffsetY)
+
+            if isArtworkLoading {
+                Group {
+                    if mediaLoadFailed {
+                        Button("recipeDetail.error.retry", action: retryMedia)
+                    } else {
+                        ProgressView().accessibilityLabel("common.loading")
+                    }
+                }
+                .padding(QiShiSpacing.small)
+                .background(.regularMaterial, in: Capsule())
+                .offset(y: dishOffsetY + imageSize * 0.62)
+                .accessibilityIdentifier("recipe-detail-media-loading")
+            }
         }
         .frame(width: viewportSize.width, height: height)
         .blur(radius: reduceMotion ? 0 : retreat * RecipeDetailHeroMetrics.maxRetreatBlurRadius)
         .overlay(alignment: .bottomTrailing) {
-            if recipe.platableAnalysis?.isPlatable == true {
+            if recipe.canEditPlating {
                 QiShiIconButton(icon: .palette, role: .navigation, action: onStartPlating)
                     .accessibilityLabel("recipeDetail.platable.result")
                     .accessibilityIdentifier("recipe-detail-platable-button")
@@ -142,9 +328,44 @@ struct RecipeDetailHeroStage: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(
-            recipe.imagePath?.isEmpty == false
-                ? "recipe-detail-saved-photo" : "recipe-detail-hero"
+            platedImage != nil || displayArtwork.image != nil ? "recipe-detail-saved-photo" : "recipe-detail-hero"
         )
+        .task(id: artworkRequest) {
+            guard let request = artworkRequest else { return }
+            if let image = artworkCache.image(for: request) {
+                preparedArtwork = PreparedArtwork(request: request, image: image)
+                return
+            }
+            guard let path = request.foodPath, let entry = artworkCache.begin(request) else { return }
+            let image: UIImage?
+            do {
+                let food = try await imageStore.read(path)
+                let data = try await request.compose(food: food)
+                image = await UIImage(data: data)?.byPreparingForDisplay()
+            } catch {
+                image = nil
+            }
+            guard !Task.isCancelled else { return }
+            if let image { artworkCache.finish(entry, with: image) }
+            preparedArtwork = PreparedArtwork(request: request, image: image)
+        }
+        .task(id: displayRequest) {
+            guard let url = displayRequest else { return }
+            let preview = displayArtwork
+            if let image = preview.image {
+                preparedDisplay = PreparedDisplay(url: url, image: image, layer: preview.layer)
+                if preview.layer == .display { return }
+            }
+            let image = await QiShiImagePipeline.shared.load(
+                url: url, maxPixelDimension: RecipeArtworkVariant.hero.maxPixelDimension
+            )
+            guard !Task.isCancelled else { return }
+            if let image {
+                preparedDisplay = PreparedDisplay(url: url, image: image, layer: .display)
+            } else if preparedDisplay?.url != url {
+                preparedDisplay = PreparedDisplay(url: url, image: nil, layer: .placeholder)
+            }
+        }
     }
 
     private func ambientVesselGlow(
@@ -193,26 +414,28 @@ struct RecipeDetailHeroStage: View {
             .accessibilityIdentifier(photoLanding.styled
                 ? "recipe-detail-sticker-styled" : "recipe-detail-subject-landing")
         } else {
+            let display = displayArtwork
+            let plated = platedImage
+            let layer: ArtworkLayer = plated == nil ? display.layer : .plated
             Group {
-                if recipe.imagePath?.isEmpty == false {
-                    LocalImageView(
-                        imagePath: recipe.imagePath,
-                        placeholderImageName: RecipeOrganizingPlateCatalog.assetName(for: recipe.effectivePlateID),
-                        showsPlaceholderBackground: false,
-                        fitsTransparentImage: true,
-                        showsTransparentImageShadow: false,
-                        maxPixelDimension: 1200
-                    )
+                if let plated {
+                    Image(uiImage: plated).resizable().scaledToFit()
+                } else if let decoded = display.image {
+                    Image(uiImage: decoded.image)
+                        .resizable()
+                        .aspectRatio(contentMode: decoded.hasAlpha ? .fit : .fill)
+                        .frame(width: imageSize, height: imageSize)
+                        .clipped()
                 } else {
                     RecipeEmptyPlateArtworkView(recipeID: recipe.effectivePlateID, showsAwaitingTag: false)
                 }
             }
             .frame(width: imageSize, height: imageSize)
-            .id(recipe.imagePath)
+            .id(layer)
             .transition(.opacity)
             .animation(
                 reduceMotion ? nil : .easeOut(duration: QiShiMotion.transitionDuration),
-                value: recipe.imagePath
+                value: layer
             )
         }
     }

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖食谱值模型、灶单与 SwiftData。
  * [OUTPUT]: 提供持久化模型、迁移版本和食谱 JSON 载荷。
- * [POS]: 食谱盘面、服务端版本和原始内容元数据保存在可选 JSON 字段中。
+ * [POS]: 食谱 JSON 载荷保存服务端版本、照片绑定和摆盘状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -120,6 +120,9 @@ struct RecipePersistencePayload: Codable {
     var sourceContentID: String? = nil
     var review: [RecipeDraft.ReviewItem]? = nil
     var plateSeedID: UUID? = nil
+    var syncedImages: [MealSyncImage]?
+    var foregroundRole: MediaPurpose?
+    var platingDisabled: Bool?
     var vesselID: String?
     var id: UUID
     var name: String
@@ -153,6 +156,7 @@ struct RecipePersistencePayload: Codable {
 
     private enum CodingKeys: String, CodingKey {
         case serverRevision, sourceContentID, review, plateSeedID, vesselID, id
+        case syncedImages, foregroundRole, platingDisabled
         case name, imagePath, originalImagePath, croppedImagePath, foregroundImagePath, visionStickerImagePath
         case pendingStickerBounds, foodImagePath, platePlacement, platableAnalysis, cuisineTags, category
         case emoji, season, cookingMethods, difficulty, time, servings
@@ -166,6 +170,9 @@ struct RecipePersistencePayload: Codable {
         sourceContentID = try values.decodeIfPresent(String.self, forKey: .sourceContentID)
         review = try values.decodeIfPresent([RecipeDraft.ReviewItem].self, forKey: .review)
         plateSeedID = try values.decodeIfPresent(UUID.self, forKey: .plateSeedID)
+        syncedImages = try values.decodeIfPresent([MealSyncImage].self, forKey: .syncedImages)
+        foregroundRole = try values.decodeIfPresent(MediaPurpose.self, forKey: .foregroundRole)
+        platingDisabled = try values.decodeIfPresent(Bool.self, forKey: .platingDisabled)
         vesselID = try values.decodeIfPresent(String.self, forKey: .vesselID)
         id = try values.decode(UUID.self, forKey: .id)
         name = try values.decode(String.self, forKey: .name)
@@ -205,6 +212,9 @@ struct RecipePersistencePayload: Codable {
         sourceContentID = recipe.sourceContentID
         review = recipe.review
         plateSeedID = recipe.plateSeedID
+        syncedImages = recipe.syncedImages
+        foregroundRole = recipe.foregroundRole
+        platingDisabled = recipe.platingDisabled
         vesselID = recipe.vesselID
         imagePath = recipe.imagePath
         originalImagePath = recipe.originalImagePath
@@ -267,6 +277,9 @@ struct RecipePersistencePayload: Codable {
         result.sourceContentID = sourceContentID
         result.review = review
         result.plateSeedID = plateSeedID
+        result.syncedImages = syncedImages ?? []
+        result.foregroundRole = foregroundRole
+        result.platingDisabled = platingDisabled ?? false
         result.emoji = emoji
         result.foregroundImagePath = foregroundImagePath
         result.visionStickerImagePath = visionStickerImagePath

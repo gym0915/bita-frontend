@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用真实食记仓储、媒体队列和同步协调器，以及服务端接口替身。
- * [OUTPUT]: 验证食记分析链路、手动重试与已受理任务恢复。
+ * [OUTPUT]: 验证食记分析、任务关闭分流与已受理任务恢复。
  * [POS]: 覆盖拍照、食谱营养和食谱摆盘的账号任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -11,6 +11,22 @@ import UIKit
 
 @MainActor
 struct ServerMealAnalysisJobTests {
+    @Test func closePreservesAcceptedJobsAndFailsUnacceptedSubmission() throws {
+        let fixture = try Fixture(online: false)
+        defer { fixture.close() }
+        var submitting = ActiveMealJobRecord(jobType: .mealImageAnalysis, targetType: .meal, targetID: UUID())
+        submitting.status = .submitting
+        var accepted = ActiveMealJobRecord(jobType: .mealImageAnalysis, targetType: .meal, targetID: UUID())
+        accepted.status = .processing
+        accepted.serverJobId = UUID()
+        try fixture.jobs.saveAll([submitting, accepted])
+        fixture.coordinator.close()
+        let records = try fixture.jobs.loadAll()
+        #expect(records.first { $0.localID == submitting.localID }?.status == .failed)
+        #expect(records.first { $0.localID == submitting.localID }?.errorCode == "sessionInvalidated")
+        #expect(records.first { $0.localID == accepted.localID } == accepted)
+    }
+
     @Test("离线落失败，恢复网络保持静默，手动重试先上传和推送再并行提交")
     func offlineRequiresExplicitRetry() async throws {
         let fixture = try Fixture(online: false)

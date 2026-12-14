@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖共享后端客户端、认证存储和网络可达状态。
- * [OUTPUT]: 提供会话状态、可达状态与失效收口。
- * [POS]: 启动、探活和任务 API 共用同一会话失效流程。
+ * [OUTPUT]: 提供会话状态、未同步提示与失效收口。
+ * [POS]: 启动、探活和任务 API 共用会话失效流程。冷启动使用已保存账号统计未同步实体。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -23,6 +23,10 @@ final class SessionCoordinator {
     private(set) var state: State = .booting
     private(set) var user: AuthUser?
     private(set) var loginMessage: String?
+    struct PendingChangesNotice { let count: Int }
+    private(set) var pendingChangesNotice: PendingChangesNotice?
+    var onWillEndSession: (() -> Void)?
+    var pendingChangesCounter: (String) -> Int = { AccountPendingChangesCounter.count(for: $0) }
     private(set) var pendingSessionRevokedNotice = false
     var serverURL: URL? { client.baseURL }
     var isNetworkAvailable: Bool { networkAvailable != false }
@@ -171,6 +175,7 @@ final class SessionCoordinator {
 
     private func accept(_ session: AuthSession) async throws {
         try await client.activate(session)
+        pendingChangesNotice = nil
         showMain(for: session.user, offline: networkAvailable == false)
     }
 
@@ -191,6 +196,8 @@ final class SessionCoordinator {
         state = .loggingOut
         sessionRevision += 1
         scheduledProbe?.cancel()
+        scheduledProbe = nil
+        onWillEndSession?()
         if networkAvailable != false, client.baseURL != nil {
             try? await client.logout(deadline: .now + .milliseconds(2_500))
         }
@@ -227,7 +234,7 @@ final class SessionCoordinator {
             guard revision == sessionRevision, acceptsValidation else { return .revoked }
             guard !Task.isCancelled else { return .offline }
             if let backendError = error as? BackendAPIError, backendError.invalidatesSession {
-                await invalidateSession()
+                await invalidateSession(userId: fallback.userId)
                 return .revoked
             }
             showMain(for: fallback, offline: true)
@@ -240,11 +247,15 @@ final class SessionCoordinator {
         await invalidateSession()
     }
 
-    private func invalidateSession() async {
+    private func invalidateSession(userId: String? = nil) async {
         sessionRevision += 1
         state = .loggingOut
         scheduledProbe?.cancel()
         scheduledProbe = nil
+        onWillEndSession?()
+        let targetUserId = userId ?? user?.userId
+        let count = targetUserId.map { pendingChangesCounter($0) } ?? 0
+        pendingChangesNotice = count > 0 ? PendingChangesNotice(count: count) : nil
         await endSession(revoked: true)
     }
 

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、导航状态、灶单营养操作、整理队列、入谱提交结果与设计系统
  * [OUTPUT]: 提供底部浮层、拍照流程和详情页装配
- * [POS]: 根视图的浮层、拍照审核与详情入口。将同步版本传给食记详情。
+ * [POS]: 根视图的浮层、拍照审核与详情入口。将列表快照和账号缓存传给食谱详情。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -668,6 +668,8 @@ struct RecipeDetailScreen: View {
 
     init(
         recipeID: UUID,
+        initialRecipe: Recipe?,
+        artworkCache: RecipePlatedArtworkCache,
         repository: any RecipeRepository,
         cookingListRepository: any CookingListRepository,
         mealStore: (any MealRecipeStoring)?,
@@ -691,7 +693,9 @@ struct RecipeDetailScreen: View {
             stickerCoordinator: stickerCoordinator,
             recipeSync: recipeSync,
             mealJobs: mealJobs,
-            usesServerAnalysis: usesServerAnalysis
+            usesServerAnalysis: usesServerAnalysis,
+            initialRecipe: initialRecipe,
+            artworkCache: artworkCache
         ))
         self.recipeSync = recipeSync
         self.foodSubjectExtractor = foodSubjectExtractor
