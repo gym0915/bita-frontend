@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖会话存储、认证与任务客户端和会话协调器。
- * [OUTPUT]: 验证错误契约、单飞刷新、主动校验及会话状态。
+ * [OUTPUT]: 验证认证错误、会话收口顺序和未同步提示清除。
  * [POS]: 使用独立 Keychain 服务和可控 HTTP 响应检查认证边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -24,6 +24,48 @@ private let acceptedLogin = """
     """
 
 struct AuthSessionTests {
+    @Test @MainActor func invalidationClosesBeforeCountingAndRunsOnce() async {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let client = BackendAPIClient(baseURL: nil, store: store)
+        let session = SessionCoordinator(store: store, client: client, monitorNetwork: false)
+        await session.start()
+        var events: [String] = []
+        session.onWillEndSession = {
+            events.append("close")
+            #expect(session.user?.userId == "user")
+            #expect(store.loadSession() != nil)
+        }
+        session.pendingChangesCounter = { userId in
+            events.append("count:" + userId)
+            #expect(store.loadSession() != nil)
+            return 2
+        }
+        async let first: Void = session.handleSessionInvalidated()
+        async let second: Void = session.handleSessionInvalidated()
+        _ = await (first, second)
+        #expect(events == ["close", "count:user"])
+        #expect(store.loadSession() == nil)
+        #expect(session.state == .unauthenticated)
+        #expect(session.pendingChangesNotice?.count == 2)
+    }
+
+    @Test @MainActor func signingIntoAnotherAccountClearsPendingNotice() async {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let otherLogin = #"{"user":{"userId":"other","account":"other","displayName":"Other"},"sessionId":"other-session","accessToken":"access","refreshToken":"refresh","expiresIn":900}"#
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            response(request, 200, otherLogin)
+        }
+        let coordinator = SessionCoordinator(store: store, client: client, monitorNetwork: false,
+                                             initialNetworkAvailable: false)
+        await coordinator.start()
+        coordinator.pendingChangesCounter = { _ in 2 }
+        await coordinator.handleSessionInvalidated()
+        coordinator.networkDidChange(isAvailable: true)
+        await coordinator.login(account: "other", password: "password")
+        #expect(coordinator.user?.userId == "other")
+        #expect(coordinator.pendingChangesNotice == nil)
+    }
+
     @Test func keychainAndMemoryKeepInstallationIDAfterClearingSession() throws {
         let service = "com.youpu.auth.tests.\(UUID().uuidString)"
         defer {
@@ -157,6 +199,28 @@ struct AuthSessionTests {
         #expect(await probe.count == 1)
         #expect(coordinator.state == .unauthenticated)
         #expect(coordinator.pendingSessionRevokedNotice)
+        #expect(store.loadSession() == nil)
+    }
+
+    @Test @MainActor func revokedColdStartCountsSavedAccountChanges() async {
+        let store = InMemoryAuthSessionStore(session: testSession)
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            response(request, 401, #"{"code":"SESSION_REVOKED"}"#)
+        }
+        let coordinator = SessionCoordinator(
+            store: store, client: client, monitorNetwork: false, initialNetworkAvailable: true
+        )
+        var countedUserId: String?
+        coordinator.pendingChangesCounter = { userId in
+            countedUserId = userId
+            return 3
+        }
+        #expect(coordinator.state == .booting)
+        #expect(coordinator.user == nil)
+        await coordinator.start()
+        #expect(countedUserId == testUser.userId)
+        #expect(coordinator.pendingChangesNotice?.count == 3)
+        #expect(coordinator.state == .unauthenticated)
         #expect(store.loadSession() == nil)
     }
 
@@ -300,6 +364,11 @@ struct AuthSessionTests {
         #expect(coordinator.state == .authenticated(isOffline: false))
         #expect(coordinator.user == testUser)
         #expect(store.loadSession()?.user == testUser)
+        coordinator.pendingChangesCounter = { _ in 2 }
+        await coordinator.handleSessionInvalidated()
+        #expect(coordinator.pendingChangesNotice?.count == 2)
+        await coordinator.login(account: "dev_user", password: "password")
+        #expect(coordinator.pendingChangesNotice == nil)
     }
 
     @Test(arguments: [200, 503])

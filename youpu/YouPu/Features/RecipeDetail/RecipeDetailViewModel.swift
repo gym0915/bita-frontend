@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖食谱、灶单、图片、食记仓库、账号同步和食谱摆盘任务。
- * [OUTPUT]: 提供食谱详情状态、操作与食记快照写入器。
- * [POS]: 详情将实拍前景交给账号任务协调器，将本机删除交给共用灶单与同步规则。
+ * [OUTPUT]: 提供食谱详情、摆盘展示图保存和贴纸任务。
+ * [POS]: 用食谱库快照初始化详情。摆盘保存发布同一成品的列表图和详情缓存。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -50,14 +50,17 @@ enum RecipeDetailFeedback: String, Identifiable {
 final class RecipeStickerCoordinator {
     private let repository: any RecipeRepository
     private let imageStore: any RecipeImageStoring
+    private let recipeSync: SyncCoordinator?
     private var tasks: [UUID: Task<Void, Never>] = [:]
     private var tokens: [UUID: UUID] = [:]
     private(set) var states: [UUID: MealStickerGenerationState] = [:]
     private(set) var revision = 0
 
-    init(repository: any RecipeRepository, imageStore: any RecipeImageStoring = LocalRecipeImageStore()) {
+    init(repository: any RecipeRepository, imageStore: any RecipeImageStoring = LocalRecipeImageStore(),
+         recipeSync: SyncCoordinator? = nil) {
         self.repository = repository
         self.imageStore = imageStore
+        self.recipeSync = recipeSync
     }
 
     func cancelAll() {
@@ -96,17 +99,27 @@ final class RecipeStickerCoordinator {
                 let path = try await imageStore.saveSubject(data, bounds: bounds)
                 generated = path
                 try Task.checkCancellation()
-                guard var current = try repository.recipe(id: id),
-                      current.foregroundImagePath == foreground,
-                      current.pendingStickerBounds == bounds else {
+                guard let previous = try repository.recipe(id: id),
+                      previous.foregroundImagePath == foreground,
+                      previous.pendingStickerBounds == bounds else {
                     await imageStore.remove(path)
                     if tokens[id] == token { states[id] = nil }
                     return
                 }
-                if current.imagePath == foreground { current.imagePath = path }
+                var current = previous
+                if current.imagePath == foreground {
+                    current.imagePath = path
+                    current.syncedImages.removeAll { $0.role == MediaPurpose.display.rawValue }
+                }
                 current.visionStickerImagePath = path
+                current.syncedImages.removeAll { $0.role == MediaPurpose.visionSticker.rawValue }
                 current.pendingStickerBounds = nil
-                try repository.save(current)
+                if let recipeSync {
+                    try recipeSync.recordRecipeUpsert(previous: previous, updated: current)
+                    recipeSync.cleanupRecipeImages(previous.imagePaths.subtracting(current.imagePaths))
+                } else {
+                    try repository.save(current)
+                }
                 generated = nil
                 states[id] = .completed
                 onUpdate?(current)
@@ -128,7 +141,8 @@ final class RecipeDetailViewModel {
     private(set) var recipeID: UUID
     let repository: any RecipeRepository
     let recipeSync: SyncCoordinator?
-    private let imageStore: any RecipeImageStoring
+    let imageStore: any RecipeImageStoring
+    let artworkCache: RecipePlatedArtworkCache
     private let objectRecognizer: any ObjectRecognizing
     private let mealJobs: MealAnalysisJobCoordinator?
     private let usesServerAnalysis: Bool
@@ -164,7 +178,9 @@ final class RecipeDetailViewModel {
         stickerCoordinator: RecipeStickerCoordinator? = nil,
         recipeSync: SyncCoordinator? = nil,
         mealJobs: MealAnalysisJobCoordinator? = nil,
-        usesServerAnalysis: Bool = false
+        usesServerAnalysis: Bool = false,
+        initialRecipe: Recipe? = nil,
+        artworkCache: RecipePlatedArtworkCache = RecipePlatedArtworkCache()
     ) {
         self.imageStore = imageStore
         self.objectRecognizer = objectRecognizer
@@ -173,10 +189,14 @@ final class RecipeDetailViewModel {
         self.segmenter = segmenter
         self.recipeID = recipeID
         self.repository = repository
-        self.stickerCoordinator = stickerCoordinator ?? RecipeStickerCoordinator(repository: repository, imageStore: imageStore)
+        self.stickerCoordinator = stickerCoordinator ?? RecipeStickerCoordinator(
+            repository: repository, imageStore: imageStore, recipeSync: recipeSync
+        )
         self.cookingListRepository = cookingListRepository
         self.mealStore = mealStore
         self.recipeSync = recipeSync
+        self.artworkCache = artworkCache
+        seedRecipe(initialRecipe)
     }
 #else
     init(
@@ -190,7 +210,9 @@ final class RecipeDetailViewModel {
         stickerCoordinator: RecipeStickerCoordinator? = nil,
         recipeSync: SyncCoordinator? = nil,
         mealJobs: MealAnalysisJobCoordinator? = nil,
-        usesServerAnalysis: Bool = false
+        usesServerAnalysis: Bool = false,
+        initialRecipe: Recipe? = nil,
+        artworkCache: RecipePlatedArtworkCache = RecipePlatedArtworkCache()
     ) {
         self.imageStore = imageStore
         self.objectRecognizer = objectRecognizer
@@ -199,12 +221,31 @@ final class RecipeDetailViewModel {
         self.segmenter = segmenter
         self.recipeID = recipeID
         self.repository = repository
-        self.stickerCoordinator = stickerCoordinator ?? RecipeStickerCoordinator(repository: repository, imageStore: imageStore)
+        self.stickerCoordinator = stickerCoordinator ?? RecipeStickerCoordinator(
+            repository: repository, imageStore: imageStore, recipeSync: recipeSync
+        )
         self.cookingListRepository = cookingListRepository
         self.mealStore = mealStore
         self.recipeSync = recipeSync
+        self.artworkCache = artworkCache
+        seedRecipe(initialRecipe)
     }
 #endif
+
+    private func seedRecipe(_ initialRecipe: Recipe?) {
+        guard let initialRecipe, initialRecipe.id == recipeID else { return }
+        if let url = initialRecipe.displayImageURL,
+           artworkCache.image(for: RecipePlatedArtwork(recipe: initialRecipe)) == nil,
+           QiShiImagePipeline.shared.cachedImage(
+               for: url, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension
+           ) == nil,
+           QiShiImagePipeline.shared.cachedImage(
+               for: url, maxPixelDimension: RecipeArtworkVariant.hero.maxPixelDimension
+           ) == nil { return }
+        recipe = initialRecipe
+        phase = .content
+        isInCookingList = (try? cookingListRepository.load().contains(recipeID: recipeID)) ?? false
+    }
 
     func checkMealDuplicate() -> Bool? {
         guard !isAddingMeal, let recipe, let mealStore else { return nil }
@@ -225,7 +266,9 @@ final class RecipeDetailViewModel {
         isAddingMeal = true
         defer { isAddingMeal = false }
         do {
-            lastAddedMealID = try await RecipeMealRecorder(store: mealStore, imageStore: imageStore).record(recipe: recipe, on: .now)
+            lastAddedMealID = try await RecipeMealRecorder(
+                store: mealStore, imageStore: imageStore, recipeSync: recipeSync
+            ).record(recipe: recipe, on: .now)
             return true
         } catch {
             feedback = .mealRecordUnavailable
@@ -240,7 +283,10 @@ final class RecipeDetailViewModel {
     }
 
     private func displayVessel(for recipe: Recipe) -> VesselTemplate? {
-        guard recipe.imagePath?.isEmpty == false else { return VesselTemplate.defaultArtwork }
+        if let artwork = RecipePlatedArtwork(recipe: recipe), artwork.foodPath == nil {
+            return VesselTemplate.defaultArtwork
+        }
+        guard recipe.imagePath?.isEmpty == false || recipe.foodImagePath != nil else { return VesselTemplate.defaultArtwork }
         guard let id = recipe.vesselID else { return nil }
         return VesselTemplate.options.first { $0.id == id }
     }
@@ -335,6 +381,14 @@ final class RecipeDetailViewModel {
     private func performAsyncLoad(generation: UInt64) async {
         do {
             let loaded = try await repository.recipeAsync(id: recipeID)
+            if let loaded, let url = loaded.displayImageURL, phase != .content || recipe?.imagePath != loaded.imagePath,
+               artworkCache.image(for: RecipePlatedArtwork(recipe: loaded)) == nil,
+               QiShiImagePipeline.shared.cachedImage(for: url,
+                   maxPixelDimension: RecipeArtworkVariant.hero.maxPixelDimension) == nil {
+                _ = await QiShiImagePipeline.shared.load(
+                    url: url, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension
+                )
+            }
             guard !Task.isCancelled, generation == loadGeneration else { return }
             recipe = loaded
             phase = loaded == nil ? .notFound : .content
@@ -357,9 +411,11 @@ final class RecipeDetailViewModel {
         let paths = try await imageStore.savePhoto(result)
         do {
             try Task.checkCancellation()
-            guard var updated = try repository.recipe(id: recipeID) else { throw RecipeImageError.sourceMissing }
-            let previousPaths = [updated.imagePath, updated.originalImagePath, updated.croppedImagePath,
-                                 updated.foodImagePath, updated.foregroundImagePath, updated.visionStickerImagePath].compactMap { $0 }
+            guard let previous = try repository.recipe(id: recipeID) else { throw RecipeImageError.sourceMissing }
+            var updated = previous
+            updated.syncedImages = []
+            updated.foregroundRole = nil
+            updated.platingDisabled = false
             updated.platableAnalysis = nil
             updated.vesselID = result.vesselID
             updated.platePlacement = result.platePlacement
@@ -371,11 +427,11 @@ final class RecipeDetailViewModel {
             updated.visionStickerImagePath = paths.visionSticker
             updated.pendingStickerBounds = result.visionSticker == nil && result.compositedImage == nil
                 ? result.subject?.bounds : nil
-            try repository.save(updated)
+            try saveRecipeEdit(previous: previous, updated: updated)
             stickerCoordinator.cancel(recipeID)
-            recipe = updated
+            publishMediaEdit(updated)
             startPlatableAnalysis(subject: result.recognitionImage, imagePath: paths.foreground ?? paths.sticker, language: language, usesOriginal: result.useOriginalForRecognition)
-            for path in previousPaths { await imageStore.remove(path) }
+            await cleanReplacedImages(previous.imagePaths.subtracting(updated.imagePaths))
         } catch {
             for path in paths.all { await imageStore.remove(path) }
             throw error
@@ -415,8 +471,8 @@ final class RecipeDetailViewModel {
                 let recognition = try await analyzer.recognizeForeground(subject, language: language, source: "食谱详情", recordID: sourceRecipeID)
                 try Task.checkCancellation()
                 guard self.recipeID == sourceRecipeID,
-                      var stored = try self.repository.recipe(id: sourceRecipeID),
-                      stored.foregroundImagePath == imagePath else {
+                      let previous = try self.repository.recipe(id: sourceRecipeID),
+                      previous.foregroundImagePath == imagePath else {
                     QiShiLogger.info(.llm, "食谱识别结果已过期，跳过保存 recipeID=\(sourceRecipeID)")
                     return
                 }
@@ -425,6 +481,7 @@ final class RecipeDetailViewModel {
                       let edible = recognition.edible,
                       let coordinates = recognition.foregroundCoordinates
                 else { return }
+                var stored = previous
                 stored.platableAnalysis = .init(isPlatable: isPlatable, subjectPoints: coordinates.subjectPoints,
                                                 imageWidth: coordinates.imageWidth, imageHeight: coordinates.imageHeight,
                                                 promptVersion: "object-recognition-and-plating-prompt-v1.1.0",
@@ -432,7 +489,7 @@ final class RecipeDetailViewModel {
                                                 coordinateSpace: "foreground_pixels_v1",
                                                 normalizedSubjectPoints: recognition.subjectPoints,
                                                 edible: edible, negativePoints: recognition.negativePoints)
-                try self.repository.save(stored)
+                try self.saveRecipeEdit(previous: previous, updated: stored)
                 self.recipe = stored
                 QiShiLogger.info(.llm, "食谱识别结果保存成功 recipeID=\(sourceRecipeID) 可摆盘=\(isPlatable)")
                 NotificationCenter.default.post(name: .recipePlatableAnalysisSaved, object: nil,
@@ -479,7 +536,7 @@ final class RecipeDetailViewModel {
 
     /// 仅在已保存食物图可读取时直接进入选盘。
     func loadSavedPlating() async throws -> PhotoCaptureResult? {
-        guard let recipe, recipe.platableAnalysis?.isPlatable == true,
+        guard let recipe, recipe.canEditPlating,
               let foodPath = recipe.foodImagePath else { return nil }
         let foodURL = RecipeImageReference.url(for: foodPath)
         let food = await Task.detached(priority: .userInitiated) { () -> Data? in
@@ -567,34 +624,62 @@ final class RecipeDetailViewModel {
         return result
     }
 
+    private func publishMediaEdit(_ updated: Recipe, composite: UIImage? = nil) {
+        loadTask?.cancel()
+        loadGeneration &+= 1
+        artworkCache.invalidate(recipeID: updated.id)
+        if let composite, let request = RecipePlatedArtwork(recipe: updated) {
+            artworkCache.store(composite, for: request)
+        }
+        recipe = updated
+    }
+
     func savePlating(_ result: PhotoCaptureResult, expectedImagePath: String?) async throws {
         guard let composite = result.compositedImage, let food = result.editableFoodImage,
               let vesselID = result.vesselID, let platePlacement = result.platePlacement else {
             throw RecipeImageError.invalidSubject
         }
-        let foodPath = try await imageStore.saveComposite(food)
+        guard let decoded = UIImage(data: composite) else { throw RecipeImageError.invalidSubject }
+        let image = await decoded.byPreparingForDisplay() ?? decoded
+        try Task.checkCancellation()
+        guard let previous = try repository.recipe(id: recipeID), previous.imagePath == expectedImagePath else {
+            throw RecipeImageError.sourceMissing
+        }
+        let savedFood = previous.foodImagePath
+        let reusesFood: Bool
+        if let savedFood {
+            reusesFood = (try? await imageStore.read(savedFood)) == food
+        } else {
+            reusesFood = false
+        }
+        var newFoodPath: String?
         var compositePath: String?
         do {
+            if !reusesFood {
+                newFoodPath = try await imageStore.saveComposite(food)
+            }
             let path = try await imageStore.saveComposite(composite)
             compositePath = path
+            _ = await QiShiImagePipeline.shared.load(url: RecipeImageReference.url(for: path),
+                maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension)
             try Task.checkCancellation()
-            guard var updated = try repository.recipe(id: recipeID), updated.imagePath == expectedImagePath else { throw RecipeImageError.sourceMissing }
-            let oldFood = updated.foodImagePath
-            let oldImage = updated.imagePath
-            let oldVisionSticker = updated.visionStickerImagePath
-            updated.foodImagePath = foodPath
+            guard let latest = try repository.recipe(id: recipeID), latest.imagePath == expectedImagePath,
+                  latest.foodImagePath == savedFood else {
+                throw RecipeImageError.sourceMissing
+            }
+            var updated = latest
+            updated.syncedImages.removeAll {
+                $0.role == MediaPurpose.display.rawValue || (newFoodPath != nil && $0.role == MediaPurpose.edible.rawValue)
+            }
+            updated.foodImagePath = newFoodPath ?? savedFood
             updated.imagePath = path
-            updated.visionStickerImagePath = nil
             updated.vesselID = vesselID
             updated.platePlacement = platePlacement
-            try repository.save(updated)
-            recipe = updated
-            if let oldFood { await imageStore.remove(oldFood) }
-            for obsolete in Set([oldImage, oldVisionSticker].compactMap { $0 }) where obsolete != path {
-                await imageStore.remove(obsolete)
-            }
+            try saveRecipeEdit(previous: latest, updated: updated)
+            publishMediaEdit(updated, composite: image)
+            await cleanReplacedImages(latest.imagePaths.subtracting(updated.imagePaths))
         } catch {
-            await imageStore.remove(foodPath)
+            if let newFoodPath { await imageStore.remove(newFoodPath) }
             if let compositePath { await imageStore.remove(compositePath) }
             throw error
         }
@@ -635,6 +720,12 @@ final class RecipeDetailViewModel {
         isDeleteConfirmationPresented = true
     }
 
+    private func cancelPhotoWork() {
+        stickerCoordinator.cancel(recipeID)
+        platableTask?.cancel()
+        mealJobs?.cancel(targetID: recipeID, targetType: .recipe)
+    }
+
     func cancelDeletion() {
         isDeleteConfirmationPresented = false
     }
@@ -646,93 +737,17 @@ final class RecipeDetailViewModel {
                 try recipeSync?.recordRecipeDelete($0)
             }
             isInCookingList = false
-            stickerCoordinator.cancel(recipeID)
-            platableTask?.cancel()
-            mealJobs?.cancel(targetID: recipeID, targetType: .recipe)
-            if let deleted { Task { [imageStore] in await imageStore.removeImages(of: deleted) } }
+            cancelPhotoWork()
+            artworkCache.invalidate(recipeID: recipeID)
+            if let deleted, let recipeSync {
+                recipeSync.cleanupRecipeImages(deleted.imagePaths)
+            } else if let deleted {
+                Task { [imageStore] in await imageStore.removeImages(of: deleted) }
+            }
             return true
         } catch {
             feedback = .deletionFailed
             return false
         }
     }
-}
-
-@MainActor
-struct RecipeMealRecorder {
-    let store: any MealRecipeStoring
-    let imageStore: any RecipeImageStoring
-
-    func unrecorded(_ dishes: [CookingList.DishSnapshot], on date: Date, calendar: Calendar) throws -> [CookingList.DishSnapshot] {
-        try dishes.filter { try !store.hasRecipe(sourceRecipeID: $0.sourceRecipeID, on: date, calendar: calendar) }
-    }
-
-    func record(dishes: [CookingList.DishSnapshot], repository: any RecipeRepository, on date: Date) async -> [UUID] {
-        var ids: [UUID] = []
-        for dish in dishes {
-            do {
-                let recipe = try repository.recipe(id: dish.sourceRecipeID)
-                if let recipe { ids.append(try await record(recipe: recipe, on: date)) }
-                else { ids.append(try await record(dish: dish, on: date)) }
-            } catch { continue }
-        }
-        return ids
-    }
-
-    func record(recipe: Recipe, on date: Date) async throws -> UUID {
-        try await write(snapshot: snapshot(from: recipe), paths: [("display", recipe.imagePath), ("original", recipe.originalImagePath), ("foreground", recipe.foregroundImagePath), ("edible", recipe.foodImagePath), ("crop", recipe.croppedImagePath)], date: date, plating: recipe.platableAnalysis.flatMap { try? JSONEncoder().encode($0) }, promptVersion: recipe.platableAnalysis?.promptVersion, vesselID: recipe.vesselID, placement: recipe.platePlacement)
-    }
-
-    func record(dish: CookingList.DishSnapshot, on date: Date) async throws -> UUID {
-        try await write(snapshot: snapshot(from: dish), paths: [("display", dish.imagePath)], date: date, plating: nil, promptVersion: nil, vesselID: nil, placement: nil)
-    }
-
-    private func write(snapshot: MealSnapshot, paths: [(String, String?)], date: Date, plating: Data?, promptVersion: String?, vesselID: String?, placement: PlatePlacement?) async throws -> UUID {
-        var images: [String: Data] = [:]
-        for (role, path) in paths {
-            if let path, let data = try? await imageStore.read(path), UIImage(data: data) != nil { images[role] = data }
-        }
-        return try await store.createRecipe(snapshot: snapshot, images: images, on: date, platingPayload: plating, promptVersion: promptVersion, vesselID: vesselID, platePlacement: placement)
-    }
-
-    func snapshot(from recipe: Recipe) -> MealSnapshot {
-        snapshot(name: recipe.name, id: recipe.id, updatedAt: recipe.updatedAt, ingredients: recipe.ingredients, preparation: recipe.preparation, cooking: recipe.orderedSteps, servings: recipe.servings.stated, people: recipe.servings.estimatedPeople, methods: recipe.cookingMethods, category: recipe.category, emoji: recipe.emoji)
-    }
-
-    func snapshot(from dish: CookingList.DishSnapshot) -> MealSnapshot {
-        snapshot(name: dish.name, id: dish.sourceRecipeID, updatedAt: nil, ingredients: dish.ingredients, preparation: dish.preparation, cooking: dish.orderedCookingSteps, servings: nil, people: nil, methods: nil, category: dish.category, emoji: nil)
-    }
-
-    private func snapshot(name: String, id: UUID, updatedAt: Date?, ingredients sourceIngredients: [Recipe.Ingredient], preparation sourcePreparation: [Recipe.Preparation], cooking sourceCooking: [Recipe.CookingStep], servings: String?, people: Double?, methods: [String]?, category: String?, emoji: String?) -> MealSnapshot {
-        let preparation = sourcePreparation.enumerated().map { index, step in
-            MealSnapshot.Step(id: UUID(), phase: "preparation", sortOrder: index,
-                              sourceStepID: step.id, sourceStepCode: step.step, details: step.details)
-        }
-        let cooking = sourceCooking.enumerated().map { index, step in
-            MealSnapshot.Step(id: UUID(), phase: "cooking", sortOrder: index,
-                              sourceStepID: step.id, sourceStepCode: step.step, details: step.details)
-        }
-        let steps = preparation + cooking
-        let byCode = Dictionary(grouping: steps.filter { !($0.sourceStepCode ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty },
-                                by: { $0.sourceStepCode! })
-        let ingredients = sourceIngredients.map { ingredient in
-            MealSnapshot.Ingredient(
-                id: UUID(), name: ingredient.name, category: ingredient.category,
-                amounts: ingredient.uses.map { use in
-                    let matches = byCode[use.at] ?? []
-                    return MealSnapshot.Amount(value: use.quantityValue, unit: use.unit,
-                                               modifier: use.quantityModifier, sourceStepCode: use.at,
-                                               sourceAnchor: use.anchor, stepID: matches.count == 1 ? matches[0].id : nil)
-                }, sourceRecipeIngredientID: ingredient.id, isEstimated: ingredient.isEstimated, emoji: ingredient.emoji, role: ingredient.role
-            )
-        }
-        return MealSnapshot(name: name, source: .recipe, ingredients: ingredients,
-                            recipeServingsText: servings,
-                            recipeEstimatedPeople: people,
-                            consumedAmountText: nil, consumedMultiplier: nil,
-                            sourceRecipeID: id, sourceRecipeName: name,
-                            sourceRecipeUpdatedAt: updatedAt, steps: steps,
-                            cookingMethods: methods, category: category, emoji: emoji)
-    }
-
 }

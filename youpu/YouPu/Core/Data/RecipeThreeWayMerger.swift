@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖基准、本机和服务端食谱快照。
- * [OUTPUT]: 提供字段级、食材级与用量级三路合并及步骤引用校验。
+ * [OUTPUT]: 合并食谱正文与盘面种子，并传递本机媒体组。
  * [POS]: 同步协调器在版本冲突和后续排队项衔接时调用。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -68,7 +68,8 @@ enum RecipeThreeWayMerger {
             .recipeSync,
             "merge.done entityId=\(tag) nameChanged=\(merged.name != base.content.name) ingredients=[\(summary)]"
         )
-        return .init(content: validated, plateSeedID: plateSeedID)
+        return .init(content: validated, plateSeedID: plateSeedID, images: local.images,
+                     plating: local.plating, pendingStickerBounds: local.pendingStickerBounds)
     }
 
     private static func resolve<T: Equatable>(base: T, local: T, server: T) -> T {

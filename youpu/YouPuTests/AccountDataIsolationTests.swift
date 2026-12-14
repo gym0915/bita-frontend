@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖账号装配、SwiftData 仓库、可控认证响应和应用级倒计时。
- * [OUTPUT]: 验证账号存储隔离、队列续传和缓存命中。退出时清扫媒体临时文件，清空倒计时。
+ * [OUTPUT]: 验证账号存储隔离、未同步实体去重和队列续传。退出时清扫媒体临时文件，清空倒计时。
  * [POS]: 在独立的临时目录内验证生产存储路径与账号切换。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -13,6 +13,27 @@ import UIKit
 
 @MainActor
 struct AccountDataIsolationTests {
+    @Test func pendingChangesCountDistinctAccountEntities() throws {
+        let support = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: support) }
+        let recipe = UUID(), meal = UUID()
+        let sync = FileAccountPendingSyncStore(applicationSupport: support)
+        try sync.save([.init(entityId: recipe, operation: .upsert, baseRevision: 0)], for: "a")
+        let media = AccountPendingMediaUploadStore(layout: .init(userId: "a", applicationSupport: support))
+        var ready = PendingMediaUploadItem(ownerEntityType: .meal, ownerEntityId: UUID(), role: .display, localFileName: "ready")
+        ready.state = .ready
+        try media.save([
+            .init(ownerEntityType: .recipe, ownerEntityId: recipe, role: .display, localFileName: "a"),
+            .init(ownerEntityType: .recipe, ownerEntityId: recipe, role: .original, localFileName: "b"),
+            .init(ownerEntityType: .meal, ownerEntityId: meal, role: .display, localFileName: "c"),
+            .init(ownerEntityType: .recipeAnalysis, ownerEntityId: UUID(), role: .display, localFileName: "d"),
+            ready
+        ])
+        #expect(AccountPendingChangesCounter.count(for: "a", applicationSupport: support) == 2)
+        #expect(AccountPendingChangesCounter.count(for: "b", applicationSupport: support) == 0)
+        #expect(try sync.records(for: "a").count == 1)
+    }
+
     @Test func userIdsHaveDistinctSafePathComponents() {
         let inputs = ["", ".", "..", "../../a", "a/b", "a_2fb", "User", "user", "有谱", "\u{00E9}", "e\u{0301}"]
         let names = inputs.map(AccountStorageLayout.safeUserId)

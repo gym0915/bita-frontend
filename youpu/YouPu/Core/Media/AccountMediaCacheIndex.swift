@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖账号图片路径和下载元数据。
- * [OUTPUT]: 提供资产 ID 与哈希索引、本地命中和无引用文件清理。
+ * [OUTPUT]: 查找可复用上传资产和已下载文件，清理无引用文件。
  * [POS]: 将下载记录指向 MealImages 内的相对文件名。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -54,6 +54,17 @@ final class AccountMediaCacheIndex {
             }
         }
         return nil
+    }
+
+    func uploadedAsset(for file: NormalizedMediaFile) -> UUID? {
+        index.byAssetId.first { _, entry in
+            entry.sha256 == file.sha256 && entry.byteSize == file.byteSize && entry.mimeType == file.mimeType &&
+                existingFile(named: entry.fileName, byteSize: entry.byteSize) != nil
+        }?.key
+    }
+
+    func forgetAssets(_ ids: Set<UUID>) throws {
+        try save(index.byAssetId.filter { !ids.contains($0.key) })
     }
 
     func record(assetId: UUID, entry: CachedMediaEntry) throws {

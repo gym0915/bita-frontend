@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 RecipeDraft 和 Foundation 食谱值。
- * [OUTPUT]: 提供食谱、服务端版本、有效盘面 ID 和步骤用量。
+ * [INPUT]: 依赖 RecipeDraft、同步媒体元数据和 Foundation 食谱值。
+ * [OUTPUT]: 提供食谱、照片引用、摆盘状态、服务端版本和步骤用量。
  * [POS]: 食谱持久化与展示共用的领域模型。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -369,6 +369,9 @@ struct Recipe: Identifiable, Equatable, Sendable {
     var review: [RecipeDraft.ReviewItem]? = nil
     var plateSeedID: UUID? = nil
     var effectivePlateID: UUID { plateSeedID ?? id }
+    var syncedImages: [MealSyncImage] = []
+    var foregroundRole: MediaPurpose? = nil
+    var platingDisabled = false
     var name: String
     var vesselID: String?
     var imagePath: String?
@@ -439,6 +442,11 @@ struct Recipe: Identifiable, Equatable, Sendable {
         steps.enumerated().sorted {
             $0.element.order == $1.element.order ? $0.offset < $1.offset : $0.element.order < $1.element.order
         }.map(\.element)
+    }
+
+    var imagePaths: Set<String> {
+        Set([imagePath, originalImagePath, croppedImagePath, foregroundImagePath,
+             visionStickerImagePath, foodImagePath].compactMap { $0 })
     }
 
     /// 名称必须在整道菜中唯一，避免把用量挂到错误步骤。

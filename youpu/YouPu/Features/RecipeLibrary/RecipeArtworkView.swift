@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖食谱有效盘面 ID、LocalImageView 和盘面目录。
- * [OUTPUT]: 提供正式卡、缩略图和详情备用盘面。
- * [POS]: 实拍图缺失时显示任务绑定的盘面，旧食谱与灶单快照仍可按原 ID 选盘。
+ * [INPUT]: 依赖食谱展示图、本机盘面资源和媒体下载状态。
+ * [OUTPUT]: 提供正式卡、缩略图和盘图解码尺寸。
+ * [POS]: 展示图下载时显示食谱绑定的空盘与进度。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -10,6 +10,14 @@ enum RecipeArtworkVariant: Equatable {
     case card
     case hero
     case thumbnail
+
+    var maxPixelDimension: CGFloat {
+        switch self {
+        case .thumbnail: 320
+        case .card: 640
+        case .hero: 1200
+        }
+    }
 }
 
 struct RecipeArtworkView: View {
@@ -17,20 +25,25 @@ struct RecipeArtworkView: View {
     let variant: RecipeArtworkVariant
     var imagePath: String? = nil
     var layoutAspectRatio: CGFloat? = nil
+    var displayAssetID: UUID? = nil
+
+    @Environment(MediaDownloadCoordinator.self) private var mediaDownload: MediaDownloadCoordinator?
 
     init(
         recipeID: UUID, variant: RecipeArtworkVariant, imagePath: String? = nil,
-        layoutAspectRatio: CGFloat? = nil
+        layoutAspectRatio: CGFloat? = nil, displayAssetID: UUID? = nil
     ) {
         self.recipeID = recipeID
         self.variant = variant
         self.imagePath = imagePath
         self.layoutAspectRatio = layoutAspectRatio
+        self.displayAssetID = displayAssetID
     }
 
     init(recipe: Recipe, variant: RecipeArtworkVariant, layoutAspectRatio: CGFloat? = nil) {
         self.init(recipeID: recipe.effectivePlateID, variant: variant, imagePath: recipe.imagePath,
-                  layoutAspectRatio: layoutAspectRatio)
+                  layoutAspectRatio: layoutAspectRatio,
+                  displayAssetID: recipe.syncedImages.first { $0.role == MediaPurpose.display.rawValue }?.assetId)
     }
 
     var body: some View {
@@ -46,20 +59,19 @@ struct RecipeArtworkView: View {
                     layoutAspectRatio: layoutAspectRatio,
                     showsTransparentImageShadow: false,
                     opaqueImageCornerRadius: variant == .thumbnail ? QiShiRadius.controlSmall : 0,
-                    maxPixelDimension: maxPixelDimension
+                    maxPixelDimension: variant.maxPixelDimension
                 )
             } else {
-                RecipeEmptyPlateArtworkView(recipeID: recipeID, showsAwaitingTag: variant == .card)
+                RecipeEmptyPlateArtworkView(recipeID: recipeID, showsAwaitingTag: variant == .card && displayAssetID == nil)
+                    .overlay {
+                        if let displayAssetID, mediaDownload?.downloadState(for: displayAssetID) == .loading {
+                            ProgressView()
+                                .padding(QiShiSpacing.small)
+                                .background(.regularMaterial, in: Capsule())
+                        }
+                    }
             }
         }
         .accessibilityHidden(true)
-    }
-
-    private var maxPixelDimension: CGFloat {
-        switch variant {
-        case .thumbnail: 320
-        case .card: 640
-        case .hero: 1200
-        }
     }
 }

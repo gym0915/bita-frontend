@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖场景状态、会话协调器、食记日期键和 AppSectionView。
+ * [INPUT]: 依赖账号作用域、同步、媒体下载和业务视图模型。
  * [OUTPUT]: 提供应用根视图 RootView。
- * [POS]: 复用账号持有的食记模型。连接入谱、同步和媒体生命周期。
+ * [POS]: 启动时重排食记媒体，复用账号持有的食记模型。用库内快照与账号缓存装配食谱详情。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -22,6 +22,7 @@ struct RootView: View {
     @State private var router: AppRouter
     @State private var chromeState = RootChromeState()
     @State private var session: AppSession
+    @State private var previewArtworkCache = RecipePlatedArtworkCache()
     @State private var recipeLibrary: RecipeLibraryViewModel
     @State private var cookingList: CookingListViewModel
     private var cookingCountdownStore: CookingCountdownStore { dependencies.cookingCountdownStore }
@@ -67,7 +68,9 @@ struct RootView: View {
         ))
         _session = State(initialValue: appSession)
         _recipeLibrary = State(initialValue: RecipeLibraryViewModel(
-            repository: dependencies.recipeRepository
+            repository: dependencies.recipeRepository,
+            stickerCoordinator: RecipeStickerCoordinator(repository: dependencies.recipeRepository,
+                recipeSync: accountScope?.recipeSync)
         ))
         _cookingList = State(initialValue: CookingListViewModel(
             recipeRepository: dependencies.recipeRepository,
@@ -95,7 +98,7 @@ struct RootView: View {
         guard !dishes.isEmpty else { return }
         do {
             let now = Date()
-            let recorder = RecipeMealRecorder(store: store, imageStore: LocalRecipeImageStore())
+            let recorder = RecipeMealRecorder(store: store, imageStore: LocalRecipeImageStore(), recipeSync: recipeSync)
             let unrecorded = try recorder.unrecorded(dishes, on: now, calendar: .autoupdatingCurrent)
             if unrecorded.count == dishes.count { addCookingMeals(dishes) }
             else { cookingDuplicateState = CookingMealDuplicates(all: dishes, unrecordedIDs: Set(unrecorded.map(\.sourceRecipeID))) }
@@ -110,7 +113,7 @@ struct RootView: View {
         isAddingCookingMeals = true
         Task { @MainActor in
             defer { isAddingCookingMeals = false }
-            let recorder = RecipeMealRecorder(store: store, imageStore: LocalRecipeImageStore())
+            let recorder = RecipeMealRecorder(store: store, imageStore: LocalRecipeImageStore(), recipeSync: recipeSync)
             let ids = await recorder.record(dishes: dishes, repository: dependencies.recipeRepository, on: Date())
             guard !ids.isEmpty else {
                 session.emitFeedback(.warning)
@@ -214,6 +217,7 @@ struct RootView: View {
             StartupDiagnostics.stage("root.cookingList.begin")
             cookingList.load()
             accountScope?.mealJobs?.restoreOnLaunch()
+            accountScope?.retryMealSync()
             recipeSync?.syncOnLaunch()
             if scenePhase == .active { mediaUpload?.handleSceneBecameActive() }
             if scenePhase == .background { mediaUpload?.handleSceneDidEnterBackground() }
@@ -593,6 +597,8 @@ struct RootView: View {
                 case .detail(let id):
                     RecipeDetailScreen(
                         recipeID: id,
+                        initialRecipe: recipeLibrary.recipes.first { $0.id == id },
+                        artworkCache: accountScope?.recipeArtworkCache ?? previewArtworkCache,
                         repository: dependencies.recipeRepository,
                         cookingListRepository: dependencies.cookingListRepository,
                         mealStore: dependencies.mealPhotoStore as? any MealRecipeStoring,

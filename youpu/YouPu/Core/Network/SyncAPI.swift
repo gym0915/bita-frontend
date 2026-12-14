@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 BackendAPIClient、食谱 v1 内容和食记同步契约。
+ * [INPUT]: 依赖 BackendAPIClient、食谱 v1 内容和共用媒体摆盘契约。
  * [OUTPUT]: 提供同步推送、分页拉取及其请求和响应。
- * [POS]: 同步协调器通过共享客户端发送受保护的同步请求。
+ * [POS]: 食谱媒体和摆盘与盘面种子同层，食记的媒体仍在正文内。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -22,10 +22,14 @@ struct SyncPushMutationDTO: Encodable, Sendable {
     let baseRevision: Int
     let payload: RecipeDraft?
     let plateSeedId: UUID?
+    var images: [MealSyncImageBinding] = []
+    var plating: MealSyncPlating? = nil
+    var pendingStickerBounds: MealSyncRect? = nil
     var mealPayload: MealSyncPayloadDTO? = nil
 
     private enum CodingKeys: String, CodingKey {
         case clientMutationId, entityType, entityId, operation, baseRevision, payload, plateSeedId
+        case images, plating, pendingStickerBounds
     }
 
     func encode(to encoder: Encoder) throws {
@@ -41,6 +45,9 @@ struct SyncPushMutationDTO: Encodable, Sendable {
             } else {
                 try fields.encode(payload, forKey: .payload)
                 try fields.encode(plateSeedId?.uuidString.lowercased(), forKey: .plateSeedId)
+                try fields.encode(images, forKey: .images)
+                try fields.encode(plating, forKey: .plating)
+                try fields.encode(pendingStickerBounds, forKey: .pendingStickerBounds)
             }
         }
     }
@@ -57,6 +64,41 @@ struct SyncServerRecipeRecord: Decodable, Sendable {
     let deletedAt: Date?
     let plateSeedId: UUID?
     let data: RecipeDraft?
+    let images: [MealSyncImage]
+    let plating: MealSyncPlating?
+    let pendingStickerBounds: MealSyncRect?
+
+    init(revision: Int, syncSeq: Int64, updatedAt: Date, deletedAt: Date?, plateSeedId: UUID?,
+         data: RecipeDraft?, images: [MealSyncImage] = [], plating: MealSyncPlating? = nil,
+         pendingStickerBounds: MealSyncRect? = nil) {
+        self.revision = revision
+        self.syncSeq = syncSeq
+        self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
+        self.plateSeedId = plateSeedId
+        self.data = data
+        self.images = images
+        self.plating = plating
+        self.pendingStickerBounds = pendingStickerBounds
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case revision, syncSeq, updatedAt, deletedAt, plateSeedId, data
+        case images, plating, pendingStickerBounds
+    }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        revision = try fields.decode(Int.self, forKey: .revision)
+        syncSeq = try fields.decode(Int64.self, forKey: .syncSeq)
+        updatedAt = try fields.decode(Date.self, forKey: .updatedAt)
+        deletedAt = try fields.decode(Date?.self, forKey: .deletedAt)
+        plateSeedId = try fields.decode(UUID?.self, forKey: .plateSeedId)
+        data = try fields.decode(RecipeDraft?.self, forKey: .data)
+        images = try fields.decode([MealSyncImage].self, forKey: .images)
+        plating = try fields.decode(MealSyncPlating?.self, forKey: .plating)
+        pendingStickerBounds = try fields.decode(MealSyncRect?.self, forKey: .pendingStickerBounds)
+    }
 }
 
 enum SyncRejectionReason: String, Decodable, Sendable {

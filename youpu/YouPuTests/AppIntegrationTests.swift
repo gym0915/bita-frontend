@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 YouPu 应用模块、入谱校验、本地化资源和系统框架。
- * [OUTPUT]: 验证应用流程、旧任务存储、通知与食记瓷盘降级。
+ * [OUTPUT]: 验证应用流程、食谱摆盘保存、旧任务存储、通知与食记瓷盘降级。
  * [POS]: 应用集成测试用本文件替身隔离外部服务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -2204,8 +2204,8 @@ struct YouPuTests {
         let path = try #require(saved.foodImagePath)
         #expect(try Data(contentsOf: RecipeImageReference.url(for: path, directory: directory)) == photo.editableFoodImage)
         #expect(saved.imagePath != recipe.imagePath)
-        #expect(saved.visionStickerImagePath == nil)
-        #expect(!FileManager.default.fileExists(atPath: stickerURL.path))
+        #expect(saved.visionStickerImagePath == originalSticker)
+        #expect(FileManager.default.fileExists(atPath: stickerURL.path))
 
         // 重新给食谱拍照后完整重置摆盘状态并清理旧盘子贴纸。
         let oldPlatedPath = try #require(saved.imagePath)
@@ -2217,6 +2217,7 @@ struct YouPuTests {
         #expect(retaken.platableAnalysis == nil)
         #expect(retaken.imagePath != oldPlatedPath)
         #expect(!FileManager.default.fileExists(atPath: RecipeImageReference.url(for: oldPlatedPath, directory: directory).path))
+        #expect(!FileManager.default.fileExists(atPath: stickerURL.path))
     }
 
     @Test("再次选盘仅依赖已保存食物图即可秒开并换盘")

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖可控任务 API、账号任务文件、食谱仓库和会话协调器。
- * [OUTPUT]: 验证轮询节奏、并发上限重试、状态文案、任务恢复和盘面绑定。
+ * [OUTPUT]: 验证轮询、重试、任务恢复和盘面种子提交与结果映射。
  * [POS]: 用假响应覆盖服务端入谱的单测边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -138,7 +138,7 @@ struct ServerRecipeJobTests {
 
         await #expect(throws: expected) {
             try await client.submitRecipeGenerate(
-                .init(sourceText: "蛋炒饭", clientRequestId: UUID(), retryOfJobId: nil),
+                .init(sourceText: "蛋炒饭", clientRequestId: UUID(), retryOfJobId: nil, plateSeedId: nil),
                 deadline: .now + .seconds(2)
             )
         }
@@ -176,7 +176,7 @@ struct ServerRecipeJobTests {
         let requests = await api.requests
         let expected = CreateRecipeGenerateJobRequest(
             sourceText: submitting.sourceText, clientRequestId: submitting.clientRequestId,
-            retryOfJobId: submitting.retryOfJobId
+            retryOfJobId: submitting.retryOfJobId, plateSeedId: submitting.plateSeedID
         )
         #expect(requests == [expected, expected])
     }
@@ -246,12 +246,14 @@ struct ServerRecipeJobTests {
         try await Task.sleep(for: .milliseconds(30))
         #expect(coordinator.activeTasks.first?.processingStartedAt == processingStart)
 
-        let result = recipeRecord()
+        #expect(await api.requests.first?.plateSeedId == job.plateSeedID)
+        let serverSeed = UUID()
+        let result = recipeRecord(plateSeedId: serverSeed)
         await api.setDetail(id: id, .success(.succeeded), recipe: result)
         try await waitUntil { coordinator.lastCompletedRecipeID == result.id }
         let recipe = try #require(try repository.recipe(id: result.id))
-        #expect(recipe.effectivePlateID == job.plateSeedID)
-        #expect(coordinator.lastCompletedItem?.plateSeedID == job.plateSeedID)
+        #expect(recipe.effectivePlateID == serverSeed)
+        #expect(coordinator.lastCompletedItem?.plateSeedID == serverSeed)
         #expect(coordinator.completedInSessionCount == 1)
         #expect(try store.loadAll().isEmpty)
 
@@ -262,7 +264,7 @@ struct ServerRecipeJobTests {
         let replay = try ServerRecipeMapper.save(result, plateSeedID: UUID(), in: repository)
         #expect(replay.name == edited.name)
         #expect(replay.imagePath == edited.imagePath)
-        #expect(replay.effectivePlateID == job.plateSeedID)
+        #expect(replay.effectivePlateID == serverSeed)
         #expect(try repository.recipes().count == 1)
     }
 
@@ -335,23 +337,16 @@ struct ServerRecipeJobTests {
         #expect(Set(fetched).isSubset(of: [id, submitting.clientRequestId]))
     }
 
-    @Test func missingJobGetsNewRequestID() async throws {
+    @Test func missingJobRemovesExpiredCard() async throws {
         let job = savedRecord(status: .queued)
-        let id = try #require(job.serverJobId)
         let api = FakeRecipeJobAPI()
-        await api.setDetail(id: id, .failure(.jobNotFound))
+        await api.setDetail(id: try #require(job.serverJobId), .failure(.jobNotFound))
         let store = InMemoryActiveRecipeJobStore(records: [job])
         let coordinator = makeCoordinator(api: api, store: store)
         defer { coordinator.closeAccount() }
-
         coordinator.restoreOnLaunch()
-        try await waitUntil { coordinator.failedTasks.first?.errorCode == "JOB_NOT_FOUND" }
-        let failed = try #require(store.loadAll().first)
-        #expect(failed.serverJobId == nil)
-        #expect(failed.clientRequestId != job.clientRequestId)
-        coordinator.retryTask(id: job.localID)
-        try await waitUntil { coordinator.activeTasks.first?.stage == .queued }
-        #expect(await api.requests.first?.clientRequestId == failed.clientRequestId)
+        try await waitUntil { (try? store.loadAll().isEmpty) == true }
+        #expect(coordinator.failedTasks.isEmpty)
     }
 
     @Test(arguments: [false, true])
@@ -396,11 +391,12 @@ struct ServerRecipeJobTests {
         scope.close()
         #expect(session.pendingSessionRevokedNotice)
         #expect(authStore.loadSession() == nil)
-        #expect(try store.loadAll().isEmpty)
+        let retained = try #require(try store.loadAll().first)
+        #expect(duringPoll ? retained.serverJobId != nil : retained.status == .failed)
         #expect(try other.loadAll() == [otherJob])
         #expect(coordinator.activeTasks.isEmpty && coordinator.failedTasks.isEmpty)
         let path = try #require(scoped.accountLayout?.activeRecipeJobs.path)
-        #expect(!FileManager.default.fileExists(atPath: path))
+        #expect(FileManager.default.fileExists(atPath: path))
     }
 
     @Test func accountCloseCancelsOutstandingSubmit() async throws {
@@ -417,12 +413,14 @@ struct ServerRecipeJobTests {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(await api.cancelledSubmission)
-        #expect(try store.loadAll().isEmpty)
+        #expect(try store.loadAll().first?.status == .failed)
+        #expect(try store.loadAll().first?.serverJobId == nil)
     }
 
     @Test func backendTransportEncodesTaskBodyAndDecodesBothDateFormats() async throws {
         let id = UUID()
         let clientID = UUID()
+        let serverSeed = UUID()
         let user = AuthUser(userId: "a", account: "account-a", displayName: "账号 A")
         let authStore = InMemoryAuthSessionStore(session: .init(
             user: user, sessionId: "fixture", accessToken: "fixture-access", refreshToken: "fixture-refresh"
@@ -444,7 +442,8 @@ struct ServerRecipeJobTests {
                 let data = try #require(request.httpBody)
                 let body = try #require(JSONSerialization.jsonObject(with: data) as? [String: String])
                 #expect(body == ["sourceText": "蛋炒饭", "clientRequestId": clientID.uuidString.lowercased(),
-                                  "retryOfJobId": id.uuidString.lowercased()])
+                                  "retryOfJobId": id.uuidString.lowercased(),
+                                  "plateSeedId": serverSeed.uuidString.lowercased()])
                 output = "{\"job\":\(job)}"
             } else {
                 #expect(url.path == "/api/v1/jobs/\(id.uuidString.lowercased())")
@@ -453,7 +452,7 @@ struct ServerRecipeJobTests {
                 let reviewed = try JSONSerialization.data(withJSONObject: content)
                 output = """
                     {"job":\(job),"recipe":{"id":"\(id)","title":"食谱","schemaVersion":"v1",
-                     "content":\(String(decoding: reviewed, as: UTF8.self)),"revision":1,
+                     "content":\(String(decoding: reviewed, as: UTF8.self)),"plateSeedId":"\(serverSeed)","revision":1,
                      "createdAt":"2026-10-09T12:00:00Z","updatedAt":"2026-10-09T12:00:00.123Z"}}
                     """
             }
@@ -462,7 +461,7 @@ struct ServerRecipeJobTests {
             ))
             return (Data(output.utf8), response)
         }
-        let request = CreateRecipeGenerateJobRequest(sourceText: "蛋炒饭", clientRequestId: clientID, retryOfJobId: id)
+        let request = CreateRecipeGenerateJobRequest(sourceText: "蛋炒饭", clientRequestId: clientID, retryOfJobId: id, plateSeedId: serverSeed)
         let summary = try await client.submitRecipeGenerate(request, deadline: .now + .seconds(2))
         #expect(summary.status == .succeeded)
         #expect(abs(summary.updatedAt.timeIntervalSince(summary.createdAt) - 0.123) < 0.0001)
@@ -470,11 +469,11 @@ struct ServerRecipeJobTests {
         let record = try #require(detail.recipe)
         let seed = UUID()
         let mapped = try ServerRecipeMapper.recipe(from: record, plateSeedID: seed)
-        #expect(mapped.id == id && mapped.plateSeedID == seed)
+        #expect(mapped.id == id && mapped.plateSeedID == serverSeed)
         #expect(mapped.createdAt == record.createdAt && mapped.updatedAt == record.updatedAt)
 
         for (version, draft) in [("v2", record.content), ("v1", RecipeDraft(name: "", ingredients: [], steps: []))] {
-            let invalid = BackendRecipeRecord(id: id, title: "", schemaVersion: version, content: draft,
+            let invalid = BackendRecipeRecord(id: id, title: "", schemaVersion: version, content: draft, plateSeedId: nil,
                                               revision: 1, createdAt: .now, updatedAt: .now)
             #expect(throws: (any Error).self) { try ServerRecipeMapper.recipe(from: invalid, plateSeedID: seed) }
         }
@@ -527,8 +526,8 @@ struct ServerRecipeJobTests {
         return status
     }
 
-    private func recipeRecord() -> BackendRecipeRecord {
-        .init(id: UUID(), title: RecipeDraft.fixture.name, schemaVersion: "v1", content: .fixture,
+    private func recipeRecord(plateSeedId: UUID? = nil) -> BackendRecipeRecord {
+        .init(id: UUID(), title: RecipeDraft.fixture.name, schemaVersion: "v1", content: .fixture, plateSeedId: plateSeedId,
               revision: 1, createdAt: .now, updatedAt: .now)
     }
 

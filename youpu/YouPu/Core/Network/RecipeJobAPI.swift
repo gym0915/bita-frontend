@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖受保护请求、食谱草稿与食记任务结果契约。
- * [OUTPUT]: 提供食谱任务提交和通用任务详情。
+ * [OUTPUT]: 提供带盘面种子的食谱任务提交和通用任务详情。
  * [POS]: 入谱和食记任务共用任务标识、状态、查询和结果解码。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -18,14 +18,16 @@ struct CreateRecipeGenerateJobRequest: Encodable, Equatable, Sendable {
     let sourceText: String
     let clientRequestId: UUID
     let retryOfJobId: UUID?
+    let plateSeedId: UUID?
 
-    enum CodingKeys: String, CodingKey { case sourceText, clientRequestId, retryOfJobId }
+    enum CodingKeys: String, CodingKey { case sourceText, clientRequestId, retryOfJobId, plateSeedId }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(sourceText, forKey: .sourceText)
         try container.encode(clientRequestId.uuidString.lowercased(), forKey: .clientRequestId)
         try container.encodeIfPresent(retryOfJobId?.uuidString.lowercased(), forKey: .retryOfJobId)
+        try container.encodeIfPresent(plateSeedId?.uuidString.lowercased(), forKey: .plateSeedId)
     }
 }
 
@@ -64,6 +66,7 @@ struct BackendRecipeRecord: Decodable, Sendable {
     let title: String
     let schemaVersion: String
     let content: RecipeDraft
+    let plateSeedId: UUID?
     let revision: Int
     let createdAt: Date
     let updatedAt: Date

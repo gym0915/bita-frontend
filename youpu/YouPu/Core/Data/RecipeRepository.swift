@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftData、食谱载荷和灶单仓库。
- * [OUTPUT]: 提供食谱查询、写入和带灶单联动的删除。
+ * [OUTPUT]: 提供食谱查询、写入、照片引用查询和带灶单联动的删除。
  * [POS]: 详情页和同步协调器共用食谱仓库及删除规则。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -52,6 +52,7 @@ protocol RecipeRepository: AnyObject {
     func storageSummary() throws -> RecipeStorageSummary
     func delete(id: UUID) throws
     func deleteAll() throws
+    func referencedRecipeImagePaths() throws -> Set<String>
 
     func fetchLibrarySnapshotAsync(category: String?, sort: RecipeQuery.Sort) async throws -> RecipeLibrarySnapshot
     func recipeAsync(id: UUID) async throws -> Recipe?
@@ -91,6 +92,14 @@ extension RecipeRepository {
 
     func recipes() throws -> [Recipe] {
         try recipes(matching: RecipeQuery())
+    }
+
+    func referencedRecipeImagePaths() throws -> Set<String> {
+        try recipes().reduce(into: Set<String>()) { $0.formUnion($1.imagePaths) }
+    }
+
+    func referencedSharedMediaFileNames() throws -> Set<String> {
+        Set(try referencedRecipeImagePaths().compactMap(RecipeImageReference.sharedMediaFileName))
     }
 
     func storageSummary() throws -> RecipeStorageSummary {
@@ -458,6 +467,15 @@ final class SwiftDataRecipeRepository: RecipeRepository {
     func storageSummary() throws -> RecipeStorageSummary {
         let count = try context.fetchCount(FetchDescriptor<RecipeV2PersistentModel>())
         return RecipeStorageSummary(recipeCount: count, databaseBytes: databaseFileBytes)
+    }
+
+    func referencedRecipeImagePaths() throws -> Set<String> {
+        let decoder = JSONDecoder()
+        let models = try context.fetch(FetchDescriptor<RecipeV2PersistentModel>())
+        return try models.reduce(into: Set<String>()) { paths, model in
+            let recipe = try decoder.decode(RecipePersistencePayload.self, from: model.payload).recipe()
+            paths.formUnion(recipe.imagePaths)
+        }
     }
 
     func delete(id: UUID) throws {

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖启动参数、测试夹具和会话协调器。
  * [OUTPUT]: 提供 Debug、预览、单测和 UI 测试依赖。
- * [POS]: 为预览和测试注入食谱任务接口替身与内存任务存储。食记菜单测试使用已分析的食记。
+ * [POS]: 为预览和测试注入食谱任务接口替身，返回请求的盘面种子。食记菜单测试使用已分析的食记。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 #if DEBUG
@@ -466,7 +466,7 @@ private actor DebugRecipeJobAPI: RecipeJobAPIProviding {
             let now = Date.now
             outcome = .init(job: summary(id: id, request: request, status: .succeeded),
                             recipe: .init(id: id, title: draft.name, schemaVersion: "v1", content: draft,
-                                          revision: 1, createdAt: now, updatedAt: now))
+                                          plateSeedId: request.plateSeedId, revision: 1, createdAt: now, updatedAt: now))
         } catch is CancellationError {
             throw CancellationError()
         } catch {

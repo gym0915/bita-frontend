@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖服务端食谱、同步记录和本地食谱仓库。
- * [OUTPUT]: 提供双向食谱内容映射和 AI 入谱落库。
- * [POS]: 同步拉取保留本机照片、摆盘和缺省盘面。
+ * [INPUT]: 依赖服务端食谱、共用摆盘映射和本地食谱仓库。
+ * [OUTPUT]: 提供食谱正文、媒体角色与摆盘状态的双向映射。
+ * [POS]: 任务结果优先采用服务端盘面种子。推送确认保留本机文件路径。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -9,6 +9,9 @@ import Foundation
 struct RecipeSyncSnapshot: Codable, Equatable, Sendable {
     var content: RecipeDraft
     var plateSeedID: UUID?
+    var images: [MealSyncImageBinding] = []
+    var plating: MealSyncPlating? = nil
+    var pendingStickerBounds: MealSyncRect? = nil
 }
 
 enum ServerRecipeMapper {
@@ -19,7 +22,7 @@ enum ServerRecipeMapper {
         var recipe = try Recipe(confirmedDraft: record.content, id: record.id, timestamp: record.createdAt)
         recipe.serverRevision = record.revision
         recipe.updatedAt = record.updatedAt
-        recipe.plateSeedID = plateSeedID
+        recipe.plateSeedID = record.plateSeedId ?? plateSeedID
         return recipe
     }
 
@@ -31,7 +34,7 @@ enum ServerRecipeMapper {
         // 已入库的服务端 ID 表示结果已应用，保留用户此后做的本地编辑。
         if var existing = try repository.recipe(id: mapped.id) {
             if existing.plateSeedID == nil || existing.serverRevision == nil {
-                existing.plateSeedID = existing.plateSeedID ?? plateSeedID
+                existing.plateSeedID = existing.plateSeedID ?? mapped.plateSeedID
                 existing.serverRevision = existing.serverRevision ?? record.revision
                 try repository.save(existing)
             }
@@ -41,24 +44,70 @@ enum ServerRecipeMapper {
         return mapped
     }
 
-    static func recipe(entityId: UUID, from record: SyncServerRecipeRecord, existing: Recipe?) throws -> Recipe {
+    static func snapshot(from record: SyncServerRecipeRecord) throws -> RecipeSyncSnapshot {
         guard record.deletedAt == nil, let content = record.data else { throw MappingError.missingRecipe }
-        let snapshot = RecipeSyncSnapshot(content: content, plateSeedID: record.plateSeedId)
-        return try map(snapshot, entityId: entityId, revision: record.revision,
-                       updatedAt: record.updatedAt, existing: existing)
+        return RecipeSyncSnapshot(content: try content.validated(forSync: true), plateSeedID: record.plateSeedId,
+            images: record.images.map(\.binding), plating: record.plating,
+            pendingStickerBounds: record.pendingStickerBounds)
+    }
+
+    static func recipe(
+        entityId: UUID, from record: SyncServerRecipeRecord, existing: Recipe?,
+        pathsByRole: [MediaPurpose: String] = [:]
+    ) throws -> Recipe {
+        let snapshot = try snapshot(from: record)
+        var recipe = try map(snapshot, entityId: entityId, revision: record.revision,
+                             updatedAt: record.updatedAt, existing: existing)
+        recipe.syncedImages = record.images
+        for image in record.images {
+            guard let role = MediaPurpose(rawValue: image.role), let path = pathsByRole[role] else { continue }
+            setImagePath(path, for: role, in: &recipe)
+        }
+        return recipe
     }
 
     static func applyAcknowledgedSnapshot(
         _ snapshot: RecipeSyncSnapshot, revision: Int, to existing: Recipe
     ) throws -> Recipe {
-        if (try? toSnapshot(existing)) == snapshot {
-            var recipe = existing
-            recipe.serverRevision = revision
-            return recipe
+        // 推送确认只包含版本。下一次拉取补齐服务端时间和资产元数据。
+        var recipe = try map(snapshot, entityId: existing.id, revision: revision,
+                             updatedAt: existing.updatedAt, existing: existing)
+        recipe.syncedImages = existing.syncedImages.filter { snapshot.images.contains($0.binding) }
+        for (role, path) in imagePaths(existing) {
+            setImagePath(path, for: role, in: &recipe)
         }
-        // 推送确认只包含版本。下一次拉取补齐服务端时间。
-        return try map(snapshot, entityId: existing.id, revision: revision,
-                       updatedAt: existing.updatedAt, existing: existing)
+        return recipe
+    }
+
+    static func imagePaths(_ recipe: Recipe) -> [MediaPurpose: String] {
+        var paths: [MediaPurpose: String] = [:]
+        paths[.display] = recipe.imagePath
+        paths[.original] = recipe.originalImagePath
+        paths[.crop] = recipe.croppedImagePath
+        paths[foregroundRole(in: recipe)] = recipe.foregroundImagePath
+        paths[.visionSticker] = recipe.visionStickerImagePath
+        paths[.edible] = recipe.foodImagePath
+        return paths
+    }
+
+    static func setImagePath(_ path: String?, for role: MediaPurpose, in recipe: inout Recipe) {
+        switch role {
+        case .display: recipe.imagePath = path
+        case .original: recipe.originalImagePath = path
+        case .crop: recipe.croppedImagePath = path
+        case .foreground, .platingForeground:
+            if role == foregroundRole(in: recipe) { recipe.foregroundImagePath = path }
+        case .visionSticker: recipe.visionStickerImagePath = path
+        case .edible: recipe.foodImagePath = path
+        }
+    }
+
+    private static func foregroundRole(in recipe: Recipe) -> MediaPurpose {
+        if recipe.foregroundRole == .platingForeground { return .platingForeground }
+        if recipe.foregroundRole == .foreground { return .foreground }
+        let roles = recipe.syncedImages.map(\.role)
+        return roles.contains(MediaPurpose.platingForeground.rawValue) && !roles.contains(MediaPurpose.foreground.rawValue)
+            ? .platingForeground : .foreground
     }
 
     private static func map(
@@ -68,30 +117,24 @@ enum ServerRecipeMapper {
         var recipe = try Recipe(confirmedDraft: draft, id: entityId, timestamp: existing?.createdAt ?? updatedAt)
         recipe.updatedAt = updatedAt
         recipe.serverRevision = revision
-        recipe.plateSeedID = snapshot.plateSeedID ?? existing?.plateSeedID
-        if let existing {
-            recipe.vesselID = existing.vesselID
-            recipe.imagePath = existing.imagePath
-            recipe.originalImagePath = existing.originalImagePath
-            recipe.croppedImagePath = existing.croppedImagePath
-            recipe.foregroundImagePath = existing.foregroundImagePath
-            recipe.visionStickerImagePath = existing.visionStickerImagePath
-            recipe.pendingStickerBounds = existing.pendingStickerBounds
-            recipe.foodImagePath = existing.foodImagePath
-            recipe.platePlacement = existing.platePlacement
-            recipe.platableAnalysis = existing.platableAnalysis
-            if let previous = try? toSnapshot(existing).content {
-                if draft.ingredients == previous.ingredients { recipe.ingredients = existing.ingredients }
-                if draft.equipment == previous.equipment { recipe.equipment = existing.equipment }
-                if draft.tools == previous.tools { recipe.tools = existing.tools }
-                if draft.preparation == previous.preparation { recipe.preparation = existing.preparation }
-                if draft.steps == previous.steps { recipe.steps = existing.steps }
-            }
+        recipe.plateSeedID = snapshot.plateSeedID
+        recipe.vesselID = snapshot.plating?.vesselId.map(PlatingStateMapper.vesselID)
+        recipe.foregroundRole = snapshot.plating?.foregroundRole.flatMap(MediaPurpose.init(rawValue:))
+        recipe.platePlacement = snapshot.plating?.placement
+        recipe.platingDisabled = snapshot.plating?.disabled ?? false
+        recipe.platableAnalysis = snapshot.plating?.recognition.map(PlatingStateMapper.recipeAnalysis)
+        recipe.pendingStickerBounds = snapshot.pendingStickerBounds.map(PlatingStateMapper.bounds)
+        if let existing, let previous = try? toSnapshot(existing).content {
+            if draft.ingredients == previous.ingredients { recipe.ingredients = existing.ingredients }
+            if draft.equipment == previous.equipment { recipe.equipment = existing.equipment }
+            if draft.tools == previous.tools { recipe.tools = existing.tools }
+            if draft.preparation == previous.preparation { recipe.preparation = existing.preparation }
+            if draft.steps == previous.steps { recipe.steps = existing.steps }
         }
         return recipe
     }
 
-    static func toSnapshot(_ recipe: Recipe) throws -> RecipeSyncSnapshot {
+    static func toSnapshot(_ recipe: Recipe, images: [MealSyncImageBinding]? = nil) throws -> RecipeSyncSnapshot {
         func timer(_ timer: Recipe.Timer) -> RecipeDraft.Timer {
             .init(label: timer.label, seconds: timer.seconds, text: timer.text)
         }
@@ -137,6 +180,15 @@ enum ServerRecipeMapper {
             tips: recipe.tips,
             review: recipe.review
         )
-        return .init(content: try draft.validated(forSync: true), plateSeedID: recipe.plateSeedID)
+        let bindings = images ?? recipe.syncedImages.map(\.binding)
+        let foreground = bindings.first { $0.role == foregroundRole(in: recipe).rawValue }
+        let hasPlating = recipe.vesselID != nil || recipe.platePlacement != nil || recipe.platableAnalysis != nil
+            || recipe.platingDisabled || foreground != nil
+        let plating = hasPlating ? PlatingStateMapper.state(disabled: recipe.platingDisabled,
+            vesselID: recipe.vesselID, placement: recipe.platePlacement,
+            foreground: foreground, recognition: recipe.platableAnalysis.map(PlatingStateMapper.recognition)) : nil
+        return .init(content: try draft.validated(forSync: true), plateSeedID: recipe.plateSeedID,
+            images: bindings, plating: plating,
+            pendingStickerBounds: recipe.pendingStickerBounds.map(PlatingStateMapper.bounds))
     }
 }

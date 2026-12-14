@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖食记仓储、媒体上传队列和同步协调器。
- * [OUTPUT]: 提供常规食记同步、分析前骨架确认与食谱前景上传。
+ * [OUTPUT]: 提供食记同步、分析前骨架确认与隔离的食谱识别上传。
  * [POS]: 初始分析上传由单次请求授权。普通摆盘编辑保留原同步路径。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -23,10 +23,11 @@ final class MealSyncBridge {
         sync.canPushMeal = { [weak self] id in self?.canSync(id) == true }
         upload.canUploadItem = { [weak self] item in
             if item.ownerEntityType == .meal { return self?.canSync(item.ownerEntityId) == true }
-            return self?.recipeUploadFiles[item.ownerEntityId] == item.localFileName
+            return item.ownerEntityType == .recipe || self?.recipeUploadFiles[item.ownerEntityId] == item.localFileName
         }
         upload.failsImmediately = { [weak self] item in
-            item.ownerEntityType == .recipe || self?.explicitPreparations.contains(item.ownerEntityId) == true
+            item.ownerEntityType == .recipeAnalysis ||
+                (item.ownerEntityType == .meal && self?.explicitPreparations.contains(item.ownerEntityId) == true)
         }
         sync.onMealConflictResolved = { [weak self] id in
             guard let self else { return }
@@ -44,12 +45,12 @@ final class MealSyncBridge {
         }
         upload.onEntityReadyForSync = { [weak self] id in self?.scheduleMealSync(id) }
         upload.onLocalFileNormalized = { [weak self] id, role, file in
-            guard let self, self.recipeUploadFiles[id] == nil else { return }
+            guard let self else { return }
             do { try self.store.updateNormalizedImage(mealID: id, role: role.rawValue, file: file) }
             catch { QiShiLogger.error(.recipeSync, "meal.normalizationSaveFailed error=\(QiShiLogger.describe(error))") }
         }
-        for id in Set(upload.items.filter { $0.ownerEntityType == .recipe }.map(\.ownerEntityId)) {
-            upload.cancelAndPurge(for: id, ownerEntityType: .recipe)
+        for id in Set(upload.items.filter { $0.ownerEntityType == .recipeAnalysis }.map(\.ownerEntityId)) {
+            upload.cancelAndPurge(for: id, ownerEntityType: .recipeAnalysis)
         }
         for id in Set(upload.items.filter { $0.ownerEntityType == .meal }.map(\.ownerEntityId)) {
             timedOut.insert(id)
@@ -170,24 +171,26 @@ final class MealSyncBridge {
         defer {
             if recipeUploadFiles[id] == file {
                 recipeUploadFiles[id] = nil
-                upload.cancelAndPurge(for: id, ownerEntityType: .recipe)
+                upload.cancelAndPurge(for: id, ownerEntityType: .recipeAnalysis)
             }
             SwiftDataMealPhotoStore.activeImagePaths.remove(url.path)
             try? FileManager.default.removeItem(at: url)
         }
-        try upload.enqueue(ownerEntityType: .recipe, ownerEntityId: id, role: .foreground, localFileName: file)
+        try upload.enqueue(ownerEntityType: .recipeAnalysis, ownerEntityId: id, role: .foreground, localFileName: file)
         let deadline = ContinuousClock.now + .seconds(90)
         while ContinuousClock.now < deadline {
             try Task.checkCancellation()
             guard upload.networkAvailable else { throw BackendAPIError.networkUnavailable }
             guard let item = upload.items.first(where: {
-               $0.ownerEntityType == .recipe && $0.ownerEntityId == id && $0.localFileName == file
+               $0.ownerEntityType == .recipeAnalysis && $0.ownerEntityId == id && $0.localFileName == file
             }) else { throw CancellationError() }
             if case .failed = item.state { throw BackendAPIError.invalidResponse }
             if item.state == .ready, let asset = item.assetId {
                 if try recipes.recipe(id: id)?.serverRevision == nil { try await sync.syncNow() }
                 guard let recipe = try recipes.recipe(id: id), recipe.serverRevision != nil,
-                      recipe.foregroundImagePath == path else { throw BackendAPIError.invalidResponse }
+                      recipe.foregroundImagePath == path || recipe.syncedImages.contains(where: {
+                          $0.assetId == asset && $0.role == "foreground"
+                      }) else { throw BackendAPIError.invalidResponse }
                 return asset
             }
             try await Task.sleep(for: .milliseconds(150))
@@ -201,7 +204,7 @@ final class MealSyncBridge {
         for id in meals { upload.cancelAndPurge(for: id, ownerEntityType: .meal) }
         let recipes = Array(recipeUploadFiles.keys)
         recipeUploadFiles.removeAll()
-        for id in recipes { upload.cancelAndPurge(for: id, ownerEntityType: .recipe) }
+        for id in recipes { upload.cancelAndPurge(for: id, ownerEntityType: .recipeAnalysis) }
     }
 
     func retryPending() {

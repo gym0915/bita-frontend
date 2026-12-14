@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 SwiftData 食记记录、公历日期键、图片归一化和菜谱瓷盘目录。
+ * [INPUT]: 依赖 SwiftData 食记记录、公历日期键、图片归一化和食谱图片引用。
  * [OUTPUT]: 保存食记、按归属日期分页和汇总营养。恢复时保留已受理任务，并将孤儿对话标为失败。
- * [POS]: 食记持久化入口。账号存储传入独立数据库和图片目录。
+ * [POS]: 食记持久化入口。共享媒体清理前核对食记与食谱引用。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -21,12 +21,15 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     var onMealDeleted: ((UUID, Int?) -> Void)?
     var removeUnusedMedia: (([String], Set<String>) throws -> Void)?
     var cachedMediaFile: ((MediaDownloadDescriptor) throws -> URL?)?
+    var referencedRecipeMediaFileNames: (() throws -> Set<String>)?
 
     init(inMemory: Bool = false, storeName: String = "MealRecords-v5.store", resetsStore: Bool = false,
          defersStartupMaintenance: Bool = false, defersTaskRecovery: Bool = false,
          baseDirectory: URL? = nil, imageDirectory: URL? = nil,
+         referencedRecipeMediaFileNames: (() throws -> Set<String>)? = nil,
          saveContext: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() }) throws {
         self.saveContext = saveContext
+        self.referencedRecipeMediaFileNames = referencedRecipeMediaFileNames
         let base = baseDirectory ?? URL.applicationSupportDirectory
         let directoryName = inMemory ? "MealRecordsPreview-\(UUID().uuidString)" : "MealRecords-\(storeName)"
         self.imageDirectory = imageDirectory ?? base.appending(path: directoryName, directoryHint: .isDirectory)
@@ -55,9 +58,10 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         if !defersTaskRecovery { try recoverInterruptedTasks() }
         if !defersStartupMaintenance {
             hasCompletedStartupMaintenance = true
-            let referenced = referencedImageFileNames()
-            retryPendingCleanup(referenced: referenced)
-            cleanupOrphanedImages(referenced: referenced)
+            if let referenced = try? referencedImageFileNames() {
+                retryPendingCleanup(referenced: referenced)
+                cleanupOrphanedImages(referenced: referenced)
+            }
         }
     }
 
@@ -97,7 +101,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     func performDeferredMaintenance() async {
         guard !hasCompletedStartupMaintenance else { return }
         hasCompletedStartupMaintenance = true
-        let referenced = referencedImageFileNames()
+        guard let referenced = try? referencedImageFileNames() else { return }
         let activePaths = Self.activeImagePaths
         let directory = imageDirectory
         let pendingURL = cleanupURL
@@ -123,10 +127,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         }.value
         guard !urlsToRemove.isEmpty else { return }
         // 清理前再次核对当前活跃路径与最新引用，防止清理并发写入的新图片。
-        let latestReferenced = referencedImageFileNames()
-        let safeTargets = urlsToRemove.filter { !latestReferenced.contains($0.lastPathComponent) && !Self.activeImagePaths.contains($0.path) }
-        guard !safeTargets.isEmpty else { return }
-        remove(safeTargets)
+        removeUnreferenced(urlsToRemove)
     }
 
     deinit {
@@ -213,10 +214,11 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 }
             }
             meal.initialInputs.append(MealInitialInputRecord(sourceKind: "recipe", payload: try JSONEncoder().encode(initial)))
+            let foregroundID = meal.images.first(where: { $0.role == "foreground" })?.id
+            var platingRecognition: ObjectRecognition?
             if let payload = platingPayload {
                 let recognition = MealRecognitionRecord(payload: payload)
                 recognition.kind = "objectPlating"; recognition.promptVersion = promptVersion
-                let foregroundID = meal.images.first(where: { $0.role == "foreground" })?.id
                 recognition.imageID = foregroundID
                 meal.recognitions.append(recognition)
                 let analysis = try JSONDecoder().decode(Recipe.PlatableAnalysis.self, from: payload)
@@ -246,7 +248,10 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 } else if foregroundID == nil {
                     result.isPlatable = false
                 }
-                let state = MealPlatingRecord(recognition: result, foregroundID: foregroundID,
+                platingRecognition = result
+            }
+            if platingRecognition != nil || vesselID != nil || platePlacement != nil {
+                let state = MealPlatingRecord(recognition: platingRecognition, foregroundID: foregroundID,
                                               vesselID: vesselID, placement: platePlacement)
                 let copied = MealRecognitionRecord(payload: try JSONEncoder().encode(state))
                 copied.kind = "mealPhotoPlating"
@@ -311,19 +316,23 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         else if let data = try? JSONEncoder().encode(Array(Set(pending))) { try? data.write(to: cleanupURL, options: .atomic) }
     }
     func removeUnreferenced(_ urls: [URL]) {
-        guard let images = try? context.fetch(FetchDescriptor<MealImageRecord>()) else { return }
-        let referenced = Set(images.map(\.fileName))
+        guard !urls.isEmpty, let referenced = try? referencedImageFileNames() else { return }
+        let candidates = urls.filter {
+            $0.deletingLastPathComponent().standardizedFileURL.path == imageDirectory.standardizedFileURL.path
+                && !Self.activeImagePaths.contains($0.path)
+        }
         if let removeUnusedMedia {
-            try? removeUnusedMedia(urls.map(\.lastPathComponent), referenced)
+            try? removeUnusedMedia(candidates.map(\.lastPathComponent), referenced)
         } else {
             let names = Set(referenced.map { $0.lowercased() })
-            remove(urls.filter { !names.contains($0.lastPathComponent.lowercased()) })
+            remove(candidates.filter { !names.contains($0.lastPathComponent.lowercased()) })
         }
     }
 
-    private func referencedImageFileNames() -> Set<String> {
-        guard let images = try? context.fetch(FetchDescriptor<MealImageRecord>()) else { return [] }
-        return Set(images.map(\.fileName))
+    private func referencedImageFileNames() throws -> Set<String> {
+        let images = try context.fetch(FetchDescriptor<MealImageRecord>())
+        let recipes = try referencedRecipeMediaFileNames?() ?? []
+        return Set(images.map(\.fileName)).union(recipes)
     }
 
     private func retryPendingCleanup(referenced: Set<String>) {

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖账号缓存、媒体签名 API、对象传输与流式哈希。
+ * [INPUT]: 依赖账号媒体签名、共用缓存索引及对象存储传输。
  * [OUTPUT]: 提供展示图批量预取、缓存查询、按需下载和加载状态。
  * [POS]: 同资产共享任务。校验临时文件后提交到账号图片目录。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -98,11 +98,12 @@ final class MediaDownloadCoordinator {
         layout: AccountStorageLayout,
         api: any MediaAPIProviding,
         transfer: any ObjectStorageTransferring,
+        cacheIndex: AccountMediaCacheIndex? = nil,
         onSessionInvalidated: @escaping @MainActor () async -> Void = {},
         now: @escaping @Sendable () -> Date = { .now }
     ) {
         self.layout = layout
-        index = AccountMediaCacheIndex(layout: layout)
+        index = cacheIndex ?? AccountMediaCacheIndex(layout: layout)
         self.api = api
         self.transfer = transfer
         self.onSessionInvalidated = onSessionInvalidated

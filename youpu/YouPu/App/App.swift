@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 SwiftUI、应用依赖、会话协调器和启动诊断。
+ * [INPUT]: 依赖账号作用域、食谱与食记同步桥和媒体管线。
  * [OUTPUT]: 提供应用入口与账号生命周期。
- * [POS]: 按账号持有食记模型与任务协调器。关闭账号时停止食记、同步和媒体任务。
+ * [POS]: 登录后装配账号功能，会话结束前关闭账号作用域。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -46,6 +46,7 @@ final class ActiveAccountScope {
     let dependencies: AppDependencies
     let recipeGeneration: RecipeGenerationCoordinator
     let recipeSync: SyncCoordinator?
+    let recipeArtworkCache = RecipePlatedArtworkCache()
     var cancelRootWork: (() -> Void)?
     private var mealSyncBridge: MealSyncBridge?
     private(set) var mealJobs: MealAnalysisJobCoordinator?
@@ -58,7 +59,7 @@ final class ActiveAccountScope {
     )
 
     private var media: (api: any MediaAPIProviding, upload: MediaUploadCoordinator,
-                        download: MediaDownloadCoordinator)?
+                        download: MediaDownloadCoordinator, index: AccountMediaCacheIndex)?
     private var isClosed = false
     private var isMediaClosed = false
 
@@ -79,6 +80,19 @@ final class ActiveAccountScope {
                 await dependencies.authSession.handleSessionInvalidated()
             }
         )
+        recipeSync?.onRemoteRecipeChange = { [weak recipeArtworkCache] id, recipe in
+            recipeArtworkCache?.retainCurrent(recipe.flatMap(RecipePlatedArtwork.init(recipe:)), for: id)
+        }
+        if let media, let recipeSync, let layout = dependencies.accountLayout {
+            let store = RecipeSharedMediaStore(repository: dependencies.recipeRepository,
+                mealStore: dependencies.mealPhotoStore as? SwiftDataMealPhotoStore, download: media.download,
+                layout: layout)
+            store.onChange = { [weak recipeSync] in recipeSync?.recipeImagesDidChange() }
+            recipeSync.recipeMedia = store
+            recipeSync.recipeBridge = RecipeSyncBridge(layout: layout, upload: media.upload,
+                index: media.index, cleanup: { [weak store] in store?.cleanup($0) })
+            media.upload.onRecipeReadyForSync = { [weak recipeSync] _ in recipeSync?.recipeMediaReady() }
+        }
         if let store = dependencies.mealPhotoStore as? SwiftDataMealPhotoStore,
            let upload = media?.upload, let recipeSync,
            let api = dependencies.mealJobAPI, let jobs = dependencies.activeMealJobStore {
@@ -92,6 +106,7 @@ final class ActiveAccountScope {
                     try await bridge.prepareRecipeForeground(id, path: path, recipes: dependencies.recipeRepository)
                 },
                 pull: { try await recipeSync.syncNow() },
+                saveRecipeEdit: { try recipeSync.recordRecipeUpsert(previous: $0, updated: $1) },
                 online: { dependencies.authSession.isNetworkAvailable },
                 sessionActive: { [weak self] in self?.canSendMediaRequests == true },
                 onSessionInvalidated: { await dependencies.authSession.handleSessionInvalidated() }
@@ -115,15 +130,16 @@ final class ActiveAccountScope {
     func close() {
         guard !isClosed else { return }
         isClosed = true
-        mealJobs?.close()
         mealSyncBridge?.close()
         closeMedia()
         recipeSync?.closeAccount()
+        dependencies.cookingCountdownStore.cancelAll()
+        mealJobs?.close()
         recipeGeneration.closeAccount()
+        recipeArtworkCache.close()
         mealArchive.closeAccount()
         cancelRootWork?()
         cancelRootWork = nil
-        dependencies.cookingCountdownStore.cancelAll()
         if dependencies.accountLayout != nil {
             RecipeImageReference.setActiveDirectory(nil)
         }
@@ -137,6 +153,7 @@ final class ActiveAccountScope {
     private func closeMedia() {
         guard !isMediaClosed else { return }
         isMediaClosed = true
+        recipeSync?.recipeMedia?.close()
         mediaUpload?.close()
         mediaDownload?.close()
         guard let directory = dependencies.accountLayout?.mediaTempDirectory,
@@ -183,6 +200,7 @@ private struct AppStartupView: View {
             case .authenticated:
                 if let scope, scope.userId == activeUserId {
                     RootView(dependencies: scope.dependencies, accountScope: scope)
+                        .environment(scope.mediaDownload)
                         .id(scope.userId)
                 } else {
                     BootCheckingView()
@@ -191,7 +209,7 @@ private struct AppStartupView: View {
 #if DEBUG
                 DevLoginView(session: session)
 #else
-                ReleaseLoginPlaceholderView()
+                ReleaseLoginPlaceholderView(session: session)
 #endif
             }
         }
@@ -199,8 +217,11 @@ private struct AppStartupView: View {
             guard scope?.userId != userId else { return }
             scope?.close()
             scope = nil
+            session.onWillEndSession = nil
             if let userId {
-                scope = ActiveAccountScope(userId: userId, dependencies: dependencies.scoped(for: userId))
+                let accountScope = ActiveAccountScope(userId: userId, dependencies: dependencies.scoped(for: userId))
+                scope = accountScope
+                session.onWillEndSession = { [weak accountScope] in accountScope?.close() }
             }
         }
         .task { await session.start() }

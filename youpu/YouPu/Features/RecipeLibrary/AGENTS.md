@@ -3,7 +3,7 @@
 > L2 | Parent: [项目规范](../../../../AGENTS.md)
 
 - InkBloom.metal 按扩散量显露透明花纹，并按显色量从淡彩过渡到釉下全彩。透明、零进度和满色像素提前返回。
-- RecipeArtworkView.swift 按菜谱有效盘面 ID 选择瓷盘。菜谱有实拍图时加载实拍图。
+- RecipeArtworkView.swift 加载展示图并定义卡片和顶图的解码尺寸。展示图下载期间显示空盘和进度。
 - RecipeLibraryGenerationCardPresentation.swift 按任务阶段、时长和尝试次数生成状态文案。离线和落库收尾状态优先显示。失败卡优先显示服务端原因，按失败数量选择重试操作，并提供删除摘录。
 - RecipeLibraryView.swift 在分类栏下显示原生下拉刷新。将状态卡挂在分类列表前，并在落库后切换到正式菜谱卡。首次整理满 30 秒时刷新文案。卡片入场随标签页切换，详情返回时不重播。后台图片元数据任务固定启动时的账号目录。
 - RecipeLibraryViewModel.swift 查询菜谱及分类计数，并共享落库收尾状态。

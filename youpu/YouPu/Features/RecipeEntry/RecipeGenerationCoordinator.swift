@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖任务 API、账号任务存储、食谱仓库、会话状态和时钟。
- * [OUTPUT]: 提供提交、重试、前台轮询与完成事件。
- * [POS]: 按最短等待时长安排前台轮询。保留受并发限制的请求，供用户重试。
+ * [OUTPUT]: 提交任务盘面种子，提供重试、前台轮询与完成事件。
+ * [POS]: 按最短等待时长安排前台轮询。关闭时保留已受理任务并将未受理提交标为失败。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -118,6 +118,12 @@ final class RecipeGenerationCoordinator {
     func restoreOnLaunch() {
         guard canWork, loadOnce() else { return }
         for record in records where record.status == .submitting {
+            if record.serverJobId != nil {
+                var accepted = record
+                accepted.status = .queued
+                replace(accepted)
+                continue
+            }
             guard submitTasks[record.localID] == nil else { continue }
             if isNetworkAvailable() {
                 startSubmit(record)
@@ -207,12 +213,23 @@ final class RecipeGenerationCoordinator {
         guard !isClosed else { return }
         isClosed = true
         cancelRequests()
+        if loadOnce() {
+            let retained = records.map { record in
+                var record = record
+                if record.status == .submitting && record.serverJobId == nil {
+                    record.status = .failed
+                    record.failureKind = .submitFailed
+                    record.errorCode = "sessionInvalidated"
+                    record.updatedAt = now()
+                }
+                return record
+            }
+            _ = persist(retained)
+        }
         records = []
         isOfflineWaiting = false
         lastCompletedItem = nil
         completedInSessionCount = 0
-        do { try store.deleteAll() }
-        catch { StartupDiagnostics.failure("recipeJobs.clear", error: error) }
     }
 
     private func cancelRequests() {
@@ -289,7 +306,7 @@ final class RecipeGenerationCoordinator {
         do {
             let job = try await api.submitRecipeGenerate(
                 .init(sourceText: record.sourceText, clientRequestId: record.clientRequestId,
-                      retryOfJobId: record.retryOfJobId),
+                      retryOfJobId: record.retryOfJobId, plateSeedId: record.plateSeedID),
                 deadline: .now + .seconds(15)
             )
             guard canWork, !Task.isCancelled else { return }
@@ -408,7 +425,7 @@ final class RecipeGenerationCoordinator {
             case let backend? where backend.invalidatesSession:
                 await invalidateSession()
             case .jobNotFound:
-                failWithNewKey(record, code: "JOB_NOT_FOUND")
+                _ = persist(records.filter { $0.localID != record.localID })
             case _ where error is ServerRecipeMapper.MappingError || error is RecipeDraftValidationError:
                 failWithNewKey(record, code: "INVALID_RECIPE")
             case .networkUnavailable, .timeout, .serverError:
