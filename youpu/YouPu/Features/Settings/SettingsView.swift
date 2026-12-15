@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、设置行、认证和同步协调器。
  * [OUTPUT]: 提供 SettingsView 和 SettingsViewModel。
- * [POS]: 账号区汇总记录与图片的同步状态，并重试图片上传。Debug 开发区显示游标、队列和会话校验。
+ * [POS]: 账号区汇总记录与图片的同步状态，并重试图片上传。Debug 开发区显示游标、队列、冲突和会话校验。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -51,6 +51,22 @@ private struct DevelopmentSyncSection: View {
             }
             .disabled(isVerifying)
             .accessibilityIdentifier("settings-debug-verify-session")
+            if !sync.conflictLog.entries.isEmpty {
+                DisclosureGroup("最近同步冲突") {
+                    ForEach(sync.conflictLog.entries.reversed()) { entry in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: "\(entry.entityType.rawValue) · \(entry.outcome)")
+                            Text(verbatim: entry.entityId.uuidString.lowercased())
+                                .textSelection(.enabled)
+                            if !entry.blocks.isEmpty {
+                                Text(verbatim: entry.blocks.joined(separator: "、"))
+                            }
+                            Text(entry.date, format: .dateTime.month().day().hour().minute().second())
+                        }
+                        .font(.caption)
+                    }
+                }
+            }
             if let result {
                 Text(verbatim: verificationStatus(result))
             }

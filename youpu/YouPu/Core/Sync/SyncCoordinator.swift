@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖账号同步 API、队列、游标、食谱与食记仓库及媒体管线。
+ * [INPUT]: 依赖账号同步 API、恢复状态、待推队列、业务仓库和媒体管线。
  * [OUTPUT]: 入队本机编辑，推送已绑定的媒体，合并冲突并拉取服务端记录。
- * [POS]: 每个账号启动时重排失败项，再串行推送和拉取。回拉本机上传的展示图时保留源路径。
+ * [POS]: 每个账号串行推送、引导、增量拉取和回填。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -15,23 +15,36 @@ enum ManualSyncOutcome: Equatable {
 @MainActor @Observable
 final class SyncCoordinator {
     private(set) var isSyncing = false
-    private(set) var currentCursor: Int64 = 0
+    var currentCursor: Int64 { syncState.deltaCursor }
+    var mealDates: Set<String> { syncState.mealDates }
+    private var hasPendingBackfill: Bool {
+        syncState.snapshotSyncSeq != nil && (!syncState.mealsBackfillDone || !syncState.recipesBackfillDone)
+    }
+    var hasMoreRecipes: Bool { syncState.snapshotSyncSeq != nil && !syncState.recipesBackfillDone }
+    var isBootstrapping: Bool { isSyncing && stateStore != nil && syncState.snapshotSyncSeq == nil && currentCursor == 0 }
+    var syncState = SyncState()
+#if DEBUG
+    let conflictLog = SyncConflictLogStore()
+#endif
     private(set) var libraryRevision = 0
     private(set) var mealLibraryRevision = 0
+    private(set) var recoveryFailureCount = 0
+    private var hasRecoveryFailure = false
     var recipeMedia: RecipeSharedMediaStore?
     var recipeBridge: RecipeSyncBridge?
     var onRemoteRecipeChange: ((UUID, Recipe?) -> Void)?
     var mealStore: (any MealSyncStoring)?
     var mealUpload: MediaUploadCoordinator?
     var onMealConflictResolved: ((UUID) -> Void)?
+    var restageRejectedMealMedia: ((PendingSyncMutation) throws -> Bool)?
     var canPushMeal: ((UUID) -> Bool)?
 
     var pendingCount: Int { queue.count - failedCount }
     var failedCount: Int { queue.count { $0.state != .queued } }
-    var hasUnsyncedChanges: Bool { !queue.isEmpty || !mealStagingIDs.isEmpty || !storageLoaded || needsPullAfterPush || manualSyncFailed }
+    var hasUnsyncedChanges: Bool { closed ? closedHadUnsyncedChanges : !queue.isEmpty || !mealStagingIDs.isEmpty || !storageLoaded || needsPullAfterPush || manualSyncFailed }
     var hasAnyUnsyncedChanges: Bool { hasUnsyncedChanges || mealUpload?.hasPendingOrFailedUploads == true }
 
-    private var queue: [PendingSyncMutation] = []
+    var queue: [PendingSyncMutation] = []
     private(set) var mealStagingIDs: Set<UUID> = []
 
     func beginMealStaging(_ id: UUID) { mealStagingIDs.insert(id) }
@@ -46,13 +59,31 @@ final class SyncCoordinator {
     @ObservationIgnored private var needsAnotherPass = false
     @ObservationIgnored private var retryFailedOnNextPass = false
     @ObservationIgnored private var closed = false
+    private var closedHadUnsyncedChanges = false
 
     private let userId: String
-    private let api: any SyncAPIProviding
+    let api: any SyncAPIProviding
     private let pendingStore: any AccountPendingSyncStoring
-    private let cursorStore: any SyncCursorStoring
-    private let repository: any RecipeRepository
-    private let cookingList: any CookingListRepository
+    private let cursorStore: (any SyncCursorStoring)?
+    let stateStore: (any SyncStateStoring)?
+    @ObservationIgnored var pageEffects: [() -> Void]?
+    @ObservationIgnored var pageQueue: [PendingSyncMutation]?
+    @ObservationIgnored private var retryTask: Task<Void, Never>?
+    @ObservationIgnored private var backfillInFlight = false
+    @ObservationIgnored private var backfillTask: Task<Void, Never>?
+    @ObservationIgnored private var retryDelay = 1
+    @ObservationIgnored private var recoveryRequests: [RecoveryRequest] = []
+    @ObservationIgnored private var recipeRequests: [CheckedContinuation<ManualSyncOutcome, Never>] = []
+
+    private struct RecoveryRequest {
+        let range: SyncDateRange
+        let continuation: CheckedContinuation<ManualSyncOutcome, Never>
+    }
+
+    private static let maxPushBatchSize = 50
+    enum PushError: Error { case conflictRetryLimit }
+    let repository: any RecipeRepository
+    let cookingList: any CookingListRepository
     private let imageStore: any RecipeImageStoring
     private let isSessionActive: () -> Bool
     private let isNetworkAvailable: () -> Bool
@@ -62,7 +93,8 @@ final class SyncCoordinator {
         userId: String,
         api: any SyncAPIProviding,
         pendingStore: any AccountPendingSyncStoring,
-        cursorStore: any SyncCursorStoring,
+        cursorStore: (any SyncCursorStoring)? = nil,
+        stateStore: (any SyncStateStoring)? = nil,
         repository: any RecipeRepository,
         cookingList: any CookingListRepository,
         imageStore: any RecipeImageStoring = LocalRecipeImageStore(),
@@ -74,6 +106,7 @@ final class SyncCoordinator {
         self.api = api
         self.pendingStore = pendingStore
         self.cursorStore = cursorStore
+        self.stateStore = stateStore
         self.repository = repository
         self.cookingList = cookingList
         self.imageStore = imageStore
@@ -100,8 +133,8 @@ final class SyncCoordinator {
         let base = previous.flatMap { try? ServerRecipeMapper.toSnapshot($0) }
         let mutation = PendingSyncMutation(
             entityId: updated.id, operation: .upsert, baseRevision: previous?.serverRevision ?? 0,
-            baseSnapshot: base, latestSnapshot: snapshot,
-            recipeMediaPaths: recipeBridge == nil ? nil : paths.filter { !boundRoles.contains($0.key.rawValue) }
+            baseSnapshot: base, baseMediaPlating: base.map(RecipeMediaPlatingBlock.init), latestSnapshot: snapshot,
+            recipeMediaPaths: recipeBridge == nil ? nil : ServerRecipeMapper.syncImagePaths(updated).filter { !boundRoles.contains($0.key.rawValue) }
         )
         try loadStorageIfNeeded()
         try repository.save(saved)
@@ -117,9 +150,24 @@ final class SyncCoordinator {
         }
     }
 
-    func recordMealUpsert(entityId: UUID, baseRevision: Int, payload: MealSyncPayloadDTO) throws {
+    var stagedMealMutationIDs: Set<UUID> {
+        Set(queue.filter { $0.waitsForMealMedia == true }.map(\.entityId))
+    }
+
+    func recordMealUpsert(entityId: UUID, baseRevision: Int, payload: MealSyncPayloadDTO?,
+                          base: MealMergeSnapshot? = nil, waitsForMedia: Bool = false,
+                          images: [MealSyncImage]? = nil) throws {
         try enqueue(.init(entityType: .meal, entityId: entityId, operation: .upsert,
-                          baseRevision: baseRevision, mealPayload: payload))
+                          baseRevision: baseRevision, baseMealSnapshot: base, mealPayload: payload,
+                          waitsForMealMedia: waitsForMedia, mealImages: images))
+    }
+
+    func queuedMealPayload(for id: UUID) -> MealSyncPayloadDTO? {
+        queue.last { $0.entityType == .meal && $0.entityId == id }?.mealPayload
+    }
+
+    func queuedMealRestageAssets(for id: UUID) -> Set<UUID> {
+        queue.last { $0.entityType == .meal && $0.entityId == id }?.mealRestageAssetIDs ?? []
     }
 
     func prepareMealJobPush(id: UUID) throws {
@@ -137,6 +185,9 @@ final class SyncCoordinator {
     }
 
     func syncNow() async throws {
+        await retryTask?.value
+        if backfillInFlight { _ = await syncTask?.value }
+        try checkCanRequest()
         guard let task = startSynchronization(reason: "mealJob") else { throw BackendAPIError.networkUnavailable }
         _ = await task.value
         try checkCanRequest()
@@ -178,21 +229,20 @@ final class SyncCoordinator {
     }
 
     func recipeMediaReady() { startSynchronization(reason: "recipeMediaReady") }
+    func mealLibraryDidChange() { mealLibraryRevision += 1 }
     func recipeImagesDidChange() { libraryRevision += 1 }
 
     func syncOnLaunch() {
-        if isNetworkAvailable() { recipeMedia?.retryDisplays() }
+        if stateStore != nil, currentCursor == 0, !isNetworkAvailable() { noteRecoveryFailure() }
         recipeBridge?.retryFailed()
         startSynchronization(reason: "launch")
     }
 
     func handleSceneBecameActive() {
-        if isNetworkAvailable() { recipeMedia?.retryDisplays() }
         startSynchronization(reason: "sceneActive")
     }
 
     func handleNetworkRestored() {
-        recipeMedia?.retryDisplays()
         startSynchronization(reason: "networkRestored")
     }
 
@@ -201,11 +251,18 @@ final class SyncCoordinator {
         debounceTask?.cancel()
         debounceTask = nil
         syncTask?.cancel()
+        backfillTask?.cancel()
+        backfillTask = nil
+        retryTask?.cancel()
+        retryTask = nil
     }
 
     func syncManually() async -> ManualSyncOutcome {
+        if backfillInFlight { _ = await syncTask?.value }
+        guard !Task.isCancelled else { return .failed(message: failureMessage) }
         recipeBridge?.retryFailed()
-        if isNetworkAvailable() { recipeMedia?.retryDisplays() }
+        retryTask?.cancel()
+        retryTask = nil
         guard let task = startSynchronization(reason: "manual", retryFailed: true) else {
             manualSyncFailed = true
             return .failed(message: offlineMessage)
@@ -216,12 +273,26 @@ final class SyncCoordinator {
     }
 
     func closeAccount() {
+        closedHadUnsyncedChanges = hasUnsyncedChanges
         QiShiLogger.info(.recipeSync, "account.close pending=\(pendingCount) failed=\(failedCount) cursor=\(currentCursor)")
         closed = true
         recipeMedia?.close()
         syncTask?.cancel()
         debounceTask?.cancel()
         debounceTask = nil
+        backfillTask?.cancel()
+        backfillTask = nil
+        retryTask?.cancel()
+        retryTask = nil
+        queue.removeAll()
+        syncState = SyncState()
+        mealStagingIDs.removeAll()
+        recipeMedia = nil
+        recipeBridge = nil
+        mealUpload = nil
+        restageRejectedMealMedia = nil
+        mealStore = nil
+        finishForegroundRequests(.failed(message: failureMessage))
         isSyncing = false
     }
 
@@ -230,8 +301,7 @@ final class SyncCoordinator {
         guard !closed, !isSyncing else { return .failed(message: failureMessage) }
         do {
             try loadStorageIfNeeded()
-            try cursorStore.resetCursor()
-            currentCursor = 0
+            try commitState(SyncState())
             guard let task = startSynchronization(reason: "debugResetCursor") else { return .failed(message: offlineMessage) }
             return await task.value
         } catch {
@@ -241,20 +311,29 @@ final class SyncCoordinator {
     }
 #endif
 
-    private var failureMessage: String { String(localized: "settings.sync.error.generic") }
-    private var offlineMessage: String { String(localized: "settings.sync.error.offline") }
+    var failureMessage: String { String(localized: "settings.sync.error.generic") }
+    var offlineMessage: String { String(localized: "settings.sync.error.offline") }
 
     private func loadStorageIfNeeded() throws {
         guard !closed else { throw CancellationError() }
         guard !storageLoaded else { return }
         let savedQueue = try pendingStore.records(for: userId)
-        let cursor = try cursorStore.loadCursor()
+        let state = if let stateStore { try stateStore.loadState() }
+                    else { SyncState(deltaCursor: try cursorStore?.loadCursor() ?? 0) }
         queue = savedQueue
-        currentCursor = cursor
+        syncState = state
         storageLoaded = true
     }
 
-    private func saveQueue(_ updated: [PendingSyncMutation]) throws {
+    func commitState(_ updated: SyncState) throws {
+        guard updated != syncState else { return }
+        if let stateStore { try stateStore.saveState(updated) }
+        else { try cursorStore?.saveCursor(updated.deltaCursor) }
+        syncState = updated
+    }
+
+    func saveQueue(_ updated: [PendingSyncMutation]) throws {
+        if pageQueue != nil { pageQueue = updated; return }
         guard updated != queue else { return }
         try pendingStore.save(updated, for: userId)
         queue = updated
@@ -288,6 +367,9 @@ final class SyncCoordinator {
             )
             return nil
         }
+        if retryTask != nil { return nil }
+        backfillTask?.cancel()
+        backfillTask = nil
         debounceTask?.cancel()
         debounceTask = nil
         retryFailedOnNextPass = retryFailedOnNextPass || retryFailed
@@ -310,21 +392,54 @@ final class SyncCoordinator {
             isSyncing = false
             retryFailedOnNextPass = false
             needsAnotherPass = false
+            finishForegroundRequests(.failed(message: failureMessage))
         }
 
         do {
             try loadStorageIfNeeded()
+            if stateStore != nil {
+                try saveQueue(queue.map { mutation in
+                    var item = mutation
+                    item.conflictRetryCount = 0
+                    return item
+                })
+            }
             repeat {
                 needsAnotherPass = false
                 if retryFailedOnNextPass {
                     retryFailedOnNextPass = false
                     try retryFailedMutations()
                 }
-                try await pushQueue()
-                try await pullChanges()
+                let bootstrapped = try await synchronizeRecords()
                 needsPullAfterPush = false
+                while !recoveryRequests.isEmpty {
+                    let request = recoveryRequests.removeFirst()
+                    do {
+                        try await backfillDateRange(request.range)
+                        request.continuation.resume(returning: .succeeded)
+                    } catch {
+                        request.continuation.resume(returning: .failed(message: failureMessage))
+                        throw error
+                    }
+                }
+                if !recipeRequests.isEmpty {
+                    let requests = recipeRequests
+                    recipeRequests.removeAll()
+                    do {
+                        try await backfillRecipes()
+                        requests.forEach { $0.resume(returning: .succeeded) }
+                    } catch {
+                        requests.forEach { $0.resume(returning: .failed(message: failureMessage)) }
+                        throw error
+                    }
+                }
+                if bootstrapped && !needsAnotherPass {
+                    scheduleBackgroundBackfill(performDelta: true)
+                }
             } while needsAnotherPass
+            retryDelay = 1
             manualSyncFailed = false
+            if backfillTask == nil { scheduleBackgroundBackfill() }
             return queue.isEmpty ? .succeeded : .failed(message: failureMessage)
         } catch let error as BackendAPIError where error.invalidatesSession {
             if !closed && !Task.isCancelled {
@@ -336,7 +451,117 @@ final class SyncCoordinator {
             return .failed(message: failureMessage)
         } catch {
             logFailure(error)
+            scheduleRetry()
             return .failed(message: (error as? BackendAPIError) == .networkUnavailable ? offlineMessage : failureMessage)
+        }
+    }
+
+    private func synchronizeRecords() async throws -> Bool {
+        try await pushQueue()
+        do {
+            let needsBootstrap = stateStore != nil && currentCursor == 0 && syncState.snapshotSyncSeq == nil
+            if needsBootstrap { try await bootstrap() }
+            else { try await pullChanges() }
+            hasRecoveryFailure = false
+            return needsBootstrap
+        } catch {
+            noteRecoveryFailure()
+            throw error
+        }
+    }
+
+    private func noteRecoveryFailure() {
+        guard !closed, !Task.isCancelled, !hasRecoveryFailure else { return }
+        hasRecoveryFailure = true
+        recoveryFailureCount += 1
+    }
+
+    func hydrateMealDate(_ date: Date, calendar: Calendar = .current) async -> ManualSyncOutcome {
+        guard let range = mealRangeToHydrate(date, calendar: calendar) else { return .succeeded }
+        return await withCheckedContinuation { continuation in
+            guard startSynchronization(reason: "mealBackfill") != nil else {
+                continuation.resume(returning: .failed(message: offlineMessage))
+                return
+            }
+            recoveryRequests.append(.init(range: range, continuation: continuation))
+        }
+    }
+
+    func loadMoreRecipes() async -> ManualSyncOutcome {
+        guard hasMoreRecipes else { return .succeeded }
+        return await withCheckedContinuation { continuation in
+            guard startSynchronization(reason: "recipeBackfill") != nil else {
+                continuation.resume(returning: .failed(message: offlineMessage))
+                return
+            }
+            recipeRequests.append(continuation)
+        }
+    }
+
+    private func finishForegroundRequests(_ outcome: ManualSyncOutcome) {
+        recoveryRequests.forEach { $0.continuation.resume(returning: outcome) }
+        recoveryRequests.removeAll()
+        recipeRequests.forEach { $0.resume(returning: outcome) }
+        recipeRequests.removeAll()
+    }
+
+    private func scheduleRetry() {
+        guard !closed, isNetworkAvailable(), retryTask == nil else { return }
+        let delay = retryDelay
+        retryDelay = min(delay * 2, 60)
+        retryTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard let self else { return }
+            self.retryTask = nil
+            self.startSynchronization(reason: "backoff")
+        }
+    }
+
+    private func scheduleBackgroundBackfill(performDelta: Bool = false) {
+        guard stateStore != nil, performDelta || hasPendingBackfill else { return }
+        backfillTask = Task(priority: .background) { [weak self] in
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
+            guard let self else { return }
+            self.backfillTask = nil
+            guard self.syncTask == nil, self.retryTask == nil, !self.closed else { return }
+            self.backfillInFlight = true
+            let task = Task(priority: .background) { await self.runBackfill(performDelta: performDelta) }
+            self.syncTask = task
+            _ = await task.value
+        }
+    }
+
+    private func runBackfill(performDelta: Bool) async -> ManualSyncOutcome {
+        defer {
+            backfillInFlight = false
+            syncTask = nil
+            if needsAnotherPass && !closed {
+                needsAnotherPass = false
+                if startSynchronization(reason: "foregroundAfterBackfill") == nil {
+                    finishForegroundRequests(.failed(message: failureMessage))
+                }
+            }
+        }
+        do {
+            if performDelta { try await pullChanges() }
+            if needsAnotherPass { return .succeeded }
+            if !syncState.mealsBackfillDone { try await backfillMeals() }
+            if !needsAnotherPass && hasMoreRecipes { try await backfillRecipes() }
+            if !needsAnotherPass && hasPendingBackfill { scheduleBackgroundBackfill() }
+            return .succeeded
+        } catch let error as BackendAPIError where error.invalidatesSession {
+            if !closed && !Task.isCancelled {
+                closeAccount()
+                await onSessionInvalidated()
+            }
+            return .failed(message: failureMessage)
+        } catch is CancellationError {
+            return .failed(message: failureMessage)
+        } catch {
+            noteRecoveryFailure()
+            logFailure(error)
+            scheduleRetry()
+            return .failed(message: failureMessage)
         }
     }
 
@@ -374,9 +599,9 @@ final class SyncCoordinator {
             try stageRecipeMedia()
             var heads: Set<SyncEntityKey> = []
             let batch = Array(queue.filter {
-                heads.insert($0.entityKey).inserted && $0.state == .queued && $0.recipeMediaPaths == nil &&
+                heads.insert($0.entityKey).inserted && $0.state == .queued && $0.recipeMediaPaths == nil && $0.waitsForMealMedia != true &&
                 ($0.entityType != .meal || $0.operation == .delete || canPushMeal?($0.entityId) != false)
-            }.prefix(50))
+            }.prefix(Self.maxPushBatchSize))
             guard !batch.isEmpty else { return }
 
             inFlightIDs = Set(batch.map(\.id))
@@ -422,6 +647,10 @@ final class SyncCoordinator {
             try checkActive()
             QiShiLogger.warning(.recipeSync, "push.validationError count=\(batch.count) message=\(message ?? "")")
             try setAwaitingAcknowledgment(false, for: newlySentIDs)
+            if stateStore != nil {
+                if batch.count == 1 { try markFailed(batch[0], code: "VALIDATION_ERROR", message: message) }
+                throw BackendAPIError.validationError(message: message)
+            }
             if batch.count == 1 {
                 try markFailed(batch[0], code: "VALIDATION_ERROR", message: message)
             } else {
@@ -451,10 +680,13 @@ final class SyncCoordinator {
             return result.entityId == mutation.entityId && result.entityType == mutation.entityType
         }) else { throw BackendAPIError.invalidResponse }
 
+        var reachedConflictLimit = false
         for mutation in batch {
             guard let result = results[mutation.clientMutationId] else { continue }
-            try apply(result.status, to: mutation)
+            do { try apply(result.status, to: mutation) }
+            catch PushError.conflictRetryLimit { reachedConflictLimit = true }
         }
+        if reachedConflictLimit { throw PushError.conflictRetryLimit }
     }
 
     private func setAwaitingAcknowledgment(_ awaiting: Bool, for ids: Set<UUID>) throws {
@@ -477,63 +709,35 @@ final class SyncCoordinator {
             QiShiLogger.warning(.recipeSync, "push.rejected entityId=\(idTag) op=\(mutation.operation.rawValue) reason=\(reason.rawValue)")
             if reason == .notFound, mutation.operation == .delete {
                 try saveQueue(queue.filter { $0.id != mutation.id })
-            } else if reason == .invalidMediaReference, try restageRejectedRecipe(mutation) {
+            } else if reason == .invalidMediaReference,
+                      try restageRejectedMedia(mutation) {
                 return
             } else {
                 try markFailed(mutation, code: reason.rawValue)
             }
         case .mealConflict(let record):
-            guard let mealStore else { throw BackendAPIError.invalidResponse }
-            QiShiLogger.info(.recipeSync, "meal.conflict entityId=\(idTag) serverRev=\(record.revision)")
-            if record.deletedAt != nil {
-                try mealStore.applySyncedMealDeletion(entityId: mutation.entityId)
-            } else if let data = record.data {
-                try mealStore.applySyncedMeal(entityId: mutation.entityId, revision: record.revision, data: data)
-            } else { throw BackendAPIError.invalidResponse }
-            mealUpload?.cancelAndPurge(for: mutation.entityId, ownerEntityType: .meal)
-            onMealConflictResolved?(mutation.entityId)
-            try saveQueue(queue.filter { !($0.entityType == .meal && $0.entityId == mutation.entityId) })
-            mealLibraryRevision += 1
+            try resolveMealConflict(mutation, record: record)
         case .conflict(let record):
-            QiShiLogger.info(.recipeSync, "push.conflict entityId=\(idTag) op=\(mutation.operation.rawValue) baseRev=\(mutation.baseRevision) serverRev=\(record.revision) serverDeleted=\(record.deletedAt != nil)")
-            if record.deletedAt != nil {
-                try deleteLocalRecipe(id: mutation.entityId)
-                try saveQueue(queue.filter { $0.entityKey != mutation.entityKey })
-                return
-            }
-            try resolveConflict(mutation, record: record)
+            try resolveRecipeConflict(mutation, record: record)
         }
-    }
-
-    private func restageRejectedRecipe(_ mutation: PendingSyncMutation) throws -> Bool {
-        guard mutation.entityType == .recipe, mutation.operation == .upsert,
-              mutation.didResetRejectedRecipeMedia != true, let recipeBridge,
-              let recipe = try repository.recipe(id: mutation.entityId),
-              let snapshot = mutation.latestSnapshot,
-              queue.last(where: { $0.entityType == .recipe && $0.entityId == mutation.entityId })?.id == mutation.id
-        else { return false }
-        let paths = ServerRecipeMapper.imagePaths(recipe)
-        guard !snapshot.images.isEmpty,
-              snapshot.images.allSatisfy({ image in
-                  MediaPurpose(rawValue: image.role).flatMap { paths[$0] } != nil
-              }) else { return false }
-        try recipeBridge.resetRejectedUploads(for: mutation.entityId, assets: snapshot.images)
-        var retry = mutation
-        retry.clientMutationId = UUID()
-        retry.awaitingAcknowledgment = false
-        retry.didResetRejectedRecipeMedia = true
-        retry.latestSnapshot?.images = []
-        retry.recipeMediaPaths = paths
-        try replace(retry)
-        return true
     }
 
     private func finish(_ mutation: PendingSyncMutation, revision: Int) throws {
         if mutation.entityType == .meal {
             try mealStore?.updateMealServerRevision(entityId: mutation.entityId, revision: revision)
             var remaining = queue.filter { $0.id != mutation.id }
-            if let index = remaining.firstIndex(where: { $0.entityType == .meal && $0.entityId == mutation.entityId }) {
-                remaining[index].baseRevision = revision
+            if let index = remaining.firstIndex(where: { $0.entityKey == mutation.entityKey }) {
+                var next = remaining[index]
+                if mutation.conflictRetryCount == 0 { next.baseRevision = revision }
+                if mutation.conflictRetryCount == 0, let accepted = mutation.mealPayload {
+                    let base = MealMergeSnapshot(accepted)
+                    if let local = next.mealPayload {
+                        next.mealPayload = SyncMergeBlocks.mergeMeal(base: next.baseMealSnapshot, local: local, server: base).payload
+                    }
+                    next.baseMealSnapshot = base
+                    next.mealImages = (next.mealImages ?? []) + (mutation.mealImages ?? [])
+                }
+                remaining[index] = next
             } else {
                 mealUpload?.markEntitySynced(ownerEntityId: mutation.entityId)
             }
@@ -547,178 +751,44 @@ final class SyncCoordinator {
             next.baseRevision = revision
             if next.operation == .upsert, let accepted = mutation.latestSnapshot, let local = next.latestSnapshot {
                 let base = next.baseSnapshot ?? accepted
-                next.latestSnapshot = RecipeThreeWayMerger.merge(
-                    base: base, local: local, server: accepted, entityId: mutation.entityId
-                )
+                next.latestSnapshot = SyncMergeBlocks.mergeRecipe(
+                    base: base, baseMedia: next.baseMediaPlating,
+                    local: local, server: accepted, entityId: mutation.entityId
+                ).snapshot
                 next.baseSnapshot = accepted
+                next.baseMediaPlating = RecipeMediaPlatingBlock(accepted)
             }
             updated[index] = next
         } else if mutation.operation == .upsert, let accepted = mutation.latestSnapshot,
                   let recipe = try repository.recipe(id: mutation.entityId),
                   (recipe.serverRevision ?? 0) < revision {
-            let acknowledged = try ServerRecipeMapper.applyAcknowledgedSnapshot(accepted, revision: revision, to: recipe)
+            let acknowledged = try ServerRecipeMapper.applyAcknowledgedSnapshot(accepted, revision: revision, to: recipeBridge?.withUploadedMetadata(recipe, bindings: accepted.images) ?? recipe)
             try repository.save(acknowledged)
             libraryRevision += 1
         }
         try saveQueue(updated)
     }
 
-    private func resolveConflict(_ mutation: PendingSyncMutation, record: SyncServerRecipeRecord) throws {
-        let idTag = mutation.entityId.uuidString.lowercased()
-        guard mutation.conflictRetryCount < 3 else {
-            QiShiLogger.warning(.recipeSync, "conflict.limitReached entityId=\(idTag) serverRev=\(record.revision)")
-            try markFailed(mutation, code: "CONFLICT_RETRY_LIMIT")
-            return
-        }
-        var retry = mutation
-        retry.baseRevision = record.revision
-        retry.clientMutationId = UUID()
-        retry.conflictRetryCount += 1
-        retry.awaitingAcknowledgment = false
-        QiShiLogger.info(.recipeSync, "conflict.retry entityId=\(idTag) op=\(mutation.operation.rawValue) attempt=\(retry.conflictRetryCount)/3 nextBaseRev=\(record.revision) hasBase=\(mutation.baseSnapshot != nil)")
-        if mutation.operation == .upsert {
-            guard let local = mutation.latestSnapshot else {
-                throw BackendAPIError.invalidResponse
-            }
-            let server = try ServerRecipeMapper.snapshot(from: record)
-            var merged = RecipeThreeWayMerger.merge(
-                base: mutation.baseSnapshot, local: local, server: server, entityId: mutation.entityId
-            )
-            if mutation.baseSnapshot?.images != server.images ||
-                mutation.baseSnapshot?.plating != server.plating ||
-                mutation.baseSnapshot?.pendingStickerBounds != server.pendingStickerBounds {
-                merged.images = server.images
-                merged.plating = server.plating
-                merged.pendingStickerBounds = server.pendingStickerBounds
-                if queue.last(where: { $0.entityType == .recipe && $0.entityId == mutation.entityId })?.id == mutation.id {
-                    try applyConflictedRecipeMedia(record, id: mutation.entityId)
-                }
-            }
-            retry.latestSnapshot = merged
-            retry.baseSnapshot = server
-        }
-        try replace(retry)
-    }
-
-    private func applyConflictedRecipeMedia(_ record: SyncServerRecipeRecord, id: UUID) throws {
-        guard let existing = try repository.recipe(id: id) else { return }
-        let local = try ServerRecipeMapper.toSnapshot(existing)
-        let mediaRecord = SyncServerRecipeRecord(revision: existing.serverRevision ?? record.revision,
-            syncSeq: record.syncSeq, updatedAt: existing.updatedAt, deletedAt: nil, plateSeedId: local.plateSeedID,
-            data: local.content, images: record.images, plating: record.plating,
-            pendingStickerBounds: record.pendingStickerBounds)
-        let recipe = try ServerRecipeMapper.recipe(entityId: id, from: mediaRecord, existing: existing)
-        try saveRemoteRecipe(recipe, replacing: existing)
-    }
-
-    private func markFailed(_ mutation: PendingSyncMutation, code: String, message: String? = nil) throws {
+    func markFailed(_ mutation: PendingSyncMutation, code: String, message: String? = nil) throws {
         var failed = mutation
         failed.state = .failed(code: code, message: message)
         failed.awaitingAcknowledgment = false
         try replace(failed)
     }
 
-    private func replace(_ mutation: PendingSyncMutation) throws {
+    func replace(_ mutation: PendingSyncMutation) throws {
         var updated = queue
         guard let index = updated.firstIndex(where: { $0.id == mutation.id }) else { return }
         updated[index] = mutation
         try saveQueue(updated)
     }
 
-    private func pullChanges() async throws {
-        var hasMore: Bool
-        repeat {
-            try checkCanRequest()
-            let page = try await api.pull(cursor: currentCursor, limit: 100, deadline: .now + .seconds(20))
-            try checkActive()
-            guard page.nextCursor >= currentCursor, !page.hasMore || page.nextCursor > currentCursor else {
-                throw BackendAPIError.invalidResponse
-            }
-            let protected = Set(queue.map(\.entityKey)).union(
-                mealStagingIDs.union(mealUpload?.items.filter { $0.ownerEntityType == .meal }.map(\.ownerEntityId) ?? [])
-                    .map { SyncEntityKey(entityType: .meal, entityId: $0) }
-            )
-            QiShiLogger.info(.recipeSync, "pull.page cursor=\(currentCursor) changes=\(page.changes.count) nextCursor=\(page.nextCursor) hasMore=\(page.hasMore) protected=\(protected.count)")
-            for change in page.changes {
-                let key = SyncEntityKey(entityType: change.entityType, entityId: change.entityId)
-                if protected.contains(key) &&
-                    !(change.entityType == .meal ? change.mealRecord?.deletedAt != nil : change.record.deletedAt != nil) {
-                    QiShiLogger.info(.recipeSync, "pull.skipProtected entityId=\(change.entityId.uuidString.lowercased())")
-                    continue
-                }
-                try apply(change)
-            }
-            if currentCursor != page.nextCursor {
-                try cursorStore.saveCursor(page.nextCursor)
-                currentCursor = page.nextCursor
-            }
-            hasMore = page.hasMore
-        } while hasMore
-    }
-
-    private func apply(_ change: SyncPullChange) throws {
-        if change.entityType == .meal {
-            guard let mealStore, let record = change.mealRecord else { throw BackendAPIError.invalidResponse }
-            if record.deletedAt != nil {
-                try mealStore.applySyncedMealDeletion(entityId: change.entityId)
-                mealUpload?.cancelAndPurge(for: change.entityId, ownerEntityType: .meal)
-                try saveQueue(queue.filter { !($0.entityType == .meal && $0.entityId == change.entityId) })
-            } else if let data = record.data {
-                try mealStore.applySyncedMeal(entityId: change.entityId, revision: record.revision, data: data)
-                if !data.edits.isEmpty {
-                    QiShiLogger.mealEditTrace("sync.applied meal=\(change.entityId) seq=\(record.syncSeq) snapshot=\(data.currentSnapshotId?.uuidString ?? "-") edits=\(data.edits.map { "\($0.id):\($0.status)" })")
-                }
-            } else { throw BackendAPIError.invalidResponse }
-            onMealConflictResolved?(change.entityId)
-            mealLibraryRevision += 1
-            return
-        }
-        let record = change.record
-        if record.deletedAt != nil {
-            try deleteLocalRecipe(id: change.entityId)
-            try saveQueue(queue.filter { !($0.entityType == .recipe && $0.entityId == change.entityId) })
-            return
-        }
-        let existing = try repository.recipe(id: change.entityId)
-        if let revision = existing?.serverRevision, revision > record.revision { return }
-        var paths: [MediaPurpose: String] = [:]
-        if let existing, let display = record.images.first(where: { $0.role == MediaPurpose.display.rawValue }) {
-            if existing.syncedImages.contains(where: { $0.binding == display.binding }) {
-                paths[.display] = existing.imagePath
-            } else {
-                paths[.display] = recipeBridge?.uploadedDisplayPath(for: existing, assetId: display.assetId)
-            }
-        }
-        let recipe = try ServerRecipeMapper.recipe(entityId: change.entityId, from: record, existing: existing,
-                                                   pathsByRole: paths)
-        try saveRemoteRecipe(recipe, replacing: existing)
-    }
-
-    private func saveRemoteRecipe(_ recipe: Recipe, replacing previous: Recipe?) throws {
-        if let recipeMedia {
-            try recipeMedia.save(recipe, replacing: previous)
-        } else {
-            try repository.save(recipe)
-        }
-        onRemoteRecipeChange?(recipe.id, try? repository.recipe(id: recipe.id))
-        recipeBridge?.discardUploads(for: recipe.id)
-        libraryRevision += 1
-    }
-
-    private func deleteLocalRecipe(id: UUID) throws {
-        let recipe = try repository.deleteRecipe(id: id, cookingListRepository: cookingList)
-        if let recipe { cleanupRecipeImages(recipe.imagePaths) }
-        onRemoteRecipeChange?(id, nil)
-        recipeBridge?.discardUploads(for: id)
-        libraryRevision += 1
-    }
-
-    private func checkActive() throws {
+    func checkActive() throws {
         try Task.checkCancellation()
         guard !closed, isSessionActive() else { throw CancellationError() }
     }
 
-    private func checkCanRequest() throws {
+    func checkCanRequest() throws {
         try checkActive()
         guard isNetworkAvailable() else { throw BackendAPIError.networkUnavailable }
     }

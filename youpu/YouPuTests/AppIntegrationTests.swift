@@ -431,8 +431,7 @@ struct YouPuTests {
     @MainActor
     func mealRetryMissingInputPersistsFailedStatus() async throws {
         let store = try SwiftDataMealPhotoStore(inMemory: true)
-        var photo = makeTransparentPhotoResult()
-        photo.selectedOriginalSticker = photo.subject?.image
+        let photo = makeTransparentPhotoResult()
         try await store.save(photo, on: .now)
         let meal = try #require(try store.mealRecord(for: photo.id))
         let input = try #require(meal.images.first { $0.role == "foreground" })
@@ -887,7 +886,7 @@ struct YouPuTests {
         #expect(try store.snapshot(for: photo.id) == nil)
     }
 
-    @Test("选择原图贴纸后，食记展示并保存该贴纸")
+    @Test("选择原图后，食记只保存原图并启用贴纸视图")
     @MainActor
     func mealPhotoSavesSelectedOriginalSticker() async throws {
         let store = try SwiftDataMealPhotoStore(inMemory: true)
@@ -904,15 +903,17 @@ struct YouPuTests {
         let date = Date()
         try await store.save(photo, on: date)
         let saved = try #require(try await store.photos(on: date, calendar: .autoupdatingCurrent).first)
-        #expect(saved.image.size == CGSize(width: 30, height: 40))
+        #expect(saved.image.size == UIImage(data: photo.originalData)?.size)
+        #expect(saved.showsOriginalSticker)
         #expect(try await store.pendingSticker(for: photo.id) == nil)
         let landing = try #require(PhotoLanding(photo))
-        #expect(landing.subject.size == CGSize(width: 30, height: 40))
+        #expect(landing.subject.size == UIImage(data: photo.originalData)?.size)
+        #expect(landing.usesOriginal)
         #expect(landing.subjectBounds == nil)
-        #expect(landing.sticker?.size == CGSize(width: 30, height: 40))
+        #expect(landing.sticker == nil)
     }
 
-    @Test("菜谱保存所选原图贴纸，并保留前景贴纸")
+    @Test("食谱原图选择不写入贴纸或前景文件")
     @MainActor
     func recipePhotoSavesSelectedOriginalSticker() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -928,10 +929,8 @@ struct YouPuTests {
         let selected = try #require(selectedImage.pngData())
         photo.selectedOriginalSticker = selected
         let paths = try await store.savePhoto(photo)
-        #expect(try await store.read(paths.sticker) == selected)
-        let foregroundSticker = try #require(paths.visionSticker)
-        #expect(try await store.read(foregroundSticker) != selected)
-        #expect(try await store.read(try #require(paths.foreground)) == photo.subject?.image)
+        #expect(paths.all == [paths.original])
+        #expect(try await store.read(paths.sticker) == photo.originalData)
     }
 
     @Test("食记确认先保存原图和主体，重启后可继续贴纸生成")
@@ -1843,7 +1842,7 @@ struct YouPuTests {
         #expect(model.confirm() == nil)
     }
 
-    @Test("提取失败不能确认，重拍后仍可拍摄")
+    @Test("提取失败仍可确认原图，重拍后仍可拍摄")
     @MainActor
     func photoSubjectFailureUsesOriginal() async throws {
         let model = PhotoCaptureViewModel(selectionLimit: 1, service: FixturePhotoCaptureService(), extractor: FixtureFoodSubjectExtractor(fails: true))
@@ -1852,12 +1851,15 @@ struct YouPuTests {
         model.previewPresented()
         try await waitForPhotoPhase(model, .extractionFailed)
         #expect(model.confirm() == nil)
-        #expect(model.confirm(useOriginal: true) == nil)
         try await model.applyCrop(CGRect(x: 0.1, y: 0.1, width: 0.5, height: 0.5))
         #expect(model.reviewPhase == .extracting)
         model.previewPresented()
         try await waitForPhotoPhase(model, .extractionFailed)
         #expect(model.confirm() == nil)
+        let original = try #require(model.confirm(useOriginal: true))
+        #expect(original.usesOriginalDisplay)
+        #expect(original.subject == nil)
+        #expect(original.visionSticker == nil)
         await model.retake()
         #expect(model.result == nil)
         #expect(model.canCapture)

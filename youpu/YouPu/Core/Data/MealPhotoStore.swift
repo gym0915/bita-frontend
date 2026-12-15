@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 SwiftData 食记记录、公历日期键、图片归一化和食谱图片引用。
+ * [INPUT]: 依赖 SwiftData 食记记录、公历日期键、图片归一化、合并基准和食谱图片引用。
  * [OUTPUT]: 保存食记、按归属日期分页和汇总营养。恢复时保留已受理任务，并将孤儿对话标为失败。
- * [POS]: 食记持久化入口。共享媒体清理前核对食记与食谱引用。
+ * [POS]: 原图模式只写原图。主体模式保留临时前景。按展示角色构建成品请求。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -10,14 +10,22 @@ import UIKit
 
 @MainActor
 final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, MealStickerStoring, MealRecipeStoring, MealRecipeNutritionStoring, MealProcessLogging, MealRevisionStoring, MealDisplayPhotoStoring, MealPlatingStoring, MealBalanceStoring, MealSyncStoring {
+    static let modelTypes: [any PersistentModel.Type] = [
+        MealRecord.self, MealInitialInputRecord.self, MealImageRecord.self,
+        MealRecognitionRecord.self, MealNutritionAnalysisRecord.self, MealEditRecord.self
+    ]
+
     private let container: ModelContainer
+    private let sharesRecipeContext: Bool
     var context: ModelContext
     let saveContext: @MainActor (ModelContext) throws -> Void
+    private var pageCleanup: [URL]?
     let imageDirectory: URL
     private let removesImageDirectoryOnDeinit: Bool
     private var hasCompletedStartupMaintenance = false
     static var activeImagePaths: Set<String> = []
-    var onMealChanged: ((UUID) -> Void)?
+    var onMediaAccess: ((URL) -> Void)?
+    var onMealChanged: ((UUID, MealMergeSnapshot?) -> Void)?
     var onMealDeleted: ((UUID, Int?) -> Void)?
     var removeUnusedMedia: (([String], Set<String>) throws -> Void)?
     var cachedMediaFile: ((MediaDownloadDescriptor) throws -> URL?)?
@@ -27,6 +35,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
          defersStartupMaintenance: Bool = false, defersTaskRecovery: Bool = false,
          baseDirectory: URL? = nil, imageDirectory: URL? = nil,
          referencedRecipeMediaFileNames: (() throws -> Set<String>)? = nil,
+         accountPersistence: (container: ModelContainer, context: ModelContext)? = nil,
          saveContext: @escaping @MainActor (ModelContext) throws -> Void = { try $0.save() }) throws {
         self.saveContext = saveContext
         self.referencedRecipeMediaFileNames = referencedRecipeMediaFileNames
@@ -47,12 +56,17 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 try FileManager.default.removeItem(at: url)
             }
         }
-        let schema = Schema([MealRecord.self, MealInitialInputRecord.self, MealImageRecord.self, MealRecognitionRecord.self, MealNutritionAnalysisRecord.self, MealEditRecord.self])
-        let configuration = inMemory ? ModelConfiguration(schema: schema, isStoredInMemoryOnly: true) :
-            ModelConfiguration("MealRecords", schema: schema, url: base.appending(path: storeName), allowsSave: true, cloudKitDatabase: .none)
-        let container = try ModelContainer(for: schema, configurations: configuration)
-        self.container = container
-        context = ModelContext(container)
+        sharesRecipeContext = accountPersistence != nil
+        if let accountPersistence {
+            container = accountPersistence.container
+            context = accountPersistence.context
+        } else {
+            let schema = Schema(Self.modelTypes)
+            let configuration = inMemory ? ModelConfiguration(schema: schema, isStoredInMemoryOnly: true) :
+                ModelConfiguration("MealRecords", schema: schema, url: base.appending(path: storeName), allowsSave: true, cloudKitDatabase: .none)
+            container = try ModelContainer(for: schema, configurations: configuration)
+            context = ModelContext(container)
+        }
         context.autosaveEnabled = false
         // 仅按条件精准扫描中断中的任务，避免冷启动时全表遍历 MealRecord。
         if !defersTaskRecovery { try recoverInterruptedTasks() }
@@ -136,21 +150,28 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
 
     func save(_ photo: PhotoCaptureResult, on date: Date) async throws {
         if try record(for: photo.id) != nil { return }
-        guard let subject = photo.subject else { throw CocoaError(.fileReadCorruptFile) }
-        let image: Data
-        if let selected = photo.selectedOriginalSticker { image = selected }
-        else if let sticker = photo.visionSticker { image = try Data(contentsOf: sticker.url) }
-        else { image = photo.confirmedSubjectSticker ?? photo.landingImage ?? subject.image }
-        guard UIImage(data: image) != nil else { throw CocoaError(.fileReadCorruptFile) }
+        let usesOriginal = photo.usesOriginalDisplay
+        let subject = usesOriginal ? nil : photo.subject
+        var data = ["original": photo.originalData]
+        if usesOriginal {
+            guard UIImage(data: photo.originalData) != nil else { throw CocoaError(.fileReadCorruptFile) }
+        } else {
+            guard let subject else { throw CocoaError(.fileReadCorruptFile) }
+            let image: Data
+            if let sticker = photo.visionSticker { image = try Data(contentsOf: sticker.url) }
+            else { image = photo.confirmedSubjectSticker ?? photo.landingImage ?? subject.image }
+            guard UIImage(data: image) != nil else { throw CocoaError(.fileReadCorruptFile) }
+            data["display"] = image
+            data["foreground"] = subject.image
+        }
         let localDate = MealLocalDateFormatter.localDateString(for: date, timeZone: .current)
         let meal = MealRecord(id: photo.id, mealDate: .now, mealLocalDate: localDate, photoTakenAt: photo.photoTakenAt)
         meal.blocksAutomaticAnalysisSync = true
         meal.imageRecognitionStatus = "pending"
-        meal.recognitionInputRole = photo.useOriginalForRecognition ? "original" : "foreground"
-        if photo.selectedOriginalSticker == nil && photo.visionSticker == nil {
+        meal.recognitionInputRole = usesOriginal ? "original" : "foreground"
+        if let subject, photo.visionSticker == nil {
             meal.pendingStickerBounds = try JSONEncoder().encode(subject.bounds)
         }
-        let data = ["display": image, "original": photo.originalData, "foreground": subject.image]
         var written: [URL] = []
         defer { Self.activeImagePaths.subtract(written.map(\.path)) }
         do {
@@ -163,18 +184,20 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
             let input = MealInitialInputRecord(sourceKind: "image", payload: try JSONEncoder().encode(initial))
             input.imageID = meal.images.first(where: { $0.role == meal.recognitionInputRole })?.id
             meal.initialInputs.append(input)
-            let pendingPlating = MealRecognitionRecord(payload: try JSONEncoder().encode(MealPlatingRecord()))
-            pendingPlating.kind = "mealPhotoPlating"
-            meal.recognitions.append(pendingPlating)
+            if subject != nil {
+                let pendingPlating = MealRecognitionRecord(payload: try JSONEncoder().encode(MealPlatingRecord()))
+                pendingPlating.kind = "mealPhotoPlating"
+                meal.recognitions.append(pendingPlating)
+            }
             context.insert(meal)
-            if let recognition = photo.recognition {
+            if subject != nil, let recognition = photo.recognition {
                 let result = MealRecognitionRecord(payload: try JSONEncoder().encode(recognition))
                 result.kind = "objectPlating"
                 result.imageID = meal.images.first(where: { $0.role == "foreground" })?.id
                 meal.recognitions.append(result)
             }
             try saveContext(context)
-            onMealChanged?(photo.id)
+            onMealChanged?(photo.id, nil)
         } catch { rollbackChanges(); remove(written); throw error }
     }
 
@@ -262,7 +285,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
             context.insert(meal)
             try saveContext(context)
         } catch { rollbackChanges(); remove(written); throw error }
-        onMealChanged?(meal.id)
+        onMealChanged?(meal.id, nil)
         return meal.id
     }
 
@@ -286,7 +309,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                     try data.write(to: url, options: .atomic)
                     files.append(url)
                     if role == "foreground" || role == "platingForeground" {
-                        _ = try MediaImageNormalizer().normalizeTransparentPNGForStorage(at: url)
+                        _ = try MediaImageNormalizer().normalizeForegroundForStorage(at: url)
                     }
                 }
                 return files
@@ -315,7 +338,27 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         if pending.isEmpty { try? FileManager.default.removeItem(at: cleanupURL) }
         else if let data = try? JSONEncoder().encode(Array(Set(pending))) { try? data.write(to: cleanupURL, options: .atomic) }
     }
+    func saveMealChanges() throws {
+        if pageCleanup == nil { try saveContext(context) }
+    }
+
+    func withSyncPage(_ write: () throws -> Void, afterCommit: (@escaping () -> Void) -> Void) throws {
+        pageCleanup = []
+        do {
+            try write()
+            if !sharesRecipeContext, context.hasChanges { try saveContext(context) }
+            let urls = pageCleanup ?? []
+            pageCleanup = nil
+            afterCommit { [weak self] in self?.removeUnreferenced(urls) }
+        } catch {
+            pageCleanup = nil
+            rollbackChanges()
+            throw error
+        }
+    }
+
     func removeUnreferenced(_ urls: [URL]) {
+        if pageCleanup != nil { pageCleanup?.append(contentsOf: urls); return }
         guard !urls.isEmpty, let referenced = try? referencedImageFileNames() else { return }
         let candidates = urls.filter {
             $0.deletingLastPathComponent().standardizedFileURL.path == imageDirectory.standardizedFileURL.path
@@ -359,7 +402,11 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     func mealRecord(for id: UUID) throws -> MealRecord? { try record(for: id) }
 
     func rollbackChanges() {
-        // 丢弃未提交的上下文。新上下文只读取已提交的数据。
+        if sharesRecipeContext {
+            context.rollback()
+            return
+        }
+        // 独立仓库换用只读取已提交数据的上下文。
         context = ModelContext(container)
         context.autosaveEnabled = false
     }
@@ -381,7 +428,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         guard let meal = try record(for: id) else { return }
         let files = meal.images.map { imageDirectory.appending(path: $0.fileName) }
         let revision = meal.serverRevision
-        do { context.delete(meal); try saveContext(context) } catch { rollbackChanges(); throw error }
+        do { context.delete(meal); try saveMealChanges() } catch { rollbackChanges(); throw error }
         removeUnreferenced(files)
         onMealDeleted?(id, revision)
     }
@@ -443,7 +490,8 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
             let isRecipe = meal.sourceKind == "recipe"
             let status = meal.imageRecognitionStatus ?? (isRecipe ? initialInput?.status : nil)
             let recognitionFailed = revisedName == nil && meal.edible != false && status == "failed"
-            let display = meal.images.first { $0.role == "display" }
+            let plated = try platedArtwork(for: meal)
+            let display = plated == nil ? displayImage(in: meal) : nil
             let fileName = display?.fileName
             let photo = MealPhoto(id: meal.id, savedAt: meal.mealDate, image: UIImage(),
                                   name: revisedName ?? meal.syncedTitle ?? decodedSnapshot?.name,
@@ -451,10 +499,12 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                                   stickerPending: meal.pendingStickerBounds != nil,
                                   displayImageURL: fileName.map { imageDirectory.appending(path: $0) },
                                   revisedName: revisedName, recognitionFailed: recognitionFailed,
-                                  displayAssetID: display?.mediaAssetID, isDisplayLocalReady: display?.localFileReady ?? true,
+                                  displayAssetID: display?.mediaAssetID, isDisplayLocalReady: fileName.map { FileManager.default.fileExists(atPath: imageDirectory.appending(path: $0).path) } ?? true,
                                   isSyncedFromRemote: meal.isSyncedFromRemote, mealLocalDate: meal.mealLocalDate,
                                   mealTimezone: meal.mealTimezone, photoTakenAt: meal.photoTakenAt, edible: meal.edible,
-                                  initialSummary: meal.initialSummary, imageRecognitionStatus: status)
+                                  initialSummary: meal.initialSummary, imageRecognitionStatus: status, platedArtwork: plated,
+                                  showsOriginalSticker: display?.role == "original",
+                                  originalStickerRequest: display.flatMap { originalStickerRequest(for: $0) })
             return (photo, isRecipe)
         }
 
@@ -463,6 +513,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         let decodedByIndex: [Int: UIImage?] = try await withThrowingTaskGroup(of: (Int, UIImage?).self) { group in
             for (index, entry) in entries.enumerated() {
                 guard let url = entry.photo.displayImageURL else { continue }
+                onMediaAccess?(url)
                 group.addTask {
                     try Task.checkCancellation()
                     let decoded = await QiShiImagePipeline.shared.load(url: url, maxPixelDimension: maxPixels)

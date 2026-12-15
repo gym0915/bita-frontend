@@ -39,12 +39,13 @@ struct RecipeMealRecorder {
                 }
                 current = loaded
             }
-            if let artwork = RecipePlatedArtwork(recipe: current), let path = current.foodImagePath {
+            if let artwork = PlatedArtworkRequest(recipe: current), let path = current.foodImagePath {
                 let food = try await imageStore.read(path)
                 displayData = try await artwork.compose(food: food)
             }
         }
-        let paths = [("display", current.imagePath), ("original", current.originalImagePath),
+        let usesOriginal = ServerRecipeMapper.displaySource(for: current) == .original
+        let paths = [("display", usesOriginal ? nil : current.imagePath), ("original", current.originalImagePath),
                      ("foreground", current.foregroundImagePath), ("edible", current.foodImagePath),
                      ("crop", current.croppedImagePath)]
         let recognition = current.platableAnalysis.flatMap { try? JSONEncoder().encode($0) }

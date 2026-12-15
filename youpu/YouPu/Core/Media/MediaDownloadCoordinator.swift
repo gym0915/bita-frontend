@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖账号媒体签名、共用缓存索引及对象存储传输。
- * [OUTPUT]: 提供展示图批量预取、缓存查询、按需下载和加载状态。
- * [POS]: 同资产共享任务。校验临时文件后提交到账号图片目录。
+ * [OUTPUT]: 合并同资产下载，验证文件大小和哈希，并记录账号缓存访问。
+ * [POS]: 同资产共享任务。最后一个调用方取消时停止下载。校验临时文件后原子提交。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -23,15 +23,15 @@ struct MediaDownloadDescriptor: Hashable, Sendable {
 }
 
 enum MediaDownloadState: Equatable, Sendable {
-    case idle, loading, loaded(URL), failed(message: String)
+    case idle, loading, loaded(URL), unavailable, failed(message: String)
 }
 
 enum MediaDownloadError: LocalizedError, Equatable, Sendable {
-    case unavailable, corruptedPayload, invalidFileName, diskFailure, requestFailed, closed
+    case unavailable, deleted, corruptedPayload, invalidFileName, diskFailure, requestFailed, closed
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: "图片当前不可用"
+        case .unavailable, .deleted: "图片当前不可用"
         case .corruptedPayload: "下载的图片校验失败"
         case .invalidFileName: "图片文件名无效"
         case .diskFailure: "无法保存下载的图片"
@@ -67,6 +67,7 @@ final class MediaDownloadCoordinator {
 
     private struct Flight {
         let descriptor: MediaDownloadDescriptor
+        let token: UUID
         var priority: MediaDownloadPriority
         let sequence: Int
         let start: AsyncStream<DownloadStart>.Continuation
@@ -82,6 +83,7 @@ final class MediaDownloadCoordinator {
     private let now: @Sendable () -> Date
 
     @ObservationIgnored private var inFlightTasks: [UUID: Flight] = [:]
+    @ObservationIgnored private var waiters: [UUID: Set<UUID>] = [:]
     @ObservationIgnored private var active: Set<UUID> = []
     @ObservationIgnored private var urlCache: [UUID: Signature] = [:]
     @ObservationIgnored private var signingTask: Task<Void, Never>?
@@ -110,43 +112,91 @@ final class MediaDownloadCoordinator {
         self.now = now
     }
 
+    func noteAccess(to file: URL) {
+        guard file.deletingLastPathComponent().standardizedFileURL.path == layout.mealImages.standardizedFileURL.path else { return }
+        index.touch(file.lastPathComponent)
+    }
+
     func cachedFile(for descriptor: MediaDownloadDescriptor) throws -> URL? {
         try index.lookup(descriptor)
     }
 
     func downloadState(for assetId: UUID) -> MediaDownloadState {
-        downloadStates[assetId] ?? .idle
+        guard !closed else { return .idle }
+        return downloadStates[assetId] ?? (index.isUnavailable(assetId) ? .unavailable : .idle)
+    }
+
+    private struct Lease: Sendable {
+        let assetID: UUID
+        let waiter: UUID
+        let task: Task<URL, Error>
     }
 
     func prefetchDisplayImages(_ descriptors: [MediaDownloadDescriptor]) async {
-        guard !Task.isCancelled, !closed else { return }
-        var tasks: [Task<URL, Error>] = []
-        for descriptor in descriptors where descriptor.role == .display {
+        guard !closed, !Task.isCancelled else { return }
+        let leases = descriptors.compactMap { descriptor -> Lease? in
+            guard descriptor.role == .display, downloadState(for: descriptor.assetId) != .unavailable else {
+                return nil
+            }
             do {
-                if try localFile(for: descriptor) == nil {
-                    tasks.append(queue(descriptor, priority: .normal))
-                }
+                guard try localFile(for: descriptor) == nil else { return nil }
+                return acquire(descriptor, priority: .normal)
             } catch {
-                downloadStates[descriptor.assetId] = .failed(message: MediaDownloadError.diskFailure.localizedDescription)
+                return nil
             }
         }
         schedule()
-        for task in tasks {
-            guard !Task.isCancelled else { return }
-            _ = await task.result
+        defer { for lease in leases { releaseWaiter(lease.waiter, assetID: lease.assetID) } }
+        await withTaskCancellationHandler {
+            for lease in leases {
+                if Task.isCancelled { break }
+                _ = await lease.task.result
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                for lease in leases { self?.releaseWaiter(lease.waiter, assetID: lease.assetID) }
+            }
         }
     }
 
-    func ensureLocalFile(for descriptor: MediaDownloadDescriptor, priority: MediaDownloadPriority) async throws -> URL {
-        guard !closed else { throw MediaDownloadError.closed }
-        try Task.checkCancellation()
-        if let url = try localFile(for: descriptor) { return url }
+    private func acquire(_ descriptor: MediaDownloadDescriptor, priority: MediaDownloadPriority) -> Lease {
+        let id = descriptor.assetId
+        let waiter = UUID()
+        waiters[id, default: []].insert(waiter)
         let task = queue(descriptor, priority: priority)
-        schedule()
-        let url = try await task.value
-        try Task.checkCancellation()
+        return Lease(assetID: id, waiter: waiter, task: task)
+    }
+
+    func ensureLocalFile(
+        for descriptor: MediaDownloadDescriptor, priority: MediaDownloadPriority
+    ) async throws -> URL {
         guard !closed else { throw MediaDownloadError.closed }
-        return url
+        try Task.checkCancellation()
+        let id = descriptor.assetId
+        guard downloadState(for: id) != .unavailable else { throw MediaDownloadError.deleted }
+        if let url = try localFile(for: descriptor) { return url }
+        let lease = acquire(descriptor, priority: priority)
+        schedule()
+        defer { releaseWaiter(lease.waiter, assetID: id) }
+        return try await withTaskCancellationHandler {
+            let url = try await lease.task.value
+            try Task.checkCancellation()
+            guard !closed else { throw MediaDownloadError.closed }
+            return url
+        } onCancel: {
+            Task { @MainActor [weak self] in self?.releaseWaiter(lease.waiter, assetID: id) }
+        }
+    }
+
+    private func releaseWaiter(_ waiter: UUID, assetID: UUID) {
+        guard waiters[assetID]?.remove(waiter) != nil, waiters[assetID]?.isEmpty == true else { return }
+        waiters[assetID] = nil
+        guard let flight = inFlightTasks.removeValue(forKey: assetID) else { return }
+        flight.task.cancel()
+        flight.start.finish()
+        active.remove(assetID)
+        downloadStates[assetID] = nil
+        schedule()
     }
 
     func removeUnusedFiles(_ candidateFileNames: [String], referencedFileNames: Set<String>) throws {
@@ -170,6 +220,7 @@ final class MediaDownloadCoordinator {
             flight.start.finish()
         }
         inFlightTasks.removeAll()
+        waiters.removeAll()
         active.removeAll()
         urlCache.removeAll()
         downloadStates.removeAll()
@@ -193,16 +244,17 @@ final class MediaDownloadCoordinator {
             if flight.priority < priority { inFlightTasks[id]?.priority = priority }
             return flight.task
         }
+        let token = UUID()
         let (stream, start) = AsyncStream<DownloadStart>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let task = Task { [weak self] () throws -> URL in
             for await result in stream {
                 guard let self else { throw MediaDownloadError.closed }
-                return try await self.download(descriptor, source: result.get())
+                return try await self.download(descriptor, token: token, source: result.get())
             }
             try Task.checkCancellation()
             throw MediaDownloadError.unavailable
         }
-        inFlightTasks[id] = Flight(descriptor: descriptor, priority: priority, sequence: sequence,
+        inFlightTasks[id] = Flight(descriptor: descriptor, token: token, priority: priority, sequence: sequence,
                                   start: start, task: task)
         sequence += 1
         downloadStates[id] = .loading
@@ -246,10 +298,11 @@ final class MediaDownloadCoordinator {
         guard !closed, !Task.isCancelled else { return }
         let time = now()
         let cutoff = time.addingTimeInterval(Self.expiryMargin)
-        let ids = queuedFlights().filter {
+        let flights = queuedFlights().filter {
             $0.issuedSignature == nil
                 && (urlCache[$0.descriptor.assetId]?.expiresAt ?? .distantPast) <= cutoff
-        }.prefix(Self.signatureBatchSize).map { $0.descriptor.assetId }
+        }.prefix(Self.signatureBatchSize)
+        let ids = flights.map { $0.descriptor.assetId }
         guard !ids.isEmpty else { return }
 
         do {
@@ -257,9 +310,15 @@ final class MediaDownloadCoordinator {
             guard !closed, !Task.isCancelled else { return }
             let sources = Dictionary(result.items.map { ($0.assetId, $0) }, uniquingKeysWith: { first, _ in first })
             let cacheCutoff = now().addingTimeInterval(Self.expiryMargin)
-            for id in ids {
-                guard let item = sources[id], let signature = Signature(item) else {
-                    failQueued(id, with: .unavailable)
+            for flight in flights {
+                let id = flight.descriptor.assetId
+                guard inFlightTasks[id]?.token == flight.token else { continue }
+                guard let item = sources[id] else {
+                    failQueued(id, with: .requestFailed)
+                    continue
+                }
+                guard let signature = Signature(item) else {
+                    failQueued(id, with: .deleted)
                     continue
                 }
                 if signature.expiresAt > cacheCutoff {
@@ -271,7 +330,9 @@ final class MediaDownloadCoordinator {
             await invalidateSession()
         } catch {
             guard !closed, !Task.isCancelled else { return }
-            for id in ids { failQueued(id, with: .requestFailed) }
+            for flight in flights where inFlightTasks[flight.descriptor.assetId]?.token == flight.token {
+                failQueued(flight.descriptor.assetId, with: .requestFailed)
+            }
         }
     }
 
@@ -280,15 +341,27 @@ final class MediaDownloadCoordinator {
             flight.start.yield(.failure(error))
             flight.start.finish()
         }
-        downloadStates[id] = .failed(message: error.localizedDescription)
+        recordFailure(error, for: id)
     }
 
-    private func download(_ descriptor: MediaDownloadDescriptor, source: Signature) async throws -> URL {
+    private func recordFailure(_ error: MediaDownloadError, for id: UUID) {
+        if error == .deleted {
+            urlCache[id] = nil
+            try? index.markUnavailable(id)
+            downloadStates[id] = .unavailable
+        } else {
+            downloadStates[id] = .failed(message: error.localizedDescription)
+        }
+    }
+
+    private func download(_ descriptor: MediaDownloadDescriptor, token: UUID, source: Signature) async throws -> URL {
         let id = descriptor.assetId
         defer {
-            inFlightTasks[id] = nil
-            active.remove(id)
-            schedule()
+            if inFlightTasks[id]?.token == token {
+                inFlightTasks[id] = nil
+                active.remove(id)
+                schedule()
+            }
         }
         do {
             let file: URL
@@ -298,10 +371,11 @@ final class MediaDownloadCoordinator {
                 urlCache[id] = nil
                 let result = try await api.fetchDownloadURLs(assetIds: [id], deadline: .now + Self.requestTimeout)
                 try Task.checkCancellation()
-                guard !closed, let item = result.items.first(where: { $0.assetId == id }),
-                      let renewed = Signature(item) else {
-                    throw MediaDownloadError.unavailable
+                guard !closed else { throw MediaDownloadError.closed }
+                guard let item = result.items.first(where: { $0.assetId == id }) else {
+                    throw MediaDownloadError.requestFailed
                 }
+                guard let renewed = Signature(item) else { throw MediaDownloadError.deleted }
                 if renewed.expiresAt > now().addingTimeInterval(Self.expiryMargin) {
                     urlCache[id] = renewed
                 }
@@ -315,8 +389,13 @@ final class MediaDownloadCoordinator {
             throw MediaDownloadError.closed
         } catch {
             guard !closed, !Task.isCancelled else { throw CancellationError() }
-            let failure = error as? MediaDownloadError ?? .requestFailed
-            downloadStates[id] = .failed(message: failure.localizedDescription)
+            let failure: MediaDownloadError
+            if (error as? ObjectStorageTransferError) == .objectNotFound {
+                failure = .deleted
+            } else {
+                failure = (error as? MediaDownloadError) ?? .requestFailed
+            }
+            recordFailure(failure, for: id)
             throw failure
         }
     }

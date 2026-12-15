@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖根视图传入的导航状态、功能模型和刷新回调。
  * [OUTPUT]: 提供食谱库、灶单和食记的首页内容。
- * [POS]: 将根视图的刷新与分页回调传给功能页。
+ * [POS]: 将同步日期索引、刷新、回填和可见图片下载回调传给功能页。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -22,7 +22,14 @@ struct AppSectionView: View {
     let mealLanding: PhotoLanding?
     let mealLandingNamespace: Namespace.ID?
     let isMealCapturePresented: Bool
+    let syncMealDates: Set<String>
+    let isRestoringMeals: Bool
+    let isBootstrapping: Bool
+    let hasMoreRecipes: Bool
     let onRefresh: () async -> Void
+    let onLoadMoreRecipes: () async -> Void
+    let onLoadRecipeDisplay: (UUID, Bool) async -> Void
+    let onDisplayLoadFailure: () -> Void
     let onLoadMoreMeals: (UUID?) -> Void
     let onEditFailedRecipe: (FailedRecipeGenerationItem) -> Void
 
@@ -45,7 +52,12 @@ struct AppSectionView: View {
                         Task { await cookingCountdownStore.cancelAlarms(forDishID: id) }
                     },
                     onEditFailedRecipe: onEditFailedRecipe,
-                    onRefresh: onRefresh
+                    onRefresh: onRefresh,
+                    onLoadDisplay: onLoadRecipeDisplay,
+                    onDisplayLoadFailure: onDisplayLoadFailure,
+                    onLoadMore: onLoadMoreRecipes,
+                    hasMoreRecipes: hasMoreRecipes,
+                    isBootstrapping: isBootstrapping
                 ) { id in
                     router.navigate(to: .detail(id: id), in: .home)
                 } onSearchButtonVisibilityChanged: { _ in }
@@ -79,12 +91,13 @@ struct AppSectionView: View {
                                       if router.selectedSection == .calendar { chromeState.setPinnedTop(top, for: .calendar) }
                                   },
                                   photos: mealArchive.photos, recordedDates: mealArchive.recordedDates,
+                                  syncMealDates: syncMealDates,
+                                  isRestoringDate: isRestoringMeals,
                                   hasLoadError: mealArchive.hasLoadError,
                                   landing: mealLanding, landingNamespace: mealLandingNamespace,
                                   isCapturePresented: isMealCapturePresented, analyses: mealArchive.analyses,
                                   isLoading: mealArchive.isLoading,
                                   showsEmptyLoading: mealArchive.showsLoadingIndicator,
-                                  hasMoreError: mealArchive.hasMoreError,
                                   dailyBalance: mealArchive.dailyBalance,
                                   onLoadWeeklyBalance: { mealArchive.weeklyBalance(containing: calendarSelection) },
                                   onBottomNavigationVisibilityChange: { visible in

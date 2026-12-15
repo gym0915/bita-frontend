@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Application Support 和认证提供的用户 ID。
- * [OUTPUT]: 提供账号业务库、活跃任务、同步队列、媒体队列、缓存索引和临时路径。
+ * [OUTPUT]: 提供账号业务库、任务队列、同步状态、图片、派生成品缓存和媒体临时路径。
  * [POS]: 业务库、图片和队列按账号隔离。媒体文件名相对 MealImages。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -24,10 +24,12 @@ struct AccountStorageLayout: Sendable {
     var recipeImages: URL { directory.appending(path: "RecipeImages", directoryHint: .isDirectory) }
     var pendingSync: URL { directory.appending(path: "pending-sync.json") }
 
-    var syncCursor: URL { directory.appending(path: "sync-cursor.json") }
+    var syncState: URL { directory.appending(path: "sync-state.json") }
+    var syncCursor: URL { syncState }
 
     var pendingMediaUploads: URL { directory.appending(path: "pending-media-uploads.json") }
     var mediaCacheIndex: URL { directory.appending(path: "media-cache-index.json") }
+    var derivedDisplayDirectory: URL { directory.appending(path: "DerivedDisplayCache", directoryHint: .isDirectory) }
     var mediaTempDirectory: URL { directory.appending(path: "MediaTemp", directoryHint: .isDirectory) }
 
     func mediaFileURL(named fileName: String) -> URL? {

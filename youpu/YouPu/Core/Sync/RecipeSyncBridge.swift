@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖食谱同步快照、账号图片目录和媒体上传队列。
- * [OUTPUT]: 补齐待推食谱的资产绑定，并核对回拉展示图的本机来源。
+ * [OUTPUT]: 准备主展示资产，确认后回填文件路径和媒体元数据。
  * [POS]: 使用独立上传副本，保留食谱与食记引用的原文件。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -54,19 +54,28 @@ final class RecipeSyncBridge {
             snapshot.images.append(.init(role: role.rawValue, assetId: asset))
         }
         snapshot.images.sort { $0.role < $1.role }
-        let foregroundRoles: [MediaPurpose] = [.foreground, .platingForeground]
-        let role = snapshot.plating?.foregroundRole
-            ?? foregroundRoles.first { paths[$0] != nil }?.rawValue
-            ?? foregroundRoles.first { role in snapshot.images.contains { $0.role == role.rawValue } }?.rawValue
-        let binding = snapshot.images.first { $0.role == role }
-        if snapshot.plating == nil, let binding {
-            snapshot.plating = PlatingStateMapper.state(disabled: false, vesselID: nil, placement: nil,
-                                                       foreground: binding, recognition: nil)
-        } else {
-            snapshot.plating?.foregroundRole = binding?.role
-            snapshot.plating?.foregroundAssetId = binding?.assetId
+        if snapshot.images.contains(where: { $0.role == MediaPurpose.edible.rawValue }) {
+            snapshot.plating?.foregroundRole = nil
+            snapshot.plating?.foregroundAssetId = nil
         }
         return snapshot
+    }
+
+    func withUploadedMetadata(_ recipe: Recipe, bindings: [MealSyncImageBinding]) -> Recipe {
+        var recipe = recipe
+        for item in items(for: recipe.id) where item.state == .ready {
+            guard let id = item.assetId, bindings.contains(.init(role: item.role.rawValue, assetId: id)),
+                  let mime = item.mimeType, let bytes = item.byteSize, let sha = item.sha256,
+                  let width = item.width, let height = item.height else { continue }
+            recipe.syncedImages.removeAll { $0.role == item.role.rawValue }
+            recipe.syncedImages.append(.init(role: item.role.rawValue, assetId: id, sha256: sha,
+                mimeType: mime.rawValue, byteSize: bytes, width: width, height: height))
+            let path = RecipeImageReference.sharedMediaPath(for: item.localFileName)
+            let showsOriginal = item.role == .original && recipe.imagePath == recipe.originalImagePath
+            ServerRecipeMapper.setImagePath(path, for: item.role, in: &recipe)
+            if showsOriginal { recipe.imagePath = path }
+        }
+        return recipe
     }
 
     func discardUploads(for id: UUID) {

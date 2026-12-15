@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 BackendAPIClient、食谱 v1 内容和共用媒体摆盘契约。
- * [OUTPUT]: 提供同步推送、分页拉取及其请求和响应。
- * [POS]: 食谱媒体和摆盘与盘面种子同层，食记的媒体仍在正文内。
+ * [OUTPUT]: 提供同步推送、增量拉取、首屏引导和历史回填的请求与响应。
+ * [POS]: 引导、回填和增量拉取共用服务端实体契约。历史回填游标保留原始时间字符串。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -9,6 +9,31 @@ import Foundation
 protocol SyncAPIProviding: Sendable {
     func push(_ request: SyncPushRequest, deadline: ContinuousClock.Instant) async throws -> SyncPushResponse
     func pull(cursor: Int64, limit: Int, deadline: ContinuousClock.Instant) async throws -> SyncPullResponse
+    func bootstrap(localDate: String, deadline: ContinuousClock.Instant) async throws -> SyncBootstrapResponse
+    func backfillMeals(
+        snapshotSyncSeq: Int64, query: MealBackfillQuery, deadline: ContinuousClock.Instant
+    ) async throws -> MealBackfillResponse
+    func backfillRecipes(
+        snapshotSyncSeq: Int64, cursor: RecipeBackfillCursor?, limit: Int, deadline: ContinuousClock.Instant
+    ) async throws -> RecipeBackfillResponse
+}
+
+extension SyncAPIProviding {
+    func bootstrap(localDate: String, deadline: ContinuousClock.Instant) async throws -> SyncBootstrapResponse {
+        throw BackendAPIError.notConfigured
+    }
+
+    func backfillMeals(
+        snapshotSyncSeq: Int64, query: MealBackfillQuery, deadline: ContinuousClock.Instant
+    ) async throws -> MealBackfillResponse {
+        throw BackendAPIError.notConfigured
+    }
+
+    func backfillRecipes(
+        snapshotSyncSeq: Int64, cursor: RecipeBackfillCursor?, limit: Int, deadline: ContinuousClock.Instant
+    ) async throws -> RecipeBackfillResponse {
+        throw BackendAPIError.notConfigured
+    }
 }
 
 enum SyncEntityType: String, Codable, Sendable { case recipe, meal }
@@ -199,6 +224,84 @@ struct SyncPullResponse: Decodable, Sendable {
     let hasMore: Bool
 }
 
+struct SyncMealEntry: Decodable, Sendable {
+    let entityId: UUID
+    let record: SyncServerMealRecord
+
+    init(entityId: UUID, record: SyncServerMealRecord) {
+        self.entityId = entityId
+        self.record = record
+    }
+
+    private enum CodingKeys: String, CodingKey { case entityId }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        entityId = try fields.decode(UUID.self, forKey: .entityId)
+        record = try SyncServerMealRecord(from: decoder)
+    }
+}
+
+struct SyncRecipeEntry: Decodable, Sendable {
+    let entityId: UUID
+    let record: SyncServerRecipeRecord
+
+    init(entityId: UUID, record: SyncServerRecipeRecord) {
+        self.entityId = entityId
+        self.record = record
+    }
+
+    private enum CodingKeys: String, CodingKey { case entityId }
+
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        entityId = try fields.decode(UUID.self, forKey: .entityId)
+        record = try SyncServerRecipeRecord(from: decoder)
+    }
+}
+
+struct MealBackfillCursor: Codable, Equatable, Sendable {
+    let beforeLocalDate: String
+    var beforeMealDate: String?
+    var beforeId: UUID?
+}
+
+struct RecipeBackfillCursor: Codable, Equatable, Sendable {
+    let beforeUpdatedAt: String
+    let beforeId: UUID
+}
+
+enum MealBackfillQuery: Equatable, Sendable {
+    case page(cursor: MealBackfillCursor, limit: Int)
+    case range(fromDate: String, toDate: String)
+}
+
+struct SyncBackfillPage<Cursor: Decodable & Sendable>: Decodable, Sendable {
+    let hasMore: Bool
+    let nextCursor: Cursor?
+}
+
+struct SyncBootstrapResponse: Decodable, Sendable {
+    let snapshotSyncSeq: Int64
+    let mealDates: [String]
+    let meals: [SyncMealEntry]
+    let mealsBackfill: SyncBackfillPage<MealBackfillCursor>
+    let recipes: [SyncRecipeEntry]
+    let recipesBackfill: SyncBackfillPage<RecipeBackfillCursor>
+}
+
+struct MealBackfillResponse: Decodable, Sendable {
+    let meals: [SyncMealEntry]
+    let hasMore: Bool
+    let nextCursor: MealBackfillCursor?
+}
+
+struct RecipeBackfillResponse: Decodable, Sendable {
+    let recipes: [SyncRecipeEntry]
+    let hasMore: Bool
+    let nextCursor: RecipeBackfillCursor?
+}
+
 extension BackendAPIClient: SyncAPIProviding {
     func push(_ request: SyncPushRequest, deadline: ContinuousClock.Instant = .now + .seconds(20)) async throws -> SyncPushResponse {
         try await authorized("sync/push", method: "POST", body: request, deadline: deadline)
@@ -209,5 +312,53 @@ extension BackendAPIClient: SyncAPIProviding {
             URLQueryItem(name: "cursor", value: String(cursor)),
             URLQueryItem(name: "limit", value: String(limit))
         ], deadline: deadline)
+    }
+
+    func bootstrap(
+        localDate: String, deadline: ContinuousClock.Instant = .now + .seconds(20)
+    ) async throws -> SyncBootstrapResponse {
+        try await authorized("sync/bootstrap", body: Optional<String>.none, query: [
+            URLQueryItem(name: "localDate", value: localDate),
+            URLQueryItem(name: "mealDays", value: "7"),
+            URLQueryItem(name: "recipeLimit", value: "30")
+        ], deadline: deadline)
+    }
+
+    func backfillMeals(
+        snapshotSyncSeq: Int64, query: MealBackfillQuery, deadline: ContinuousClock.Instant = .now + .seconds(20)
+    ) async throws -> MealBackfillResponse {
+        var items = [URLQueryItem(name: "snapshotSyncSeq", value: String(snapshotSyncSeq))]
+        switch query {
+        case let .page(cursor, limit):
+            items.append(URLQueryItem(name: "beforeLocalDate", value: cursor.beforeLocalDate))
+            items.append(URLQueryItem(name: "limit", value: String(limit)))
+            switch (cursor.beforeMealDate, cursor.beforeId) {
+            case let (date?, id?):
+                items.append(URLQueryItem(name: "beforeMealDate", value: date))
+                items.append(URLQueryItem(name: "beforeId", value: id.uuidString.lowercased()))
+            case (nil, nil):
+                break
+            default:
+                throw BackendAPIError.invalidResponse
+            }
+        case let .range(fromDate, toDate):
+            items.append(URLQueryItem(name: "fromDate", value: fromDate))
+            items.append(URLQueryItem(name: "toDate", value: toDate))
+        }
+        return try await authorized("sync/backfill/meals", body: Optional<String>.none, query: items, deadline: deadline)
+    }
+
+    func backfillRecipes(
+        snapshotSyncSeq: Int64, cursor: RecipeBackfillCursor?, limit: Int, deadline: ContinuousClock.Instant = .now + .seconds(20)
+    ) async throws -> RecipeBackfillResponse {
+        var items = [
+            URLQueryItem(name: "snapshotSyncSeq", value: String(snapshotSyncSeq)),
+            URLQueryItem(name: "limit", value: String(limit))
+        ]
+        if let cursor {
+            items.append(URLQueryItem(name: "beforeUpdatedAt", value: cursor.beforeUpdatedAt))
+            items.append(URLQueryItem(name: "beforeId", value: cursor.beforeId.uuidString.lowercased()))
+        }
+        return try await authorized("sync/backfill/recipes", body: Optional<String>.none, query: items, deadline: deadline)
     }
 }

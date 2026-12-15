@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖菜谱库模型、任务状态、共用折叠导航和原生刷新。
- * [OUTPUT]: 提供菜谱库列表和瀑布流布局。
+ * [OUTPUT]: 提供菜谱库列表、可见卡片媒体下载和尾部回填入口。
  * [POS]: 在分类栏下显示原生下拉刷新。连接任务卡和正式卡。按截止时间刷新长耗时提示。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -19,6 +19,11 @@ struct RecipeLibraryView: View {
     var onRemoveCookingDish: (UUID) -> Void = { _ in }
     var onEditFailedRecipe: (FailedRecipeGenerationItem) -> Void = { _ in }
     var onRefresh: () async -> Void = {}
+    var onLoadDisplay: (UUID, Bool) async -> Void = { _, _ in }
+    var onDisplayLoadFailure: () -> Void = {}
+    var onLoadMore: () async -> Void = {}
+    var hasMoreRecipes = false
+    var isBootstrapping = false
     let onOpenRecipe: (UUID) -> Void
     let onSearchButtonVisibilityChanged: (Bool) -> Void
 
@@ -29,6 +34,8 @@ struct RecipeLibraryView: View {
     @State private var entranceInterrupted = false
     @State private var entranceReplay = 0
     @State private var scrollPosition = ScrollPosition()
+    @State private var mediaRefresh = 0
+    @State private var isTailVisible = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -61,6 +68,20 @@ struct RecipeLibraryView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             generationCard
                             libraryContent(width: geometry.size.width, viewportHeight: geometry.size.height)
+                            if hasMoreRecipes && !displayedRecipes.isEmpty {
+                                Color.clear
+                                    .frame(height: 1)
+                                    .accessibilityHidden(true)
+                                    .onScrollVisibilityChange(threshold: 0.01) { isTailVisible = $0 }
+                                    .onDisappear { isTailVisible = false }
+                                    .task(id: PaginationRequest(
+                                        isActive: isSectionActive && scenePhase == .active && isTailVisible,
+                                        recipeCount: displayedRecipes.count
+                                    )) {
+                                        guard isSectionActive, scenePhase == .active, isTailVisible else { return }
+                                        await onLoadMore()
+                                    }
+                            }
                         }
                         .frame(maxWidth: .infinity,
                                minHeight: showsLibraryControls ? max(0, geometry.size.height - headerInset) : 0,
@@ -75,7 +96,10 @@ struct RecipeLibraryView: View {
                     .qiShiCollapsingRefresh(topInset: headerInset,
                                            collapseDistance: $headerCollapseDistance,
                                            contentSelection: viewModel.selectedCategory.map { AnyHashable($0) },
-                                           action: onRefresh)
+                                           action: {
+                                               await onRefresh()
+                                               if !Task.isCancelled { mediaRefresh += 1 }
+                                           })
                     .modifier(BottomNavigationScrollObserver(onChange: onBottomNavigationVisibilityChange))
                     .scrollIndicators(.hidden)
                     .scrollPosition($scrollPosition)
@@ -142,6 +166,11 @@ struct RecipeLibraryView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recipe-library")
+    }
+
+    private struct PaginationRequest: Equatable {
+        let isActive: Bool
+        let recipeCount: Int
     }
 
     private var navigationHeader: some View {
@@ -301,6 +330,8 @@ struct RecipeLibraryView: View {
         switch viewModel.phase {
         case .idle, .loading:
             loadingContent
+        case .empty where isBootstrapping && !showsGenerationCard:
+            loadingContent
         case .content:
             if displayedRecipes.isEmpty && !showsGenerationCard {
                 QiShiStateView(
@@ -341,11 +372,15 @@ struct RecipeLibraryView: View {
         LazyVStack(spacing: QiShiSpacing.large) {
             ForEach(Array(displayedRecipes.enumerated()), id: \.element.id) { index, recipe in
                 let isInCookingList = cookingList.cookingList.contains(recipeID: recipe.id)
-                RecipeLibraryRowCard(recipe: recipe, index: index, isInCookingList: isInCookingList) {
-                    onOpenRecipe(recipe.id)
-                } onToggleCookingList: {
-                    updateCookingList(for: recipe.id)
-                }
+                RecipeLibraryRowCard(
+                    recipe: recipe, index: index, isInCookingList: isInCookingList,
+                    isSectionActive: isSectionActive && scenePhase == .active,
+                    mediaRefresh: mediaRefresh,
+                    loadDisplay: { await onLoadDisplay(recipe.id, $0) },
+                    onDisplayLoadFailure: onDisplayLoadFailure,
+                    action: { onOpenRecipe(recipe.id) },
+                    onToggleCookingList: { updateCookingList(for: recipe.id) }
+                )
                 .qiShiStagger(id: recipe.id, order: index)
                 .transition(
                     recipe.id == landingRecipeID && !reduceMotion && !generation.activeTasks.isEmpty
@@ -405,8 +440,7 @@ struct RecipeLibraryView: View {
     private var loadingContent: some View {
         LazyVStack(spacing: QiShiSpacing.large) {
             ForEach(0..<3, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: QiShiRadius.card)
-                    .fill(QiShiColor.surfaceSubtle)
+                QiShiImageLoadingSkeleton()
                     .frame(height: 140)
             }
         }
@@ -417,123 +451,6 @@ struct RecipeLibraryView: View {
         .accessibilityIdentifier("recipe-library-loading")
     }
 
-}
-
-private struct RecipeLibraryRowCard: View {
-    let recipe: Recipe
-    let index: Int
-    let isInCookingList: Bool
-    let action: () -> Void
-    let onToggleCookingList: () -> Void
-    @Environment(\.locale) private var locale
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var metadataTags: [String] {
-        [
-            RecipeDisplayFormat.totalTime(recipe.time, locale: locale),
-            recipe.difficulty
-        ]
-        .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }
-        .filter { !$0.isEmpty }
-    }
-
-    var body: some View {
-        ZStack(alignment: .bottomTrailing) {
-            Button(action: action) {
-                HStack(alignment: .top, spacing: QiShiSpacing.small) {
-                    RecipeArtworkView(recipe: recipe, variant: .card)
-                        .frame(width: 136, height: 136)
-                        .padding(.leading, -8)
-                        .padding(.top, -44)
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
-                        Text(recipe.name)
-                            .qiShiTypography(.recipeCardTitle)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                            .accessibilityIdentifier("home-recipe-title-\(index)")
-                        if !metadataTags.isEmpty {
-                            QiShiFlowLayout(spacing: QiShiSpacing.xxSmall + 2) {
-                                ForEach(Array(metadataTags.enumerated()), id: \.offset) { _, value in
-                                    Text(verbatim: value)
-                                        .qiShiTypography(.caption, lineSpacing: 0)
-                                        .foregroundStyle(QiShiColor.textSecondary)
-                                        .fixedSize(horizontal: false, vertical: true)
-                                        .padding(.horizontal, QiShiSpacing.xSmall + 2)
-                                        .padding(.vertical, QiShiSpacing.xxSmall)
-                                        .background(QiShiColor.surfaceSubtle, in: Capsule())
-                                }
-                            }
-                        }
-                        Spacer(minLength: 36)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-                }
-                .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(recipe.name)
-            .accessibilityValue(Text(verbatim: metadataTags.joined(separator: ", ")))
-            .accessibilityHint("recipeLibrary.card.hint")
-            .accessibilityIdentifier("recipe-library-card-\(recipe.id.uuidString)")
-
-            Button(action: onToggleCookingList) {
-                HStack(spacing: QiShiSpacing.xxSmall) {
-                    QiShiIconView(
-                        icon: isInCookingList ? .minus : .plus,
-                        size: 12,
-                        isDecorative: true,
-                        tint: isInCookingList ? QiShiColor.textInverse : QiShiColor.iconPrimary
-                    )
-                    Text(LocalizedStringKey(isInCookingList
-                        ? "recipeLibrary.cookingList.added"
-                        : "recipeLibrary.cookingList.add"))
-                        .qiShiTypography(.caption, lineSpacing: 0)
-                        .fontWeight(.medium)
-                        .foregroundStyle(isInCookingList ? QiShiColor.textInverse : QiShiColor.textPrimary)
-                }
-                .padding(.horizontal, QiShiSpacing.small)
-                .frame(height: 30)
-                .background(
-                    isInCookingList
-                        ? QiShiColor.brandPrimary
-                        : QiShiColor.surfaceSubtle.opacity(0.75),
-                    in: Capsule()
-                )
-                .overlay {
-                    if !isInCookingList {
-                        Capsule().strokeBorder(
-                            QiShiColor.borderSubtle,
-                            lineWidth: QiShiBorder.hairline
-                        )
-                    }
-                }
-                .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: isInCookingList)
-                .frame(minHeight: 44, alignment: .bottom)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(LocalizedStringKey(isInCookingList
-                ? "cookingList.remove"
-                : "icon.addToCookingList.label")))
-            .accessibilityIdentifier("recipe-library-cooking-list-\(recipe.id.uuidString)")
-        }
-        .padding(.horizontal, QiShiSpacing.medium)
-        .padding(.top, QiShiSpacing.medium)
-        .padding(.bottom, QiShiSpacing.small + 2)
-        .background {
-            let cardShape = RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
-            cardShape
-                .fill(QiShiColor.surfaceRaised)
-                .overlay {
-                    cardShape.strokeBorder(QiShiColor.borderSubtle.opacity(0.55), lineWidth: QiShiBorder.hairline)
-                }
-                .qiShiShadow(.surfaceFloating)
-        }
-        .padding(.top, 24)
-    }
 }
 
 /// 固定全量布局尺寸，只创建视口与前后一屏内的卡片，避免懒列估算高度改变滚动位置。

@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖本地图片缓存、已解析的文件 URL 与食谱图片引用。
- * [OUTPUT]: 提供本地图像视图与食物图片尺寸布局。
+ * [INPUT]: 依赖本地图片缓存、已解析的文件 URL、食谱图片引用。
+ * [OUTPUT]: 提供本地图像、食物图片尺寸布局和加载骨架。
  * [POS]: 组件直接读取已解析的文件 URL。食谱路径引用按账号目录解析。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -34,6 +34,10 @@ struct LocalImageView: View {
     /// 解码时的最大像素边长上限；传 nil 时按原图分辨率解码。
     var maxPixelDimension: CGFloat? = nil
 
+    var showsLoadingSkeleton = false
+    var retryLoad = 0
+    var onLoadFailure: () -> Void = {}
+
     @State private var loadedImage: DecodedLocalImage?
     @State private var loadedPath: String?
     @State private var failedPath: String?
@@ -55,7 +59,7 @@ struct LocalImageView: View {
 
     private var loadTaskKey: String {
         let bucket = QiShiImagePipeline.bucketedPixelDimension(for: maxPixelDimension)
-        return "\(requestedImagePath ?? "")|\(bucket)"
+        return "\(requestedImagePath ?? "")|\(bucket)|\(retryLoad)"
     }
 
     var body: some View {
@@ -90,6 +94,7 @@ struct LocalImageView: View {
             loadedImage = decoded
             if decoded == nil {
                 failedPath = imagePath
+                onLoadFailure()
             } else {
                 loadedPath = imagePath
             }
@@ -177,6 +182,8 @@ struct LocalImageView: View {
                             .clipped()
                             .clipShape(RoundedRectangle(cornerRadius: opaqueImageCornerRadius, style: .continuous))
                     }
+                } else if showsLoadingSkeleton && requestedImagePath != nil && failedPath != requestedImagePath {
+                    QiShiImageLoadingSkeleton(isRound: fitsTransparentImage)
                 } else if requestedImagePath == nil || failedPath == requestedImagePath {
                     ZStack {
                         if showsPlaceholderBackground {
@@ -290,5 +297,88 @@ struct FoodImageView<Content: View>: View {
     var body: some View {
         let dimensions = size.dimensions(in: available, aspectRatio: aspectRatio)
         content().frame(width: dimensions.width, height: dimensions.height)
+    }
+}
+
+
+struct QiShiSkeletonSweep<Content: View>: View {
+    @ViewBuilder var content: (CGFloat?) -> Content
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var startedAt = Date()
+
+    private var isAnimating: Bool { !reduceMotion && scenePhase == .active }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isAnimating)) { context in
+            content(sweepProgress(at: context.date))
+        }
+    }
+
+    private func sweepProgress(at date: Date) -> CGFloat? {
+        guard isAnimating else { return nil }
+        let elapsed = max(0, date.timeIntervalSince(startedAt))
+        let phase = elapsed.truncatingRemainder(dividingBy: 1.85)
+        guard phase <= 1.35 else { return nil }
+        let t = phase / 1.35
+        return CGFloat(t * t * t * (t * (t * 6 - 15) + 10))
+    }
+}
+
+struct QiShiImageLoadingSkeleton: View {
+    var isRound = false
+
+    var body: some View {
+        QiShiSkeletonSweep { progress in
+            Group {
+                if isRound {
+                    Circle().fill(QiShiColor.surfaceSubtle)
+                } else {
+                    RoundedRectangle(cornerRadius: QiShiRadius.card).fill(QiShiColor.surfaceSubtle)
+                }
+            }
+            .qiShiSkeletonShimmer(progress: progress)
+        }
+        .accessibilityLabel("common.loading")
+    }
+}
+
+extension View {
+    func qiShiSkeletonShimmer(progress: CGFloat?) -> some View {
+        modifier(VelvetSkeletonShimmer(progress: progress))
+    }
+}
+
+/// 仅对骨架条自身生效的 45° 暖象牙丝绒扫光，纯白卡片背景保持绝对洁净。
+private struct VelvetSkeletonShimmer: ViewModifier {
+    let progress: CGFloat?
+
+    func body(content: Content) -> some View {
+        content.overlay {
+            if let progress {
+                GeometryReader { geometry in
+                    let span = geometry.size.width + geometry.size.height
+                    let bandWidth = max(120, geometry.size.width * 0.52)
+                    let offset = -bandWidth + (span + bandWidth * 2) * progress
+
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: QiShiColor.brandPrimary.opacity(0.055), location: 0.25),
+                            .init(color: Color(.sRGB, red: 1.00, green: 0.988, blue: 0.960, opacity: 0.88), location: 0.50),
+                            .init(color: QiShiColor.brandPrimary.opacity(0.045), location: 0.75),
+                            .init(color: .clear, location: 1)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .frame(width: bandWidth, height: span)
+                    .rotationEffect(.degrees(22))
+                    .offset(x: offset - geometry.size.height * 0.25, y: -geometry.size.height * 0.25)
+                }
+                .mask { content }
+                .allowsHitTesting(false)
+            }
+        }
     }
 }

@@ -127,8 +127,8 @@ struct AccountDataIsolationTests {
             subject: PhotoSubject(image: image, mask: image, bounds: CGRect(x: 0, y: 0, width: 1, height: 1))
         )
         try await mealA.save(photo, on: date)
-        let display = try #require(mealA.record(for: photo.id)?.images.first { $0.role == "display" })
-        #expect(try Data(contentsOf: layoutA.mealImages.appending(path: display.fileName)) == image)
+        let original = try #require(mealA.record(for: photo.id)?.images.first { $0.role == "original" })
+        #expect(try Data(contentsOf: layoutA.mealImages.appending(path: original.fileName)) == image)
 
         let orphanName = "\(UUID().uuidString)-\(UUID().uuidString).display"
         try FileManager.default.createDirectory(at: layoutA.mealImages, withIntermediateDirectories: true)
@@ -140,7 +140,7 @@ struct AccountDataIsolationTests {
         let mealB = try SwiftDataMealPhotoStore(baseDirectory: layoutB.directory, imageDirectory: layoutB.mealImages)
         #expect(mealB.imageDirectory == layoutB.mealImages)
         #expect(try mealB.record(for: photo.id) == nil)
-        #expect(!FileManager.default.fileExists(atPath: layoutB.mealImages.appending(path: display.fileName).path))
+        #expect(!FileManager.default.fileExists(atPath: layoutB.mealImages.appending(path: original.fileName).path))
         #expect(FileManager.default.fileExists(atPath: orphanA.path))
         #expect(!FileManager.default.fileExists(atPath: orphanB.path))
     }

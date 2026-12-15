@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖账号作用域、食谱与食记同步桥和媒体管线。
  * [OUTPUT]: 提供应用入口与账号生命周期。
- * [POS]: 登录后装配账号功能，会话结束前关闭账号作用域。
+ * [POS]: 账号作用域持有派生成品、上传下载和缓存维护任务。成品落盘后调度配额维护。关闭时释放内存并取消任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -46,7 +46,7 @@ final class ActiveAccountScope {
     let dependencies: AppDependencies
     let recipeGeneration: RecipeGenerationCoordinator
     let recipeSync: SyncCoordinator?
-    let recipeArtworkCache = RecipePlatedArtworkCache()
+    let recipeArtworkCache: DerivedDisplayCache
     var cancelRootWork: (() -> Void)?
     private var mealSyncBridge: MealSyncBridge?
     private(set) var mealJobs: MealAnalysisJobCoordinator?
@@ -60,6 +60,7 @@ final class ActiveAccountScope {
 
     private var media: (api: any MediaAPIProviding, upload: MediaUploadCoordinator,
                         download: MediaDownloadCoordinator, index: AccountMediaCacheIndex)?
+    private var cacheMaintenance: Task<Void, Never>?
     private var isClosed = false
     private var isMediaClosed = false
 
@@ -70,6 +71,7 @@ final class ActiveAccountScope {
     init(userId: String, dependencies: AppDependencies) {
         self.userId = userId
         self.dependencies = dependencies
+        recipeArtworkCache = DerivedDisplayCache(directory: dependencies.accountLayout?.derivedDisplayDirectory)
         recipeGeneration = dependencies.makeRecipeGenerationCoordinator()
         recipeSync = dependencies.makeSyncCoordinator(userId: userId)
         media = dependencies.makeMediaPipeline(
@@ -80,8 +82,8 @@ final class ActiveAccountScope {
                 await dependencies.authSession.handleSessionInvalidated()
             }
         )
-        recipeSync?.onRemoteRecipeChange = { [weak recipeArtworkCache] id, recipe in
-            recipeArtworkCache?.retainCurrent(recipe.flatMap(RecipePlatedArtwork.init(recipe:)), for: id)
+        recipeArtworkCache.onDiskWrite = { [weak self] in
+            self?.maintainMediaCache(after: .seconds(2))
         }
         if let media, let recipeSync, let layout = dependencies.accountLayout {
             let store = RecipeSharedMediaStore(repository: dependencies.recipeRepository,
@@ -111,9 +113,22 @@ final class ActiveAccountScope {
                 sessionActive: { [weak self] in self?.canSendMediaRequests == true },
                 onSessionInvalidated: { await dependencies.authSession.handleSessionInvalidated() }
             )
+            mealJobs?.onPlatingInputReleased = { [weak bridge] in bridge?.scheduleMealSync($0) }
+            mealJobs?.recipeForegroundMetadata = { path, id in
+                let url = RecipeImageReference.url(for: path, directory: dependencies.accountLayout?.recipeImages)
+                let file = try await Task.detached {
+                    try MediaImageNormalizer().readCoordinateLockedFile(at: url)
+                }.value
+                return .init(role: "foreground", assetId: id, sha256: file.sha256,
+                    mimeType: file.mimeType.rawValue, byteSize: file.byteSize, width: file.width, height: file.height)
+            }
+            mealJobs?.deleteRecipeForeground = { [weak self] id in
+                _ = try await self?.mediaAPI?.deleteMedia(assetId: id, deadline: .now + .seconds(20))
+            }
             store.removeUnusedMedia = { [weak download = media?.download] names, references in
                 try download?.removeUnusedFiles(names, referencedFileNames: references)
             }
+            store.onMediaAccess = { [weak download = media?.download] in download?.noteAccess(to: $0) }
             store.cachedMediaFile = { [weak download = media?.download] descriptor in
                 try download?.cachedFile(for: descriptor)
             }
@@ -127,17 +142,51 @@ final class ActiveAccountScope {
 
     func retryMealSync() { mealSyncBridge?.retryPending() }
 
+    func maintainMediaCache(after delay: Duration = .zero) {
+        cacheMaintenance?.cancel()
+        cacheMaintenance = Task(priority: .utility) { [weak self] in
+            do {
+                try await Task.sleep(for: delay)
+                guard let self, let index = self.media?.index, !self.isClosed,
+                      let store = self.dependencies.mealPhotoStore as? SwiftDataMealPhotoStore else { return }
+                guard let layout = self.dependencies.accountLayout else { return }
+                let queue = try FileAccountPendingSyncStore(applicationSupport: layout.applicationSupport)
+                    .records(for: self.userId)
+                let pendingMealIDs = Set(queue.filter { $0.entityType == .meal }.map(\.entityId))
+                let pendingRecipeIDs = Set(queue.filter { $0.entityType == .recipe }.map(\.entityId))
+                var protected = try store.protectedImageNames(pendingMealIDs: pendingMealIDs)
+                protected.formUnion(SwiftDataMealPhotoStore.activeImagePaths.map { URL(fileURLWithPath: $0).lastPathComponent })
+                for recipe in try self.dependencies.recipeRepository.recipes() {
+                    let synced = Set(recipe.syncedImages.map(\.role))
+                    for (role, path) in ServerRecipeMapper.imagePaths(recipe) where !synced.contains(role.rawValue) || pendingRecipeIDs.contains(recipe.id) {
+                        if let name = RecipeImageReference.sharedMediaFileName(for: path) { protected.insert(name) }
+                    }
+                }
+                try index.evictColdFiles(userId: self.userId, protectedFileNames: protected)
+            } catch is CancellationError {
+                return
+            } catch {
+                QiShiLogger.warning(.recipeSync, "媒体缓存清理失败 error=\(QiShiLogger.describe(error))")
+            }
+        }
+    }
+
     func close() {
         guard !isClosed else { return }
         isClosed = true
+        cacheMaintenance?.cancel()
         mealSyncBridge?.close()
-        closeMedia()
         recipeSync?.closeAccount()
+        closeMedia()
         dependencies.cookingCountdownStore.cancelAll()
         mealJobs?.close()
         recipeGeneration.closeAccount()
         recipeArtworkCache.close()
         mealArchive.closeAccount()
+        QiShiImagePipeline.shared.removeAll(cancelInFlight: true)
+        StickerBackingCache.shared.removeAll(cancelInFlight: true)
+        mealSyncBridge = nil
+        mealJobs = nil
         cancelRootWork?()
         cancelRootWork = nil
         if dependencies.accountLayout != nil {
@@ -156,6 +205,7 @@ final class ActiveAccountScope {
         recipeSync?.recipeMedia?.close()
         mediaUpload?.close()
         mediaDownload?.close()
+        media = nil
         guard let directory = dependencies.accountLayout?.mediaTempDirectory,
               let files = try? FileManager.default.contentsOfDirectory(
                 at: directory, includingPropertiesForKeys: nil
@@ -201,6 +251,7 @@ private struct AppStartupView: View {
                 if let scope, scope.userId == activeUserId {
                     RootView(dependencies: scope.dependencies, accountScope: scope)
                         .environment(scope.mediaDownload)
+                        .environment(scope.recipeArtworkCache)
                         .id(scope.userId)
                 } else {
                     BootCheckingView()

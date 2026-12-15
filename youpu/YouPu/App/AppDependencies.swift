@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftData、账号存储、后端客户端和认证协调器。
  * [OUTPUT]: 装配账号仓库、同步协调器及共用媒体缓存。
- * [POS]: 认证、入谱、同步和媒体共用后端客户端。登录后装配账号仓库与媒体管线。为账号作用域提供食记任务接口和活跃任务存储。设置界面测试使用内存同步游标。
+ * [POS]: 认证、入谱、同步和媒体共用后端客户端。登录后装配账号仓库与媒体管线。为账号作用域提供食记任务接口和活跃任务存储。设置界面测试使用内存同步游标。 账号业务仓库共享同步写入上下文。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -63,7 +63,7 @@ struct AppDependencies {
         authSession: SessionCoordinator? = nil
     ) -> AppDependencies {
         let session = base?.authSession ?? authSession ?? makeLiveSession()
-        let repositories = layout.map { makeLivePersistentRepositories(at: $0.recipeStore) } ?? (
+        let repositories = layout.map { makeLivePersistentRepositories(at: $0) } ?? (
             recipes: InMemoryRecipeRepository(saveError: .unavailable),
             cookingList: InMemoryCookingListRepository(saveError: .saveFailed),
             generationTasks: InMemoryRecipeGenerationTaskStore(saveError: .unavailable)
@@ -119,21 +119,21 @@ struct AppDependencies {
     }
 
     func makeSyncCoordinator(userId: String) -> SyncCoordinator? {
-        let cursorStore: (any SyncCursorStoring)? = {
+        let stateStore: (any SyncStateStoring)? = {
 #if DEBUG
             if environment == .uiTest, ProcessInfo.processInfo.arguments.contains("--settings-sync-fixture") {
-                return InMemorySyncCursorStore()
+                return InMemorySyncStateStore()
             }
 #endif
-            return accountLayout.map { FileSyncCursorStore(fileURL: $0.syncCursor) }
+            return accountLayout.map { FileSyncStateStore(fileURL: $0.syncState) }
         }()
-        guard let cursorStore else { return nil }
+        guard let stateStore else { return nil }
         let session = authSession
         return SyncCoordinator(
             userId: userId,
             api: session.client,
             pendingStore: pendingSyncStore,
-            cursorStore: cursorStore,
+            stateStore: stateStore,
             repository: recipeRepository,
             cookingList: cookingListRepository,
             isSessionActive: {
@@ -184,18 +184,17 @@ struct AppDependencies {
     ) -> any MealPhotoStoring {
         StartupDiagnostics.stage("mealStore.open.begin")
         do {
+            guard let recipeRepository = recipeRepository as? SwiftDataRecipeRepository else {
+                throw RecipeRepositoryError.unavailable
+            }
             let store = try SwiftDataMealPhotoStore(
                 storeName: layout.mealStore.lastPathComponent,
                 defersStartupMaintenance: true,
                 defersTaskRecovery: true,
                 baseDirectory: layout.directory,
                 imageDirectory: layout.mealImages,
-                referencedRecipeMediaFileNames: {
-                    guard recipeRepository is SwiftDataRecipeRepository else {
-                        throw RecipeRepositoryError.unavailable
-                    }
-                    return try recipeRepository.referencedSharedMediaFileNames()
-                }
+                referencedRecipeMediaFileNames: { try recipeRepository.referencedSharedMediaFileNames() },
+                accountPersistence: (recipeRepository.container, recipeRepository.context)
             )
             StartupDiagnostics.stage("mealStore.open.end")
             return store
@@ -205,33 +204,27 @@ struct AppDependencies {
         }
     }
 
-    static func makeLivePersistentRepositories(at storeURL: URL) -> (
+    static func makeLivePersistentRepositories(at layout: AccountStorageLayout) -> (
         recipes: any RecipeRepository,
         cookingList: any CookingListRepository,
         generationTasks: any RecipeGenerationTaskStoring
     ) {
         do {
-            let schema = Schema(versionedSchema: RecipeSchemaV6.self)
-            try FileManager.default.createDirectory(
-                at: storeURL.deletingLastPathComponent(), withIntermediateDirectories: true
-            )
-            let configuration = ModelConfiguration(
-                "RecipeStore",
-                schema: schema,
-                url: storeURL,
-                allowsSave: true,
-                cloudKitDatabase: .none
-            )
-            let container = try ModelContainer(
-                for: schema,
-                configurations: [configuration]
-            )
+            let recipeSchema = Schema(versionedSchema: RecipeSchemaV6.self)
+            let mealSchema = Schema(SwiftDataMealPhotoStore.modelTypes)
+            let accountSchema = Schema(RecipeSchemaV6.models + SwiftDataMealPhotoStore.modelTypes)
+            try FileManager.default.createDirectory(at: layout.directory, withIntermediateDirectories: true)
+            let recipes = ModelConfiguration("RecipeStore", schema: recipeSchema, url: layout.recipeStore,
+                                             allowsSave: true, cloudKitDatabase: .none)
+            let meals = ModelConfiguration("MealRecords", schema: mealSchema, url: layout.mealStore,
+                                           allowsSave: true, cloudKitDatabase: .none)
+            let container = try ModelContainer(for: accountSchema, configurations: [recipes, meals])
             let repository = try SwiftDataRecipeRepository(
                 container: container,
-                storeURL: storeURL,
+                storeURL: layout.recipeStore,
                 prefersAsyncQueries: true
             )
-            let cookingListRepository = SwiftDataCookingListRepository(container: container)
+            let cookingListRepository = SwiftDataCookingListRepository(container: container, sharedContext: repository.context)
             let generationTaskStore = SwiftDataRecipeGenerationTaskStore(container: container)
             return (repository, cookingListRepository, generationTaskStore)
         } catch {

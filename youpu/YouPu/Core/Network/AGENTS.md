@@ -9,6 +9,6 @@
 - MealJobAPI.swift 提交图片分析、摆盘定位、食谱营养和食记对话修改任务。解码任务列表与结构化结果。
 - SingleFlightTokenRefresher.swift 合并并发刷新。仅当前会话代际可持久化刷新结果。
 - MealSyncDTO.swift 定义共用摆盘与媒体契约、食记同步正文和食谱冻结输入。
-- SyncAPI.swift 通过共享鉴权客户端推拉食谱与食记。食谱媒体和摆盘与盘面种子同层。
+- SyncAPI.swift 通过共享鉴权客户端推送、拉取增量、引导首屏和回填历史。保留回填键时间精度。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

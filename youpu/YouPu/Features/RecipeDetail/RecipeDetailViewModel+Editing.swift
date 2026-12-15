@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 RecipeEditing、食谱仓库和账号同步。
  * [OUTPUT]: 提供用量编辑、同步保存、详情媒体下载与旧图清理。
- * [POS]: 用量和媒体编辑共用出站队列。换图后通过账号同步清理旧图。
+ * [POS]: 共用账号同步保存编辑。选盘时按需补齐食物或前景。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -17,7 +17,7 @@ extension RecipeDetailViewModel {
     func mediaRequest(retry: Int) -> RecipeDetailMediaRequest {
         RecipeDetailMediaRequest(assets: recipe?.syncedImages.map(\.assetId) ?? [],
             isOnline: recipeSync?.canDownloadRecipeMedia == true,
-            needsFiles: recipe?.hasUncachedMedia == true, retry: retry)
+            needsFiles: recipe.map { PlatedArtworkRequest(recipe: $0) == nil && $0.hasUncachedMedia } == true, retry: retry)
     }
 
     @discardableResult

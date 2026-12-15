@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖账号媒体队列、缓存索引和对象存储传输。
  * [OUTPUT]: 提供三步上传、上传权限、断点恢复、实体状态和同步回调。
- * [POS]: 串行提交队列变更。按文件与哈希约束上传，并清除过期角色。
+ * [POS]: 串行提交队列变更。按文件与哈希约束上传，清除过期角色与重传资产索引。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -171,6 +171,11 @@ final class MediaUploadCoordinator {
         schedule()
     }
 
+    func resetRejectedMealUploads(ownerEntityId: UUID, assets: Set<UUID>) throws {
+        try cacheIndex.forgetAssets(assets)
+        cancelAndPurge(for: ownerEntityId, ownerEntityType: .meal)
+    }
+
     func markEntitySynced(ownerEntityId: UUID, ownerEntityType: MediaOwnerEntityType = .meal) {
         guard !closed, !queueUnavailable else { return }
         _ = persist { $0.removeAll { $0.ownerEntityId == ownerEntityId && $0.ownerEntityType == ownerEntityType && $0.state == .ready } }
@@ -321,6 +326,8 @@ final class MediaUploadCoordinator {
 
             if item.ownerEntityType == .recipe,
                let cachedAsset = cacheIndex.uploadedAsset(for: prepared.normalizedFile) {
+                try cacheIndex.record(assetId: cachedAsset, entry: .init(fileName: item.localFileName,
+                    sha256: prepared.sha256, byteSize: prepared.byteSize, mimeType: prepared.mimeType))
                 completeLocally(id, assetId: cachedAsset)
                 return
             }

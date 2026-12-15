@@ -4,11 +4,14 @@
 
 - CurrentRecipeFixtures.swift 创建食谱模型测试数据。
 - CurrentRecipeModelTests.swift 检查食谱映射、盘面载荷、媒体摆盘协议与远端清空。
+- SyncMergeBlocksTests.swift 验证跨块合并、同块优先级、营养只读和队列基准。
+- MealSyncConflictIntegrationTests.swift 验证替换图片后的资产就绪、冲突重推、营养落库与删除。
 - MealSyncTests.swift 验证时间与冻结输入推送、营养和对话落库、冲突、图片同步及摆盘恢复与编辑。
-- ServerMealAnalysisJobTests.swift 验证离线手动重试、失败收口、并发任务提交、关闭分流、恢复轮询和食谱摆盘。
+- ServerMealAnalysisJobTests.swift 验证原图 JPEG 上传、圆角模切暖纸、营养与摆盘任务分流、任务恢复和离线重试。
 - ServerMealEditJobTests.swift 验证对话提交、气泡对齐、快照刷新、追问、失败重试、恢复及会话失效。 覆盖根视图重建后原食记模型收到失败终态。
 - MealJobAPIContractTests.swift 验证食记任务请求编码、响应解码、错误码与活跃任务文件账号隔离。
-- MediaPipelineTests.swift 验证图片预处理、上传断点、对象传输安全、下载校验和会话失效。
+- SyncRecoveryAPIContractTests.swift 验证引导与回填的 HTTP 契约、回填游标精度和账号状态文件。
+- MediaPipelineTests.swift 验证图片预处理、上传断点、下载校验、不可用资产记忆和会话失效。
 - MealArchivePerformanceTests.swift 验证食记贴纸渲染、图像缓存、分页投影和取消刷新。
 - MealDetailUIStateTests.swift 验证营养展示状态、远端失败重试、估算说明和未食用重量展示。
 - MealTimezoneAndMetadataTests.swift 验证日期归属、日周统计、详情时分和裁剪后的拍摄时刻。
@@ -26,5 +29,12 @@
 - AccountDataIsolationTests.swift 验证账号存储和图片隔离，以及未同步实体去重。验证退出或会话失效后保留队列与缓存、清理媒体临时文件和倒计时，以及重新挂载后续传。
 - AuthSessionTests.swift 验证会话存储、安装标识、认证与任务共用单飞刷新、主动校验、会话收口顺序和换号时清除提示。
 - ServerRecipeJobTests.swift 验证阶梯轮询、429 幂等重试、旧任务解码和状态文案。也验证断网等待、盘面种子请求与结果映射、账号收口。
+
+- SyncRecoveryTests.swift 验证引导与增量写入失败、回填版本守卫、墓碑、队列分批退避与切号重建。
+- Story66MediaTests.swift 验证透明像素边距、原图和盘图的成品门控、磁盘复用及缓存淘汰保护。
+- MediaPipelineTestFixtures.swift 提供可控媒体 API、对象传输与合成图像样本。
+- RecipeSyncTests+MediaAndRecovery.swift 覆盖食谱展示角色、摆盘资产复用、同步恢复和线协议。
+
+- RecipePresentationAndCookingListTests.swift 验证详情、灶单快照、计时器和食谱分类。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

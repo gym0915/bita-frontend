@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 ImageIO、CryptoKit 和 QiShiImagePipeline。
- * [OUTPUT]: 提供原图与透明 PNG 体积守护、文件元数据和流式 SHA-256。
+ * [INPUT]: 依赖 ImageIO、AlphaTightCropper、CryptoKit 和 QiShiImagePipeline。
+ * [OUTPUT]: 提供持久图与前景编码、文件元数据和流式 SHA-256。
  * [POS]: 供保存入库与上传预处理共用。校验候选文件后原子覆写，并刷新本地解码缓存。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -10,8 +10,10 @@ import ImageIO
 import UniformTypeIdentifiers
 
 enum MediaImageLimits {
-    static let originalMaxLongEdge = 1_536
-    static let originalJPEGQualities = [0.85, 0.75, 0.65]
+    static let originalMaxLongEdge = 1_280
+    static let foregroundMaxLongEdge = 1_280
+    static let transparentMaxLongEdge = 1_024
+    static let persistentQuality = 0.80
     static let safeTargetMaxBytes = 9_500_000
     static let hardMaxBytes = 10_485_760
     static let stepScaleFactor = 0.80
@@ -72,30 +74,73 @@ struct MediaImageNormalizer: Sendable {
 
     func normalizeOriginalForStorage(at fileURL: URL) throws -> NormalizedMediaFile {
         let input = try ImageInput(fileURL)
-        let limit = MediaImageLimits.originalMaxLongEdge
-        if input.mimeType == .png && input.hasAlpha {
-            return try normalizePNG(input, maxLongEdge: limit)
-        }
-        if input.mimeType == .jpeg && input.fits(maxLongEdge: limit) {
+        if input.mimeType == .jpeg && input.longEdge <= MediaImageLimits.originalMaxLongEdge
+            && input.byteSize <= 350_000 {
             return try input.metadata(finalURL: fileURL)
         }
-
-        return try replace(input) { temporaryURL in
-            var longEdge = min(input.longEdge, limit)
-            var byteSize = input.byteSize
-            for _ in 0...MediaImageLimits.maxScaleIterations {
-                let image = try input.thumbnail(longEdge: longEdge)
-                for quality in MediaImageLimits.originalJPEGQualities {
-                    try encode(image, as: .jpeg, quality: quality, to: temporaryURL)
-                    byteSize = try localFileSize(temporaryURL)
-                    if byteSize <= MediaImageLimits.safeTargetMaxBytes { return }
-                }
-                let nextEdge = steppedEdge(from: longEdge)
-                guard nextEdge < longEdge else { break }
-                longEdge = nextEdge
-            }
-            throw MediaPreparationError.fileTooLarge(byteSize: byteSize, maxBytes: MediaImageLimits.safeTargetMaxBytes)
+        return try replace(input) { output in
+            try encodePersistent(input.thumbnail(longEdge: MediaImageLimits.originalMaxLongEdge),
+                                 type: .jpeg, budget: 350_000, to: output)
         }
+    }
+
+    func normalizePersistentAlpha(at fileURL: URL) throws -> NormalizedMediaFile {
+        let input = try ImageInput(fileURL)
+        if input.mimeType == .heic && input.hasAlpha && input.longEdge <= MediaImageLimits.transparentMaxLongEdge
+            && input.byteSize <= 250_000 {
+            return try input.metadata(finalURL: fileURL)
+        }
+        let image = AlphaTightCropper.crop(try input.thumbnail(longEdge: input.longEdge))
+        return try replace(input) { output in
+            do {
+                try encodePersistent(image, type: .heic, budget: 250_000, to: output)
+                guard try ImageInput(output).hasAlpha else { throw MediaPreparationError.invalidImage }
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                QiShiLogger.info(.recipeSync, "透明 HEIC 编码不可用，回退 PNG")
+                try encodePersistent(image, type: .png, budget: 250_000, to: output)
+            }
+        }
+    }
+
+    func normalizeForegroundForStorage(at fileURL: URL) throws -> NormalizedMediaFile {
+        try normalizePNG(ImageInput(fileURL), maxLongEdge: MediaImageLimits.foregroundMaxLongEdge)
+    }
+
+    private func encodePersistent(_ image: CGImage, type: UTType, budget: Int, to output: URL) throws {
+        let maxEdge = type == .jpeg ? MediaImageLimits.originalMaxLongEdge : MediaImageLimits.transparentMaxLongEdge
+        var edge = min(maxEdge, max(image.width, image.height))
+        while true {
+            let resized = try resize(image, longEdge: edge, opaque: type == .jpeg)
+            try encode(resized, as: type, quality: MediaImageLimits.persistentQuality, to: output)
+            let bytes = try localFileSize(output)
+            if bytes <= budget { return }
+            let next = max(1, Int(Double(edge) * MediaImageLimits.stepScaleFactor))
+            guard next < edge else { throw MediaPreparationError.fileTooLarge(byteSize: bytes, maxBytes: budget) }
+            edge = next
+        }
+    }
+
+    private func resize(_ image: CGImage, longEdge: Int, opaque: Bool) throws -> CGImage {
+        let factor = min(1, Double(longEdge) / Double(max(image.width, image.height)))
+        let width = max(1, Int((Double(image.width) * factor).rounded()))
+        let height = max(1, Int((Double(image.height) * factor).rounded()))
+        if !opaque && width == image.width && height == image.height
+            && [.first, .last, .premultipliedFirst, .premultipliedLast].contains(image.alphaInfo) { return image }
+        let alpha: CGImageAlphaInfo = opaque ? .noneSkipLast : .premultipliedLast
+        guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                      bitmapInfo: alpha.rawValue) else { throw MediaPreparationError.invalidImage }
+        let bounds = CGRect(x: 0, y: 0, width: width, height: height)
+        if opaque {
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(bounds)
+        }
+        context.interpolationQuality = .high
+        context.draw(image, in: bounds)
+        guard let result = context.makeImage() else { throw MediaPreparationError.invalidImage }
+        return result
     }
 
     func normalizeTransparentPNGForStorage(at fileURL: URL) throws -> NormalizedMediaFile {
@@ -107,7 +152,12 @@ struct MediaImageNormalizer: Sendable {
         guard byteSize <= MediaImageLimits.hardMaxBytes else {
             throw MediaPreparationError.oversizedCoordinateLockedAsset
         }
-        return try ImageInput(fileURL).metadata(finalURL: fileURL)
+        let input = try ImageInput(fileURL)
+        guard input.mimeType == .png || input.mimeType == .webp,
+              input.longEdge <= MediaImageLimits.foregroundMaxLongEdge else {
+            throw MediaPreparationError.oversizedCoordinateLockedAsset
+        }
+        return try input.metadata(finalURL: fileURL)
     }
 
     private func normalizePNG(_ input: ImageInput, maxLongEdge: Int) throws -> NormalizedMediaFile {
@@ -119,7 +169,7 @@ struct MediaImageNormalizer: Sendable {
             var longEdge = input.longEdge
             var byteSize = input.byteSize
             for iteration in 0..<MediaImageLimits.maxScaleIterations {
-                let needsScaling = byteSize > MediaImageLimits.safeTargetMaxBytes || longEdge > maxLongEdge
+                let needsScaling = byteSize > MediaImageLimits.safeTargetMaxBytes
                 let nextEdge = min(needsScaling ? steppedEdge(from: longEdge) : longEdge, maxLongEdge)
                 if iteration > 0 && nextEdge == longEdge { break }
                 longEdge = nextEdge

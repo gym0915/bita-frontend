@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖食记仓储、服务端食记正文、图片元数据和共用摆盘映射。
- * [OUTPUT]: 导出食记可写字段，回写服务端时间、营养、对话和摆盘。
- * [POS]: 用服务端编辑 ID 就地更新对话。在同一事务中写入食记及其子记录，保留已有营养快照。
+ * [INPUT]: 依赖食记仓储、服务端食记正文、图片元数据和共用摆盘映射。读取媒体资产版本以构建成品请求。
+ * [OUTPUT]: 按角色导出展示图和临时前景。原图模式只导出 original。应用服务端营养、对话及摆盘。为原图和盘图提供下载描述。
+ * [POS]: 同步页共用食记写入事务。服务端编辑 ID 关联本地对话。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -30,20 +30,81 @@ extension SwiftDataMealPhotoStore {
             payload: try mealSyncPayload(for: id))
     }
 
-    func mealSyncPayload(for id: UUID) throws -> MealSyncPayloadDTO? {
-        guard let meal = try record(for: id) else { return nil }
-        let images = meal.images.filter {
-            guard let role = MediaPurpose(rawValue: ServerMealMapper.serverRole($0.role)) else { return false }
-            return role != .visionSticker
+    func displayImage(in meal: MealRecord) -> MealImageRecord? {
+        let original = meal.images.first { $0.role == "original" }
+        if meal.recognitionInputRole == "original", let original { return original }
+        return meal.images.first { $0.role == "display" } ?? original
+    }
+
+    func originalStickerRequest(for image: MealImageRecord) -> OriginalStickerRequest? {
+        guard image.role == "original" else { return nil }
+        return OriginalStickerRequest(localURL: imageDirectory.appending(path: image.fileName),
+                                      assetID: image.mediaAssetID, descriptor: artworkDescriptor(for: image, role: .original))
+    }
+
+    private func artworkDescriptor(for image: MealImageRecord, role: MediaPurpose) -> MediaDownloadDescriptor? {
+        guard let id = image.mediaAssetID, let mime = image.mimeType.flatMap(MediaMimeType.init(rawValue:)) else {
+            return nil
         }
+        return MediaDownloadDescriptor(assetId: id, role: role, expectedSha256: image.sha256,
+            expectedByteSize: image.byteSize, mimeType: mime, preferredFileName: image.fileName)
+    }
+
+    func platedArtwork(for meal: MealRecord) throws -> PlatedArtworkRequest? {
+        guard let state = try platingRecord(for: meal.id), !state.disabled,
+              let image = meal.images.first(where: { $0.role == "edible" }) else { return nil }
+        let descriptor = artworkDescriptor(for: image, role: .edible)
+        return PlatedArtworkRequest(id: meal.id, vesselID: state.vesselID, placement: state.placement,
+            foodPath: nil, localURL: imageDirectory.appending(path: image.fileName), descriptor: descriptor)
+    }
+
+    func protectedImageNames(pendingMealIDs: Set<UUID>) throws -> Set<String> {
+        let query = FetchDescriptor<MealImageRecord>(predicate: #Predicate { $0.mediaAssetID == nil })
+        var names = Set(try context.fetch(query).map(\.fileName))
+        for id in pendingMealIDs {
+            if let meal = try record(for: id) { names.formUnion(meal.images.map(\.fileName)) }
+        }
+        return names
+    }
+
+    func syncImages(in meal: MealRecord, forAnalysis: Bool = false) throws -> [MealImageRecord] {
+        let state = try platingRecord(for: meal.id)
+        let available = Set(meal.images.compactMap { MediaPurpose(rawValue: ServerMealMapper.serverRole($0.role)) })
+        let source = MediaPurpose.displaySource(isPlated: state?.vesselID != nil,
+            prefersOriginal: meal.recognitionInputRole == "original", available: available)
+        var roles = Set([source].compactMap { $0 })
+        if source != .edible && source != .original {
+            if state?.disabled != true && state?.recognition?.isPlatable != false,
+               let role = try platingForegroundRole(for: meal.id),
+               let input = meal.images.first(where: { $0.role == role }),
+               forAnalysis || input.mediaAssetID != nil,
+               let purpose = MediaPurpose(rawValue: ServerMealMapper.serverRole(role)) {
+                roles.insert(purpose)
+            }
+            if forAnalysis, let role = meal.recognitionInputRole, let purpose = MediaPurpose(rawValue: role) {
+                roles.insert(purpose)
+            }
+        }
+        return meal.images.filter { image in
+            MediaPurpose(rawValue: ServerMealMapper.serverRole(image.role)).map(roles.contains) == true
+        }
+    }
+
+    func mealSyncPayload(for id: UUID) throws -> MealSyncPayloadDTO? {
+        try mealSyncPayload(for: id, forAnalysis: false)
+    }
+
+    func mealSyncPayload(for id: UUID, forAnalysis: Bool) throws -> MealSyncPayloadDTO? {
+        guard let meal = try record(for: id) else { return nil }
+        let images = try syncImages(in: meal, forAnalysis: forAnalysis)
         guard images.allSatisfy({ $0.mediaAssetID != nil }) else { return nil }
         let bindings = images.compactMap { image in
             image.mediaAssetID.map { MealSyncImageBinding(role: ServerMealMapper.serverRole(image.role), assetId: $0) }
         }
         var plating: MealSyncPlating?
-        if let state = try platingRecord(for: id) {
+        if !bindings.contains(where: { $0.role == "original" }), let state = try platingRecord(for: id) {
             let role = try platingForegroundRole(for: id)
-            let foreground = meal.images.first { $0.role == role && $0.mediaAssetID != nil }
+            let foreground = images.first { $0.role == role && $0.mediaAssetID != nil }
             plating = PlatingStateMapper.state(disabled: state.disabled, vesselID: state.vesselID,
                 placement: state.placement, foreground: foreground.flatMap { image in
                     image.mediaAssetID.map { .init(role: ServerMealMapper.serverRole(image.role), assetId: $0) }
@@ -57,7 +118,7 @@ extension SwiftDataMealPhotoStore {
         return MealSyncPayloadDTO(mealDate: meal.mealDate, mealLocalDate: meal.mealLocalDate,
             mealTimezone: meal.mealTimezone, photoTakenAt: meal.photoTakenAt, sourceKind: meal.sourceKind,
             title: (meal.syncedTitle ?? recipe?.name).map(Self.syncTitle),
-            recognitionInputRole: meal.recognitionInputRole, images: bindings, plating: plating,
+            recognitionInputRole: bindings.contains { $0.role == meal.recognitionInputRole } ? meal.recognitionInputRole : nil, images: bindings, plating: plating,
             pendingStickerBounds: bounds.map(PlatingStateMapper.bounds), initialInput: initialInput)
     }
 
@@ -94,14 +155,31 @@ extension SwiftDataMealPhotoStore {
     }
 
     func updateMealServerRevision(entityId: UUID, revision: Int) throws {
-        guard let meal = try record(for: entityId) else { return }
+        guard let meal = try record(for: entityId), (meal.serverRevision ?? -1) < revision else { return }
         meal.serverRevision = revision
         do { try saveContext(context) } catch { rollbackChanges(); throw error }
     }
 
+    func syncMealRevision(for id: UUID) throws -> Int? { try record(for: id)?.serverRevision }
+    func syncMealDate(for id: UUID) throws -> String? { try record(for: id)?.mealLocalDate }
+
+    func syncMealDates() throws -> Set<String> {
+        var query = FetchDescriptor<MealRecord>()
+        query.propertiesToFetch = [\.mealLocalDate]
+        return Set(try context.fetch(query).map(\.mealLocalDate))
+    }
+
     func applySyncedMeal(entityId: UUID, revision: Int, data: MealSyncServerDataDTO) throws {
+        try applyMeal(entityId: entityId, revision: revision, data: data, merging: false)
+    }
+
+    func applyMergedMeal(entityId: UUID, revision: Int, data: MealSyncServerDataDTO) throws {
+        try applyMeal(entityId: entityId, revision: revision, data: data, merging: true)
+    }
+
+    private func applyMeal(entityId: UUID, revision: Int, data: MealSyncServerDataDTO, merging: Bool) throws {
         let existing = try record(for: entityId)
-        if let current = existing?.serverRevision, current > revision { return }
+        if let current = existing?.serverRevision, current > revision || (!merging && current == revision) { return }
         let meal = existing ?? MealRecord(id: entityId, mealDate: data.mealDate, sourceKind: data.sourceKind,
             createdAt: data.mealDate, mealLocalDate: data.mealLocalDate, mealTimezone: data.mealTimezone,
             photoTakenAt: data.photoTakenAt)
@@ -118,7 +196,7 @@ extension SwiftDataMealPhotoStore {
             let hasLocalAttempt = meal.blocksAutomaticAnalysisSync &&
                 (meal.imageRecognitionStatus == "analyzing" || meal.imageRecognitionStatus == "failed")
             let isServerPending = data.imageRecognitionStatus == nil || data.imageRecognitionStatus == "pending"
-            if !(hasLocalAttempt && isServerPending) {
+            if merging || !(hasLocalAttempt && isServerPending) {
                 meal.imageRecognitionStatus = data.imageRecognitionStatus
             }
             if data.currentSnapshotId != nil || data.edible == false {
@@ -156,6 +234,14 @@ extension SwiftDataMealPhotoStore {
                 image.width = remote.width; image.height = remote.height
                 image.localFileReady = FileManager.default.fileExists(atPath: imageDirectory.appending(path: image.fileName).path)
             }
+            if !meal.isSyncedFromRemote {
+                let cloudRoles = Set(data.images.map { ServerMealMapper.localRole($0.role) })
+                for image in oldImages where !used.contains(image.id) && !cloudRoles.contains(image.role) {
+                    if image.role == "edible" { continue }
+                    if image.mediaAssetID != nil { continue }
+                    used.insert(image.id)
+                }
+            }
             let removed = oldImages.filter { !used.contains($0.id) }
             let urls = removed.map { imageDirectory.appending(path: $0.fileName) }
             meal.images.removeAll { !used.contains($0.id) }
@@ -186,7 +272,7 @@ extension SwiftDataMealPhotoStore {
                 item.kind = "mealPhotoPlating"; item.imageID = foreground?.id
                 meal.recognitions.append(item)
             }
-            try saveContext(context)
+            try saveMealChanges()
             removeUnreferenced(urls)
         } catch { rollbackChanges(); throw error }
     }
@@ -244,5 +330,16 @@ extension SwiftDataMealPhotoStore {
             edit.isSyncedFromRemote = true
             if local[remote.id] == nil { meal.edits.append(edit) }
         }
+    }
+}
+
+@MainActor
+extension MealSyncStoring {
+    func withSyncPage(_ write: () throws -> Void, afterCommit: (@escaping () -> Void) -> Void) throws { try write() }
+    func syncMealRevision(for id: UUID) throws -> Int? { try mealSyncExport(for: id)?.serverRevision }
+    func syncMealDate(for id: UUID) throws -> String? { try mealSyncPayload(for: id)?.mealLocalDate }
+    func syncMealDates() throws -> Set<String> { [] }
+    func applyMergedMeal(entityId: UUID, revision: Int, data: MealSyncServerDataDTO) throws {
+        try applySyncedMeal(entityId: entityId, revision: revision, data: data)
     }
 }

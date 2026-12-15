@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖拍照状态、相机画面、主体轮廓和 StickerView。审核贴纸按拍摄 ID 缓存。
+ * [OUTPUT]: 提供照片审核画布与主体交接位置。
+ * [POS]: 提取前显示原图。提取后可在原图与主体贴纸间切换。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import SwiftUI
 
 /// 镜头照片保持在上方取景区域；主体展示使用全屏坐标。
@@ -97,7 +103,13 @@ struct PhotoCaptureCanvas: View {
 
     @ViewBuilder
     private func photoLayers(result: PhotoCaptureResult, image: UIImage, size: CGSize) -> some View {
-        if viewModel.reviewPhase == .review || viewModel.reviewPhase == .dissolving,
+        if showsOriginal, result.subject == nil {
+            let frame = photoFrame(imageSize: image.size, in: size)
+            StickerView.photo(image, cacheKey: "capture-original-\(result.id)")
+                .frame(width: frame.width, height: frame.height)
+                .position(x: frame.midX, y: frame.midY)
+                .frame(width: size.width, height: size.height)
+        } else if viewModel.reviewPhase == .review || viewModel.reviewPhase == .dissolving,
            let subject = result.subject,
            let subjectData = result.landingImage ?? result.subject?.image,
            let subjectImage = UIImage(data: subjectData) {

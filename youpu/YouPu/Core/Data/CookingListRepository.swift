@@ -8,6 +8,7 @@ enum CookingListRepositoryError: Error, Equatable {
 
 @MainActor
 protocol CookingListRepository: AnyObject {
+    func withSyncPage(_ write: () throws -> Void) throws
     func load() throws -> CookingList
     func save(_ cookingList: CookingList) throws
     func deleteAll() throws
@@ -21,6 +22,8 @@ enum CookingListAddResult: Equatable {
 }
 
 extension CookingListRepository {
+    func withSyncPage(_ write: () throws -> Void) throws { try write() }
+
     func addRecipe(id: UUID, from recipes: any RecipeRepository) throws -> (list: CookingList, added: Bool)? {
         var list = try load()
         if list.contains(recipeID: id) { return (list, false) }
@@ -43,10 +46,25 @@ final class SwiftDataCookingListRepository: CookingListRepository {
     private static let persistentID = UUID(uuidString: "20000000-0000-0000-0000-000000000001")!
 
     private let context: ModelContext
+    private let sharesRecipeContext: Bool
+    private var stagingSyncPage = false
 
-    init(container: ModelContainer) {
-        context = ModelContext(container)
+    init(container: ModelContainer, sharedContext: ModelContext? = nil) {
+        context = sharedContext ?? ModelContext(container)
+        sharesRecipeContext = sharedContext != nil
         context.autosaveEnabled = false
+    }
+
+    func withSyncPage(_ write: () throws -> Void) throws {
+        stagingSyncPage = true
+        defer { stagingSyncPage = false }
+        do {
+            try write()
+            if !sharesRecipeContext, context.hasChanges { try context.save() }
+        } catch {
+            if !sharesRecipeContext { context.rollback() }
+            throw error
+        }
     }
 
     func load() throws -> CookingList {
@@ -67,7 +85,7 @@ final class SwiftDataCookingListRepository: CookingListRepository {
             } else {
                 context.insert(CookingListPersistentModel(id: Self.persistentID, payload: payload))
             }
-            try context.save()
+            if !stagingSyncPage { try context.save() }
         } catch {
             context.rollback()
             throw CookingListRepositoryError.saveFailed
@@ -79,7 +97,7 @@ final class SwiftDataCookingListRepository: CookingListRepository {
             for model in try context.fetch(FetchDescriptor<CookingListPersistentModel>()) {
                 context.delete(model)
             }
-            try context.save()
+            if !stagingSyncPage { try context.save() }
         } catch {
             context.rollback()
             throw CookingListRepositoryError.saveFailed

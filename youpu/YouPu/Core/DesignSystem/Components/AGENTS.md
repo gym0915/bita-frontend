@@ -2,7 +2,7 @@
 
 > L2 | Parent: [项目规范](../../../../../AGENTS.md)
 
-- LocalImageView.swift 按文件 URL 或食谱图片引用绘制图片，提供 FoodImageView。
+- LocalImageView.swift 按文件 URL 或食谱引用加载图片。同时提供食物图片尺寸与加载骨架。
 - AssetTrayPicker.swift 提供品牌色分类胶囊栏与固定多行可视窗纵向物料网格。
 - Button.swift 定义按钮角色、尺寸和按压样式。
 - CircularNavigationControl.swift 绘制圆形导航控件。

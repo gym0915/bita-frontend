@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖当前账号图片目录和系统图片编解码。
  * [OUTPUT]: 提供食谱图片路径、共享媒体路径、元数据和本地图片读写。
- * [POS]: 路径解析跟随激活账号。写入实例固定创建时的目录。
+ * [POS]: 写入实例固定账号目录。原图模式只保存原图。摆盘前景按完整画布保存。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -145,28 +145,22 @@ actor LocalRecipeImageStore: RecipeImageStoring {
     }
 
     func savePhoto(_ result: PhotoCaptureResult) throws -> RecipePhotoPaths {
-        guard result.subject != nil || result.compositedImage != nil || result.visionSticker != nil else { throw RecipeImageError.invalidSubject }
+        guard result.usesOriginalDisplay || result.subject != nil || result.compositedImage != nil || result.visionSticker != nil else { throw RecipeImageError.invalidSubject }
         var saved: [String] = []
         do {
             let original = try saveSource(result.originalData)
             saved.append(original)
+            if result.usesOriginalDisplay {
+                try Task.checkCancellation()
+                return RecipePhotoPaths(original: original, cropped: nil, sticker: original)
+            }
             if !result.isPlatable {
                 guard result.vesselID == nil, result.platePlacement == nil else { throw RecipeImageError.invalidSubject }
-                let foreground = try result.subject.map { try saveSource($0.image) }
+                let foreground = try result.subject.map { try saveForeground($0.image) }
                 if let foreground { saved.append(foreground) }
                 let sticker: String
                 let styledPath: String?
-                if let selected = result.selectedOriginalSticker {
-                    sticker = try saveSource(selected)
-                    saved.append(sticker)
-                    if let visionSticker = result.visionSticker {
-                        let path = try saveSource(Data(contentsOf: visionSticker.url))
-                        saved.append(path)
-                        styledPath = path
-                    } else {
-                        styledPath = nil
-                    }
-                } else if let visionSticker = result.visionSticker {
+                if let visionSticker = result.visionSticker {
                     sticker = try saveSource(Data(contentsOf: visionSticker.url))
                     saved.append(sticker)
                     styledPath = sticker
@@ -182,12 +176,10 @@ actor LocalRecipeImageStore: RecipeImageStoring {
             }
             let cropped = try saveSource(result.workingImage)
             saved.append(cropped)
-            let foreground = try result.subject.map { try saveSource($0.image) }
+            let foreground = try result.subject.map { try saveForeground($0.image) }
             if let foreground { saved.append(foreground) }
             let sticker: String
-            if let selected = result.selectedOriginalSticker {
-                sticker = try saveSource(selected)
-            } else if let composite = result.compositedImage {
+            if let composite = result.compositedImage {
                 sticker = try saveSource(composite)
             } else if let visionSticker = result.visionSticker {
                 sticker = try saveSource(Data(contentsOf: visionSticker.url))
@@ -229,6 +221,20 @@ actor LocalRecipeImageStore: RecipeImageStoring {
 
     func read(_ path: String) async throws -> Data {
         try Data(contentsOf: RecipeImageReference.url(for: path, directory: directory))
+    }
+
+    private func saveForeground(_ data: Data) throws -> String {
+        let path = try saveSource(data)
+        let url = directory.appending(path: path)
+        do {
+            let result = try MediaImageNormalizer().normalizeForegroundForStorage(at: url)
+            let renamed = url.deletingPathExtension().appendingPathExtension(result.mimeType.fileExtension)
+            if renamed != url { try FileManager.default.moveItem(at: url, to: renamed) }
+            return renamed.lastPathComponent
+        } catch {
+            remove(path)
+            throw error
+        }
     }
 
     private func saveSource(_ data: Data) throws -> String {
