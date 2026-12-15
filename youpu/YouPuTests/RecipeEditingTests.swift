@@ -109,8 +109,8 @@ struct RecipeDetailMediaEditingTests {
         defer { sync.closeAccount() }
         let model = RecipeDetailViewModel(recipeID: recipe.id, repository: repository,
             cookingListRepository: cookingList, imageStore: LocalRecipeImageStore(directory: directory), recipeSync: sync)
-        let oldArtwork = try #require(RecipePlatedArtwork(recipe: recipe))
-        model.artworkCache.store(testComposite(color: .blue), for: oldArtwork)
+        let oldArtwork = try #require(PlatedArtworkRequest(recipe: recipe))
+        _ = try await model.artworkCache.load(oldArtwork, download: nil)
         var edited = PhotoCaptureResult(id: UUID(), originalData: Data(), workingImage: Data())
         edited.editableFoodImage = food
         let composite = try #require(testComposite(color: .green).pngData())
@@ -130,14 +130,15 @@ struct RecipeDetailMediaEditingTests {
         #expect(try Data(contentsOf: newURL) == composite)
         #expect(saved.foodImagePath == foodPath && saved.visionStickerImagePath == foodPath)
         #expect(saved.syncedImages == retained)
-        #expect(snapshot.images.sorted { $0.role < $1.role } == retained.map(\.binding).sorted { $0.role < $1.role })
+        #expect(snapshot.images == retained.filter { $0.role == "edible" }.map(\.binding))
         #expect(snapshot.plating?.placement?.plateAngle == 45)
         #expect(QiShiImagePipeline.shared.cachedImage(
             for: newURL, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension
         ) != nil)
-        let savedArtwork = try #require(RecipePlatedArtwork(recipe: saved))
-        #expect(model.artworkCache.image(for: savedArtwork) != nil)
-        #expect(model.artworkCache.image(for: oldArtwork) == nil)
+        let savedArtwork = try #require(PlatedArtworkRequest(recipe: saved))
+        #expect(model.artworkCache.image(for: savedArtwork) == nil)
+        #expect(model.artworkCache.image(for: oldArtwork) != nil)
+        _ = try await model.artworkCache.load(savedArtwork, download: nil)
 
         let reopened = RecipeDetailViewModel(recipeID: saved.id, repository: repository,
             cookingListRepository: cookingList, initialRecipe: saved, artworkCache: model.artworkCache)
@@ -152,29 +153,15 @@ struct RecipeDetailMediaEditingTests {
         recipe.platePlacement = PlatePlacement(foodScale: 1, offsetX: 0, offsetY: 0, plateAngle: 0)
         recipe.foodImagePath = "food.png"
         recipe.syncedImages = [remoteImage(.edible)]
-        let request = try #require(RecipePlatedArtwork(recipe: recipe))
-        let image = testComposite()
-        let cache = RecipePlatedArtworkCache()
-        cache.store(image, for: request)
-        #expect(cache.image(for: request) === image)
-        #expect(RecipePlatedArtworkCache().image(for: request) == nil)
-
+        let request = try #require(PlatedArtworkRequest(recipe: recipe))
         var edited = recipe
         edited.syncedImages = [remoteImage(.edible)]
-        #expect(cache.image(for: RecipePlatedArtwork(recipe: edited)) == nil)
+        #expect(PlatedArtworkRequest(recipe: edited)?.key != request.key)
         edited = recipe
-        edited.foodImagePath = "replacement.png"
-        #expect(cache.image(for: RecipePlatedArtwork(recipe: edited)) == nil)
-        edited = recipe
+        edited.foodImagePath = "new-local-cache-path.heic"
+        #expect(PlatedArtworkRequest(recipe: edited)?.key == request.key)
         edited.platePlacement?.offsetX = 0.1
-        #expect(cache.image(for: RecipePlatedArtwork(recipe: edited)) == nil)
-
-        cache.retainCurrent(RecipePlatedArtwork(recipe: edited), for: recipe.id)
-        #expect(cache.image(for: request) == nil)
-        cache.store(image, for: request)
-        cache.close()
-        cache.store(image, for: request)
-        #expect(cache.image(for: request) == nil)
+        #expect(PlatedArtworkRequest(recipe: edited)?.key != request.key)
     }
 
     @Test("列表已解码的展示图可初始化详情，随后重查仓库")

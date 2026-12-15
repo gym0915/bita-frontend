@@ -1,10 +1,11 @@
 /**
- * [INPUT]: 使用真实食记仓储、媒体队列和同步协调器，以及服务端接口替身。
- * [OUTPUT]: 验证食记分析、任务关闭分流与已受理任务恢复。
+ * [INPUT]: 使用食记仓储、媒体队列、同步协调器、贴纸渲染器和服务端接口替身。
+ * [OUTPUT]: 验证原图上传角色、原图模切暖纸和任务提交。覆盖食记任务关闭分流与恢复。
  * [POS]: 覆盖拍照、食谱营养和食谱摆盘的账号任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
+import SwiftUI
 import Testing
 import UIKit
 @testable import YouPu
@@ -50,12 +51,140 @@ struct ServerMealAnalysisJobTests {
         let events = await fixture.backend.events
         let push = try #require(events.firstIndex(of: "push"))
         let uploads = events.indices.filter { events[$0] == "upload" }
-        #expect(uploads.count == 3 && uploads.allSatisfy { $0 < push })
+        #expect(uploads.count == 2 && uploads.allSatisfy { $0 < push })
         #expect(try #require(events.firstIndex(of: "image")) > push)
         #expect(try #require(events.firstIndex(of: "plating:meal")) > push)
         #expect(try fixture.store.record(for: id)?.initialSummary == "没有食物")
         #expect(try fixture.store.record(for: id)?.images.count == 3)
         #expect(viewModel.initialMealSummaries[id] == "没有食物")
+    }
+
+    @Test("原图可在主体提取前确认")
+    func originalReviewSkipsExtraction() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let extractor = CountingExtractor()
+        let model = PhotoCaptureViewModel(selectionLimit: 1, service: FixturePhotoCaptureService(), extractor: extractor)
+        let data = try fixture.png()
+        await model.selectPhoto { data }
+        #expect(model.reviewPhase == .extracting)
+        model.setOriginalReview(true)
+        model.previewPresented()
+        let photo = try #require(model.confirm(useOriginal: true))
+        #expect(photo.usesOriginalDisplay)
+        #expect(photo.subject == nil)
+        #expect(await extractor.calls == 0)
+        await model.close()
+    }
+
+    @Test("食记原图只上传 JPEG 并提交原图营养分析")
+    func originalMealSubmitsOnlyNutrition() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let id = try await fixture.capture(usesOriginal: true)
+        #expect(try fixture.store.record(for: id)?.images.map(\.role) == ["original"])
+        fixture.coordinator.startMeal(id)
+        try await eventually {
+            try fixture.store.recognitionStatus(for: id) == "succeeded" && fixture.jobs.loadAll().isEmpty
+        }
+
+        let pushed = try #require(await fixture.backend.pushes.first?.mealPayload)
+        let binding = try #require(pushed.images.first)
+        #expect(pushed.images.map(\.role) == ["original"])
+        #expect(pushed.recognitionInputRole == "original")
+        #expect(pushed.plating == nil)
+        #expect(await fixture.backend.imageRequests.map(\.imageAssetId) == [binding.assetId])
+        #expect(await fixture.backend.mediaRequest(for: binding.assetId)?.mimeType == .jpeg)
+        let events = await fixture.backend.events
+        #expect(events.filter { $0 == "upload" }.count == 1)
+        #expect(!events.contains("plating:meal"))
+        let photo = try #require(try await fixture.store.photos(on: .now, calendar: .current).first)
+        #expect(photo.showsOriginalSticker)
+    }
+
+    @Test("食记换成原图后移除旧前景并跳过摆盘任务")
+    func replacingMealWithOriginalRemovesPlating() async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        let id = try await fixture.capture()
+        let viewModel = MealArchiveViewModel(store: fixture.store, mealJobs: fixture.coordinator)
+        let data = try fixture.png()
+        let photo = PhotoCaptureResult(id: UUID(), originalData: data, workingImage: data,
+            selectedOriginalSticker: data, subject: nil)
+        try await viewModel.replaceDisplayPhoto(id: id, result: photo)
+        #expect(try fixture.store.record(for: id)?.images.map(\.role) == ["original"])
+        #expect(try fixture.store.platingRecord(for: id) == nil)
+        #expect(try fixture.jobs.loadAll().isEmpty)
+        #expect(await fixture.backend.events.contains("plating:meal") == false)
+    }
+
+    @Test("食谱原图只同步 JPEG 且不提交摆盘识别", arguments: [true, false])
+    func originalRecipeSyncsOnlyOriginal(usesServerAnalysis: Bool) async throws {
+        let fixture = try Fixture()
+        defer { fixture.close() }
+        fixture.sync.recipeBridge = RecipeSyncBridge(layout: fixture.layout, upload: fixture.upload,
+            index: AccountMediaCacheIndex(layout: fixture.layout), cleanup: { _ in })
+        let recipe = try RecipeSyncTests.recipe()
+        try fixture.recipes.save(recipe)
+        let recognizer = CountingRecognizer()
+        let store = LocalRecipeImageStore(directory: fixture.layout.recipeImages)
+        let model = RecipeDetailViewModel(recipeID: recipe.id, repository: fixture.recipes,
+            cookingListRepository: InMemoryCookingListRepository(), imageStore: store,
+            objectRecognizer: recognizer, recipeSync: fixture.sync, mealJobs: usesServerAnalysis ? fixture.coordinator : nil)
+        let data = try fixture.png()
+        let result = PhotoCaptureResult(id: UUID(), originalData: data, workingImage: data,
+            selectedOriginalSticker: data,
+            subject: PhotoSubject(image: data, mask: Data(), bounds: CGRect(x: 0, y: 0, width: 1, height: 1)))
+        try await model.savePhoto(result)
+        let saved = try #require(try fixture.recipes.recipe(id: recipe.id))
+        let path = try #require(saved.originalImagePath)
+        #expect(saved.imagePaths == Set([path]))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.layout.recipeImages.path) == [path])
+        #expect(!saved.canEditPlating)
+        #expect(RecipeArtworkView(recipe: saved, variant: .card).showsOriginalSticker)
+
+        try await fixture.sync.syncNow()
+        try await eventually {
+            fixture.upload.items.contains { $0.ownerEntityId == recipe.id && $0.state == .ready }
+        }
+        try await fixture.sync.syncNow()
+        let pushed = try #require(await fixture.backend.pushes.first { $0.entityType == .recipe })
+        let binding = try #require(pushed.images.first)
+        #expect(pushed.images.map(\.role) == ["original"])
+        #expect(pushed.plating == nil)
+        #expect(await fixture.backend.mediaRequest(for: binding.assetId)?.mimeType == .jpeg)
+        #expect(await fixture.backend.events.filter { $0 == "upload" || $0 == "plating:recipe" } == ["upload"])
+        #expect(try fixture.jobs.loadAll().isEmpty)
+        #expect(await recognizer.calls == 0)
+    }
+
+    @Test("圆角原图沿轮廓生成暖纸边")
+    func originalStickerRendersWarmPaperBorder() throws {
+        let size = CGSize(width: 100, height: 100)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let photo = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            UIColor.blue.setFill()
+            UIRectFill(CGRect(origin: .zero, size: size))
+        }
+        let renderer = ImageRenderer(content: StickerView.photo(photo).frame(width: 100, height: 100))
+        let foreground = try #require(renderer.cgImage)
+        let image = try StickerImageRenderer.render(foreground)
+        func pixel(in image: CGImage, x: CGFloat, y: CGFloat) throws -> [UInt8] {
+            let sample = try #require(image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)))
+            var bytes = [UInt8](repeating: 0, count: 4)
+            try bytes.withUnsafeMutableBytes { buffer in
+                let context = try #require(CGContext(data: buffer.baseAddress, width: 1, height: 1,
+                    bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(),
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+                context.draw(sample, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            }
+            return bytes
+        }
+        #expect(try pixel(in: foreground, x: 14, y: 14)[3] == 0)
+        let paper = try pixel(in: image, x: 11, y: 50)
+        #expect(paper[0] >= 250 && paper[1] >= 250 && paper[2] >= 250 && paper[3] == 255)
+        #expect(try pixel(in: image, x: 50, y: 50) == [0, 0, 255, 255])
     }
 
     @Test("上传失败终止本轮，重连不会后台补传")
@@ -273,10 +402,10 @@ struct ServerMealAnalysisJobTests {
                 }.pngData())
         }
 
-        func capture() async throws -> UUID {
+        func capture(usesOriginal: Bool = false) async throws -> UUID {
             let data = try png()
             let result = PhotoCaptureResult(id: UUID(), originalData: data, workingImage: data,
-                subject: PhotoSubject(image: data, mask: Data(), bounds: CGRect(x: 0, y: 0, width: 1, height: 1)))
+                useOriginalForRecognition: usesOriginal, subject: PhotoSubject(image: data, mask: Data(), bounds: CGRect(x: 0, y: 0, width: 1, height: 1)))
             try await store.save(result, on: .now)
             return result.id
         }
@@ -287,6 +416,35 @@ struct ServerMealAnalysisJobTests {
             sync.closeAccount()
             upload.close()
             try? FileManager.default.removeItem(at: root)
+        }
+    }
+
+    private actor CountingExtractor: FoodSubjectExtracting {
+        private let vision = VisionStickerExtractor()
+        private(set) var calls = 0
+
+        func prepare(_ originalData: Data) async throws -> PreparedPhoto {
+            try await vision.prepare(originalData)
+        }
+
+        func extractFood(from photo: PreparedPhoto, id: UUID) async throws -> FoodSubjectExtraction {
+            calls += 1
+            throw FoodSubjectExtractionError.noVisionForeground
+        }
+
+        func discard() async { await vision.discard() }
+    }
+
+    private actor CountingRecognizer: ObjectRecognizing {
+        private(set) var calls = 0
+
+        func recognizeObject(in image: Data, language: String) async throws -> ObjectRecognition {
+            calls += 1
+            throw BackendAPIError.invalidResponse
+        }
+
+        func streamMealAnalysis(in image: Data) async throws -> AsyncThrowingStream<MealAnalysisEvent, Error> {
+            throw BackendAPIError.invalidResponse
         }
     }
 
@@ -304,6 +462,9 @@ struct ServerMealAnalysisJobTests {
         private var jobDetails: [UUID: BackendJobDetailResponse] = [:]
         private var cursor: Int64 = 0
         private(set) var events: [String] = []
+        private(set) var pushes: [SyncPushMutationDTO] = []
+
+        func mediaRequest(for id: UUID) -> MediaUploadRequestDTO? { assets[id] }
         private(set) var polled: [UUID] = []
         private(set) var imageRequests: [CreateMealImageAnalysisJobRequest] = []
         private(set) var recipeRequests: [CreateRecipeNutritionJobRequest] = []
@@ -349,8 +510,14 @@ struct ServerMealAnalysisJobTests {
         func push(_ request: SyncPushRequest, deadline: ContinuousClock.Instant) async throws -> SyncPushResponse {
             events.append("push")
             if pushFailure { throw BackendAPIError.timeout }
+            pushes.append(contentsOf: request.mutations)
             var results: [SyncPushResultItem] = []
             for mutation in request.mutations {
+                if mutation.entityType == .recipe {
+                    results.append(.init(clientMutationId: mutation.clientMutationId, entityType: .recipe,
+                        entityId: mutation.entityId, status: .applied(revision: mutation.baseRevision + 1, syncSeq: cursor)))
+                    continue
+                }
                 let payload = try #require(mutation.mealPayload)
                 let images = try payload.images.map { binding in
                     let request = try #require(assets[binding.assetId])

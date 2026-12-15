@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、PhotosUI、拍照审核状态、主体裁剪与选盘。
  * [OUTPUT]: 提供拍照、相册选图、审核与照片落地视图。
- * [POS]: 相册入口传入原图数据与资产标识。审核状态沿用相机流程。
+ * [POS]: 审核时可直接确认原图。原图交接提供成品请求。主体交接提供贴纸或裁切边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import PhotosUI
@@ -13,18 +13,20 @@ struct PhotoLanding: Identifiable {
     let subject: UIImage
     let subjectBounds: CGRect?
     let usesOriginal: Bool
+    let originalStickerRequest: OriginalStickerRequest?
     var sticker: UIImage?
     var styled = false
 
     init?(_ result: PhotoCaptureResult) {
-        guard let subjectData = result.selectedOriginalSticker ?? result.landingImage ?? result.subject?.image,
-              let subject = UIImage(data: subjectData) else { return nil }
+        let usesOriginal = result.usesOriginalDisplay
+        let data = usesOriginal ? result.originalData : (result.landingImage ?? result.subject?.image)
+        guard let data, let subject = UIImage(data: data) else { return nil }
         id = result.id
         self.subject = subject
-        self.usesOriginal = result.selectedOriginalSticker != nil
-        self.subjectBounds = result.selectedOriginalSticker == nil && result.landingImage == nil ? result.subject?.bounds : nil
-        self.sticker = result.selectedOriginalSticker.flatMap { UIImage(data: $0) }
-            ?? result.visionSticker.flatMap { UIImage(contentsOfFile: $0.url.path) }
+        self.usesOriginal = usesOriginal
+        originalStickerRequest = usesOriginal ? OriginalStickerRequest(captureData: data) : nil
+        self.subjectBounds = !usesOriginal && result.landingImage == nil ? result.subject?.bounds : nil
+        self.sticker = usesOriginal ? nil : result.visionSticker.flatMap { UIImage(contentsOfFile: $0.url.path) }
     }
 }
 
@@ -40,7 +42,6 @@ struct PhotoCaptureView: View {
     private let onDemandWarmUp: (() async -> Void)?
     @State private var hidesHandedOffImage = false
     private let landingNamespace: Namespace.ID?
-    private let allowsOriginal: Bool
     private let dishName: String?
     private let captureDate: Date?
     private let mealAnalysis: MealAnalysisDisplay?
@@ -79,7 +80,6 @@ struct PhotoCaptureView: View {
         selectionLimit: Int,
         service: (any PhotoCaptureService)? = nil,
         extractor: (any FoodSubjectExtracting)? = nil,
-        allowsOriginal: Bool = true,
         dishName: String? = nil,
         captureDate: Date? = nil,
         mealAnalysis: MealAnalysisDisplay? = nil,
@@ -104,7 +104,6 @@ struct PhotoCaptureView: View {
         self.onRetryAnalysis = onRetryAnalysis
         self.selectsPlate = selectsPlate
         self.reviewColorScheme = reviewColorScheme
-        self.allowsOriginal = allowsOriginal
         self.onConfirm = onConfirm
         self.onSaved = onSaved
         self.onMealConfirmed = onMealConfirmed
@@ -343,10 +342,13 @@ struct PhotoCaptureView: View {
                         .accessibilityIdentifier("photo-capture-dish-name")
                 }
 
-                if viewModel.reviewPhase == .review && !hasConfirmedMealSubject && mealAnalysis == nil && !selectsPlate {
+                if viewModel.canReviewOriginal && !hasConfirmedMealSubject && mealAnalysis == nil && !selectsPlate {
                     QiShiCircularNavigationControl {
                         Button {
-                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.55)) { showsOriginal.toggle() }
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.55)) {
+                                showsOriginal.toggle()
+                                viewModel.setOriginalReview(showsOriginal)
+                            }
                         } label: {
                             QiShiIconView(icon: .photo, size: 26, isDecorative: true,
                                           tint: QiShiColor.iconPrimary)
@@ -355,7 +357,7 @@ struct PhotoCaptureView: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    .disabled(!stickersReady || isConfirming)
+                    .disabled(isConfirming)
                     .accessibilityLabel(Text("photoCapture.toggleOriginal"))
                     .accessibilityValue(Text(showsOriginal ? "photoCapture.originalSelected" : "photoCapture.subjectSelected"))
                     .accessibilityIdentifier("photo-capture-toggle-original")
@@ -418,20 +420,17 @@ struct PhotoCaptureView: View {
         } message: { Text("photoCapture.saveError.message") }
     }
 
-    private func confirmPhoto(useOriginal: Bool = false) {
-        guard !isConfirming, stickersReady, viewModel.extractionFailure != .notPlatable,
-              let result = viewModel.result,
-              viewModel.reviewPhase == .review else { return }
+    private var canConfirmPhoto: Bool {
+        showsOriginal ? viewModel.canReviewOriginal
+            : viewModel.reviewPhase == .review && stickersReady && viewModel.extractionFailure != .notPlatable
+    }
+
+    private func confirmPhoto() {
+        guard !isConfirming, canConfirmPhoto, let result = viewModel.result else { return }
         var selectedResult = confirmedResult ?? result
-        selectedResult.useOriginalForRecognition = showsOriginal
-        if showsOriginal, selectedResult.selectedOriginalSticker == nil {
-            guard let data = originalSticker?.pngData() else {
-                confirmationFailed = true
-                return
-            }
-            selectedResult.selectedOriginalSticker = data
-        }
-        if !showsOriginal {
+        if showsOriginal {
+            selectedResult.selectOriginal()
+        } else {
             guard let sticker = subjectSticker, let image = sticker.cgImage,
                   let data = UIImage(cgImage: StickerImageGeometry.trimmingVerticalTransparency(image),
                                      scale: sticker.scale, orientation: sticker.imageOrientation).pngData() else {
@@ -475,11 +474,10 @@ struct PhotoCaptureView: View {
         }
         if onReview != nil, hasConfirmedMealSubject {
             if let onSaved { onSaved(selectedResult) } else { dismiss() }
-            _ = viewModel.confirm(useOriginal: useOriginal)
+            _ = viewModel.confirm(useOriginal: showsOriginal)
             return
         }
         var deliveredResult = selectedResult
-        if useOriginal { deliveredResult.subject = nil }
         if selectsPlate {
             platePhoto = deliveredResult
             return
@@ -512,7 +510,7 @@ struct PhotoCaptureView: View {
                 }
                 if let onSaved { onSaved(deliveredResult) }
                 else { dismiss() }
-                if !hidesHandedOffImage { _ = viewModel.confirm(useOriginal: useOriginal) }
+                if !hidesHandedOffImage { _ = viewModel.confirm(useOriginal: showsOriginal) }
             } catch {
                 if !Task.isCancelled {
                     if error is MealRecognitionError { recognitionFailed = true }
@@ -576,7 +574,7 @@ struct PhotoCaptureView: View {
             if hasConfirmedMealSubject {
                 Color.clear.frame(width: Self.sideControlSize, height: Self.sideControlSize).accessibilityHidden(true)
             } else if viewModel.result == nil { closeControl }
-            else if viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed { albumControl }
+            else if showsOriginal || viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed { albumControl }
             else {
                 Button {} label: { cameraControl(.close) }
                     .buttonStyle(CameraControlButtonStyle())
@@ -601,7 +599,8 @@ struct PhotoCaptureView: View {
                 shutterFeedback += 1
                 Task { await viewModel.capture() }
             } label: {
-                if isConfirming || (viewModel.result != nil && viewModel.reviewPhase != .review && viewModel.reviewPhase != .extractionFailed) {
+                if isConfirming || (viewModel.result != nil && !showsOriginal
+                    && viewModel.reviewPhase != .review && viewModel.reviewPhase != .extractionFailed) {
                     ProgressView()
                         .tint(QiShiColor.textInverse)
                         .accessibilityLabel(captureDate == nil ? Text("photoCapture.saving") : Text("photoCapture.recognizing"))
@@ -618,15 +617,15 @@ struct PhotoCaptureView: View {
                 isLiveActive: platePhoto == nil && viewModel.reviewPhase == .live,
                 captureTrigger: shutterFeedback
             ))
-            .opacity(viewModel.reviewPhase == .extractionFailed ? 0.35 : 1)
-            .disabled(isConfirming || (viewModel.result == nil ? !viewModel.canCapture : viewModel.reviewPhase != .review || !stickersReady))
+            .opacity(viewModel.reviewPhase == .extractionFailed && !showsOriginal ? 0.35 : 1)
+            .disabled(isConfirming || (viewModel.result == nil ? !viewModel.canCapture : !canConfirmPhoto))
             .accessibilityLabel(LocalizedStringKey(hasConfirmedMealSubject ? "icon.microphone.label" :
                 (viewModel.result == nil ? "icon.capture.label"
-                : ((viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed) ? (selectsPlate ? "platePicker.next" : "photoCapture.confirm")
+                : ((canConfirmPhoto || viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed) ? (selectsPlate ? "platePicker.next" : "photoCapture.confirm")
                    : "photoCapture.extracting"))))
             .accessibilityIdentifier(hasConfirmedMealSubject ? "meal-analysis-microphone" :
                 (viewModel.result == nil ? "photo-capture-shutter"
-                : ((viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed) ? "photo-capture-confirm" : "photo-capture-processing")))
+                : ((canConfirmPhoto || viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed) ? "photo-capture-confirm" : "photo-capture-processing")))
             .overlay(alignment: .top) {
                 if hasConfirmedMealSubject {
                     MealMicrophoneTip()
@@ -642,7 +641,7 @@ struct PhotoCaptureView: View {
             if hasConfirmedMealSubject {
                 Color.clear.frame(width: Self.sideControlSize, height: Self.sideControlSize).accessibilityHidden(true)
             } else if viewModel.result == nil { albumControl }
-            else if viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed { closeControl }
+            else if showsOriginal || viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed { closeControl }
             else {
                 Button {} label: { cameraControl(.photo) }
                     .buttonStyle(CameraControlButtonStyle())
@@ -666,7 +665,7 @@ struct PhotoCaptureView: View {
         }
         .buttonStyle(CameraControlButtonStyle())
         .disabled((viewModel.result == nil && !viewModel.canSelectPhoto)
-                  || (viewModel.result != nil && viewModel.reviewPhase != .review && viewModel.reviewPhase != .extractionFailed) || isConfirming)
+                  || (viewModel.result != nil && !showsOriginal && viewModel.reviewPhase != .review && viewModel.reviewPhase != .extractionFailed) || isConfirming)
         .accessibilityLabel(LocalizedStringKey(viewModel.result == nil ? "photoCapture.album" : "photoCapture.retake"))
         .accessibilityValue(Text("photoCapture.selectionLimit \(viewModel.selectionLimit)"))
         .accessibilityIdentifier(viewModel.result == nil ? "photo-capture-album" : "photo-capture-retake")
@@ -730,170 +729,6 @@ struct PhotoCaptureView: View {
 
 }
 
-enum PhotoCaptureImageLayout {
-    /// SAM 图为居中补边的正方形；先还原原图坐标，再定位可食主体。
-    static func subjectFrame(
-        bounds: CGRect, sourceSize: CGSize, containerSize: CGSize, containerCenter: CGPoint,
-        fillsContainer: Bool = false
-    ) -> CGRect {
-        let photo = fillsContainer
-            ? aspectFillRect(imageSize: sourceSize, in: containerSize)
-            : aspectFitRect(imageSize: sourceSize, in: containerSize)
-        guard sourceSize.width > 0, sourceSize.height > 0 else { return .zero }
-        let canvasSide = max(sourceSize.width, sourceSize.height)
-        let scale = photo.width / sourceSize.width
-        let side = max(bounds.width, bounds.height) * canvasSide * scale
-        let x = bounds.midX * canvasSide - (canvasSide - sourceSize.width) / 2
-        let y = bounds.midY * canvasSide - (canvasSide - sourceSize.height) / 2
-        return CGRect(
-            x: containerCenter.x - photo.width / 2 + x * scale - side / 2,
-            y: containerCenter.y - photo.height / 2 + y * scale - side / 2,
-            width: side, height: side
-        )
-    }
-
-    /// 与镜头、冻结帧和 GPU 消散共用居中裁切，主体始终沿用同一缩放比例。
-    static func aspectFillRect(imageSize: CGSize, in containerSize: CGSize) -> CGRect {
-        guard imageSize.width > 0, imageSize.height > 0,
-              containerSize.width > 0, containerSize.height > 0 else { return .zero }
-        let scale = max(containerSize.width / imageSize.width, containerSize.height / imageSize.height)
-        let size = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
-        return CGRect(x: (containerSize.width - size.width) / 2,
-                      y: (containerSize.height - size.height) / 2, width: size.width, height: size.height)
-    }
-
-    static func aspectFitRect(imageSize: CGSize, in containerSize: CGSize) -> CGRect {
-        guard imageSize.width > 0, imageSize.height > 0,
-              containerSize.width > 0, containerSize.height > 0 else { return .zero }
-        let scale = min(containerSize.width / imageSize.width, containerSize.height / imageSize.height)
-        let fittedSize = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
-        return CGRect(
-            x: (containerSize.width - fittedSize.width) / 2,
-            y: (containerSize.height - fittedSize.height) / 2,
-            width: fittedSize.width,
-            height: fittedSize.height
-        )
-    }
-
-    static func displayPoints(
-        _ points: [FoodSubjectCoordinateDiagnostics.Point],
-        canvasSize: PixelSize,
-        imageRect: CGRect
-    ) -> [CGPoint] {
-        guard canvasSize.isValid, imageRect.width > 0, imageRect.height > 0 else { return [] }
-        return points.map { point in
-            CGPoint(
-                x: imageRect.minX + CGFloat(point.x) / CGFloat(canvasSize.width) * imageRect.width,
-                y: imageRect.minY + CGFloat(point.y) / CGFloat(canvasSize.height) * imageRect.height
-            )
-        }
-    }
-}
-
-private extension PhotoCaptureViewModel.ExtractionFailure {
-    var localizationKey: String {
-        switch self {
-        case .notPlatable: "photoCapture.notPlatable"
-        case .llmUnavailable: "photoCapture.llmUnavailable"
-        case .invalidLLMResponse: "photoCapture.invalidLLMResponse"
-        case .invalidCoordinates: "photoCapture.invalidCoordinates"
-        case .noMask: "photoCapture.noMask"
-        case .timedOut: "photoCapture.timedOut"
-        case .unavailable: "photoCapture.extractionFailed"
-        }
-    }
-}
-
-private struct ViewfinderCorners: Shape {
-    func path(in rect: CGRect) -> Path {
-        let length = QiShiSpacing.xLarge
-        let radius = QiShiRadius.card
-        return Path { path in
-            for corner in [
-                CGPoint(x: rect.minX, y: rect.minY),
-                CGPoint(x: rect.maxX, y: rect.minY),
-                CGPoint(x: rect.minX, y: rect.maxY),
-                CGPoint(x: rect.maxX, y: rect.maxY)
-            ] {
-                let dx: CGFloat = corner.x == rect.minX ? 1 : -1
-                let dy: CGFloat = corner.y == rect.minY ? 1 : -1
-                path.move(to: CGPoint(x: corner.x + dx * length, y: corner.y))
-                path.addLine(to: CGPoint(x: corner.x + dx * radius, y: corner.y))
-                path.addQuadCurve(
-                    to: CGPoint(x: corner.x, y: corner.y + dy * radius),
-                    control: corner
-                )
-                path.addLine(to: CGPoint(x: corner.x, y: corner.y + dy * length))
-            }
-        }
-    }
-}
-
-private struct CapturePrimaryButtonStyle: ButtonStyle {
-    let isLiveShutter: Bool
-    let isLiveActive: Bool
-    let captureTrigger: Int
-
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        let isPressed = isEnabled && configuration.isPressed
-        Group {
-            if isLiveShutter {
-                QiShiShellCaptureFace(
-                    diameter: 88,
-                    captureTrigger: captureTrigger,
-                    isPressed: isPressed,
-                    isActive: isLiveActive,
-                    isInteractive: isEnabled
-                )
-                .phaseAnimator([1.0, 0.90, 1.0], trigger: captureTrigger) { content, scale in
-                    content.scaleEffect(reduceMotion ? 1 : scale)
-                } animation: { scale in
-                    scale < 1 ? .easeOut(duration: QiShiMotion.feedbackDuration)
-                        : .spring(duration: QiShiMotion.emphasisDuration, bounce: 0.18)
-                }
-            } else {
-                // 非快门态（确认/加载/语音）使用纯原生品牌色液态玻璃圆钮，直径 72pt 与快门内章严格同宽。
-                configuration.label
-                    .frame(width: 72, height: 72)
-                    .contentShape(Circle())
-                    .qiShiGlassSurface(
-                        in: Circle(),
-                        tint: QiShiColor.brandPrimary,
-                        interactive: isEnabled
-                    )
-                    .qiShiShadow(.surfaceFloating)
-                    .frame(width: 88, height: 88)
-            }
-        }
-        .scaleEffect(reduceMotion ? 1 : (isPressed ? 0.93 : 1))
-        .animation(
-            reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.74),
-            value: isPressed
-        )
-    }
-}
-
-private struct CameraControlButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        let isPressed = isEnabled && configuration.isPressed
-        configuration.label
-            .contentShape(Circle())
-            .qiShiCircularNavigationSurface(interactive: isEnabled)
-            .opacity(isEnabled ? (isPressed ? 0.78 : 1) : 0.38)
-            .scaleEffect(reduceMotion ? 1 : (isPressed ? 0.92 : 1))
-            .animation(
-                reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.72),
-                value: isPressed
-            )
-    }
-}
-
 #if DEBUG
 #Preview("拍摄 · 单张") {
     PhotoCaptureView(selectionLimit: 1)
@@ -905,39 +740,3 @@ private struct CameraControlButtonStyle: ButtonStyle {
         .preferredColorScheme(.dark)
 }
 #endif
-
-/// StateObject 延迟创建模型，父视图刷新不会重建相机和提取器。
-@MainActor
-private final class PhotoCaptureModelStorage: ObservableObject {
-    let viewModel: PhotoCaptureViewModel
-
-    init(selectionLimit: Int, service: (any PhotoCaptureService)?, extractor: (any FoodSubjectExtracting)?) {
-#if DEBUG
-        let fixture = ProcessInfo.processInfo.arguments.contains("--ui-testing")
-            || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-        let samplePath = fixture ? ProcessInfo.processInfo.environment["YOUPU_PHOTO_SAMPLE"] : nil
-        let sampleDirectory = fixture ? ProcessInfo.processInfo.environment["YOUPU_PHOTO_SUBJECT_DIRECTORY"] : nil
-        let usesLiveVision = fixture && ProcessInfo.processInfo.arguments.contains("--photo-use-live-vision")
-        let resolvedExtractor: any FoodSubjectExtracting = extractor ?? (fixture && !usesLiveVision
-            ? FixtureFoodSubjectExtractor(
-                fails: ProcessInfo.processInfo.arguments.contains("--photo-extraction-failure"),
-                isNotPlatable: false,
-                sampleDirectory: sampleDirectory,
-                processingDelay: ProcessInfo.processInfo.arguments.contains("--photo-processing-slow") ? .seconds(5) : .zero
-            )
-            : VisionStickerExtractor())
-        let resolvedService: any PhotoCaptureService = service ?? (fixture
-            ? FixturePhotoCaptureService(sampleURL: samplePath.map { URL(fileURLWithPath: $0) })
-            : LivePhotoCaptureService())
-#else
-        let resolvedExtractor: any FoodSubjectExtracting = extractor ?? VisionStickerExtractor()
-        let resolvedService: any PhotoCaptureService = service ?? LivePhotoCaptureService()
-#endif
-        viewModel = PhotoCaptureViewModel(
-            selectionLimit: selectionLimit,
-            service: resolvedService,
-            extractor: resolvedExtractor
-        )
-    }
-}
-

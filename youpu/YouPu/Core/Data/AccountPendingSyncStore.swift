@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖账号路径、同步操作、食谱快照和食记载荷。
- * [OUTPUT]: 持久化待推变更和食谱待上传图片路径。
+ * [INPUT]: 依赖账号路径、同步操作与食谱和食记合并块。
+ * [OUTPUT]: 持久化待推变更、合并基准和待上传状态。
  * [POS]: 同步协调器以账号为边界持久化待推变更和幂等键。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -24,10 +24,16 @@ struct PendingSyncMutation: Codable, Equatable, Sendable, Identifiable {
     var operation: SyncOperation
     var baseRevision: Int
     var baseSnapshot: RecipeSyncSnapshot? = nil
+    var baseMediaPlating: RecipeMediaPlatingBlock? = nil
     var latestSnapshot: RecipeSyncSnapshot? = nil
     var recipeMediaPaths: [MediaPurpose: String]? = nil
     var didResetRejectedRecipeMedia: Bool? = nil
+    var baseMealSnapshot: MealMergeSnapshot? = nil
     var mealPayload: MealSyncPayloadDTO? = nil
+    var waitsForMealMedia: Bool? = nil
+    var mealImages: [MealSyncImage]? = nil
+    var didResetRejectedMealMedia: Bool? = nil
+    var mealRestageAssetIDs: Set<UUID>? = nil
     var state: PendingSyncMutationState = .queued
     var conflictRetryCount = 0
     var awaitingAcknowledgment = false
@@ -56,11 +62,12 @@ extension Array where Element == PendingSyncMutation {
         }
 
         let original = self[last]
-        if original.operation == .delete, incoming.operation == .delete { return }
+        if original.operation == .delete { return }
 
-        // 图片绑定已发出但结果未知时，先用原幂等键确认，再推送新图片。
-        if original.entityType == .recipe, original.awaitingAcknowledgment,
-           original.latestSnapshot?.images.isEmpty == false || incoming.recipeMediaPaths?.isEmpty == false {
+        // 媒体变更保留已发送的幂等键，确认后再推新绑定。
+        if original.awaitingAcknowledgment,
+           original.entityType == .meal || original.latestSnapshot?.images.isEmpty == false ||
+            incoming.recipeMediaPaths?.isEmpty == false {
             append(incoming)
             return
         }
@@ -77,6 +84,12 @@ extension Array where Element == PendingSyncMutation {
         merged.id = original.id
         merged.baseRevision = original.baseRevision
         merged.baseSnapshot = incoming.operation == .upsert ? original.baseSnapshot : nil
+        merged.baseMediaPlating = incoming.operation == .upsert ? original.baseMediaPlating : nil
+        merged.baseMealSnapshot = incoming.operation == .upsert ? original.baseMealSnapshot : nil
+        if incoming.entityType == .meal, incoming.operation == .upsert {
+            merged.didResetRejectedMealMedia = original.didResetRejectedMealMedia
+            if incoming.waitsForMealMedia == true { merged.mealRestageAssetIDs = original.mealRestageAssetIDs }
+        }
         merged.awaitingAcknowledgment = original.awaitingAcknowledgment && original.baseRevision == 0
         self[last] = merged
     }

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 Foundation、ImageIO 和 UIKit。
  * [OUTPUT]: 提供 DecodedLocalImage 和 QiShiImagePipeline。
- * [POS]: 合并同路径与尺寸档位的本地图片解码。失效操作撤销覆盖前的缓存和解码。
+ * [POS]: 合并同路径与尺寸档位的图片解码。文件替换与账号退出撤销缓存和在途解码。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -146,9 +146,13 @@ final class QiShiImagePipeline: @unchecked Sendable {
         }
     }
 
-    /// 清空内存缓存。保留在途解码的路径索引。
-    func removeAll() {
+    /// 清空内存缓存。退出账号时取消在途解码。
+    func removeAll(cancelInFlight: Bool = false) {
         lock.withLock { state in
+            if cancelInFlight {
+                for flight in state.inFlight.values { flight.task.cancel() }
+                state.inFlight.removeAll()
+            }
             let activeKeys = Set(state.inFlight.keys)
             state.keysByPath = state.keysByPath.compactMapValues { keys in
                 let active = keys.intersection(activeKeys)

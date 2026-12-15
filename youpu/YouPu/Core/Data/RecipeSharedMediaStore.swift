@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖食谱仓库、食记图片引用和账号媒体下载。
  * [OUTPUT]: 提供远端图片落库、分级下载和跨库清理。
- * [POS]: 保留已匹配的本机展示图，其余路径从账号缓存回填。换图落库后清理旧文件。
+ * [POS]: 同步只查本机文件。可见卡片按需下载展示图并记录访问。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -12,15 +12,8 @@ final class RecipeSharedMediaStore {
     private let mealStore: SwiftDataMealPhotoStore?
     private let download: MediaDownloadCoordinator
     private let layout: AccountStorageLayout
-    private var displayTasks: [UUID: DisplayTask] = [:]
     private var closed = false
     var onChange: (() -> Void)?
-
-    private struct DisplayTask {
-        let assetId: UUID
-        let token: UUID
-        let task: Task<Void, Never>
-    }
 
     init(repository: any RecipeRepository, mealStore: SwiftDataMealPhotoStore?,
          download: MediaDownloadCoordinator, layout: AccountStorageLayout) {
@@ -36,7 +29,8 @@ final class RecipeSharedMediaStore {
         }
     }
 
-    func save(_ recipe: Recipe, replacing previous: Recipe?) throws {
+    func save(_ recipe: Recipe, replacing previous: Recipe?,
+              cleanup afterCommit: (@escaping () -> Void) -> Void = { $0() }) throws {
         var recipe = recipe
         for image in recipe.syncedImages {
             if image.role == MediaPurpose.display.rawValue, hasFile(at: recipe.imagePath) { continue }
@@ -47,43 +41,22 @@ final class RecipeSharedMediaStore {
         }
         try repository.save(recipe)
         if let previous {
-            cleanup(previous.imagePaths.subtracting(recipe.imagePaths))
+            let obsolete = previous.imagePaths.subtracting(recipe.imagePaths)
+            afterCommit { [weak self] in self?.cleanup(obsolete) }
         }
-        requestDisplay(for: recipe)
     }
 
-    func requestDisplay(for recipe: Recipe) {
-        guard !closed else { return }
-        guard let display = recipe.syncedImages.first(where: { $0.role == MediaPurpose.display.rawValue }),
-              !hasFile(at: recipe.imagePath) else {
-            displayTasks.removeValue(forKey: recipe.id)?.task.cancel()
-            return
-        }
-        let id = recipe.id
-        guard displayTasks[id]?.assetId != display.assetId else { return }
-        displayTasks[id]?.task.cancel()
-        let token = UUID()
-        let task = Task { [weak self] in
-            guard let self else { return }
-            _ = try? await self.hydrate(id: id, includeDetail: false)
-            if self.displayTasks[id]?.token == token { self.displayTasks[id] = nil }
-        }
-        displayTasks[id] = DisplayTask(assetId: display.assetId, token: token, task: task)
-    }
-
-    func retryDisplays() {
-        guard !closed, let recipes = try? repository.recipes() else { return }
-        for recipe in recipes { requestDisplay(for: recipe) }
-    }
-
-    func hydrate(id: UUID, includeDetail: Bool = true) async throws -> Recipe? {
+    func hydrate(id: UUID, includeDetail: Bool = true, retryFailed: Bool = true) async throws -> Recipe? {
         guard !closed else { throw MediaDownloadError.closed }
         guard let snapshot = try repository.recipe(id: id) else { return nil }
         let paths = ServerRecipeMapper.imagePaths(snapshot)
         let missing = snapshot.syncedImages.compactMap { image -> (MealSyncImage, MediaDownloadDescriptor)? in
             guard let descriptor = descriptor(for: image, in: snapshot),
-                  includeDetail || descriptor.role == .display,
+                  includeDetail || descriptor.role == ServerRecipeMapper.displaySource(for: snapshot),
                   !hasFile(at: paths[descriptor.role]) else { return nil }
+            let state = download.downloadState(for: descriptor.assetId)
+            if state == .unavailable { return nil }
+            if !retryFailed, case .failed = state { return nil }
             return (image, descriptor)
         }
         if missing.isEmpty { return snapshot }
@@ -120,6 +93,8 @@ final class RecipeSharedMediaStore {
                     ServerRecipeMapper.setImagePath(path, for: result.role, in: &current)
                     try repository.save(current)
                     changed = true
+                case .failure(let error as MediaDownloadError) where error == .deleted:
+                    continue
                 case let .failure(error):
                     firstError = firstError ?? error
                 }
@@ -147,8 +122,6 @@ final class RecipeSharedMediaStore {
 
     func close() {
         closed = true
-        for job in displayTasks.values { job.task.cancel() }
-        displayTasks.removeAll()
         onChange = nil
     }
 
@@ -164,7 +137,10 @@ final class RecipeSharedMediaStore {
 
     private func hasFile(at path: String?) -> Bool {
         guard let path else { return false }
-        return FileManager.default.fileExists(atPath: localURL(for: path).path)
+        let url = localURL(for: path)
+        guard FileManager.default.fileExists(atPath: url.path) else { return false }
+        download.noteAccess(to: url)
+        return true
     }
 
     private func descriptor(for image: MealSyncImage, in recipe: Recipe) -> MediaDownloadDescriptor? {

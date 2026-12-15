@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、导航状态、灶单营养操作、整理队列、入谱提交结果与设计系统
  * [OUTPUT]: 提供底部浮层、拍照流程和详情页装配
- * [POS]: 根视图的浮层、拍照审核与详情入口。将列表快照和账号缓存传给食谱详情。
+ * [POS]: 装配根视图浮层和详情。食记确认时启动营养分析。主体展示还启动摆盘识别。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -487,12 +487,11 @@ struct RootMealCaptureFlowView: View {
                 } else {
                     PhotoCaptureView(
                         selectionLimit: 1,
-                        allowsOriginal: false,
                         captureDate: captureDate,
                         onReview: { result in
                             try await mealArchive.saveImmediately(result, date: captureDate)
                             mealArchive.startAnalysis(result)
-                            mealArchive.startPlatingRecognition(id: result.id)
+                            if !result.usesOriginalDisplay { mealArchive.startPlatingRecognition(id: result.id) }
                         },
                         onDiscard: { mealArchive.discardAnalysis($0) },
                         onRetryAnalysis: { mealArchive.retryPreview($0) },
@@ -664,12 +663,14 @@ struct RecipeDetailScreen: View {
     let onDeleted: () -> Void
     let onPhotoSaved: () -> Void
     let onMealAdded: (UUID) -> Void
+    let onRefreshMedia: () async -> Void
+    let onDisplayLoadFailure: () -> Void
     let foodSubjectExtractor: any FoodSubjectExtracting
 
     init(
         recipeID: UUID,
         initialRecipe: Recipe?,
-        artworkCache: RecipePlatedArtworkCache,
+        artworkCache: DerivedDisplayCache,
         repository: any RecipeRepository,
         cookingListRepository: any CookingListRepository,
         mealStore: (any MealRecipeStoring)?,
@@ -682,7 +683,9 @@ struct RecipeDetailScreen: View {
         onBack: @escaping () -> Void,
         onDeleted: @escaping () -> Void,
         onPhotoSaved: @escaping () -> Void,
-        onMealAdded: @escaping (UUID) -> Void
+        onMealAdded: @escaping (UUID) -> Void,
+        onRefreshMedia: @escaping () async -> Void = {},
+        onDisplayLoadFailure: @escaping () -> Void = {}
     ) {
         _viewModel = State(initialValue: RecipeDetailViewModel(
             recipeID: recipeID,
@@ -703,6 +706,8 @@ struct RecipeDetailScreen: View {
         self.onDeleted = onDeleted
         self.onPhotoSaved = onPhotoSaved
         self.onMealAdded = onMealAdded
+        self.onRefreshMedia = onRefreshMedia
+        self.onDisplayLoadFailure = onDisplayLoadFailure
     }
 
     var body: some View {
@@ -713,7 +718,9 @@ struct RecipeDetailScreen: View {
                 onDeleted: onDeleted,
                 foodSubjectExtractor: foodSubjectExtractor,
                 onPhotoSaved: onPhotoSaved,
-                onMealAdded: onMealAdded
+                onMealAdded: onMealAdded,
+                onRefreshMedia: onRefreshMedia,
+                onDisplayLoadFailure: onDisplayLoadFailure
             )
             .onChange(of: recipeSync?.libraryRevision) { _, _ in viewModel.load() }
         }

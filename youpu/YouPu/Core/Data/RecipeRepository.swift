@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftData、食谱载荷和灶单仓库。
  * [OUTPUT]: 提供食谱查询、写入、照片引用查询和带灶单联动的删除。
- * [POS]: 详情页和同步协调器共用食谱仓库及删除规则。
+ * [POS]: 详情页和同步协调器共用食谱仓库及删除规则。 同步页提交食谱和灶单变更。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -46,6 +46,7 @@ protocol RecipeRepository: AnyObject {
     /// 生产环境持久化仓储开启异步后台查询，避免在主线程执行 SQLite I/O 与 JSON 解码。
     var prefersAsyncQueries: Bool { get }
 
+    func withSyncPage(_ write: () throws -> Void) throws
     func save(_ recipe: Recipe) throws
     func recipe(id: UUID) throws -> Recipe?
     func recipes(matching query: RecipeQuery) throws -> [Recipe]
@@ -60,6 +61,7 @@ protocol RecipeRepository: AnyObject {
 }
 
 extension RecipeRepository {
+    func withSyncPage(_ write: () throws -> Void) throws { try write() }
     var prefersAsyncQueries: Bool { false }
 
     func deleteRecipe(
@@ -315,7 +317,8 @@ actor RecipePersistenceActor {
 final class SwiftDataRecipeRepository: RecipeRepository {
     let container: ModelContainer
     let prefersAsyncQueries: Bool
-    private let context: ModelContext
+    let context: ModelContext
+    private var stagingSyncPage = false
     private let backgroundActor: RecipePersistenceActor
     private let storeURL: URL?
 
@@ -330,7 +333,7 @@ final class SwiftDataRecipeRepository: RecipeRepository {
     ) throws {
         self.container = container
         self.prefersAsyncQueries = prefersAsyncQueries
-        self.storeURL = container.configurations.first(where: { !$0.isStoredInMemoryOnly })?.url ?? storeURL
+        self.storeURL = storeURL ?? container.configurations.first(where: { !$0.isStoredInMemoryOnly })?.url
         context = ModelContext(container)
         context.autosaveEnabled = false
         backgroundActor = RecipePersistenceActor(modelContainer: container)
@@ -350,6 +353,18 @@ final class SwiftDataRecipeRepository: RecipeRepository {
         try self.init(container: container, storeURL: storeURL, prefersAsyncQueries: prefersAsyncQueries)
     }
 
+    func withSyncPage(_ write: () throws -> Void) throws {
+        stagingSyncPage = true
+        defer { stagingSyncPage = false }
+        do {
+            try write()
+            if context.hasChanges { try context.save() }
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     func save(_ recipe: Recipe) throws {
         do {
             let payload = try JSONEncoder().encode(RecipePersistencePayload(recipe: recipe))
@@ -365,7 +380,7 @@ final class SwiftDataRecipeRepository: RecipeRepository {
                     context.insert(RecipeIndexPersistentModel(recipe: recipe))
                 }
             }
-            try context.save()
+            if !stagingSyncPage { try context.save() }
         } catch {
             context.rollback()
             QiShiLogger.error(
@@ -482,7 +497,7 @@ final class SwiftDataRecipeRepository: RecipeRepository {
         do {
             if let stored = try v2PersistentModel(id: id) { context.delete(stored) }
             if supportsIndexTable, let index = try indexPersistentModel(id: id) { context.delete(index) }
-            try context.save()
+            if !stagingSyncPage { try context.save() }
         } catch {
             context.rollback()
             throw RecipeRepositoryError.saveFailed
@@ -495,7 +510,7 @@ final class SwiftDataRecipeRepository: RecipeRepository {
             if supportsIndexTable {
                 try context.delete(model: RecipeIndexPersistentModel.self)
             }
-            try context.save()
+            if !stagingSyncPage { try context.save() }
         } catch {
             context.rollback()
             throw RecipeRepositoryError.saveFailed
@@ -540,7 +555,7 @@ final class SwiftDataRecipeRepository: RecipeRepository {
             context.insert(RecipeIndexPersistentModel(recipe: recipe))
         }
         if context.hasChanges {
-            try context.save()
+            if !stagingSyncPage { try context.save() }
         }
     }
 
@@ -569,6 +584,12 @@ final class InMemoryRecipeRepository: RecipeRepository {
         self.saveError = saveError
         self.readError = readError
         self.deleteError = deleteError
+    }
+
+    func withSyncPage(_ write: () throws -> Void) throws {
+        let original = storage
+        do { try write() }
+        catch { storage = original; throw error }
     }
 
     func save(_ recipe: Recipe) throws {

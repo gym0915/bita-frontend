@@ -37,7 +37,9 @@ struct MediaUploadPreparer: Sendable {
         let file = switch role {
         case .original:
             try normalizer.normalizeOriginalForStorage(at: fileURL)
-        case .display, .edible, .crop, .visionSticker:
+        case .display, .edible:
+            try normalizer.normalizePersistentAlpha(at: fileURL)
+        case .crop, .visionSticker:
             try normalizer.normalizeTransparentPNGForStorage(at: fileURL)
         case .foreground, .platingForeground:
             try normalizer.readCoordinateLockedFile(at: fileURL)
@@ -47,5 +49,14 @@ struct MediaUploadPreparer: Sendable {
 
     static func sha256(of fileURL: URL) throws -> String {
         try MediaFileDigest.sha256(of: fileURL)
+    }
+}
+
+extension MediaPurpose {
+    static func displaySource(isPlated: Bool, prefersOriginal: Bool, available: Set<Self>) -> Self? {
+        if isPlated && available.contains(.edible) { return .edible }
+        if prefersOriginal && available.contains(.original) { return .original }
+        if available.contains(.display) { return .display }
+        return available.contains(.original) ? .original : nil
     }
 }

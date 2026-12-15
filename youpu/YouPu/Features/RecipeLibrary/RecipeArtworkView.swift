@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖食谱展示图、本机盘面资源和媒体下载状态。
+ * [INPUT]: 依赖食谱展示图、派生成品缓存、盘面资源和媒体下载状态。
  * [OUTPUT]: 提供正式卡、缩略图和盘图解码尺寸。
- * [POS]: 展示图下载时显示食谱绑定的空盘与进度。
+ * [POS]: 原图与盘图使用同一个成品显示门控。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -26,6 +26,9 @@ struct RecipeArtworkView: View {
     var imagePath: String? = nil
     var layoutAspectRatio: CGFloat? = nil
     var displayAssetID: UUID? = nil
+    var artwork: (any DerivedArtworkRequest)?
+    var retryLoad = 0
+    var onDisplayLoadFailure: () -> Void = {}
 
     @Environment(MediaDownloadCoordinator.self) private var mediaDownload: MediaDownloadCoordinator?
 
@@ -40,15 +43,25 @@ struct RecipeArtworkView: View {
         self.displayAssetID = displayAssetID
     }
 
-    init(recipe: Recipe, variant: RecipeArtworkVariant, layoutAspectRatio: CGFloat? = nil) {
+    init(recipe: Recipe, variant: RecipeArtworkVariant, layoutAspectRatio: CGFloat? = nil,
+         retryLoad: Int = 0, onDisplayLoadFailure: @escaping () -> Void = {}) {
         self.init(recipeID: recipe.effectivePlateID, variant: variant, imagePath: recipe.imagePath,
                   layoutAspectRatio: layoutAspectRatio,
-                  displayAssetID: recipe.syncedImages.first { $0.role == MediaPurpose.display.rawValue }?.assetId)
+                  displayAssetID: recipe.syncedImages.first { $0.role == ServerRecipeMapper.displaySource(for: recipe)?.rawValue }?.assetId)
+        self.artwork = recipe.derivedArtworkRequest
+        self.showsOriginalSticker = ServerRecipeMapper.displaySource(for: recipe) == .original
+        self.retryLoad = retryLoad
+        self.onDisplayLoadFailure = onDisplayLoadFailure
     }
+
+    private(set) var showsOriginalSticker = false
 
     var body: some View {
         Group {
-            if imagePath?.isEmpty == false {
+            if let artwork {
+                DerivedArtworkImage(request: artwork, retry: retryLoad, onLoadFailure: onDisplayLoadFailure)
+                    .aspectRatio(layoutAspectRatio ?? 1, contentMode: .fit)
+            } else if !showsOriginalSticker, imagePath?.isEmpty == false {
                 LocalImageView(
                     imagePath: imagePath,
                     placeholderImageName: RecipeOrganizingPlateCatalog.assetName(for: recipeID),
@@ -59,17 +72,14 @@ struct RecipeArtworkView: View {
                     layoutAspectRatio: layoutAspectRatio,
                     showsTransparentImageShadow: false,
                     opaqueImageCornerRadius: variant == .thumbnail ? QiShiRadius.controlSmall : 0,
-                    maxPixelDimension: variant.maxPixelDimension
+                    maxPixelDimension: variant.maxPixelDimension,
+                    showsLoadingSkeleton: displayAssetID != nil, retryLoad: retryLoad,
+                    onLoadFailure: onDisplayLoadFailure
                 )
+            } else if let displayAssetID, mediaDownload?.downloadState(for: displayAssetID) == .loading {
+                QiShiImageLoadingSkeleton(isRound: true)
             } else {
                 RecipeEmptyPlateArtworkView(recipeID: recipeID, showsAwaitingTag: variant == .card && displayAssetID == nil)
-                    .overlay {
-                        if let displayAssetID, mediaDownload?.downloadState(for: displayAssetID) == .loading {
-                            ProgressView()
-                                .padding(QiShiSpacing.small)
-                                .background(.regularMaterial, in: Capsule())
-                        }
-                    }
             }
         }
         .accessibilityHidden(true)

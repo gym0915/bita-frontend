@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖食记仓储、SwiftData 模型和图片文件。
  * [OUTPUT]: 保存营养修订、对话草稿、服务端编辑绑定、摆盘和贴纸。
- * [POS]: 读写本地对话状态。同步先到时合并服务端编辑与本地气泡。摆盘按前景绑定读取图片。
+ * [POS]: 按展示图版本保护换图。换成原图时移除摆盘引用。调整摆盘参数时复用食物资产。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -57,7 +57,7 @@ extension SwiftDataMealPhotoStore {
             meal.nutritionAnalyses.append(revision); meal.currentSnapshotID = revision.id
             input.status = "succeeded"; input.requestID = nil; meal.updatedAt = .now
             try saveContext(context)
-            onMealChanged?(id)
+            onMealChanged?(id, nil)
             return true
         } catch { rollbackChanges(); throw error }
     }
@@ -106,6 +106,7 @@ extension SwiftDataMealPhotoStore {
     }
 
     private func platingForegroundImage(in meal: MealRecord, state: MealPlatingRecord) -> MealImageRecord? {
+        guard meal.recognitionInputRole != "original" else { return nil }
         if let id = state.foregroundID {
             return meal.images.first { image in
                 image.id == id && (image.role == "platingForeground" || image.role == "foreground")
@@ -119,6 +120,7 @@ extension SwiftDataMealPhotoStore {
               (meal.images.first(where: { $0.role == "platingForeground" })
                 ?? meal.images.first(where: { $0.role == "foreground" }))?.id == foregroundID,
               try platingRecord(for: id)?.disabled != true else { return false }
+        let base = try mealSyncPayload(for: id).map(MealMergeSnapshot.init)
         let value = MealPlatingRecord(recognition: recognition, foregroundID: foregroundID)
         do {
             let previous = meal.recognitions.filter { $0.kind == "mealPhotoPlating" }
@@ -128,49 +130,65 @@ extension SwiftDataMealPhotoStore {
             result.kind = "mealPhotoPlating"; result.imageID = foregroundID
             meal.recognitions.append(result)
             try saveContext(context)
-            onMealChanged?(id)
+            onMealChanged?(id, base)
             return true
         } catch { rollbackChanges(); throw error }
     }
 
-    func replacePlatingPhoto(display: Data, foreground: Data, for id: UUID) async throws {
-        guard UIImage(data: display) != nil, UIImage(data: foreground) != nil,
+    func replacePlatingPhoto(display: Data, foreground: Data?, for id: UUID) async throws {
+        guard UIImage(data: display) != nil, foreground.map({ UIImage(data: $0) != nil }) ?? true,
               let meal = try record(for: id) else { throw CocoaError(.fileReadCorruptFile) }
-        let previousDisplay = imageName("display", in: meal)
+        let previousDisplay = displayImage(in: meal)?.fileName ?? imageName("edible", in: meal)
         let temporary = MealRecord(id: id, mealDate: meal.mealDate)
         var written: [URL] = []
         defer { Self.activeImagePaths.subtract(written.map(\.path)) }
         do {
-            written = try await writeImages(["display": display, "platingForeground": foreground], meal: temporary)
+            let images = foreground.map { ["display": display, "platingForeground": $0] } ?? ["original": display]
+            written = try await writeImages(images, meal: temporary)
             try Task.checkCancellation()
-            guard let current = try record(for: id), imageName("display", in: current) == previousDisplay else {
+            guard let current = try record(for: id),
+                  (displayImage(in: current)?.fileName ?? imageName("edible", in: current)) == previousDisplay else {
                 throw CocoaError(.fileWriteUnknown)
             }
-            let oldImages = current.images.filter { ["display", "platingForeground", "edible"].contains($0.role) }
+            let base = try mealSyncPayload(for: id).map(MealMergeSnapshot.init)
+            let oldImages = current.images.filter {
+                foreground == nil || ["display", "platingForeground", "edible"].contains($0.role)
+            }
             let oldIDs = Set(oldImages.map(\.id))
             let oldURLs = oldImages.map { imageDirectory.appending(path: $0.fileName) }
             current.images.removeAll { oldIDs.contains($0.id) }
             for image in oldImages { context.delete(image) }
             for image in temporary.images { current.images.append(image) }
-            let previous = current.recognitions.filter { $0.kind == "mealPhotoPlating" }
-            current.recognitions.removeAll { $0.kind == "mealPhotoPlating" }
+            let platingKinds = foreground == nil ? ["mealPhotoPlating", "objectPlating"] : ["mealPhotoPlating"]
+            let previous = current.recognitions.filter { platingKinds.contains($0.kind) }
+            current.recognitions.removeAll { platingKinds.contains($0.kind) }
             for item in previous { context.delete(item) }
-            let pending = MealRecognitionRecord(payload: try JSONEncoder().encode(MealPlatingRecord()))
-            pending.kind = "mealPhotoPlating"
-            current.recognitions.append(pending)
+            if foreground != nil {
+                let pending = MealRecognitionRecord(payload: try JSONEncoder().encode(MealPlatingRecord()))
+                pending.kind = "mealPhotoPlating"
+                current.recognitions.append(pending)
+            }
             current.pendingStickerBounds = nil
+            current.recognitionInputRole = foreground == nil ? "original" : nil
+            if foreground == nil, let input = current.initialInputs.first(where: { $0.sourceKind == "image" }) {
+                input.imageID = current.images.first(where: { $0.role == "original" })?.id
+            }
             current.updatedAt = .now
             try saveContext(context)
             removeUnreferenced(oldURLs)
-            onMealChanged?(id)
+            onMealChanged?(id, base)
         } catch { rollbackChanges(); remove(written); throw error }
     }
 
+    private func platingImageName(in meal: MealRecord) -> String? {
+        imageName("edible", in: meal) ?? displayImage(in: meal)?.fileName
+    }
+
     func platingAssets(for id: UUID) async throws -> (String, Data?) {
-        guard let meal = try record(for: id), let display = imageName("display", in: meal),
+        guard let meal = try record(for: id), let display = platingImageName(in: meal),
               try platingRecord(for: id)?.recognition?.isPlatable == true else { throw CocoaError(.fileNoSuchFile) }
         let food = try? await imageData(role: "edible", id: id)
-        guard let current = try record(for: id), imageName("display", in: current) == display,
+        guard let current = try record(for: id), platingImageName(in: current) == display,
               try platingRecord(for: id)?.recognition?.isPlatable == true else { throw CocoaError(.fileReadUnknown) }
         return (display, food)
     }
@@ -179,22 +197,25 @@ extension SwiftDataMealPhotoStore {
         guard let composite = result.compositedImage, let food = result.editableFoodImage,
               UIImage(data: composite) != nil, UIImage(data: food) != nil,
               let vesselID = result.vesselID, let platePlacement = result.platePlacement,
-              let meal = try record(for: id), imageName("display", in: meal) == expectedDisplay,
+              let meal = try record(for: id), platingImageName(in: meal) == expectedDisplay,
               let state = try platingRecord(for: id), state.recognition?.isPlatable == true else { throw CocoaError(.fileWriteUnknown) }
-        let images = ["display": composite, "edible": food]
+        let currentFood = try? await imageData(role: "edible", id: id)
+        let reusesFood = currentFood == food
+        let images = reusesFood ? [:] : ["edible": food]
         let temporary = MealRecord(id: id, mealDate: meal.mealDate)
         var written: [URL] = []
         defer { Self.activeImagePaths.subtract(written.map(\.path)) }
         do {
             written = try await writeImages(images, meal: temporary)
             try Task.checkCancellation()
-            guard let current = try record(for: id), imageName("display", in: current) == expectedDisplay,
+            guard let current = try record(for: id), platingImageName(in: current) == expectedDisplay,
                   var latest = try platingRecord(for: id), latest.foregroundID == state.foregroundID,
                   latest.recognition?.isPlatable == true,
                   latest.disabled == false else { throw CocoaError(.fileWriteUnknown) }
-            let oldImages = current.images.filter { $0.role == "display" || $0.role == "edible" }
+            let base = try mealSyncPayload(for: id).map(MealMergeSnapshot.init)
+            let oldImages = current.images.filter { $0.role == "display" || (!reusesFood && $0.role == "edible") }
             let oldURLs = oldImages.map { imageDirectory.appending(path: $0.fileName) }
-            current.images.removeAll { $0.role == "display" || $0.role == "edible" }
+            current.images.removeAll { $0.role == "display" || (!reusesFood && $0.role == "edible") }
             for old in oldImages { context.delete(old) }
             for image in temporary.images { current.images.append(image) }
             latest.vesselID = vesselID; latest.placement = platePlacement
@@ -204,7 +225,7 @@ extension SwiftDataMealPhotoStore {
             current.updatedAt = .now
             try saveContext(context)
             removeUnreferenced(oldURLs)
-            onMealChanged?(id)
+            onMealChanged?(id, base)
         } catch { rollbackChanges(); remove(written); throw error }
     }
 
@@ -235,6 +256,7 @@ extension SwiftDataMealPhotoStore {
             guard let current = try record(for: id), imageName("display", in: current) == previousName else {
                 throw CocoaError(.fileWriteUnknown)
             }
+            let base = try mealSyncPayload(for: id).map(MealMergeSnapshot.init)
             let obsoleteImages = current.images.filter {
                 ($0.role == "display" && $0.fileName == previousName) ||
                 (current.sourceKind == "image" && $0.role == "edible")
@@ -244,6 +266,7 @@ extension SwiftDataMealPhotoStore {
             current.images.removeAll { obsoleteIDs.contains($0.id) }
             for old in obsoleteImages { context.delete(old) }
             current.images.append(MealImageRecord(role: "display", fileName: newName))
+            current.recognitionInputRole = nil
             if current.sourceKind == "image" {
                 let previous = current.recognitions.filter { $0.kind == "mealPhotoPlating" }
                 current.recognitions.removeAll { $0.kind == "mealPhotoPlating" }
@@ -256,7 +279,7 @@ extension SwiftDataMealPhotoStore {
             current.updatedAt = .now
             try saveContext(context)
             removeUnreferenced(obsoleteURLs)
-            onMealChanged?(id)
+            onMealChanged?(id, base)
         } catch {
             rollbackChanges()
             remove([url])
@@ -276,6 +299,7 @@ extension SwiftDataMealPhotoStore {
             try Task.checkCancellation()
             guard let current = try record(for: id), current.pendingStickerBounds != nil,
                   imageName("display", in: current) == oldName else { remove([url]); return }
+            let base = try mealSyncPayload(for: id).map(MealMergeSnapshot.init)
             if let old = current.images.first(where: { $0.role == "display" && $0.fileName == oldName }) {
                 context.delete(old)
             }
@@ -283,7 +307,7 @@ extension SwiftDataMealPhotoStore {
             current.pendingStickerBounds = nil
             try saveContext(context)
             if let oldName { removeUnreferenced([imageDirectory.appending(path: oldName)]) }
-            onMealChanged?(id)
+            onMealChanged?(id, base)
         } catch { rollbackChanges(); remove([url]); throw error }
     }
     func snapshot(for id: UUID) throws -> MealSnapshot? {
@@ -309,7 +333,7 @@ extension SwiftDataMealPhotoStore {
             meal.nutritionAnalyses.append(revision); meal.currentSnapshotID = revision.id
             meal.imageRecognitionStatus = "succeeded"; meal.updatedAt = .now
             try saveContext(context)
-            onMealChanged?(id)
+            onMealChanged?(id, nil)
         } catch { rollbackChanges(); throw error }
     }
     private func storedRevision(_ model: MealNutritionAnalysisRecord) -> MealStoredRevision {
@@ -435,7 +459,7 @@ extension SwiftDataMealPhotoStore {
             edit.response = response; edit.status = snapshot == nil ? "unchanged" : "succeeded"
             edit.requestID = nil; edit.updatedAt = .now; meal.updatedAt = .now
             try saveContext(context)
-            onMealChanged?(mealID)
+            onMealChanged?(mealID, nil)
             return true
         } catch {
             QiShiLogger.error(.mealArchive, "mealEdit.finishSaveFailed meal=\(mealID) edit=\(editID) request=\(requestID) error=\(QiShiLogger.describe(error))")

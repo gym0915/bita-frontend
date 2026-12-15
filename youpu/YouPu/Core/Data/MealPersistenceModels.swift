@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftData、食记日期键、食记快照和摆盘值。
- * [OUTPUT]: 提供食记时区、拍摄时间、分析状态、服务端任务绑定及仓储契约。
+ * [OUTPUT]: 定义食记、图片角色、原图贴纸标记、派生成品请求及仓储接口。
  * [POS]: 食记数据层共享的持久化与视图契约。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -31,6 +31,14 @@ struct MealPhoto: Identifiable {
     var edible: Bool? = nil
     var initialSummary: String? = nil
     var imageRecognitionStatus: String? = nil
+    var platedArtwork: PlatedArtworkRequest? = nil
+    var showsOriginalSticker = false
+    var originalStickerRequest: OriginalStickerRequest?
+
+    var derivedArtworkRequest: (any DerivedArtworkRequest)? {
+        if let platedArtwork { return platedArtwork }
+        return originalStickerRequest
+    }
 }
 
 struct MealPhotoPage {
@@ -269,7 +277,7 @@ protocol MealPlatingStoring {
     func platingForeground(for id: UUID) async throws -> (UUID, Data)
     func platingForegroundPath(for id: UUID) throws -> String
     func savePlatingRecognition(_ recognition: ObjectRecognition, foregroundID: UUID, for id: UUID) throws -> Bool
-    func replacePlatingPhoto(display: Data, foreground: Data, for id: UUID) async throws
+    func replacePlatingPhoto(display: Data, foreground: Data?, for id: UUID) async throws
     func platingAssets(for id: UUID) async throws -> (String, Data?)
     func savePlating(_ result: PhotoCaptureResult, expectedDisplay: String, for id: UUID) async throws
 }
@@ -359,10 +367,21 @@ struct MealSyncExportRecord {
 protocol MealSyncStoring {
     func mealSyncExport(for id: UUID) throws -> MealSyncExportRecord?
     func mealSyncPayload(for id: UUID) throws -> MealSyncPayloadDTO?
+    func syncedMealImageMetadata(for id: UUID) throws -> [MealSyncImage]
     func updateImageMediaMetadata(mealID: UUID, role: String, assetID: UUID, sha256: String,
                                   mimeType: String, byteSize: Int, width: Int, height: Int) throws
     func markImageLocalReady(mealID: UUID, role: String, fileName: String) throws
+    func withSyncPage(_ write: () throws -> Void, afterCommit: (@escaping () -> Void) -> Void) throws
+    func syncMealRevision(for id: UUID) throws -> Int?
+    func syncMealDate(for id: UUID) throws -> String?
+    func syncMealDates() throws -> Set<String>
+    func applyMergedMeal(entityId: UUID, revision: Int, data: MealSyncServerDataDTO) throws
     func applySyncedMeal(entityId: UUID, revision: Int, data: MealSyncServerDataDTO) throws
     func applySyncedMealDeletion(entityId: UUID) throws
     func updateMealServerRevision(entityId: UUID, revision: Int) throws
+}
+
+@MainActor
+extension MealSyncStoring {
+    func syncedMealImageMetadata(for id: UUID) throws -> [MealSyncImage] { [] }
 }

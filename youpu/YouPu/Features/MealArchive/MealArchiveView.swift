@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖共用折叠导航和原生刷新。读取食记照片、归属日期、分析状态和饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas 和 MealMicrophoneTip。
- * [POS]: 食记页在日历下显示原生下拉刷新与照片瀑布流。空态显示加载错误。
+ * [POS]: 按日期呈现食记卡片。原图和盘图等待完整成品。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -13,6 +13,8 @@ struct MealArchiveCanvas: View {
     let onPinnedCalendarTopChange: (CGFloat?) -> Void
     let photos: [MealPhoto]
     let recordedDates: [Date]
+    var syncMealDates: Set<String> = []
+    var isRestoringDate = false
     let hasLoadError: Bool
     let landing: PhotoLanding?
     let landingNamespace: Namespace.ID?
@@ -20,7 +22,6 @@ struct MealArchiveCanvas: View {
     let analyses: [UUID: MealAnalysisDisplay]
     let isLoading: Bool
     var showsEmptyLoading: Bool? = nil
-    let hasMoreError: Bool
     var dailyBalance: MealBalanceSummary = .empty
     var onLoadWeeklyBalance: () -> MealBalanceSummary = { .empty }
     var onBottomNavigationVisibilityChange: (Bool) -> Void = { _ in }
@@ -33,7 +34,9 @@ struct MealArchiveCanvas: View {
     @State private var isBalanceSheetPresented = false
     @State private var scrollPosition = ScrollPosition()
     @State private var contentOverflows = false
+    @State private var platedRetry = 0
     @Environment(AppSession.self) private var session
+    @Environment(MediaDownloadCoordinator.self) private var mediaDownload: MediaDownloadCoordinator?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -60,7 +63,10 @@ struct MealArchiveCanvas: View {
                                        collapseDistance: $headerCollapseDistance,
                                        contentSelection: AnyHashable(selection),
                                        allowsPullFromRest: !contentOverflows,
-                                       action: onRefresh)
+                                       action: {
+                                           await onRefresh()
+                                           platedRetry += 1
+                                       })
                 .onChange(of: selection) { _, date in
                     Task { @MainActor in
                         await Task.yield()
@@ -128,7 +134,10 @@ struct MealArchiveCanvas: View {
                 compact: true,
                 horizontalInset: QiShiSpacing.large,
                 upperBound: dates.day(context.date),
-                hasRecord: { date in recordedDates.contains { dates.calendar.isDate($0, inSameDayAs: date) } }
+                hasRecord: { date in
+                    let key = MealLocalDateFormatter.localDateString(for: date, timeZone: dates.calendar.timeZone)
+                    return syncMealDates.contains(key) || recordedDates.contains { dates.calendar.isDate($0, inSameDayAs: date) }
+                }
             )
         }
     }
@@ -227,10 +236,9 @@ struct MealArchiveCanvas: View {
             .padding(.horizontal, QiShiSpacing.regular)
             .padding(.bottom, QiShiSpacing.regular + QiShiSpacing.small)
             .frame(maxWidth: .infinity)
-            if !photos.isEmpty && isLoading { ProgressView().padding(QiShiSpacing.regular) }
-            if hasMoreError {
-                Button("mealArchive.loadMoreRetry") { onLoadMore(nil) }
-                    .qiShiTypography(.detailStepNumber)
+            if !photos.isEmpty && isLoading {
+                QiShiImageLoadingSkeleton()
+                    .frame(height: 100)
                     .padding(QiShiSpacing.regular)
             }
         }
@@ -240,9 +248,10 @@ struct MealArchiveCanvas: View {
                 Text("mealArchive.loadError")
                     .qiShiTypography(.detailStepNumber)
                     .foregroundStyle(QiShiColor.textSecondary)
-            } else if photos.isEmpty && isLoading {
-                if showsEmptyLoading ?? true {
-                    ProgressView()
+            } else if photos.isEmpty && (isLoading || isRestoringDate) {
+                if isRestoringDate || (showsEmptyLoading ?? true) {
+                    QiShiImageLoadingSkeleton(isRound: true)
+                        .frame(width: 112, height: 112)
                 }
             } else if photos.isEmpty {
                 VStack(spacing: QiShiSpacing.medium) {
@@ -300,7 +309,9 @@ struct MealArchiveCanvas: View {
     private func photoImage(_ photo: MealPhoto) -> some View {
         if let landing, landing.id == photo.id {
             let image = ZStack {
-                if let bounds = landing.subjectBounds {
+                if let request = photo.originalStickerRequest ?? landing.originalStickerRequest, landing.usesOriginal {
+                    DerivedArtworkImage(request: request, retry: platedRetry)
+                } else if let bounds = landing.subjectBounds {
                     StickerSubjectPreview(image: landing.subject, bounds: bounds, cacheKey: "landing-\(landing.id.uuidString)")
                         .opacity(landing.styled && landing.sticker != nil ? 0 : 1)
                 } else {
@@ -325,18 +336,27 @@ struct MealArchiveCanvas: View {
             } else {
                 image
             }
+        } else if let request = photo.derivedArtworkRequest {
+            DerivedArtworkImage(request: request, retry: platedRetry)
+                .aspectRatio(photo.platedArtwork == nil ? photoAspectRatio(photo) : 1, contentMode: .fit)
         } else {
             Group {
-                if photo.image.size == .zero {
+                if photo.image.size == .zero,
+                   let asset = photo.displayAssetID,
+                   mediaDownload?.downloadState(for: asset) == .unavailable {
+                    RecipeEmptyPlateArtworkView(recipeID: photo.id, showsAwaitingTag: false)
+                } else if photo.image.size == .zero, let asset = photo.displayAssetID,
+                          let state = mediaDownload?.downloadState(for: asset),
+                          state == .loading || (state == .idle && !photo.isDisplayLocalReady) {
+                    QiShiImageLoadingSkeleton(isRound: true)
+                } else if photo.image.size == .zero {
                     Image(systemName: "photo")
                         .font(.largeTitle)
                         .foregroundStyle(QiShiColor.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 160)
                         .accessibilityLabel(Text("mealDetail.imageUnavailable"))
-                } else {
-                    Image(uiImage: photo.image)
-                        .resizable()
-                        .scaledToFit()
+                } else if !photo.showsOriginalSticker {
+                    Image(uiImage: photo.image).resizable().scaledToFit()
                         .frame(maxWidth: .infinity)
                 }
             }

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Foundation 和 CoreGraphics。
- * [OUTPUT]: 提供照片、原图拍摄时间、主体与取景框数据。
+ * [OUTPUT]: 提供原图、原图展示选择、拍摄时间、主体与取景框数据。
  * [POS]: 拍照确认、裁剪、选盘和食记保存共用照片载荷。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -13,8 +13,9 @@ struct PhotoCaptureResult: Sendable {
     let originalData: Data
     let workingImage: Data
     var useOriginalForRecognition = false
-    var recognitionImage: Data? { useOriginalForRecognition ? originalData : subject?.image }
-    /// 用户选择的原图贴纸，直接用于展示和保存。
+    var usesOriginalDisplay: Bool { useOriginalForRecognition || selectedOriginalSticker != nil }
+    var recognitionImage: Data? { usesOriginalDisplay ? originalData : subject?.image }
+    /// 原图贴纸预览。永久存储使用 originalData。
     var selectedOriginalSticker: Data? = nil
     var confirmedSubjectSticker: Data? = nil
     var isPlatable = true
@@ -32,6 +33,19 @@ struct PhotoCaptureResult: Sendable {
     var vesselID: String? = nil
     var platePlacement: PlatePlacement? = nil
     var photoTakenAt: Date? = nil
+
+    mutating func selectOriginal() {
+        useOriginalForRecognition = true
+        subject = nil
+        recognition = nil
+        landingImage = nil
+        visionSticker = nil
+        confirmedSubjectSticker = nil
+        compositedImage = nil
+        editableFoodImage = nil
+        vesselID = nil
+        platePlacement = nil
+    }
 }
 
 struct PhotoSubject: Sendable {

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖服务端食谱、共用摆盘映射和本地食谱仓库。
  * [OUTPUT]: 提供食谱正文、媒体角色与摆盘状态的双向映射。
- * [POS]: 任务结果优先采用服务端盘面种子。推送确认保留本机文件路径。
+ * [POS]: 原图模式仅绑定 original。主体与盘图按展示形态选择资产。推送确认保留本机路径。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -90,10 +90,25 @@ enum ServerRecipeMapper {
         return paths
     }
 
+    static func displaySource(for recipe: Recipe) -> MediaPurpose? {
+        let available = Set(imagePaths(recipe).keys).union(recipe.syncedImages.compactMap { MediaPurpose(rawValue: $0.role) })
+        return MediaPurpose.displaySource(isPlated: recipe.vesselID != nil,
+            prefersOriginal: recipe.originalImagePath != nil && recipe.imagePath == recipe.originalImagePath,
+            available: available)
+    }
+
+    static func syncImagePaths(_ recipe: Recipe) -> [MediaPurpose: String] {
+        imagePaths(recipe).filter { $0.key == displaySource(for: recipe) }
+    }
+
     static func setImagePath(_ path: String?, for role: MediaPurpose, in recipe: inout Recipe) {
         switch role {
         case .display: recipe.imagePath = path
-        case .original: recipe.originalImagePath = path
+        case .original:
+            recipe.originalImagePath = path
+            if !recipe.syncedImages.contains(where: { $0.role == "display" || $0.role == "edible" }) {
+                recipe.imagePath = recipe.imagePath ?? path
+            }
         case .crop: recipe.croppedImagePath = path
         case .foreground, .platingForeground:
             if role == foregroundRole(in: recipe) { recipe.foregroundImagePath = path }
@@ -180,13 +195,17 @@ enum ServerRecipeMapper {
             tips: recipe.tips,
             review: recipe.review
         )
-        let bindings = images ?? recipe.syncedImages.map(\.binding)
-        let foreground = bindings.first { $0.role == foregroundRole(in: recipe).rawValue }
-        let hasPlating = recipe.vesselID != nil || recipe.platePlacement != nil || recipe.platableAnalysis != nil
-            || recipe.platingDisabled || foreground != nil
+        let source = displaySource(for: recipe)
+        let recognition = source == .original ? nil : recipe.platableAnalysis.map(PlatingStateMapper.recognition)
+        let candidates = images ?? recipe.syncedImages.map(\.binding)
+        let foreground = source != .edible && source != .original && recipe.foregroundRole != nil && recognition?.isPlatable != false
+            ? candidates.first { $0.role == foregroundRole(in: recipe).rawValue } : nil
+        let bindings = candidates.filter { $0.role == source?.rawValue || $0 == foreground }
+        let hasPlating = source != .original && (recipe.vesselID != nil || recipe.platePlacement != nil
+            || recognition != nil || recipe.platingDisabled)
         let plating = hasPlating ? PlatingStateMapper.state(disabled: recipe.platingDisabled,
             vesselID: recipe.vesselID, placement: recipe.platePlacement,
-            foreground: foreground, recognition: recipe.platableAnalysis.map(PlatingStateMapper.recognition)) : nil
+            foreground: foreground, recognition: recognition) : nil
         return .init(content: try draft.validated(forSync: true), plateSeedID: recipe.plateSeedID,
             images: bindings, plating: plating,
             pendingStickerBounds: recipe.pendingStickerBounds.map(PlatingStateMapper.bounds))

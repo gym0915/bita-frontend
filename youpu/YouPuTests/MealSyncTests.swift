@@ -199,9 +199,9 @@ struct MealSyncTests {
     }
 
 
-    @Test("食记冲突采用服务端版本或墓碑", arguments: [false, true])
+    @Test("食记缺少基准时以本机重推，服务端墓碑优先", arguments: [false, true])
     @MainActor
-    func mealConflictUsesServer(tombstone: Bool) async throws {
+    func mealConflictWithoutBase(tombstone: Bool) async throws {
         let id = UUID()
         let store = try SwiftDataMealPhotoStore(inMemory: true)
         let meal = MealRecord(id: id, mealDate: .now)
@@ -225,8 +225,8 @@ struct MealSyncTests {
         if tombstone {
             #expect(try store.mealRecord(for: id) == nil)
         } else {
-            #expect(try store.mealRecord(for: id)?.syncedTitle == "服务端")
-            #expect(try store.mealRecord(for: id)?.serverRevision == 2)
+            #expect(try store.mealRecord(for: id)?.syncedTitle == "本机")
+            #expect(try store.mealRecord(for: id)?.serverRevision == 3)
         }
     }
 
@@ -261,11 +261,11 @@ struct MealSyncTests {
         defer { bridge.close(); upload.close(); sync.closeAccount() }
         bridge.scheduleMealSync(meal.id)
         if networkAvailable {
-            #expect(Set(upload.items.map(\.role)) == Set([.original, .foreground]))
+            #expect(upload.items.isEmpty)
             try await Task.sleep(for: .milliseconds(3200))
         }
-        #expect(Set(upload.items.map(\.role)) == Set([.original, .foreground, .display]))
-        #expect(try queue.records(for: "sticker").isEmpty)
+        #expect(Set(upload.items.map(\.role)) == Set([.display]))
+        #expect(try queue.records(for: "sticker").first?.waitsForMealMedia == true)
         #expect(sync.hasAnyUnsyncedChanges)
     }
 
@@ -302,22 +302,18 @@ struct MealSyncTests {
         let bridge = MealSyncBridge(store: store, upload: upload, sync: sync)
         defer { bridge.close(); upload.close(); sync.closeAccount() }
         bridge.scheduleMealSync(meal.id)
-        for _ in 0..<250 where upload.entityUploadState(for: meal.id) != .completed {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        #expect(upload.entityUploadState(for: meal.id) == .completed)
-        #expect(try queue.records(for: "ready").isEmpty)
+        #expect(upload.items.isEmpty)
+        #expect(try queue.records(for: "ready").first?.waitsForMealMedia == true)
         try await store.saveSticker(png, for: meal.id)
-        for _ in 0..<250 where (try queue.records(for: "ready")).isEmpty {
+        for _ in 0..<250 where (try queue.records(for: "ready")).first?.mealPayload == nil {
             try await Task.sleep(for: .milliseconds(20))
         }
         let queued = try queue.records(for: "ready")
         #expect(queued.count == 1)
-        #expect(queued.first?.mealPayload?.images.count == 3)
+        #expect(queued.first?.mealPayload?.images.map(\.role) == ["display"])
         let body = try #require(queued.first?.mealPayload)
-        let foreground = try #require(body.images.first { $0.role == "foreground" })
-        #expect(body.plating?.foregroundRole == foreground.role)
-        #expect(body.plating?.foregroundAssetId == foreground.assetId)
+        #expect(body.plating?.foregroundRole == nil)
+        #expect(body.plating?.foregroundAssetId == nil)
         #expect(try store.mealRecord(for: meal.id)?.images.first(where: { $0.role == "display" })?.mediaAssetID != nil)
         #expect(sync.hasAnyUnsyncedChanges)
         network.isAvailable = true
@@ -359,12 +355,12 @@ struct MealSyncTests {
         guard case .failed = upload.entityUploadState(for: meal.id) else {
             Issue.record("上传应进入失败状态"); return
         }
-        #expect(try queue.records(for: "retry").isEmpty)
+        #expect(try queue.records(for: "retry").first?.waitsForMealMedia == true)
         upload.retryFailed()
-        for _ in 0..<250 where (try queue.records(for: "retry")).isEmpty {
+        for _ in 0..<250 where (try queue.records(for: "retry")).first?.mealPayload == nil {
             try await Task.sleep(for: .milliseconds(20))
         }
-        #expect(try queue.records(for: "retry").count == 1)
+        #expect(try queue.records(for: "retry").first?.mealPayload?.images.count == 1)
     }
 
 
@@ -413,16 +409,10 @@ struct MealSyncTests {
         edited.platePlacement = newPlacement
         try await viewModel.savePlating(id: id, result: edited, expectedDisplay: result.1)
         let beforeUpload = try #require(try store.mealSyncExport(for: id))
-        #expect(beforeUpload.images.count == 2)
-        #expect(beforeUpload.images.allSatisfy { $0.mediaAssetID == nil })
-        #expect(beforeUpload.payload == nil)
-        let uploaded = [UUID(), UUID()]
-        for (image, assetID) in zip(beforeUpload.images, uploaded) {
-            try store.updateImageMediaMetadata(mealID: id, role: image.role, assetID: assetID,
-                sha256: hash, mimeType: "image/png", byteSize: png.count, width: 2, height: 2)
-        }
+        #expect(beforeUpload.images.count == 1)
+        #expect(beforeUpload.images.first?.mediaAssetID == edibleID)
         let outgoing = try #require(try store.mealSyncPayload(for: id))
-        #expect(Set(outgoing.images.map(\.assetId)) == Set(uploaded))
+        #expect(outgoing.images == [.init(role: "edible", assetId: edibleID)])
         #expect(outgoing.plating?.placement == newPlacement)
         #expect(outgoing.mealLocalDate == data.mealLocalDate)
         #expect(outgoing.mealTimezone == data.mealTimezone)
@@ -696,8 +686,11 @@ private actor MealConflictAPI: SyncAPIProviding {
     init(record: SyncServerMealRecord) { self.record = record }
     func push(_ request: SyncPushRequest, deadline: ContinuousClock.Instant) async throws -> SyncPushResponse {
         .init(results: request.mutations.map { item in
-            SyncPushResultItem(clientMutationId: item.clientMutationId, entityType: item.entityType,
-                entityId: item.entityId, status: .mealConflict(serverRecord: record))
+            let status: SyncPushResultItem.Status = record.deletedAt != nil || item.baseRevision < record.revision
+                ? .mealConflict(serverRecord: record)
+                : .applied(revision: record.revision + 1, syncSeq: record.syncSeq + 1)
+            return SyncPushResultItem(clientMutationId: item.clientMutationId, entityType: item.entityType,
+                                      entityId: item.entityId, status: status)
         })
     }
     func pull(cursor: Int64, limit: Int, deadline: ContinuousClock.Instant) async throws -> SyncPullResponse {

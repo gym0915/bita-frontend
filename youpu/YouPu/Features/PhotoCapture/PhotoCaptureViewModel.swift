@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖相机服务、照片元数据、相册资产和本地主体提取器。
  * [OUTPUT]: 提供拍照审核状态、裁剪结果和原图拍摄时刻。
- * [POS]: 拍照和选图共用原图预处理。裁剪沿用原图拍摄时刻。
+ * [POS]: 原图审核暂停主体提取。确认原图时丢弃提取数据。裁剪沿用原图拍摄时刻。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -309,9 +309,27 @@ final class PhotoCaptureViewModel {
         reviewPhase = .extracting
     }
 
+    var canReviewOriginal: Bool {
+        result != nil && (reviewPhase == .extracting || reviewPhase == .dissolving
+            || reviewPhase == .review || reviewPhase == .extractionFailed)
+    }
+
+    func setOriginalReview(_ isOriginal: Bool) {
+        guard canReviewOriginal else { return }
+        result?.useOriginalForRecognition = isOriginal
+        if isOriginal && reviewPhase == .extracting {
+            generation += 1
+            processingDeadline?.cancel()
+            processing?.cancel()
+            processing = nil
+        } else if !isOriginal {
+            previewPresented()
+        }
+    }
+
     /// 原图图层挂载后才开始本地提取，避免快门处理阻塞预览。
     func previewPresented() {
-        guard !suspended, reviewPhase == .extracting, processing == nil, let result else { return }
+        guard !suspended, reviewPhase == .extracting, processing == nil, let result, !result.usesOriginalDisplay else { return }
         let current = generation
         armProcessingDeadline(id: result.id)
         processing = Task {
@@ -361,10 +379,14 @@ final class PhotoCaptureViewModel {
     }
 
     func confirm(useOriginal: Bool = false) -> PhotoCaptureResult? {
-        guard extractionFailure != .notPlatable else { return nil }
-        guard !delivered, var result, reviewPhase == .review else { return nil }
+        guard !delivered, var result else { return nil }
+        if useOriginal {
+            guard canReviewOriginal else { return nil }
+            result.selectOriginal()
+        } else {
+            guard reviewPhase == .review, extractionFailure != .notPlatable else { return nil }
+        }
         delivered = true
-        if useOriginal { result.subject = nil }
         processingDeadline?.cancel()
         processing?.cancel()
         cameraPreviewImage = nil

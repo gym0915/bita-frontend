@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖通用布局 Token； depends on RecipeDetailViewModel, RecipeDetailHeroStage, RecipeDetailHeroMetrics, RecipeDetailOverview, RecipeDetailSectionContainer, RecipeDetailIngredientsCard, RecipeDetailEquipmentChips, RecipeDetailStepList, RecipeDetailTipsCard from Features/RecipeDetail; depends on PhotoCaptureView, PlatePickerView, PlatingPreparationView from Features; depends on Core/DesignSystem tokens and components
- * [OUTPUT]: 提供食谱详情、顶图装配、媒体下载、拍照和食谱删除入口。
+ * [OUTPUT]: 提供食谱详情、顶图装配、媒体下拉刷新、拍照和食谱删除入口。
  * [POS]: primary detail page pushed from RecipeLibraryView via RecipeDetailScreen in RootOverlays
  * 标题滚动位置控制 QiShiTopNavigationBackdrop 的渐显进度。
  * 通过 AppSession 向根视图同步相机与照片落地状态。
@@ -15,6 +15,8 @@ struct RecipeDetailView: View {
     let foodSubjectExtractor: any FoodSubjectExtracting
     var onPhotoSaved: () -> Void = {}
     var onMealAdded: (UUID) -> Void = { _ in }
+    var onRefreshMedia: () async -> Void = {}
+    var onDisplayLoadFailure: () -> Void = {}
     @Environment(AppSession.self) private var session
     @Environment(CookingListViewModel.self) private var cookingList
     @Environment(\.locale) private var locale
@@ -30,7 +32,6 @@ struct RecipeDetailView: View {
     @State private var platingImagePath: String?
     @State private var platingError = false
     @State private var mediaRetry = 0
-    @State private var failedMediaRequest: RecipeDetailMediaRequest?
     @StateObject private var imageHandoff = PhotoImageHandoff()
     @State private var photoLanding: PhotoLanding?
     @State private var landingOriginalPath: String?
@@ -158,11 +159,11 @@ struct RecipeDetailView: View {
         }
         .task(id: mediaRequest) {
             let request = mediaRequest
-            guard request.needsFiles, request.isOnline else { return }
+            guard request.needsFiles else { return }
             do {
                 try await viewModel.hydrateMedia()
             } catch {
-                if !Task.isCancelled { failedMediaRequest = request }
+                if !Task.isCancelled { onDisplayLoadFailure() }
             }
         }
         .task(id: viewModel.recipe?.needsFoodExtraction) {
@@ -215,7 +216,6 @@ struct RecipeDetailView: View {
             GeometryReader { geometry in
                 PhotoCaptureView(
                     selectionLimit: 1,
-                    allowsOriginal: false,
                     dishName: viewModel.recipe?.name,
                     selectsPlate: false,
                     reviewColorScheme: .light,
@@ -300,8 +300,8 @@ struct RecipeDetailView: View {
                         photoLanding: photoLanding,
                         imageHandoff: imageHandoff,
                         imageStore: viewModel.imageStore,
-                        mediaLoadFailed: !mediaRequest.isOnline || failedMediaRequest == mediaRequest,
-                        retryMedia: { mediaRetry += 1 },
+                        mediaRetry: mediaRetry,
+                        onDisplayLoadFailure: onDisplayLoadFailure,
                         onStartPlating: { startPlating(recipe) },
                         artworkCache: viewModel.artworkCache
                     )
@@ -314,6 +314,10 @@ struct RecipeDetailView: View {
                             .padding(.top, -QiShiDetailHeroLayout.overlap)
                     }
                 }
+            }
+            .refreshable {
+                await onRefreshMedia()
+                if !Task.isCancelled { mediaRetry += 1 }
             }
             .coordinateSpace(name: "recipe-detail-scroll")
             .scrollPosition($detailScrollPosition)
@@ -541,10 +545,7 @@ struct RecipeDetailView: View {
                 }
             }
             do {
-                let needsDisplay = recipe.imagePath == nil && recipe.hasMediaBinding(.display)
-                let needsFood = recipe.foodImagePath == nil
-                    && (recipe.hasMediaBinding(.edible) || recipe.foregroundImagePath == nil)
-                if needsDisplay || needsFood {
+                if recipe.hasUncachedMedia {
                     try await viewModel.hydrateMedia()
                 }
                 try Task.checkCancellation()
