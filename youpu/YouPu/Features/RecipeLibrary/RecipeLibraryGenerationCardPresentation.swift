@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖任务阶段、尝试次数、离线等待、失败信息和落库快照。
  * [OUTPUT]: 提供状态卡模式、长耗时提示时间、墨晕阶段和原文摘录。
- * [POS]: 确定食谱库顶部卡片的状态文案。失败原因优先采用服务端文案。
+ * [POS]: 按服务端阶段和耗时确定卡片文案。失败原因优先采用服务端文案。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -18,6 +18,28 @@ struct RecipeLibraryGenerationCardPresentation {
         guard finishing == nil, generation.failedTasks.isEmpty, !generation.isOfflineWaiting,
               let item = generation.activeTasks.first else { return nil }
         return Self.longProcessingDeadline(for: item)
+    }
+
+    var thinkingStartedAt: Date? {
+        guard finishing == nil, generation.failedTasks.isEmpty, !generation.isOfflineWaiting,
+              let item = generation.activeTasks.first, item.progressStage == "thinking" else { return nil }
+        return item.processingStartedAt ?? item.startedAt
+    }
+
+    static func progressCopy(stage: String?, elapsed: TimeInterval) -> String? {
+        switch stage {
+        case "queued": return "灶台热身中，马上轮到这道菜啦"
+        case "thinking":
+            let messages = ["正在细读做法，帮你记下每个小细节…", "琢磨火候和步骤顺序中，好菜不怕等…",
+                            "正在悄悄帮你避开容易翻车的坑…", "快理出头绪了，离开 App 也会继续帮你整理哦"]
+            return messages[Int(max(0, elapsed) / 7) % messages.count]
+        case "extracting_ingredients": return "正在清点食材和用量，一样都不落下…"
+        case "structuring_prep": return "正在安排开火前的备菜顺序…"
+        case "structuring_steps": return "正在把做法拆成一步步顺手的指引…"
+        case "polishing": return "核对计时和火候提醒，马上就能出锅啦！"
+        case "saving": return "装盘收尾中，这就端进你的食谱库…"
+        default: return nil
+        }
     }
 
     private static func longProcessingDeadline(for item: ActiveRecipeGenerationItem) -> Date? {
@@ -37,13 +59,15 @@ struct RecipeLibraryGenerationCardPresentation {
             status = String(localized: "recipeGeneration.card.completed", locale: locale)
         } else if isOffline {
             status = String(localized: "recipeGeneration.card.offlineWaiting", locale: locale)
+        } else if let copy = Self.progressCopy(stage: item.progressStage, elapsed: now.timeIntervalSince(item.processingStartedAt ?? item.startedAt)) {
+            status = copy
         } else {
             switch item.stage {
             case .submitting: status = String(localized: "recipeGeneration.card.submitting", locale: locale)
             case .queued: status = String(localized: "recipeGeneration.card.queued", locale: locale)
             case .processing where item.attemptCount > 1:
                 status = String(localized: "recipeGeneration.card.retrying", locale: locale)
-            case .processing, .failed:
+            case .processing, .failed, .awaitingSelection, .rejected:
                 if let deadline = Self.longProcessingDeadline(for: item), now >= deadline {
                     status = String(localized: "recipeGeneration.card.processingLong", locale: locale)
                 } else {
@@ -51,12 +75,9 @@ struct RecipeLibraryGenerationCardPresentation {
                 }
             }
         }
-        let subtitle = item.stage.isPollable && finishing == nil
-            ? String(localized: "recipeGeneration.card.continuesInBackground", locale: locale)
-            : nil
         return .organizing(
-            title: item.resolvedName,
-            subtitle: subtitle,
+            title: item.resolvedName.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 },
+            subtitle: nil,
             status: status,
             pulses: !isOffline && finishing == nil,
             bloom: finishing == nil

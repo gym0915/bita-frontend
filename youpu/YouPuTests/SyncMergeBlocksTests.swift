@@ -19,7 +19,7 @@ struct SyncMergeBlocksTests {
         var server = base
         server.title = "服务端标题"
         server.edible = true
-        server.initialSummary = "最新分析"
+
         server.imageRecognitionStatus = "succeeded"
         let analysis = MealConflictFixture.analysis()
         server.currentSnapshotId = analysis.id
@@ -35,7 +35,7 @@ struct SyncMergeBlocksTests {
         #expect(data.plating == local.plating)
         #expect(data.images == [newImage])
         #expect(data.edible == server.edible)
-        #expect(data.initialSummary == server.initialSummary)
+
         #expect(data.imageRecognitionStatus == server.imageRecognitionStatus)
         #expect(data.currentSnapshotId == server.currentSnapshotId)
         #expect(data.nutritionAnalyses == server.nutritionAnalyses)
@@ -130,7 +130,7 @@ enum MealConflictFixture {
         let date = Date(timeIntervalSince1970: 1_797_206_400)
         return .init(mealDate: date, mealLocalDate: "2026-12-14", mealTimezone: "UTC", photoTakenAt: nil,
                      sourceKind: "image", title: "原始标题", recognitionInputRole: nil, images: images,
-                     plating: nil, pendingStickerBounds: nil, edible: nil, initialSummary: nil,
+                     plating: nil, pendingStickerBounds: nil, edible: nil,
                      imageRecognitionStatus: nil, currentSnapshotId: nil, nutritionAnalyses: [], edits: [])
     }
 
@@ -153,7 +153,7 @@ enum MealConflictFixture {
 
     static func analysis() -> MealSyncedNutritionAnalysisDTO {
         let totals = MealNutritionSnapshot.Nutrition(energyKcal: 120, proteinG: 4, fatG: 2, carbsG: 20, fiberG: 4)
-        let snapshot = MealNutritionSnapshot(name: "营养快照", foods: [], summary: "最新营养")
+        let snapshot = MealNutritionSnapshot(name: "营养快照", foods: [])
         return .init(id: UUID(), version: 1, previousSnapshotId: nil, formatVersion: 1, snapshot: snapshot,
                      totals: totals, provider: nil, modelName: nil, promptVersion: nil, createdAt: meal().mealDate)
     }

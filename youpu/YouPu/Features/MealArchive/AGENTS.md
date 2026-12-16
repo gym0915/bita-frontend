@@ -9,8 +9,8 @@
 - MealArchiveView.swift 按归属日期展示照片。原图和盘图共用成品显示门控。
 - MealArchiveViewModel.swift 保存账号食记视图状态和按日分页缓存。汇总饮食平衡。
 - MealDetailAnalysisCards.swift 使用通用扫光绘制营养分析骨架。提供独立的分析失败重试卡。
-- MealDetailView.swift 展示派生成品、营养和编辑入口。原图模式隐藏摆盘入口。
-- MealEditChatView.swift 展示编辑消息、焙茶 3×3 `latticeOrbit` 对话加载指示器、输入框、失败文案和原地重试按钮。
+- MealDetailView.swift 展示派生成品、营养和语音调整入口。原图模式隐藏摆盘入口。
+- MealEditChatView.swift 定义编辑状态模型。提供语音输入、拍照入口和无变更提示。
 - MealArchiveViewModel+Analysis.swift 提交、取消和重试营养分析任务。
 - MealArchiveViewModel+Media.swift 按需下载展示图片。换图后更新成品请求。更换原图时取消摆盘任务。
 - MealDetailNutritionViews.swift 绘制食记营养摘要与食物行。

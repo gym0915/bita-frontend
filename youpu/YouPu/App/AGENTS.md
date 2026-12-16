@@ -1,7 +1,7 @@
 # App/
 > L2 | Parent: ../../../AGENTS.md
 
-- AppDependencies+Debug.swift：构造调试环境与测试数据。默认测试注入已登录会话、返回请求盘面种子的任务 API 替身和内存任务存储。`--auth-testing` 从空内存会话开始，连接 Debug 后端。食记菜单测试使用已分析的食记。
+- AppDependencies+Debug.swift：构造调试环境与测试数据。默认测试注入已登录会话、复用重试原文并返回请求盘面种子的任务 API 替身和内存任务存储。`--auth-testing` 从空内存会话开始，连接 Debug 后端。食记菜单测试使用已分析的食记。
 - AppDependencies.swift：为认证、入谱和同步共享后端客户端。登录后为食谱、食记及灶单装配共用写入上下文，并创建同步状态和媒体管线。上传和下载共用账号媒体索引。注入食记任务接口与账号任务存储。设置界面测试使用内存同步状态。
 - AppRoute.swift：定义应用页面、导航路径和路由状态。
 - AppSectionView.swift：装配食谱库、灶单和食记首页。传入日历日期索引、回填和可见图下载回调。
@@ -10,6 +10,6 @@
 - RootChromeState.swift：保存导航外壳状态并汇总记录与图片状态，绘制首页设置按钮的未同步徽标。
 - RootOverlays.swift 装配底部浮层、入谱和拍照。食记确认启动营养分析。主体展示还启动摆盘识别。
 - RecipeCompletionToastView.swift：在前台显示新食谱。胶囊复用绑定盘面并转发打开和收起操作。
-- RootView.swift 装配账号导航、日期回填和可见图片下载。空闲和进入后台时维护媒体缓存。
+- RootView.swift 装配账号导航、入谱提交提示、日期回填和图片下载。空闲和进入后台时维护媒体缓存。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

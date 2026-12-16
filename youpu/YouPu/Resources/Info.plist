@@ -12,6 +12,8 @@
 	<array>
 		<string>com.guqinghua.youpu.mobilesam.recipe-generation.*</string>
 	</array>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>用于通过语音快速修改餐食分量与记录</string>
 	<key>NSCameraUsageDescription</key>
 	<string>拍摄菜品照片，用于当前照片流程。</string>
 	<key>NSAlarmKitUsageDescription</key>

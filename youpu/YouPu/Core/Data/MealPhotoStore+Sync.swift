@@ -179,7 +179,18 @@ extension SwiftDataMealPhotoStore {
 
     private func applyMeal(entityId: UUID, revision: Int, data: MealSyncServerDataDTO, merging: Bool) throws {
         let existing = try record(for: entityId)
-        if let current = existing?.serverRevision, current > revision || (!merging && current == revision) { return }
+        if let current = existing?.serverRevision {
+            if current > revision { return }
+            if !merging && current == revision {
+                if let meal = existing {
+                    do {
+                        try replaceSyncedEdits(in: meal, with: data.edits, analyses: data.nutritionAnalyses)
+                        try saveContext(context)
+                    } catch { rollbackChanges(); throw error }
+                }
+                return
+            }
+        }
         let meal = existing ?? MealRecord(id: entityId, mealDate: data.mealDate, sourceKind: data.sourceKind,
             createdAt: data.mealDate, mealLocalDate: data.mealLocalDate, mealTimezone: data.mealTimezone,
             photoTakenAt: data.photoTakenAt)
@@ -192,7 +203,6 @@ extension SwiftDataMealPhotoStore {
             meal.mealTimezone = data.mealTimezone
             meal.photoTakenAt = data.photoTakenAt
             meal.edible = data.edible
-            meal.initialSummary = data.initialSummary
             let hasLocalAttempt = meal.blocksAutomaticAnalysisSync &&
                 (meal.imageRecognitionStatus == "analyzing" || meal.imageRecognitionStatus == "failed")
             let isServerPending = data.imageRecognitionStatus == nil || data.imageRecognitionStatus == "pending"
@@ -320,7 +330,7 @@ extension SwiftDataMealPhotoStore {
             edit.resultSnapshotID = remote.resultSnapshotId
             edit.response = try remote.response.map {
                 try encoder.encode(MealEditResult(snapshot: snapshot, changes: $0.changes,
-                    unresolved: $0.unresolved, summary: $0.summary))
+                    unresolved: $0.unresolved))
             }
             edit.requestID = nil
             edit.errorCode = nil

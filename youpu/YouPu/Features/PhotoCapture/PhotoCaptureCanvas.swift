@@ -348,14 +348,6 @@ private struct MealAnalysisResultCanvas: View {
                         }
                         .transition(resultTransition)
                     }
-                    if visibleStage >= 3, let summary = analysis.recognition?.summary, !summary.isEmpty {
-                        Text(verbatim: summary)
-                            .qiShiTypography(.body)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(QiShiSpacing.regular)
-                            .accessibilityIdentifier("meal-analysis-summary")
-                            .transition(resultTransition)
-                    }
                     if visibleStage >= 4, !foods.isEmpty {
                         VStack(alignment: .leading, spacing: QiShiSpacing.large) {
                             Text("mealDetail.nutrition").qiShiTypography(.title)
@@ -397,9 +389,8 @@ private struct MealAnalysisResultCanvas: View {
             .scrollIndicators(.hidden)
         }
         .task(id: analysis.recognition != nil) {
-            guard let recognition = analysis.recognition else { visibleStage = 0; return }
+            guard analysis.recognition != nil else { visibleStage = 0; return }
             let stages = [1]
-                + ((recognition.summary?.isEmpty == false) ? [3] : [])
                 + (foods.isEmpty ? [] : [4, 5])
             for (index, stage) in stages.enumerated() {
                 if index > 0 {

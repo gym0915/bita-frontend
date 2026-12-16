@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖可控任务 API、账号任务文件、食谱仓库和会话协调器。
- * [OUTPUT]: 验证轮询、重试、任务恢复和盘面种子提交与结果映射。
+ * [OUTPUT]: 验证任务轮询、菜名与进度、多菜重试和错误解码。
  * [POS]: 用假响应覆盖服务端入谱的单测边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -11,6 +11,119 @@ import Testing
 
 @MainActor
 struct ServerRecipeJobTests {
+    @Test(arguments: ["auto_dispatched", "needs_selection", "rejected"])
+    func triageTransitionsPersistWithoutPlaceholder(outcome: String) async throws {
+        var record = savedRecord(status: .queued)
+        record.isTriage = true
+        let api = TriageRecipeJobAPI(id: try #require(record.serverJobId), outcome: outcome)
+        let store = InMemoryActiveRecipeJobStore(records: [record])
+        let coordinator = RecipeGenerationCoordinator(api: api, store: store, recipeRepository: InMemoryRecipeRepository(),
+            isAppActive: { true }, pollInterval: .milliseconds(20))
+        defer { coordinator.closeAccount() }
+        coordinator.restoreOnLaunch()
+        switch outcome {
+        case "auto_dispatched":
+            try await waitUntil { coordinator.activeTasks.count == 1 }
+            #expect(try store.loadAll().first?.serverJobId == api.childID)
+            #expect(coordinator.activeTasks.first?.resolvedName == "cand_1")
+        case "needs_selection":
+            try await waitUntil { coordinator.pendingSelection != nil }
+            #expect(coordinator.activeTasks.isEmpty)
+            let pending = try #require(coordinator.pendingSelection)
+            let confirmed = await coordinator.confirmSelection(id: pending.localID, candidateIDs: ["cand_1", "cand_2"])
+            #expect(confirmed)
+            #expect(coordinator.pendingSelection == nil)
+            #expect(coordinator.activeTasks.count == 2)
+            #expect(Set(coordinator.activeTasks.compactMap(\.resolvedName)) == Set(["cand_1", "cand_2"]))
+            let request = try #require(await api.lastConfirmation)
+            #expect(Set(request.selections.map(\.plateSeedId)).count == 2)
+        default:
+            try await waitUntil { coordinator.rejectedEntry != nil }
+            #expect(coordinator.activeTasks.isEmpty)
+            #expect(coordinator.rejectedEntry?.sourceText == record.sourceText)
+        }
+    }
+
+    @Test func failedCandidateRetriesExactJob() async throws {
+        var record = savedRecord(status: .failed)
+        record.requiresTriageRetry = true
+        let failedID = try #require(record.serverJobId)
+        let api = TriageRecipeJobAPI(id: UUID(), outcome: "needs_selection")
+        let store = InMemoryActiveRecipeJobStore(records: [record])
+        let coordinator = RecipeGenerationCoordinator(api: api, store: store, recipeRepository: InMemoryRecipeRepository(),
+            isAppActive: { false })
+        defer { coordinator.closeAccount() }
+        coordinator.restoreOnLaunch()
+        coordinator.retryTask(id: record.localID)
+        try await waitUntil { (try? store.loadAll().first?.status) == .queued }
+        let request = try #require(await api.generateRequests.first)
+        #expect(request.retryOfJobId == failedID)
+        #expect(request.sourceText == nil)
+        #expect(request.plateSeedId == record.plateSeedID)
+        #expect(request.clientRequestId != record.clientRequestId)
+        let body = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(request)) as? [String: String])
+        #expect(body["sourceText"] == nil)
+        #expect(body["retryOfJobId"] == failedID.uuidString.lowercased())
+        #expect(await api.triageSubmissions == 0)
+        #expect(try store.loadAll().first?.isTriage == false)
+        #expect(coordinator.pendingSelection == nil)
+    }
+
+    @Test func failedCandidateWithoutJobIDFallsBackToTriage() async throws {
+        var record = savedRecord(status: .failed)
+        record.serverJobId = nil
+        record.requiresTriageRetry = true
+        let api = TriageRecipeJobAPI(id: UUID(), outcome: "needs_selection")
+        let store = InMemoryActiveRecipeJobStore(records: [record])
+        let coordinator = RecipeGenerationCoordinator(api: api, store: store, recipeRepository: InMemoryRecipeRepository(),
+            isAppActive: { false })
+        defer { coordinator.closeAccount() }
+        coordinator.restoreOnLaunch()
+        coordinator.retryTask(id: record.localID)
+        try await waitUntil { (try? store.loadAll().first?.status) == .queued }
+        #expect(await api.triageSubmissions == 1)
+        #expect(try store.loadAll().first?.isTriage == true)
+    }
+
+    @Test func triageDetailDecodesTopLevelResult() throws {
+        let id = UUID()
+        let json = """
+        {"job":{"id":"\(id)","type":"recipe_triage","status":"succeeded",
+        "clientRequestId":"\(UUID())","attemptCount":1,"maxAttempts":2,
+        "createdAt":"2026-12-16T00:00:00Z","updatedAt":"2026-12-16T00:00:00Z"},
+        "result":{"isRecipe":true,"outcome":"needs_selection","rejectReason":null,"truncated":false,
+        "autoDispatchedJobId":null,"confirmedAt":null,"confirmedClientRequestId":null,"remainingSlots":2,
+        "candidates":[{"candidateId":"cand_1","title":"炒蛋","summary":"炒熟","relationType":"variant"}]}}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let detail = try decoder.decode(BackendJobDetailResponse.self, from: Data(json.utf8))
+        guard case let .recipeTriage(result) = detail.result else {
+            Issue.record("缺少分诊结果")
+            return
+        }
+        #expect(result.remainingSlots == 2)
+        #expect(result.candidates.first?.title == "炒蛋")
+    }
+
+    @Test func triageErrorsPreserveQuotaAndConfirmation() async throws {
+        let authStore = InMemoryAuthSessionStore(session: .init(
+            user: .init(userId: "a", account: "a", displayName: "账号 A"),
+            sessionId: "fixture", accessToken: "fixture-access", refreshToken: "fixture-refresh"
+        ))
+        let client = BackendAPIClient(baseURL: URL(string: "https://jobs.example.test"), store: authStore) { request in
+            let status = request.url!.path.contains("confirm") ? 409 : 429
+            let body = status == 409 ? "{\"code\":\"TRIAGE_ALREADY_CONFIRMED\"}" :
+                "{\"code\":\"TOO_MANY_ACTIVE_JOBS\",\"message\":\"配额不足\",\"details\":{\"remainingSlots\":2}}"
+            return (Data(body.utf8), HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }
+        await #expect(throws: BackendAPIError.triageTooManyActiveJobs(message: "配额不足", remainingSlots: 2)) {
+            try await client.submitRecipeTriage(.init(sourceText: "炒鸡蛋", clientRequestId: UUID(), retryOfJobId: nil, plateSeedId: nil), deadline: .now + .seconds(2))
+        }
+        await #expect(throws: BackendAPIError.triageAlreadyConfirmed) {
+            try await client.confirmRecipeTriage(id: UUID(), request: .init(clientRequestId: UUID(), selections: [.init(candidateId: "cand_1", plateSeedId: UUID())]), deadline: .now + .seconds(2))
+        }
+    }
     @Test(arguments: [
         (ages: [5.0], delay: Duration.seconds(2)),
         (ages: [20.0], delay: Duration.seconds(3)),
@@ -73,6 +186,47 @@ struct ServerRecipeJobTests {
         #expect(observed.withLock { $0 } == [70, 0])
         let submittedID = try #require(await api.requests.first?.clientRequestId)
         #expect(await api.fetchedIDs.contains(submittedID))
+    }
+
+    @Test func progressFieldsDecodeAndDisplay() throws {
+        let id = UUID()
+        let json = """
+        {"id":"\(id)","type":"recipe_generate","status":"processing",
+        "clientRequestId":"\(UUID())","attemptCount":1,"maxAttempts":2,
+        "createdAt":"2026-12-16T00:00:00Z","updatedAt":"2026-12-16T00:00:00Z",
+        "displayTitle":"韩式辣白菜","progressStage":"thinking"}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let job = try decoder.decode(BackendJobSummary.self, from: Data(json.utf8))
+        #expect(job.displayTitle == "韩式辣白菜")
+        #expect(job.progressStage == "thinking")
+        var record = savedRecord(status: .processing)
+        record.displayTitle = job.displayTitle
+        record.progressStage = job.progressStage
+        let store = InMemoryActiveRecipeJobStore(records: [record])
+        let coordinator = makeCoordinator(api: FakeRecipeJobAPI(), store: store, foreground: { false })
+        defer { coordinator.closeAccount() }
+        coordinator.restoreOnLaunch()
+        let presentation = RecipeLibraryGenerationCardPresentation(
+            generation: coordinator, finishing: nil, completedAt: .distantPast,
+            locale: Locale(identifier: "zh-Hans"), onEdit: { _ in }
+        )
+        guard case let .organizing(title, _, _, _, _, _, _, _) = presentation.mode(now: record.startedAt) else {
+            Issue.record("缺少整理卡片")
+            return
+        }
+        #expect(title == "韩式辣白菜")
+        #expect(try JSONDecoder().decode(ActiveRecipeJobRecord.self, from: JSONEncoder().encode(record)) == record)
+    }
+
+    @Test func progressCopyMapsStagesAndRotatesThinking() {
+        let copies = ["queued": "灶台热身中，马上轮到这道菜啦", "extracting_ingredients": "正在清点食材和用量，一样都不落下…", "structuring_prep": "正在安排开火前的备菜顺序…", "structuring_steps": "正在把做法拆成一步步顺手的指引…", "polishing": "核对计时和火候提醒，马上就能出锅啦！", "saving": "装盘收尾中，这就端进你的食谱库…"]
+        for (stage, copy) in copies { #expect(RecipeLibraryGenerationCardPresentation.progressCopy(stage: stage, elapsed: 0) == copy) }
+        let thinking = ["正在细读做法，帮你记下每个小细节…", "琢磨火候和步骤顺序中，好菜不怕等…", "正在悄悄帮你避开容易翻车的坑…", "快理出头绪了，离开 App 也会继续帮你整理哦"]
+        for (index, copy) in thinking.enumerated() { #expect(RecipeLibraryGenerationCardPresentation.progressCopy(stage: "thinking", elapsed: Double(index * 7)) == copy) }
+        #expect(RecipeLibraryGenerationCardPresentation.progressCopy(stage: "thinking", elapsed: 28) == thinking[0])
+        #expect(RecipeLibraryGenerationCardPresentation.progressCopy(stage: "unknown", elapsed: 0) == nil)
     }
 
     @Test func oldJobJSONDefaultsToFirstAttempt() throws {
@@ -188,7 +342,7 @@ struct ServerRecipeJobTests {
         defer { coordinator.closeAccount() }
 
         #expect(coordinator.submit(sourceText: "  番茄 两个\n煮熟  ") == .submitted)
-        #expect(coordinator.activeTasks.first?.stage == .submitting)
+        #expect(coordinator.activeTasks.isEmpty)
         #expect(coordinator.submit(sourceText: "番茄 两个 煮熟") == .duplicateInActiveQueue)
         try await waitUntil { coordinator.failedTasks.first?.failureKind == .submitTimeout }
         #expect(coordinator.submit(sourceText: "番茄 两个 煮熟") == .duplicateInFailedQueue)
@@ -619,5 +773,49 @@ private actor FakeRecipeJobAPI: RecipeJobAPIProviding {
         .init(id: id, type: "recipe_generate", status: status, clientRequestId: requestID,
               retryOfJobId: nil, resultRecipeId: recipe?.id, errorCode: nil, errorMessage: message,
               attemptCount: attemptCount, maxAttempts: 2, startedAt: .now, completedAt: nil, createdAt: .now, updatedAt: .now)
+    }
+}
+
+private actor TriageRecipeJobAPI: RecipeJobAPIProviding {
+    let id: UUID
+    let outcome: String
+    nonisolated let childID = UUID()
+    private(set) var lastConfirmation: ConfirmRecipeTriageRequest?
+    private(set) var triageSubmissions = 0
+    private(set) var generateRequests: [CreateRecipeGenerateJobRequest] = []
+
+    init(id: UUID, outcome: String) { self.id = id; self.outcome = outcome }
+
+    func submitRecipeGenerate(_ request: CreateRecipeGenerateJobRequest, deadline: ContinuousClock.Instant) async throws -> BackendJobSummary {
+        generateRequests.append(request)
+        return summary(id: request.clientRequestId, type: "recipe_generate", status: .queued)
+    }
+
+    func submitRecipeTriage(_ request: CreateRecipeGenerateJobRequest, deadline: ContinuousClock.Instant) async throws -> BackendJobSummary {
+        triageSubmissions += 1
+        return summary(id: id, type: "recipe_triage", status: .queued)
+    }
+
+    func fetchJobDetail(id: UUID, deadline: ContinuousClock.Instant) async throws -> BackendJobDetailResponse {
+        guard id == self.id else { return .init(job: summary(id: id, type: "recipe_generate", status: .queued), recipe: nil) }
+        let result = RecipeTriageResult(isRecipe: outcome != "rejected", outcome: outcome,
+            rejectReason: outcome == "rejected" ? "不是食谱" : nil, truncated: false,
+            autoDispatchedJobId: outcome == "auto_dispatched" ? childID : nil,
+            confirmedAt: nil, confirmedClientRequestId: nil, remainingSlots: 2,
+            candidates: ["cand_1", "cand_2"].map { .init(candidateId: $0, title: $0, summary: "做法", relationType: "variant") })
+        return .init(job: summary(id: id, type: "recipe_triage", status: .succeeded), recipe: nil, result: .recipeTriage(result))
+    }
+
+    func confirmRecipeTriage(id: UUID, request: ConfirmRecipeTriageRequest, deadline: ContinuousClock.Instant) async throws -> ConfirmRecipeTriageResponse {
+        lastConfirmation = request
+        return .init(triageJobId: id, dispatchedJobs: request.selections.map {
+            .init(candidateId: $0.candidateId, jobId: UUID(), title: $0.candidateId, plateSeedId: $0.plateSeedId, status: .queued)
+        })
+    }
+
+    private func summary(id: UUID, type: String, status: BackendJobStatus) -> BackendJobSummary {
+        .init(id: id, type: type, status: status, clientRequestId: UUID(), retryOfJobId: nil,
+              resultRecipeId: nil, errorCode: nil, errorMessage: nil, attemptCount: 1, maxAttempts: 2,
+              startedAt: .now, completedAt: nil, createdAt: .now, updatedAt: .now)
     }
 }

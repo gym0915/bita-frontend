@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖菜谱库模型、任务状态、共用折叠导航和原生刷新。
- * [OUTPUT]: 提供菜谱库列表、可见卡片媒体下载和尾部回填入口。
- * [POS]: 在分类栏下显示原生下拉刷新。连接任务卡和正式卡。按截止时间刷新长耗时提示。
+ * [OUTPUT]: 提供菜谱库、分诊提示、候选选择、叠牌任务卡和媒体下载入口。
+ * [POS]: 展示分诊结果和叠牌任务卡，保留原有折叠与完成过渡动画。仅在食谱页可见时自动打开候选。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -36,6 +36,8 @@ struct RecipeLibraryView: View {
     @State private var scrollPosition = ScrollPosition()
     @State private var mediaRefresh = 0
     @State private var isTailVisible = false
+    @State private var showsTriageSelection = false
+    @State private var selectedCandidates: Set<String> = []
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
@@ -66,6 +68,7 @@ struct RecipeLibraryView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         VStack(alignment: .leading, spacing: 0) {
+                            triageBanners
                             generationCard
                             libraryContent(width: geometry.size.width, viewportHeight: geometry.size.height)
                             if hasMoreRecipes && !displayedRecipes.isEmpty {
@@ -146,6 +149,15 @@ struct RecipeLibraryView: View {
             }
         }
         .background(QiShiPaperTextureBackground())
+        .onChange(of: generation.pendingSelection?.localID) { _, id in
+            if id == nil { showsTriageSelection = false }
+            else if isSectionActive { openTriageSelection() }
+        }
+        .sheet(isPresented: $showsTriageSelection) {
+            if let record = generation.pendingSelection, let result = record.triageResult {
+                triageSheet(record: record, result: result)
+            }
+        }
         .onChange(of: isLibraryTabSelected) { _, _ in entranceInterrupted = false }
         .onChange(of: generation.completedInSessionCount) { _, _ in
             finishGeneration()
@@ -166,6 +178,110 @@ struct RecipeLibraryView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recipe-library")
+    }
+
+    @ViewBuilder
+    private var triageBanners: some View {
+        if let record = generation.pendingSelection, let result = record.triageResult {
+            Button { openTriageSelection() } label: {
+                HStack {
+                    Text("发现 \(result.candidates.count) 道菜谱")
+                    Spacer()
+                    Text("去选择 ›")
+                }
+                .foregroundStyle(QiShiColor.textPrimary)
+                .padding(QiShiSpacing.regular)
+                .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
+            }
+            .padding(.horizontal, QiShiSpacing.large)
+            .padding(.top, QiShiSpacing.medium)
+        }
+        if let record = generation.rejectedEntry {
+            HStack {
+                Image(systemName: "exclamationmark.circle")
+                    .foregroundStyle(QiShiColor.statusWarning)
+                Text(record.triageResult?.rejectReason.flatMap { $0.isEmpty ? nil : $0 } ?? "你刚才提交的内容，看起来不是食谱，请检查后再试")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Button("修改") {
+                    onEditFailedRecipe(.init(id: record.localID, plateSeedID: record.plateSeedID,
+                        sourceText: record.sourceText, failureKind: nil, errorCode: nil, errorMessage: nil))
+                }
+                Button { generation.dismissTriage(id: record.localID) } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel("关闭")
+            }
+            .foregroundStyle(QiShiColor.textPrimary)
+            .padding(QiShiSpacing.regular)
+            .background(QiShiColor.statusWarning.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, QiShiSpacing.large)
+            .padding(.top, QiShiSpacing.medium)
+        }
+    }
+
+    private func openTriageSelection() {
+        guard let result = generation.pendingSelection?.triageResult else { return }
+        if let confirmation = generation.pendingSelection?.confirmation {
+            selectedCandidates = Set(confirmation.selections.map(\.candidateId))
+        } else {
+            selectedCandidates = result.candidates.count <= result.remainingSlots
+                ? Set(result.candidates.map(\.candidateId)) : []
+        }
+        showsTriageSelection = true
+    }
+
+    private func triageSheet(record: ActiveRecipeJobRecord, result: RecipeTriageResult) -> some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+                Text("发现 \(result.candidates.count) 道菜谱").font(.title2.bold())
+                Text(result.remainingSlots == 0 ? "当前已有 5 道菜正在整理中，请稍后再试" : "每次最多同时整理 5 道，当前可选 \(result.remainingSlots) 道")
+                    .foregroundStyle(QiShiColor.textSecondary)
+                ScrollView {
+                    LazyVStack(spacing: QiShiSpacing.small) {
+                        ForEach(result.candidates) { candidate in
+                            let selected = selectedCandidates.contains(candidate.candidateId)
+                            let disabled = !selected && selectedCandidates.count >= result.remainingSlots
+                            Button {
+                                if selected { selectedCandidates.remove(candidate.candidateId) }
+                                else { selectedCandidates.insert(candidate.candidateId) }
+                            } label: {
+                                HStack(alignment: .top, spacing: QiShiSpacing.regular) {
+                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(candidate.title).font(.headline)
+                                        Text(candidate.summary).font(.subheadline).foregroundStyle(QiShiColor.textSecondary)
+                                    }
+                                    Spacer()
+                                }
+                                .foregroundStyle(QiShiColor.textPrimary)
+                                .padding(QiShiSpacing.regular)
+                                .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
+                                .opacity(disabled ? 0.45 : 1)
+                            }.disabled(disabled || generation.isConfirming || record.confirmation != nil)
+                        }
+                    }
+                }
+                if let error = generation.confirmationError { Text(error).foregroundStyle(QiShiColor.statusWarning) }
+                Button("开始整理（已选 \(selectedCandidates.count) 道）") {
+                    Task {
+                        if await generation.confirmSelection(id: record.localID, candidateIDs: selectedCandidates) {
+                            showsTriageSelection = false
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(QiShiSpacing.regular)
+                .foregroundStyle(QiShiColor.textInverse)
+                .background(QiShiColor.brandPrimary, in: RoundedRectangle(cornerRadius: 12))
+                .disabled(selectedCandidates.isEmpty || (record.confirmation == nil && selectedCandidates.count > result.remainingSlots) || generation.isConfirming)
+            }
+            .padding(QiShiSpacing.large)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { showsTriageSelection = false } } }
+        }
+        .presentationDetents([.large])
+        .task { await generation.refreshSelection(id: record.localID) }
+        .onChange(of: result.remainingSlots) { _, slots in
+            guard record.confirmation == nil else { return }
+            selectedCandidates = result.candidates.count <= slots ? Set(result.candidates.map(\.candidateId)) : []
+        }
     }
 
     private struct PaginationRequest: Equatable {
@@ -258,7 +374,11 @@ struct RecipeLibraryView: View {
             locale: locale,
             onEdit: onEditFailedRecipe
         )
-        if let deadline = presentation.longProcessingDeadline {
+        if let start = presentation.thinkingStartedAt {
+            TimelineView(.periodic(from: start, by: 7)) { context in
+                generationCard(mode: presentation.mode(now: max(context.date, .now)))
+            }
+        } else if let deadline = presentation.longProcessingDeadline {
             TimelineView(.explicit([deadline])) { context in
                 generationCard(mode: presentation.mode(now: max(context.date, .now)))
             }

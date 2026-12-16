@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖账号作用域、同步、媒体下载和业务视图模型。
  * [OUTPUT]: 提供应用根视图 RootView。
- * [POS]: 装配首页与账号导航。在启动空闲和后台阶段维护媒体缓存。
+ * [POS]: 装配首页与账号导航，显示入谱提交提示并维护媒体缓存。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -36,6 +36,8 @@ struct RootView: View {
     @State private var cookingMealError = false
     @State private var completedRecipeToast: Recipe?
     @State private var showsCookingMealToast = false
+    @State private var recipeSubmitToastID = 0
+    @State private var showsRecipeSubmitToast = false
     @State private var syncErrorToastID = 0
     @State private var showsSyncErrorToast = false
     @State private var manualRefreshTask: Task<Void, Never>?
@@ -196,6 +198,12 @@ struct RootView: View {
                         .padding(QiShiSpacing.regular)
                         .background(.regularMaterial, in: Capsule())
                 }
+                if showsRecipeSubmitToast && router.presentedSheet != .recipeEntry {
+                    Text("整理中，请稍等")
+                        .qiShiTypography(.bodyEmphasized)
+                        .padding(QiShiSpacing.regular)
+                        .background(.regularMaterial, in: Capsule())
+                }
                 if showsCookingMealToast {
                     Text("recipeDetail.mealAdded.toast")
                         .qiShiTypography(.bodyEmphasized)
@@ -206,6 +214,11 @@ struct RootView: View {
             }
             .padding(.horizontal, QiShiSpacing.regular)
             .padding(.top, QiShiSpacing.large)
+        }
+        .task(id: recipeSubmitToastID) {
+            guard showsRecipeSubmitToast else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { showsRecipeSubmitToast = false }
         }
         .task(id: syncErrorToastID) {
             guard showsSyncErrorToast else { return }
@@ -484,6 +497,8 @@ struct RootView: View {
         router.selectedSection = .home
         router.setPath([], for: .home)
         router.presentedSheet = nil
+        showsRecipeSubmitToast = true
+        recipeSubmitToastID += 1
         return result
     }
 

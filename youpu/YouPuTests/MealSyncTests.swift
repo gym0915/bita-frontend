@@ -16,7 +16,7 @@ struct MealSyncTests {
         .init(mealDate: mealDate, mealLocalDate: MealLocalDateFormatter.localDateString(from: mealDate, in: .current),
               mealTimezone: TimeZone.current.identifier, photoTakenAt: nil, sourceKind: sourceKind, title: title,
               recognitionInputRole: recognitionInputRole, images: images, plating: plating,
-              pendingStickerBounds: pendingStickerBounds, edible: nil, initialSummary: nil,
+              pendingStickerBounds: pendingStickerBounds, edible: nil,
               imageRecognitionStatus: nil, currentSnapshotId: nil, nutritionAnalyses: [], edits: [])
     }
 
@@ -97,9 +97,9 @@ struct MealSyncTests {
         let food = MealNutritionSnapshot.Food(id: UUID(), name: "清炒西兰花", category: "vegetables", emoji: nil,
             quantityText: nil, estimatedGrams: 90, estimatedEatenGrams: 80, eaten: true, isDeleted: false,
             ingredients: [ingredient], nutrition: totals, assumption: nil)
-        let initial = MealNutritionSnapshot(name: food.name, foods: [food], summary: "初始估算")
+        let initial = MealNutritionSnapshot(name: food.name, foods: [food])
         var revised = initial
-        revised.summary = "按实际摄入量调整"
+        revised.name = "按实际摄入量调整"
         let first = MealSyncedNutritionAnalysisDTO(id: firstID, version: 1, previousSnapshotId: nil,
             formatVersion: 1, snapshot: initial, totals: totals, provider: "provider", modelName: "model",
             promptVersion: "v1", createdAt: date)
@@ -110,7 +110,7 @@ struct MealSyncTests {
                                     displayText: "吃了80克", status: "modify")
         let edit = MealSyncedEditDTO(id: editID, instructionText: change.displayText, status: "succeeded",
             baseSnapshotId: firstID, resultSnapshotId: secondID,
-            response: .init(changes: [change], unresolved: [], summary: revised.summary),
+            response: .init(changes: [change], unresolved: []),
             createdAt: date, updatedAt: date)
         var remote = remoteMeal(mealDate: date, sourceKind: "image", title: food.name, recognitionInputRole: nil,
                                 images: [], plating: nil, pendingStickerBounds: nil)
@@ -118,7 +118,7 @@ struct MealSyncTests {
         remote.currentSnapshotId = secondID
         remote.imageRecognitionStatus = "succeeded"
         remote.edible = true
-        remote.initialSummary = initial.summary
+
         remote.nutritionAnalyses = [second, first]
         remote.edits = [edit]
         let data = try BackendAPIClient.requestEncoder().encode(remote)
@@ -131,7 +131,7 @@ struct MealSyncTests {
         #expect(row.photoTakenAt == takenAt)
         #expect(row.mealLocalDate == remote.mealLocalDate)
         #expect(row.mealTimezone == remote.mealTimezone)
-        #expect(row.initialSummary == initial.summary)
+
         #expect(row.imageRecognitionStatus == "succeeded")
         #expect(Set(row.nutritionAnalyses.map(\.id)) == [firstID, secondID])
         let current = try #require(row.nutritionAnalyses.first { $0.id == secondID })
@@ -152,12 +152,12 @@ struct MealSyncTests {
 
         remote.currentSnapshotId = nil
         remote.edible = false
-        remote.initialSummary = "这张照片里没有食物"
+
         remote.nutritionAnalyses = []
         remote.edits = []
         try store.applySyncedMeal(entityId: id, revision: 5, data: remote)
         #expect(row.edible == false)
-        #expect(row.initialSummary == remote.initialSummary)
+
         #expect(row.nutritionAnalyses.isEmpty)
         #expect(row.edits.isEmpty)
         viewModel.refreshMealRevision(id: id)
@@ -629,7 +629,7 @@ struct MealSyncTests {
         row.mealTimezone = "Asia/Shanghai"
         row.photoTakenAt = date.addingTimeInterval(-600)
         row.edible = true
-        row.initialSummary = "服务端总结"
+
         row.imageRecognitionStatus = "succeeded"
         row.currentSnapshotID = UUID()
         try store.context.save()

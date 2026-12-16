@@ -4,7 +4,7 @@
 
 - AccountDataIsolation.swift 编码用户 ID，定义业务库、图片、派生成品、任务和同步文件的账号路径。
 - AccountPendingSyncStore.swift 原子保存账号队列、首条合并基准和图片就绪状态。按实体类型和 ID 合并尚未发出的变更。
-- ActiveRecipeJobStore.swift 原子写入账号任务 JSON，提供内存替身。旧记录缺少尝试次数时按首次尝试恢复。
+- ActiveRecipeJobStore.swift 原子保存账号分诊、候选确认、食谱任务、菜名和进度。提供内存替身。
 - ActiveMealJobStore.swift 原子保存食记和食谱摆盘任务，持久化服务端任务、对话标识及重试来源。
 - CookingListRepository.swift 读写灶单。同步删除与食谱共用写入上下文。
 - MealPersistenceModels.swift 定义食记日期、营养、图片角色、原图贴纸标记和原图、盘图请求。

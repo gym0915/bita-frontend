@@ -1,13 +1,13 @@
 /**
  * [INPUT]: 依赖当前账号的任务文件路径。
- * [OUTPUT]: 提供活跃任务记录与文件、内存存储。
- * [POS]: 原子保存任务快照。旧快照缺少尝试次数时按首次尝试恢复。
+ * [OUTPUT]: 提供分诊、确认和食谱任务记录与文件、内存存储。
+ * [POS]: 原子保存任务快照、菜名和进度阶段。旧快照缺少尝试次数时按首次尝试恢复。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
 
 enum ActiveRecipeJobStatus: String, Codable, Sendable {
-    case submitting, queued, processing, failed
+    case submitting, queued, processing, failed, awaitingSelection, rejected
 
     var isPollable: Bool { self == .queued || self == .processing }
 }
@@ -32,6 +32,12 @@ struct ActiveRecipeJobRecord: Codable, Equatable, Sendable {
     var processingStartedAt: Date?
     var updatedAt: Date
     var attemptCount: Int = 1
+    var isTriage: Bool = false
+    var triageResult: RecipeTriageResult? = nil
+    var confirmation: ConfirmRecipeTriageRequest? = nil
+    var requiresTriageRetry: Bool = false
+    var displayTitle: String? = nil
+    var progressStage: String? = nil
 }
 
 extension ActiveRecipeJobRecord {
@@ -52,6 +58,12 @@ extension ActiveRecipeJobRecord {
         processingStartedAt = try fields.decodeIfPresent(Date.self, forKey: .processingStartedAt)
         updatedAt = try fields.decode(Date.self, forKey: .updatedAt)
         attemptCount = try fields.decodeIfPresent(Int.self, forKey: .attemptCount) ?? 1
+        isTriage = try fields.decodeIfPresent(Bool.self, forKey: .isTriage) ?? false
+        triageResult = try fields.decodeIfPresent(RecipeTriageResult.self, forKey: .triageResult)
+        confirmation = try fields.decodeIfPresent(ConfirmRecipeTriageRequest.self, forKey: .confirmation)
+        requiresTriageRetry = try fields.decodeIfPresent(Bool.self, forKey: .requiresTriageRetry) ?? false
+        displayTitle = try fields.decodeIfPresent(String.self, forKey: .displayTitle)
+        progressStage = try fields.decodeIfPresent(String.self, forKey: .progressStage)
     }
 }
 

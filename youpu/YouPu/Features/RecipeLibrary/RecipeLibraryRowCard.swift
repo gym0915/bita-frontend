@@ -96,25 +96,25 @@ struct RecipeLibraryRowCard: View {
                         icon: isInCookingList ? .minus : .plus,
                         size: 12,
                         isDecorative: true,
-                        tint: isInCookingList ? QiShiColor.textInverse : QiShiColor.iconPrimary
+                        tint: isInCookingList ? QiShiColor.iconSecondary : QiShiColor.textInverse
                     )
                     Text(LocalizedStringKey(isInCookingList
                         ? "recipeLibrary.cookingList.added"
                         : "recipeLibrary.cookingList.add"))
                         .qiShiTypography(.caption, lineSpacing: 0)
                         .fontWeight(.medium)
-                        .foregroundStyle(isInCookingList ? QiShiColor.textInverse : QiShiColor.textPrimary)
+                        .foregroundStyle(isInCookingList ? QiShiColor.textSecondary : QiShiColor.textInverse)
                 }
                 .padding(.horizontal, QiShiSpacing.small)
                 .frame(height: 30)
                 .background(
                     isInCookingList
-                        ? QiShiColor.brandPrimary
-                        : QiShiColor.surfaceSubtle.opacity(0.75),
+                        ? QiShiColor.surfaceSubtle.opacity(0.75)
+                        : QiShiColor.brandPrimary,
                     in: Capsule()
                 )
                 .overlay {
-                    if !isInCookingList {
+                    if isInCookingList {
                         Capsule().strokeBorder(
                             QiShiColor.borderSubtle,
                             lineWidth: QiShiBorder.hairline

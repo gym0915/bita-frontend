@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用账号任务文件、食记仓储、媒体上传、同步协调器、共用摆盘映射与食记任务 API。
- * [OUTPUT]: 提交食记营养、摆盘与对话修改任务，恢复已受理的轮询，并回写食谱摆盘坐标。
+ * [OUTPUT]: 提交食记营养、摆盘与分量修改任务，恢复已受理的轮询，并回写食谱摆盘坐标。
  * [POS]: 原图只用于营养分析。摆盘临时绑定识别前景。保留可恢复的服务端任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -114,18 +114,9 @@ final class MealAnalysisJobCoordinator {
         launch(record.localID) { [self] in
             do {
                 try checkActive()
-                let previous = try store.edits(for: mealID).last {
-                    $0.status == "succeeded" || $0.status == "unchanged"
-                }
-                let result = previous?.response.flatMap { try? JSONDecoder().decode(MealEditResult.self, from: $0) }
-                let followUp = previous.flatMap { edit in
-                    result?.unresolved.last(where: MealEditResult.isQuestion).map {
-                        MealEditFollowUpContextDTO(previousMessage: edit.text, question: $0)
-                    }
-                }
                 traceEdit(record, "submit.begin")
                 let submission = try await api.submitMealEdit(.init(
-                    mealId: mealID, baseSnapshotId: request.base.id, message: request.text, followUp: followUp,
+                    mealId: mealID, baseSnapshotId: request.base.id, message: request.text, followUp: nil,
                     clientRequestId: record.clientRequestId, retryOfJobId: record.retryOfJobId
                 ), deadline: .now + .seconds(20))
                 try await accept(submission.job, localID: record.localID, serverEditID: submission.editId)

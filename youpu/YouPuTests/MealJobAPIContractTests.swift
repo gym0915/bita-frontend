@@ -87,7 +87,7 @@ struct MealJobAPIContractTests {
         let plating = Self.jobJSON(id: platingId, type: "plating_recognition", clientRequestId: requestId,
                                    status: "succeeded", targetId: mealId)
         let imageResult = """
-            {"mealId":"\(mealId)","snapshotId":null,"edible":false,"title":null,"summary":"一只盘子"}
+            {"mealId":"\(mealId)","snapshotId":null,"edible":false,"title":null}
             """
         let platingResult = """
             {"targetType":"meal","targetId":"\(mealId)","imageAssetId":"\(assetId)","recognition":{
@@ -129,13 +129,12 @@ struct MealJobAPIContractTests {
         }
         #expect(imageResult.edible == false)
         #expect(imageResult.snapshotId == nil)
-        #expect(imageResult.summary == "一只盘子")
         #expect(platingResult.targetType == .meal)
         #expect(platingResult.imageAssetId == assetId)
         #expect(platingResult.recognition.foregroundCoordinates?.subjectPoints.last?.x == 90)
     }
 
-    @Test func mealEditSubmissionEncodesFollowUpAndDecodesServerEditID() async throws {
+    @Test func mealEditSubmissionOmitsFollowUpAndDecodesServerEditID() async throws {
         let mealID = UUID()
         let snapshotID = UUID()
         let editID = UUID()
@@ -149,13 +148,13 @@ struct MealJobAPIContractTests {
             #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-access")
             let data = try #require(request.httpBody)
             let fields = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
-            #expect(Set(fields.keys) == ["mealId", "baseSnapshotId", "message", "followUp", "clientRequestId", "retryOfJobId"])
+            #expect(Set(fields.keys) == ["mealId", "baseSnapshotId", "message", "clientRequestId", "retryOfJobId"])
             #expect(fields["mealId"] as? String == mealID.uuidString.lowercased())
             #expect(fields["baseSnapshotId"] as? String == snapshotID.uuidString.lowercased())
             #expect(fields["message"] as? String == "半碗")
             #expect(fields["clientRequestId"] as? String == requestID.uuidString.lowercased())
             #expect(fields["retryOfJobId"] as? String == failedJobID.uuidString.lowercased())
-            #expect(fields["followUp"] as? [String: String] == ["previousMessage": "我少吃了饭", "question": "吃了多少？"])
+            #expect(fields["followUp"] == nil)
             let job = Self.jobJSON(id: jobID, type: "meal_edit", clientRequestId: requestID, status: "queued")
             return try Self.respond(url, status: 202, json: "{\"job\":\(job),\"editId\":\"\(editID)\"}")
         }
@@ -181,7 +180,7 @@ struct MealJobAPIContractTests {
         let resultJSON = """
             {"mealId":"\(mealID)","editId":"\(editID)","editStatus":"unchanged",
             "baseSnapshotId":"\(snapshotID)","resultSnapshotId":null,
-            "response":{"changes":[],"unresolved":["吃了多少？"],"summary":"需要确认用量"}}
+            "response":{"changes":[],"unresolved":["吃了多少？"]}}
             """
         let client = makeClient { request in
             let url = try #require(request.url)

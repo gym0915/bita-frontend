@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖启动参数、测试夹具和会话协调器。
  * [OUTPUT]: 提供 Debug、预览、单测和 UI 测试依赖。
- * [POS]: 为预览和测试注入食谱任务接口替身，返回请求的盘面种子。食记菜单测试使用已分析的食记。
+ * [POS]: 为预览和测试注入食谱任务接口替身，复用重试原文并返回盘面种子。食记菜单测试使用已分析的食记。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 #if DEBUG
@@ -243,19 +243,19 @@ extension AppDependencies {
         let food = MealNutritionSnapshot.Food(id: UUID(), name: "米饭", category: "grains_tubers",
             emoji: nil, quantityText: "一碗", estimatedGrams: 100, estimatedEatenGrams: 100,
             eaten: true, isDeleted: false, ingredients: [], nutrition: totals, assumption: nil)
-        let snapshot = MealNutritionSnapshot(name: "米饭", foods: [food], summary: "一碗米饭。")
+        let snapshot = MealNutritionSnapshot(name: "米饭", foods: [food])
         let analysis = MealSyncedNutritionAnalysisDTO(id: UUID(), version: 1, previousSnapshotId: nil,
             formatVersion: 1, snapshot: snapshot, totals: totals, provider: nil, modelName: nil,
             promptVersion: nil, createdAt: date)
         let edit = MealSyncedEditDTO(id: UUID(), instructionText: "这是米饭吗？", status: "unchanged",
             baseSnapshotId: analysis.id, resultSnapshotId: nil,
-            response: .init(changes: [], unresolved: [], summary: "这是一碗米饭。"),
+            response: .init(changes: [], unresolved: []),
             createdAt: date, updatedAt: date)
         try store.applySyncedMeal(entityId: id, revision: 1, data: .init(mealDate: date,
             mealLocalDate: MealLocalDateFormatter.localDateString(from: date, in: calendar),
             mealTimezone: calendar.timeZone.identifier, photoTakenAt: nil, sourceKind: "recipe",
             title: snapshot.name, recognitionInputRole: nil, images: [], plating: nil, pendingStickerBounds: nil,
-            edible: true, initialSummary: snapshot.summary, imageRecognitionStatus: "succeeded",
+            edible: true, imageRecognitionStatus: "succeeded",
             currentSnapshotId: analysis.id, nutritionAnalyses: [analysis], edits: [edit]))
     }
 
@@ -411,7 +411,6 @@ private struct MealFoodLayoutFixture: ObjectRecognizing, MealEditing {
         ]
         var recognition = ObjectRecognition(name: "一餐", edible: true)
         recognition.foods = foods
-        recognition.summary = "番茄鸡蛋汤和米饭。"
         return AsyncThrowingStream { continuation in
             continuation.yield(.completed(recognition))
             continuation.finish()
@@ -447,21 +446,24 @@ private actor DebugRecipeJobAPI: RecipeJobAPIProviding {
         _ request: CreateRecipeGenerateJobRequest, deadline: ContinuousClock.Instant
     ) async throws -> BackendJobSummary {
         let id = request.clientRequestId
-        jobs[id] = request
+        let source = request.sourceText ?? request.retryOfJobId.flatMap { jobs[$0]?.sourceText }
+        guard let source else { throw BackendAPIError.jobNotFound }
+        jobs[id] = .init(sourceText: source, clientRequestId: request.clientRequestId,
+                         retryOfJobId: request.retryOfJobId, plateSeedId: request.plateSeedId)
         return summary(id: id, request: request, status: .processing)
     }
 
     func fetchJobDetail(id: UUID, deadline: ContinuousClock.Instant) async throws -> BackendJobDetailResponse {
         if let outcome = outcomes[id] { return outcome }
-        guard let request = jobs[id] else { throw BackendAPIError.jobNotFound }
+        guard let request = jobs[id], let source = request.sourceText else { throw BackendAPIError.jobNotFound }
         let outcome: BackendJobDetailResponse
         do {
             let draft: RecipeDraft
             if let responsesBySource {
-                guard let response = responsesBySource[request.sourceText] else { throw QiShiAIError.validationFailed }
+                guard let response = responsesBySource[source] else { throw QiShiAIError.validationFailed }
                 draft = try JSONDecoder().decode(RecipeDraft.self, from: Data(response.utf8))
             } else {
-                draft = try await generator.generateDraft(from: request.sourceText)
+                draft = try await generator.generateDraft(from: source)
             }
             let now = Date.now
             outcome = .init(job: summary(id: id, request: request, status: .succeeded),

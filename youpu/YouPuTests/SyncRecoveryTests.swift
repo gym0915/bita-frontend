@@ -200,7 +200,7 @@ struct SyncRecoveryTests {
         .init(entityId: id, record: .init(revision: revision, syncSeq: Int64(revision), updatedAt: .now,
             deletedAt: nil, data: .init(mealDate: .now, mealLocalDate: "2026-12-14", mealTimezone: "GMT",
                 photoTakenAt: nil, sourceKind: "photo", title: title, recognitionInputRole: nil,
-                images: [], plating: nil, pendingStickerBounds: nil, edible: nil, initialSummary: nil,
+                images: [], plating: nil, pendingStickerBounds: nil, edible: nil,
                 imageRecognitionStatus: nil, currentSnapshotId: nil, nutritionAnalyses: [], edits: [])))
     }
 

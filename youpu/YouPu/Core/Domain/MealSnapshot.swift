@@ -85,10 +85,9 @@ struct ObjectRecognition: Codable, Sendable, Equatable {
     var negativePoints: [[Int]] = []
     var foregroundCoordinates: ForegroundCoordinates? = nil
     var foods: [Food]? = nil
-    var summary: String? = nil
 
     enum CodingKeys: String, CodingKey {
-        case name, edible, category, confidence, language, foregroundCoordinates, foods, summary
+        case name, edible, category, confidence, language, foregroundCoordinates, foods
         case categoryCode = "category_code"
         case isPlatable = "is_platable"
         case subjectPoints = "subject_points"

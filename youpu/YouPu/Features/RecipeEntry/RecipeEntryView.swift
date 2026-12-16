@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、UIKit、设计系统、草稿存储和原文校验。
  * [OUTPUT]: 提供入谱编辑器和提交结果反馈。
- * [POS]: 提交被接收后立即清空草稿并关页。失败任务独立编辑原文。
+ * [POS]: 提交后立即清空草稿并关页。失败或拒绝任务可独立编辑原文。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -230,7 +230,7 @@ struct RecipeEntryView: View {
     }
 
     private var trimmedSourceLength: Int {
-        RecipeSourceValidation.normalizedForSubmission(sourceText).count
+        RecipeSourceValidation.normalizedForSubmission(sourceText).utf16.count
     }
 
     private var isOutsideLengthRange: Bool {

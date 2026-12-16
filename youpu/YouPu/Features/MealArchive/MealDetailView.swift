@@ -1,40 +1,11 @@
 /**
  * [INPUT]: 依赖食记分析状态、记录时区、图片交接、选盘视图和派生成品缓存。
- * [OUTPUT]: 提供营养卡、未食用状态、对话修改、失败重试与摆盘入口。
+ * [OUTPUT]: 提供营养卡、语音调整、失败重试与摆盘入口。
  * [POS]: 原图和盘图使用同一个成品显示门控。图片与分析各用独立骨架。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 import UIKit
-
-private struct MealReplyScrollModifier: ViewModifier {
-    let items: [MealEditChatItem]
-    let proxy: ScrollViewProxy
-    let reduceMotion: Bool
-
-    func body(content: Content) -> some View {
-        content.onChange(of: items) { previous, current in
-            if let sent = current.last,
-               sent.status == .processing,
-               !previous.contains(where: { $0.id == sent.id }) {
-                DispatchQueue.main.async {
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.85)) {
-                        proxy.scrollTo("meal-detail-content-end", anchor: .bottom)
-                    }
-                }
-                return
-            }
-            guard let reply = current.last(where: { item in
-                item.status == .completed && previous.contains { $0.id == item.id && $0.status == .processing }
-            }) else { return }
-            DispatchQueue.main.async {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: QiShiMotion.transitionDuration)) {
-                    proxy.scrollTo("meal-edit-reply-\(reply.id)", anchor: .top)
-                }
-            }
-        }
-    }
-}
 
 struct MealDetailView: View {
     static let nutritionDisclaimerAccessibilityIdentifier = "meal-detail-nutrition-disclaimer"
@@ -200,14 +171,15 @@ struct MealDetailView: View {
                                 .accessibilityLabel(Text("mealArchive.progress.0.4"))
                                 .accessibilityIdentifier("meal-analysis-loading")
                         case .inedible:
-                            if let summary = photo.initialSummary ?? viewModel.initialMealSummaries[id] ?? photo.snapshot?.recognition?.summary,
-                               !summary.isEmpty {
-                                MealSummaryView(summary: summary, animate: observedAnalysis)
-                            }
+                            EmptyView()
                         case .completed:
                             if let result = viewModel.nutritionSnapshots[id] {
                                 snapshotNutrition(result)
                             }
+                            MealAdjustmentLogView(
+                                items: viewModel.editChats[id] ?? [],
+                                onRetry: { viewModel.retryMealEdit(id: id, editID: $0) }
+                            )
                         case .retry:
                             MealAnalysisRetryCard {
                                 session?.emitFeedback(.impactLight)
@@ -217,17 +189,7 @@ struct MealDetailView: View {
                         case nil:
                             EmptyView()
                         }
-                        if nutritionPresentation == .completed {
-                            MealEditChatView(
-                                items: viewModel.editChats[id] ?? [],
-                                isProcessing: (viewModel.editChats[id] ?? []).contains { $0.status == .processing },
-                                onRetry: { viewModel.retryMealEdit(id: id, editID: $0) }
-                            )
-                            if viewModel.editErrors.contains(id) {
-                                Text("mealEdit.failed").qiShiTypography(.detailStepNumber)
-                                    .foregroundStyle(QiShiColor.textSecondary)
-                            }
-                        }
+
                     }
                     .padding(QiShiSpacing.large)
                     .animation(QiShiMotion.transition(reduceMotion: reduceMotion), value: nutritionPresentation)
@@ -249,12 +211,11 @@ struct MealDetailView: View {
                     withAnimation { proxy.scrollTo("meal-detail-content-end", anchor: .bottom) }
                 }
             }
-            .modifier(MealReplyScrollModifier(items: viewModel.editChats[id] ?? [], proxy: proxy, reduceMotion: reduceMotion))
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if nutritionPresentation == .completed {
                     MealEditComposer(
                         isProcessing: (viewModel.editChats[id] ?? []).contains { $0.status == .processing },
-                        isFocused: $isEditFocused,
+                        items: viewModel.editChats[id] ?? [],
                         onSubmit: { viewModel.submitMealEdit(id: id, text: $0) },
                         onCamera: {
                             isEditFocused = false
@@ -495,6 +456,7 @@ struct MealDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let energy {
                 Text("\(energy.formatted(.number.precision(.fractionLength(0...2)))) kcal")
+                    .contentTransition(.numericText())
                     .qiShiTypography(.quantity)
                     .fontWeight(.semibold)
                     .foregroundStyle(QiShiColor.textPrimary)
@@ -555,12 +517,13 @@ struct MealDetailView: View {
             .padding(QiShiSpacing.regular)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .phaseAnimator((viewModel.editChats[id] ?? []).contains { $0.status == .processing } && !reduceMotion ? [1.0, 0.76] : [1.0]) { content, opacity in
+            content.opacity(opacity)
+        } animation: { _ in .easeInOut(duration: 0.8) }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: result)
         .background(QiShiColor.surfaceRaised)
         .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card))
         .qiShiShadow(.surfaceFloating)
-        if let summary = photo?.initialSummary ?? viewModel.initialMealSummaries[id], !summary.isEmpty {
-            MealSummaryView(summary: summary, animate: observedAnalysis && (viewModel.editChats[id] ?? []).isEmpty)
-        }
     }
 
     private func total(_ values: [Double?]) -> Double? {
@@ -576,6 +539,7 @@ struct MealDetailView: View {
                 .qiShiTypography(.caption)
                 .foregroundStyle(QiShiColor.textSecondary)
             Text(grams.map { "\($0.formatted(.number.precision(.fractionLength(0...2)))) g" } ?? "—")
+                .contentTransition(.numericText())
                 .qiShiTypography(.quantity)
                 .fontWeight(.semibold)
         }

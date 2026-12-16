@@ -69,8 +69,6 @@ final class MealArchiveViewModel {
     var results: [UUID: ObjectRecognition] = [:]
     private(set) var nutritionSnapshots: [UUID: MealNutritionSnapshot] = [:]
     var dailyBalance: MealBalanceSummary = .empty
-    private(set) var initialMealSummaries: [UUID: String] = [:]
-    private(set) var initialMealSummaryDates: [UUID: Date] = [:]
     private(set) var editChats: [UUID: [MealEditChatItem]] = [:]
     private(set) var editErrors: Set<UUID> = []
 #if DEBUG
@@ -335,7 +333,6 @@ final class MealArchiveViewModel {
                 platingRecords[id] = try (store as? any MealPlatingStoring)?.platingRecord(for: id)
                 updateCachedPhoto(id: id) { photo in
                     photo.edible = meal.edible
-                    photo.initialSummary = meal.initialSummary
                     photo.imageRecognitionStatus = status
                     photo.recognitionFailed = status == "failed"
                     photo.name = meal.syncedTitle ?? photo.name
@@ -358,14 +355,6 @@ final class MealArchiveViewModel {
                 nutritionSnapshots[id] = nil
             }
             refreshDailyBalance()
-            if let initial = try revisions.initialRevision(for: id) {
-                initialMealSummaries[id] = try JSONDecoder().decode(MealNutritionSnapshot.self, from: initial.payload).summary
-                initialMealSummaryDates[id] = initial.createdAt
-            } else {
-                let meal = try (store as? SwiftDataMealPhotoStore)?.record(for: id)
-                initialMealSummaries[id] = meal?.initialSummary
-                initialMealSummaryDates[id] = meal?.createdAt
-            }
             let storedEdits = try revisions.edits(for: id)
             let awaiting = storedEdits.first {
                 $0.status == "running" && mealJobs?.isAwaitingEditAcknowledgement($0.id) == true
@@ -394,15 +383,12 @@ final class MealArchiveViewModel {
                     update = nil
                 }
                 let status: MealEditChatItem.Status = edit.status == "running" ? .processing : (edit.status == "failed" ? .failed : .completed)
-                let summary = edit.status == "succeeded" ? result?.snapshot?.summary : (edit.status == "unchanged" ? result?.summary : nil)
-                let reply = ([summary].compactMap { $0 } + questions).joined(separator: "\n")
                 return MealEditChatItem(id: edit.id, userText: edit.text, sentAt: edit.createdAt,
                                         repliedAt: edit.status == "running" ? nil : edit.updatedAt, feedback: feedback,
                                         nutritionUpdate: update,
-                                        summary: reply.isEmpty ? nil : reply,
                                         status: status,
                                         canRetry: status == .failed && !isEditing,
-                                        failureMessage: edit.failureMessage)
+                                        failureMessage: edit.failureMessage, outcome: edit.status)
             }
             QiShiLogger.mealEditTrace("refresh.loaded meal=\(id) owner=\(ObjectIdentifier(self)) statuses=\(edits.map(\.status))")
         } catch {
@@ -618,7 +604,6 @@ final class MealArchiveViewModel {
                 old.mealTimezone != new.mealTimezone ||
                 old.photoTakenAt != new.photoTakenAt ||
                 old.edible != new.edible ||
-                old.initialSummary != new.initialSummary ||
                 old.imageRecognitionStatus != new.imageRecognitionStatus ||
                 old.displayAssetID != new.displayAssetID || old.platedArtwork != new.platedArtwork ||
                 old.originalStickerRequest?.key != new.originalStickerRequest?.key ||
@@ -743,8 +728,6 @@ final class MealArchiveViewModel {
 #endif
         nutritionSnapshots[id] = nil
         refreshDailyBalance()
-        initialMealSummaries[id] = nil
-        initialMealSummaryDates[id] = nil
         editChats[id] = nil
         editErrors.remove(id)
         savedDates[id] = nil
