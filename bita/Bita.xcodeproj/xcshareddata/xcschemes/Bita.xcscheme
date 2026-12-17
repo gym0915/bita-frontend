@@ -16,9 +16,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A00000000000000000000001"
-               BuildableName = "YouPu.app"
-               BlueprintName = "YouPu"
-               ReferencedContainer = "container:YouPu.xcodeproj">
+               BuildableName = "Bita.app"
+               BlueprintName = "Bita"
+               ReferencedContainer = "container:Bita.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -36,9 +36,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A00000000000000000000002"
-               BuildableName = "YouPuTests.xctest"
-               BlueprintName = "YouPuTests"
-               ReferencedContainer = "container:YouPu.xcodeproj">
+               BuildableName = "BitaTests.xctest"
+               BlueprintName = "BitaTests"
+               ReferencedContainer = "container:Bita.xcodeproj">
             </BuildableReference>
          </TestableReference>
          <TestableReference
@@ -46,9 +46,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "A00000000000000000000003"
-               BuildableName = "YouPuUITests.xctest"
-               BlueprintName = "YouPuUITests"
-               ReferencedContainer = "container:YouPu.xcodeproj">
+               BuildableName = "BitaUITests.xctest"
+               BlueprintName = "BitaUITests"
+               ReferencedContainer = "container:Bita.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -68,9 +68,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A00000000000000000000001"
-            BuildableName = "YouPu.app"
-            BlueprintName = "YouPu"
-            ReferencedContainer = "container:YouPu.xcodeproj">
+            BuildableName = "Bita.app"
+            BlueprintName = "Bita"
+            ReferencedContainer = "container:Bita.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
       <EnvironmentVariables>
@@ -92,9 +92,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A00000000000000000000001"
-            BuildableName = "YouPu.app"
-            BlueprintName = "YouPu"
-            ReferencedContainer = "container:YouPu.xcodeproj">
+            BuildableName = "Bita.app"
+            BlueprintName = "Bita"
+            ReferencedContainer = "container:Bita.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
