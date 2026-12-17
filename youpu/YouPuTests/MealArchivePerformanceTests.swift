@@ -178,8 +178,7 @@ struct MealArchivePerformanceTests {
         let editResult = MealEditResult(
             snapshot: editedSnapshot,
             changes: [MealEditChange(foodID: UUID(), ingredientID: nil, before: "原名烤鸡", after: "香草烤鸡胸", displayText: "修改餐名", status: "modify")],
-            unresolved: [],
-            summary: "已修改餐名"
+            unresolved: []
         )
         let committed = try store.finishEdit(
             mealID: revisedID, editID: editRequest.editID, requestID: editRequest.requestID,

@@ -4,8 +4,8 @@
 
 - InkBloom.metal 按扩散量显露透明花纹，并按显色量从淡彩过渡到釉下全彩。透明、零进度和满色像素提前返回。
 - RecipeArtworkView.swift 按媒体角色显示成品或空盘。原图和盘图共用成品显示门控。
-- RecipeLibraryGenerationCardPresentation.swift 按任务阶段、时长和尝试次数生成状态文案。离线和落库收尾状态优先显示。失败卡优先显示服务端原因，按失败数量选择重试操作，并提供删除摘录。
-- RecipeLibraryView.swift 提供下拉刷新、尾部回填和首屏骨架。分类列表前显示独立的入谱任务卡。
+- RecipeLibraryGenerationCardPresentation.swift 按任务阶段和耗时生成叠牌文案与失败重试操作。
+- RecipeLibraryView.swift 展示分诊反馈、候选选择和独立入谱任务卡。保留列表刷新与回填。
 - RecipeLibraryRowCard.swift 显示食谱卡片，按可见性请求未摆盘展示图。
 - RecipeLibraryViewModel.swift 查询菜谱及分类计数，并共享落库收尾状态。
 - RecipeOrganizingCardView.swift 以 30 fps 更新透明花纹。静态素盘复用正式卡的贴纸布局与缓存。离线时暂停状态脉动。失败卡底部并排放置两行原因和重试按钮。正文打开编辑，菜单用原文摘录确认删除。

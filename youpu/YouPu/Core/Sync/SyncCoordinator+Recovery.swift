@@ -184,7 +184,6 @@ extension SyncCoordinator {
             guard let data = record.data else { throw BackendAPIError.invalidResponse }
             guard record.revision > (state.mealTombstones[id] ?? -1) else { return }
             state.mealDates.insert(data.mealLocalDate)
-            if let current, current == record.revision { return }
             try mealStore.applySyncedMeal(entityId: id, revision: record.revision, data: data)
         }
         if let oldDate, oldDate != record.data?.mealLocalDate { changedDates.insert(oldDate) }

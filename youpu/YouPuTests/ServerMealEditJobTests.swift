@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用真实食记仓储和同步协调器，以及任务 API 替身。
- * [OUTPUT]: 验证对话修改的提交、轮询、增量拉取和失败重试。
+ * [OUTPUT]: 验证对话修改的提交、轮询、增量拉取、无变更提示和失败重试。
  * [POS]: 覆盖本机对话与服务端营养快照的合并边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -120,7 +120,8 @@ struct ServerMealEditJobTests {
         try await eventually { await fixture.backend.requests.count == 1 }
         _ = try await fixture.backend.completeLatest(with: .unchanged)
         try await eventually { vm.editChats[meal.id]?.first?.status == .completed }
-        #expect(vm.editChats[meal.id]?.first?.summary?.contains("吃了多少？") == true)
+        #expect(vm.editChats[meal.id]?.first?.outcome == "unchanged")
+        #expect(vm.editChats[meal.id]?.first?.unchangedToast == "原数量仍不明确")
         #expect(vm.editChats[meal.id]?.first?.nutritionUpdate == nil)
         let unchanged = try #require(try fixture.store.currentRevision(for: meal.id))
         #expect(unchanged.id == original.id)
@@ -138,8 +139,19 @@ struct ServerMealEditJobTests {
         try await eventually { await fixture.backend.requests.count == 2 }
         let request = try #require(await fixture.backend.requests.last)
         #expect(request.baseSnapshotId == meal.snapshot.id)
-        #expect(request.followUp?.previousMessage == "我少吃了饭")
-        #expect(request.followUp?.question == "吃了多少？")
+        #expect(request.followUp == nil)
+    }
+
+    @Test("无变更提示优先使用建议，并在建议为空时使用默认文案")
+    func unchangedToastUsesFeedbackOrFallback() {
+        func item(_ feedback: [MealEditChatItem.Feedback]) -> MealEditChatItem {
+            MealEditChatItem(id: UUID(), userText: "", sentAt: .now, repliedAt: .now,
+                             feedback: feedback, nutritionUpdate: nil, status: .completed,
+                             canRetry: false, failureMessage: nil, outcome: "unchanged")
+        }
+        #expect(item([.init(text: "  请说明吃了多少  \n", isWarning: true)]).unchangedToast == "请说明吃了多少")
+        #expect(item([]).unchangedToast == "未识别到分量调整信息")
+        #expect(item([.init(text: " \n", isWarning: true)]).unchangedToast == "未识别到分量调整信息")
     }
 
     @Test("离线发送保留消息，重连后只在用户重试时提交")
@@ -357,13 +369,13 @@ struct ServerMealEditJobTests {
             let day = Date()
             let grain = Self.food(name: "米饭", category: "grains_tubers", energy: 100)
             let egg = Self.food(name: "鸡蛋", category: "eggs", energy: 75)
-            let snapshot = MealNutritionSnapshot(name: "米饭和鸡蛋", foods: [grain, egg], summary: "午饭")
+            let snapshot = MealNutritionSnapshot(name: "米饭和鸡蛋", foods: [grain, egg])
             let initial = Self.analysis(snapshot, version: 1, previousID: nil)
             let meal = MealSyncServerDataDTO(mealDate: day,
                 mealLocalDate: MealLocalDateFormatter.localDateString(from: day, in: .autoupdatingCurrent),
                 mealTimezone: Calendar.autoupdatingCurrent.timeZone.identifier,
                 photoTakenAt: nil, sourceKind: "recipe", title: snapshot.name, recognitionInputRole: nil,
-                images: [], plating: nil, pendingStickerBounds: nil, edible: true, initialSummary: "午饭",
+                images: [], plating: nil, pendingStickerBounds: nil, edible: true,
                 imageRecognitionStatus: "succeeded", currentSnapshotId: initial.id, nutritionAnalyses: [initial], edits: [])
             await backend.publishMeal(meal, id: id)
             try await sync.syncNow()
@@ -463,17 +475,16 @@ struct ServerMealEditJobTests {
                 let last = snapshot.foods.count - 1
                 snapshot.foods[last].eaten = false
                 snapshot.foods[last].estimatedEatenGrams = 0
-                snapshot.summary = "已移除鸡蛋的摄入量"
+                snapshot.name = "已移除鸡蛋的摄入量"
                 let revision = Fixture.analysis(snapshot, version: previous.version + 1, previousID: previous.id)
                 meal.nutritionAnalyses.append(revision)
                 meal.currentSnapshotId = revision.id
                 resultID = revision.id
                 status = "succeeded"
-                response = .init(changes: [], unresolved: [], summary: snapshot.summary)
+                response = .init(changes: [], unresolved: [])
             } else {
                 status = "unchanged"
-                response = .init(changes: [], unresolved: ["原数量仍不明确", "你说的是米饭吗?", "吃了多少？", "没有修改营养"],
-                    summary: "需要确认用量")
+                response = .init(changes: [], unresolved: ["原数量仍不明确", "你说的是米饭吗?", "吃了多少？", "没有修改营养"])
             }
             meal.edits.append(.init(id: submission.editID, instructionText: request.message, status: status,
                 baseSnapshotId: request.baseSnapshotId, resultSnapshotId: resultID, response: response,

@@ -54,9 +54,8 @@ struct ServerMealAnalysisJobTests {
         #expect(uploads.count == 2 && uploads.allSatisfy { $0 < push })
         #expect(try #require(events.firstIndex(of: "image")) > push)
         #expect(try #require(events.firstIndex(of: "plating:meal")) > push)
-        #expect(try fixture.store.record(for: id)?.initialSummary == "没有食物")
+
         #expect(try fixture.store.record(for: id)?.images.count == 3)
-        #expect(viewModel.initialMealSummaries[id] == "没有食物")
     }
 
     @Test("原图可在主体提取前确认")
@@ -480,11 +479,11 @@ struct ServerMealAnalysisJobTests {
             let request = try #require(imageRequests.last)
             var meal = try #require(meals[mealID])
             meal.edible = false
-            meal.initialSummary = "没有食物"
+
             meal.imageRecognitionStatus = "succeeded"
             publish(meal, id: mealID)
             _ = finish(.mealImageAnalysis, client: request.clientRequestId, result: .mealImageAnalysis(
-                .init(mealId: mealID, snapshotId: nil, edible: false, title: nil, summary: meal.initialSummary)), id: serverID)
+                .init(mealId: mealID, snapshotId: nil, edible: false, title: nil)), id: serverID)
         }
 
         func requestUpload(_ request: MediaUploadRequestDTO, deadline: ContinuousClock.Instant) async throws -> MediaUploadResponseDTO {
@@ -528,8 +527,7 @@ struct ServerMealAnalysisJobTests {
                     let meal = MealSyncServerDataDTO(mealDate: payload.mealDate, mealLocalDate: payload.mealLocalDate,
                         mealTimezone: payload.mealTimezone, photoTakenAt: payload.photoTakenAt, sourceKind: payload.sourceKind,
                         title: payload.title, recognitionInputRole: payload.recognitionInputRole, images: images,
-                        plating: payload.plating, pendingStickerBounds: payload.pendingStickerBounds, edible: nil,
-                        initialSummary: nil, imageRecognitionStatus: "pending", currentSnapshotId: nil,
+                        plating: payload.plating, pendingStickerBounds: payload.pendingStickerBounds, edible: nil, imageRecognitionStatus: "pending", currentSnapshotId: nil,
                         nutritionAnalyses: [], edits: [])
                     publish(meal, id: mutation.entityId)
                 }
@@ -566,12 +564,12 @@ struct ServerMealAnalysisJobTests {
                 return finish(.mealImageAnalysis, client: request.clientRequestId, result: nil, error: code)
             }
             meal.edible = false
-            meal.initialSummary = "没有食物"
+
             meal.imageRecognitionStatus = "succeeded"
             publish(meal, id: request.mealId)
             if outcome == .alreadyAnalyzed { throw BackendAPIError.mealAlreadyAnalyzed }
             return finish(.mealImageAnalysis, client: request.clientRequestId, result: .mealImageAnalysis(
-                .init(mealId: request.mealId, snapshotId: nil, edible: false, title: nil, summary: meal.initialSummary)))
+                .init(mealId: request.mealId, snapshotId: nil, edible: false, title: nil)))
         }
 
         func submitMealEdit(_ request: CreateMealEditJobRequest,
@@ -585,7 +583,7 @@ struct ServerMealAnalysisJobTests {
             recipeRequests.append(request)
             var meal = try #require(meals[request.mealId])
             let id = UUID()
-            let snapshot = MealNutritionSnapshot(name: "米饭", foods: [], summary: "营养")
+            let snapshot = MealNutritionSnapshot(name: "米饭", foods: [])
             meal.nutritionAnalyses = [.init(id: id, version: 1, previousSnapshotId: nil, formatVersion: 1,
                 snapshot: snapshot, totals: .init(energyKcal: 0, proteinG: 0, fatG: 0, carbsG: 0, fiberG: 0), provider: nil, modelName: nil, promptVersion: nil, createdAt: .now)]
             meal.currentSnapshotId = id
@@ -593,7 +591,7 @@ struct ServerMealAnalysisJobTests {
             meal.imageRecognitionStatus = "succeeded"
             publish(meal, id: request.mealId)
             return finish(.recipeNutrition, client: request.clientRequestId, result: .recipeNutrition(
-                .init(mealId: request.mealId, snapshotId: id, title: "米饭", summary: "营养")))
+                .init(mealId: request.mealId, snapshotId: id, title: "米饭")))
         }
 
         func submitPlatingRecognition(_ request: CreatePlatingRecognitionJobRequest,

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖认证存储、单飞刷新与 URLSession。
  * [OUTPUT]: 提供鉴权请求、构建地址配置和后端错误类型。
- * [POS]: 统一请求截止时间与受保护请求重试。区分快照冲突、编辑并发和缺少快照。
+ * [POS]: 统一鉴权请求和错误映射。分诊配额错误保留剩余名额。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -32,6 +32,8 @@ enum BackendAPIError: Error, Equatable, Sendable {
     case mediaNotFound, mediaDeleted, mediaObjectMissing, mediaVerificationFailed
     case mediaInUse(referenceCount: Int?)
     case tooManyActiveJobs(message: String?)
+    case triageTooManyActiveJobs(message: String?, remainingSlots: Int)
+    case triageAlreadyConfirmed
     case takeoverRequired(takeoverToken: String, expiresIn: Int)
     case unexpectedStatus(Int)
 
@@ -59,7 +61,10 @@ enum BackendAPIError: Error, Equatable, Sendable {
         case (409, "MEAL_EDIT_IN_PROGRESS"): return .mealEditInProgress
         case (409, "MEAL_NO_NUTRITION_SNAPSHOT"): return .mealNoNutritionSnapshot
         case (409, "MEAL_ALREADY_ANALYZED"): return .mealAlreadyAnalyzed
-        case (429, "TOO_MANY_ACTIVE_JOBS"): return .tooManyActiveJobs(message: payload?.message)
+        case (409, "TRIAGE_ALREADY_CONFIRMED"): return .triageAlreadyConfirmed
+        case (429, "TOO_MANY_ACTIVE_JOBS"):
+            if let slots = payload?.details?.remainingSlots { return .triageTooManyActiveJobs(message: payload?.message, remainingSlots: slots) }
+            return .tooManyActiveJobs(message: payload?.message)
         case (401, "INVALID_CREDENTIALS"): return .invalidCredentials
         case (401, "TOKEN_EXPIRED"): return .tokenExpired
         case (401, "TOKEN_INVALID"), (401, "TOKEN_MISSING"): return .tokenInvalid
@@ -96,6 +101,7 @@ enum BackendAPIError: Error, Equatable, Sendable {
 
         struct Details: Decodable {
             let referenceCount: Int?
+            let remainingSlots: Int?
         }
     }
 }

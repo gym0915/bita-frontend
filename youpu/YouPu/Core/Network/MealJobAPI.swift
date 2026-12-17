@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖受保护请求、任务摘要、食谱冻结输入和食记摆盘契约。
- * [OUTPUT]: 提供食记分析、摆盘、食谱营养和对话修改的任务提交接口、查询条件和结构化任务结果。
+ * [OUTPUT]: 提供食记任务接口、查询条件和食记及食谱分诊结果解码。
  * [POS]: 食记任务协调器通过此接口提交任务并轮询服务端状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -123,7 +123,6 @@ struct CreateMealEditJobRequest: Encodable, Equatable, Sendable {
         try fields.encode(mealId.uuidString.lowercased(), forKey: .mealId)
         try fields.encode(baseSnapshotId.uuidString.lowercased(), forKey: .baseSnapshotId)
         try fields.encode(message, forKey: .message)
-        try fields.encode(followUp, forKey: .followUp)
         try fields.encode(clientRequestId.uuidString.lowercased(), forKey: .clientRequestId)
         try fields.encodeIfPresent(retryOfJobId?.uuidString.lowercased(), forKey: .retryOfJobId)
     }
@@ -167,14 +166,12 @@ struct MealImageAnalysisJobResult: Decodable, Sendable {
     let snapshotId: UUID?
     let edible: Bool
     let title: String?
-    let summary: String?
 }
 
 struct RecipeNutritionJobResult: Decodable, Sendable {
     let mealId: UUID
     let snapshotId: UUID
     let title: String
-    let summary: String
 }
 
 struct PlatingRecognitionJobResult: Decodable, Sendable {
@@ -198,11 +195,14 @@ enum BackendJobResult: Sendable {
     case recipeNutrition(RecipeNutritionJobResult)
     case platingRecognition(PlatingRecognitionJobResult)
     case mealEdit(MealEditJobResult)
+    case recipeTriage(RecipeTriageResult)
 
     static func decode<Key: CodingKey>(
         jobType: String, from fields: KeyedDecodingContainer<Key>, forKey key: Key
     ) throws -> Self? {
         switch jobType {
+        case "recipe_triage":
+            try fields.decodeIfPresent(RecipeTriageResult.self, forKey: key).map(Self.recipeTriage)
         case MealJobType.mealImageAnalysis.rawValue:
             try fields.decodeIfPresent(MealImageAnalysisJobResult.self, forKey: key).map(Self.mealImageAnalysis)
         case MealJobType.recipeNutrition.rawValue:

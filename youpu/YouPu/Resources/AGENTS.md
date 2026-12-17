@@ -10,7 +10,7 @@
   - PlatePicker/ 保存 VesselCatalog 和选盘、合成共用的整盘图。VesselCatalog 的默认插图引用成品锦鲤盘。
   - 盘图资源组关闭 Provides Namespace，代码按资源名加载。
 - Fonts/ 保存应用字体。
-- Info.plist 定义应用包配置，并指定 LaunchScreen.storyboard 为系统启动页。
+- Info.plist 定义应用包配置、麦克风权限说明和系统启动页。
 - LaunchLogo.png 提供系统启动页使用的饼干图标。
 - LaunchScreen.storyboard 居中排列饼干图标和「食不食」文字标签。
 - InfoPlist.xcstrings 提供应用包配置本地化。
@@ -21,7 +21,7 @@
   - [PROTOCOL]: Update this header on change, then check AGENTS.md
 - Models/ 保存应用模型资源。
 
-- Info-Debug.plist 注入开发后端地址、本地网络权限说明和 NSAllowsLocalNetworking。
+- Info-Debug.plist 注入开发后端地址、麦克风权限说明、本地网络权限说明和 NSAllowsLocalNetworking。
 - Localizable.xcstrings 也提供认证状态、错误和确认文案。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

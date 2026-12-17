@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、盘面目录、墨晕 Shader 和状态卡文案。
  * [OUTPUT]: 提供待掌勺盘面与任务卡。
- * [POS]: 整理卡显示单行状态。失败卡底部为两行原因和重试按钮预留宽度。
+ * [POS]: 整理卡显示阶段文案并淡入切换。失败卡底部为两行原因和重试按钮预留宽度。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -266,9 +266,8 @@ struct RecipeOrganizingDeckCardView: View {
 
                     if let subtitle { caption(subtitle) }
 
-                    Spacer(minLength: 0)
                     HStack(spacing: QiShiSpacing.xxSmall) {
-                        status(statusText, pulses: pulses)
+                        status(statusText, pulses: pulses, maxLines: 2)
                         Spacer(minLength: 0)
                         if total > 1 {
                             Text("\(max(1, min(index, total))) / \(total)")
@@ -281,6 +280,7 @@ struct RecipeOrganizingDeckCardView: View {
                                 .background(QiShiColor.surfaceSubtle, in: Capsule())
                         }
                     }
+                    Spacer(minLength: 0)
                 }
                 .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
             }
@@ -449,6 +449,8 @@ struct RecipeOrganizingDeckCardView: View {
                 dot.opacity(0.72)
             }
             Text(verbatim: value)
+                .contentTransition(reduceMotion ? .identity : .opacity)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: value)
                 .qiShiTypography(.caption, lineSpacing: 0)
                 .foregroundStyle(QiShiColor.textSecondary)
                 .lineLimit(maxLines)

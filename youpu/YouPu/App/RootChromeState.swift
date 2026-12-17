@@ -138,17 +138,18 @@ struct RootSectionNavigationBar: View {
                         }
                         .accessibilityLabel("home.more.settings")
                         .accessibilityIdentifier("home-settings")
-                        .overlay(alignment: .topTrailing) {
-                            if recipeSync?.hasAnyUnsyncedChanges == true || mediaUpload?.hasPendingOrFailedUploads == true {
-                                Circle()
-                                    .fill(.red)
-                                    .frame(width: 8, height: 8)
-                                    .offset(x: 2, y: -2)
-                                    .allowsHitTesting(false)
-                                    .accessibilityElement()
-                                    .accessibilityLabel(Text("settings.sync.pending"))
-                                    .accessibilityIdentifier("library-settings-unsynced-badge")
-                            }
+                    }
+                    .overlay(alignment: .topTrailing) {
+                        if recipeSync?.hasAnyUnsyncedChanges == true || mediaUpload?.hasPendingOrFailedUploads == true {
+                            Circle()
+                                .fill(QiShiColor.statusWarning)
+                                .frame(width: 12, height: 12)
+                                .overlay(Circle().stroke(QiShiColor.surfaceCanvas, lineWidth: 2))
+                                .offset(x: 1, y: -1)
+                                .allowsHitTesting(false)
+                                .accessibilityElement()
+                                .accessibilityLabel(Text("settings.sync.pending"))
+                                .accessibilityIdentifier("library-settings-unsynced-badge")
                         }
                     }
                 } else if section == .cookingList && cookingList.phase == .content {

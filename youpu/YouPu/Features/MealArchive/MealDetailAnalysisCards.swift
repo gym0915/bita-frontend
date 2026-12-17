@@ -47,7 +47,6 @@ struct MealAnalysisSkeletonView: View {
         QiShiSkeletonSweep { progress in
             VStack(alignment: .leading, spacing: QiShiSpacing.large) {
                 nutritionCard(progress: progress)
-                summaryCard(progress: progress)
             }
         }
     }
@@ -117,25 +116,6 @@ struct MealAnalysisSkeletonView: View {
                 }
             }
         }
-    }
-
-    private func summaryCard(progress: CGFloat?) -> some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.small) {
-            skeletonBar(height: 14)
-            skeletonBar(height: 14)
-                .padding(.trailing, QiShiSpacing.large)
-            skeletonBar(width: 168, height: 14)
-        }
-        .padding(QiShiSpacing.regular)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .qiShiSkeletonShimmer(progress: progress)
-        .background(QiShiColor.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
-                .strokeBorder(QiShiColor.borderSubtle.opacity(0.55), lineWidth: QiShiBorder.hairline)
-        }
-        .qiShiShadow(.surfaceFloating)
     }
 
     private func skeletonBar(width: CGFloat? = nil, height: CGFloat, emphasized: Bool = false) -> some View {

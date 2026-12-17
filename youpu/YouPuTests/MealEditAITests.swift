@@ -17,7 +17,7 @@ final class MealEditAITests: XCTestCase {
         for changes in [[], [MealEditChange(foodID: original.foods[0].id, ingredientID: nil,
                                            before: original.name, after: updated.name,
                                            displayText: "菜名改为蟹钳")]] {
-            let result = MealEditResult(snapshot: updated, changes: changes, unresolved: [], summary: "已改名")
+            let result = MealEditResult(snapshot: updated, changes: changes, unresolved: [])
             let parsed = try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original)
             XCTAssertEqual(parsed.snapshot, updated)
             XCTAssertTrue(parsed.changes.isEmpty)
@@ -50,7 +50,7 @@ final class MealEditAITests: XCTestCase {
         milk.nutrition = .init(energyKcal: 135, proteinG: 7.5, fatG: 5, carbsG: 12, fiberG: 0)
         updated.foods.append(milk)
         let change = MealEditChange(foodID: milk.id, ingredientID: nil, before: "无", after: "牛奶1杯", displayText: "新增牛奶1杯", status: "add")
-        let result = MealEditResult(snapshot: updated, changes: [change], unresolved: [], summary: "已添加牛奶")
+        let result = MealEditResult(snapshot: updated, changes: [change], unresolved: [])
         let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
         let parsed = try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original)
         let saved = try XCTUnwrap(parsed.snapshot)
@@ -91,7 +91,7 @@ final class MealEditAITests: XCTestCase {
         updated.foods[0].quantityText = "1个蛋黄"
         let change = MealEditChange(foodID: original.foods[0].id, ingredientID: nil,
                                     before: "水煮蛋", after: "1个蛋黄", displayText: "水煮蛋 → 1个蛋黄")
-        let result = MealEditResult(snapshot: updated, changes: [change], unresolved: [], summary: "已更新")
+        let result = MealEditResult(snapshot: updated, changes: [change], unresolved: [])
         let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
         let parsed = try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original)
         let saved = try XCTUnwrap(parsed.snapshot)
@@ -107,7 +107,7 @@ final class MealEditAITests: XCTestCase {
         updated.foods[0].estimatedEatenGrams = 0
         let change = MealEditChange(foodID: original.foods[0].id, ingredientID: nil,
                                     before: "菜", after: "未食用", displayText: "菜未食用")
-        let result = MealEditResult(snapshot: updated, changes: [change], unresolved: [], summary: "已记录")
+        let result = MealEditResult(snapshot: updated, changes: [change], unresolved: [])
         let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
         let parsed = try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original)
         let saved = try XCTUnwrap(parsed.snapshot)
@@ -121,7 +121,7 @@ final class MealEditAITests: XCTestCase {
 
     func testMissingNameFailsResponseDecoding() throws {
         let original = makeSnapshot(foodID: UUID(), ingredientID: UUID())
-        let result = MealEditResult(snapshot: original, changes: [], unresolved: [], summary: "已修改")
+        let result = MealEditResult(snapshot: original, changes: [], unresolved: [])
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         var json = try XCTUnwrap(JSONSerialization.jsonObject(with: encoder.encode(result)) as? [String: Any])
@@ -141,7 +141,7 @@ final class MealEditAITests: XCTestCase {
         updated.foods[0].ingredients[0].nutrition = .init(energyKcal: 28, proteinG: 1, fatG: 0, carbsG: 7, fiberG: 1)
         let change = MealEditChange(foodID: foodID, ingredientID: ingredientID,
             before: "70 g", after: "未吃", displayText: "洋葱未食用")
-        let result = MealEditResult(snapshot: updated, changes: [change], unresolved: [], summary: "已修改")
+        let result = MealEditResult(snapshot: updated, changes: [change], unresolved: [])
         let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
         let parsed = try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original)
         XCTAssertEqual(parsed.snapshot?.foods[0].ingredients[0].nutrition.energyKcal, 0)
@@ -153,17 +153,13 @@ final class MealEditAITests: XCTestCase {
         before.foods[0].nutrition = .init(energyKcal: 100, proteinG: 10, fatG: 5, carbsG: nil, fiberG: 2)
         var after = before
         after.foods[0].nutrition.proteinG = 7
-        after.summary = "更新后的总结"
         let update = MealNutritionUpdate(before: before, after: after)
         XCTAssertEqual(update?.totals.protein, 7)
         XCTAssertNil(update?.totals.carbs)
         XCTAssertEqual(update?.totals.isPartial, true)
-        XCTAssertEqual(update?.summary, "更新后的总结")
         XCTAssertNil(MealNutritionUpdate(before: before, after: before))
         var consumptionChanged = before
         consumptionChanged.foods[0].ingredients[0].estimatedEatenGrams = 5
-        consumptionChanged.summary = "食用量已更新"
-        XCTAssertEqual(MealNutritionUpdate(before: before, after: consumptionChanged)?.summary, "食用量已更新")
     }
 
     func testIngredientEditKeepsOriginalDishWeightWhenModelReturnsNull() throws {
@@ -175,14 +171,14 @@ final class MealEditAITests: XCTestCase {
         updated.foods[0].ingredients[0].estimatedEatenGrams = 5
         let change = MealEditChange(foodID: foodID, ingredientID: tomatoID,
                                     before: "10 g", after: "5 g", displayText: "番茄10g → 5g")
-        let result = MealEditResult(snapshot: updated, changes: [change, .init(foodID: foodID, ingredientID: nil, before: "100g", after: "5g", displayText: "更新摄入")], unresolved: [], summary: "已修改")
+        let result = MealEditResult(snapshot: updated, changes: [change, .init(foodID: foodID, ingredientID: nil, before: "100g", after: "5g", displayText: "更新摄入")], unresolved: [])
         let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
         let parsed = try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original)
         XCTAssertEqual(parsed.snapshot?.foods[0].estimatedGrams, 100)
         XCTAssertEqual(parsed.snapshot?.foods[0].estimatedEatenGrams, 5)
         XCTAssertEqual(parsed.snapshot?.foods[0].ingredients[0].estimatedEatenGrams, 5)
         updated.foods[0].estimatedGrams = 80
-        let conflicting = MealEditResult(snapshot: updated, changes: [change], unresolved: [], summary: "已修改")
+        let conflicting = MealEditResult(snapshot: updated, changes: [change], unresolved: [])
         XCTAssertThrowsError(try MealEditParser.parse(String(decoding: encoder.encode(conflicting), as: UTF8.self), original: original))
     }
 
@@ -207,7 +203,7 @@ final class MealEditAITests: XCTestCase {
             MealEditChange(foodID: foodID, ingredientID: eggID, before: "已吃", after: "未吃", displayText: "鸡蛋未食用"),
             MealEditChange(foodID: foodID, ingredientID: oilID, before: "18g", after: "约3g", displayText: "食用油约3g")
         ]
-        let result = MealEditResult(snapshot: updated, changes: changes, unresolved: [], summary: "已更新")
+        let result = MealEditResult(snapshot: updated, changes: changes, unresolved: [])
         let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
         let parsed = try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original)
         XCTAssertEqual(parsed.snapshot?.foods[0].ingredients[1].estimatedEatenGrams, 0)
@@ -230,7 +226,7 @@ final class MealEditAITests: XCTestCase {
         ]
         let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
         func parse(_ snapshot: MealNutritionSnapshot) throws -> MealEditResult {
-            let result = MealEditResult(snapshot: snapshot, changes: changes, unresolved: [], summary: "已修改")
+            let result = MealEditResult(snapshot: snapshot, changes: changes, unresolved: [])
             return try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original)
         }
         XCTAssertEqual(try parse(updated).snapshot?.name, "豆腐皮包肉")
@@ -250,7 +246,7 @@ final class MealEditAITests: XCTestCase {
             if status == "delete" { updated.foods[0].isDeleted = true }
             let change = MealEditChange(foodID: original.foods[0].id, ingredientID: nil, before: nil,
                                         after: "结果", displayText: "更新", status: status)
-            let result = MealEditResult(snapshot: status == "keep" ? nil : updated, changes: [change], unresolved: [], summary: "已处理")
+            let result = MealEditResult(snapshot: status == "keep" ? nil : updated, changes: [change], unresolved: [])
             XCTAssertThrowsError(try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original), status)
         }
     }
@@ -259,7 +255,7 @@ final class MealEditAITests: XCTestCase {
         let original = makeSnapshot(foodID: UUID(), ingredientID: UUID())
         let encoder = JSONEncoder(); encoder.keyEncodingStrategy = .convertToSnakeCase
         var result = MealEditResult(snapshot: nil, changes: [.init(foodID: original.foods[0].id, ingredientID: nil,
-            before: "菜", after: "菜", displayText: "保持", status: "keep")], unresolved: [], summary: "不变")
+            before: "菜", after: "菜", displayText: "保持", status: "keep")], unresolved: [])
         XCTAssertNil(try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original).snapshot)
         result.changes[0].status = "added"
         XCTAssertThrowsError(try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original))
@@ -274,7 +270,7 @@ final class MealEditAITests: XCTestCase {
         let other = MealEditChange(foodID: foodID, ingredientID: ingredientID,
             before: "肉馅", after: "猪肉馅", displayText: "肉馅改为猪肉馅")
         let result = MealEditResult(snapshot: nil, changes: [ingredient, food, other],
-                                    unresolved: ["用量未知，未改动"], summary: "已修改")
+                                    unresolved: ["用量未知，未改动"])
         let rows = MealEditChatItem.Feedback.rows(from: result)
         XCTAssertEqual(result.changes.count, 3)
         XCTAssertEqual(rows.map(\.text), ["名字改为豆腐皮包肉", "肉馅改为猪肉馅", "用量未知，未改动"])
@@ -299,10 +295,10 @@ final class MealEditAITests: XCTestCase {
         let input = makeSnapshot(foodID: foodID, ingredientID: ingredientID)
         var other = input.foods[0]
         other.id = UUID()
-        let original = MealNutritionSnapshot(name: input.name, foods: input.foods + [other], summary: input.summary)
+        let original = MealNutritionSnapshot(name: input.name, foods: input.foods + [other])
         var updated = original
         updated.foods[1].name = "不相关的修改"
-        let result = MealEditResult(snapshot: updated, changes: [.init(foodID: foodID, ingredientID: ingredientID, before: "有", after: "无", displayText: "已移除")], unresolved: [], summary: "已修改")
+        let result = MealEditResult(snapshot: updated, changes: [.init(foodID: foodID, ingredientID: ingredientID, before: "有", after: "无", displayText: "已移除")], unresolved: [])
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         XCTAssertThrowsError(try MealEditParser.parse(String(decoding: encoder.encode(result), as: UTF8.self), original: original))
@@ -320,7 +316,7 @@ final class MealEditAITests: XCTestCase {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
         func response(_ snapshot: MealNutritionSnapshot) throws -> String {
-            let result = MealEditResult(snapshot: snapshot, changes: [change], unresolved: [], summary: "已修改")
+            let result = MealEditResult(snapshot: snapshot, changes: [change], unresolved: [])
             return String(decoding: try encoder.encode(result), as: UTF8.self)
         }
         XCTAssertThrowsError(try MealEditParser.parse(response(updated), original: original))
@@ -345,6 +341,6 @@ final class MealEditAITests: XCTestCase {
             estimatedRetainedGrams: 10, estimatedEatenGrams: 10, eaten: true, isDeleted: false, nutrition: .unknown, assumption: nil)
         let food = MealNutritionSnapshot.Food(id: foodID, name: "菜", category: nil, emoji: nil, quantityText: nil,
             estimatedGrams: 100, estimatedEatenGrams: 100, eaten: true, isDeleted: false, ingredients: [ingredient], nutrition: .unknown, assumption: nil)
-        return .init(name: "菜", foods: [food], summary: "")
+        return .init(name: "菜", foods: [food])
     }
 }

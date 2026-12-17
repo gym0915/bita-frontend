@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖任务 API、账号任务存储、食谱仓库、会话状态和时钟。
- * [OUTPUT]: 提交任务盘面种子，提供重试、前台轮询与完成事件。
- * [POS]: 按最短等待时长安排前台轮询。关闭时保留已受理任务并将未受理提交标为失败。
+ * [OUTPUT]: 提交分诊，保存候选确认，追踪食谱任务并提供完成事件。
+ * [POS]: 协调两阶段任务、菜名和进度阶段。多菜子任务按服务端任务 ID 精确重试。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -21,10 +21,12 @@ struct ActiveRecipeGenerationItem: Identifiable, Equatable, Sendable {
     let attemptCount: Int
     var recipeID: UUID? = nil
     var resolvedName: String? = nil
+    var progressStage: String? = nil
 
     init(
         id: UUID, plateSeedID: UUID, stage: ActiveRecipeJobStatus, startedAt: Date,
-        processingStartedAt: Date?, attemptCount: Int = 1, recipeID: UUID? = nil, resolvedName: String? = nil
+        processingStartedAt: Date?, attemptCount: Int = 1, recipeID: UUID? = nil, resolvedName: String? = nil,
+        progressStage: String? = nil
     ) {
         self.id = id
         self.plateSeedID = plateSeedID
@@ -34,6 +36,7 @@ struct ActiveRecipeGenerationItem: Identifiable, Equatable, Sendable {
         self.attemptCount = attemptCount
         self.recipeID = recipeID
         self.resolvedName = resolvedName
+        self.progressStage = progressStage
     }
 }
 
@@ -56,7 +59,7 @@ final class RecipeGenerationCoordinator {
     var totalInSessionCount: Int { completedInSessionCount + activeTasks.count }
 
     var activeTasks: [ActiveRecipeGenerationItem] {
-        records.filter { $0.status != .failed }.map(Self.activeItem)
+        records.filter { !$0.isTriage && $0.status != .failed }.map(Self.activeItem)
     }
 
     var failedTasks: [FailedRecipeGenerationItem] {
@@ -67,6 +70,91 @@ final class RecipeGenerationCoordinator {
     }
 
     var isActive: Bool { !activeTasks.isEmpty }
+    var pendingSelection: ActiveRecipeJobRecord? { records.first { $0.status == .awaitingSelection } }
+    var rejectedEntry: ActiveRecipeJobRecord? { records.first { $0.status == .rejected } }
+    private(set) var confirmationError: String?
+    private(set) var isConfirming = false
+
+    func dismissTriage(id: UUID) {
+        _ = persist(records.filter { $0.localID != id })
+    }
+
+    func refreshSelection(id: UUID) async {
+        guard var record = records.first(where: { $0.localID == id }), let jobID = record.serverJobId else { return }
+        do {
+            let detail = try await api.fetchJobDetail(id: jobID, deadline: .now + .seconds(10))
+            guard canWork, !Task.isCancelled, case let .recipeTriage(result) = detail.result,
+                  let current = records.first(where: { $0.localID == id }), current.status == .awaitingSelection else { return }
+            record = current
+            if result.confirmedAt != nil && record.confirmation == nil {
+                dismissTriage(id: id)
+            } else {
+                record.triageResult = result
+                _ = replace(record)
+            }
+        } catch {
+            if let backend = error as? BackendAPIError, backend.invalidatesSession { await invalidateSession() }
+        }
+    }
+
+    func confirmSelection(id: UUID, candidateIDs: Set<String>) async -> Bool {
+        guard !isConfirming, var record = records.first(where: { $0.localID == id }),
+              let jobID = record.serverJobId, let result = record.triageResult else { return false }
+        let selected = result.candidates.filter { candidateIDs.contains($0.candidateId) }
+        guard !selected.isEmpty, record.confirmation != nil || selected.count <= result.remainingSlots else { return false }
+        if record.confirmation == nil {
+            record.confirmation = ConfirmRecipeTriageRequest(clientRequestId: UUID(), selections: selected.map {
+                .init(candidateId: $0.candidateId, plateSeedId: UUID())
+            })
+            guard replace(record) else { return false }
+        }
+        guard let request = record.confirmation else { return false }
+        isConfirming = true
+        confirmationError = nil
+        defer { isConfirming = false }
+        do {
+            let response = try await api.confirmRecipeTriage(id: jobID, request: request, deadline: .now + .seconds(15))
+            guard canWork, !Task.isCancelled else { return false }
+            guard response.triageJobId == jobID, response.dispatchedJobs.count == request.selections.count,
+                  Set(response.dispatchedJobs.map(\.candidateId)) == Set(request.selections.map(\.candidateId)) else {
+                throw BackendAPIError.invalidResponse
+            }
+            var next = records.filter { $0.localID != id }
+            for job in response.dispatchedJobs {
+                guard let selection = request.selections.first(where: { $0.candidateId == job.candidateId }) else { continue }
+                let timestamp = now()
+                var child = ActiveRecipeJobRecord(localID: UUID(), clientRequestId: UUID(), serverJobId: job.jobId,
+                    retryOfJobId: nil, plateSeedID: job.plateSeedId ?? selection.plateSeedId,
+                    sourceText: record.sourceText, status: .queued, failureKind: nil,
+                    createdAt: timestamp, startedAt: timestamp, updatedAt: timestamp)
+                child.displayTitle = job.title
+                child.isTriage = false
+                child.requiresTriageRetry = true
+                next.append(child)
+            }
+            guard persist(next) else { confirmationError = "保存任务失败，请重试"; return false }
+            resumePendingJobs()
+            return true
+        } catch {
+            guard canWork, !Task.isCancelled else { return false }
+            if let backend = error as? BackendAPIError, backend.invalidatesSession {
+                await invalidateSession()
+                return false
+            }
+            if case .triageTooManyActiveJobs(_, let slots) = error as? BackendAPIError {
+                record.triageResult?.remainingSlots = slots
+                record.confirmation = nil
+                _ = replace(record)
+                confirmationError = "可选数量已变化，请重新选择"
+            } else if case .triageAlreadyConfirmed = error as? BackendAPIError {
+                dismissTriage(id: id)
+                return true
+            } else {
+                confirmationError = "提交失败，请重试"
+            }
+            return false
+        }
+    }
 
     private let api: any RecipeJobAPIProviding
     private let store: any ActiveRecipeJobStoring
@@ -164,21 +252,22 @@ final class RecipeGenerationCoordinator {
             return .invalidInput
         }
         guard loadOnce() else { return .saveFailed }
+        let previous = records.first { $0.localID == replacingFailedTaskID && ($0.status == .failed || $0.status == .rejected) }
         let deduplicationKey = RecipeSourceValidation.normalizedForDeduplication(source)
         let duplicates = records.filter {
             $0.localID != replacingFailedTaskID
                 && RecipeSourceValidation.normalizedForDeduplication($0.sourceText) == deduplicationKey
         }
-        if duplicates.contains(where: { $0.status != .failed }) { return .duplicateInActiveQueue }
-        if !duplicates.isEmpty { return .duplicateInFailedQueue }
-
-        let previous = records.first { $0.localID == replacingFailedTaskID && $0.status == .failed }
+        if previous == nil || previous?.isTriage == true {
+            if duplicates.contains(where: { $0.status != .failed }) { return .duplicateInActiveQueue }
+            if !duplicates.isEmpty { return .duplicateInFailedQueue }
+        }
         let sameSource = previous?.sourceText == source
-        let previousServerJob = sameSource ? previous?.serverJobId : nil
-        let reuseKey = sameSource && previousServerJob == nil
+        let previousServerJob = sameSource && previous?.status == .failed ? previous?.serverJobId : nil
+        let reuseKey = sameSource && previous?.status == .failed && previousServerJob == nil
         let now = now()
         let online = isNetworkAvailable()
-        let record = ActiveRecipeJobRecord(
+        var record = ActiveRecipeJobRecord(
             localID: previous?.localID ?? UUID(),
             clientRequestId: (reuseKey ? previous?.clientRequestId : nil) ?? UUID(),
             retryOfJobId: reuseKey ? previous?.retryOfJobId : previousServerJob,
@@ -190,13 +279,48 @@ final class RecipeGenerationCoordinator {
             startedAt: now,
             updatedAt: now
         )
+        record.isTriage = previous?.isTriage ?? true
         guard replace(record) else { return .saveFailed }
         if online { startSubmit(record) }
         return .submitted
     }
 
     func retryTask(id: UUID) {
-        guard let record = records.first(where: { $0.localID == id && $0.status == .failed }) else { return }
+        guard var record = records.first(where: { $0.localID == id && $0.status == .failed }) else { return }
+        if record.requiresTriageRetry, record.serverJobId != nil || record.retryOfJobId != nil {
+            if let serverJobId = record.serverJobId {
+                record.clientRequestId = UUID()
+                record.retryOfJobId = serverJobId
+                record.serverJobId = nil
+            }
+            record.isTriage = false
+            record.errorCode = nil
+            record.errorMessage = nil
+            record.status = isNetworkAvailable() ? .submitting : .failed
+            record.failureKind = record.status == .failed ? .submitOffline : nil
+            record.startedAt = now()
+            record.updatedAt = now()
+            if replace(record), record.status == .submitting { startSubmit(record) }
+            return
+        }
+        if record.requiresTriageRetry {
+            record.isTriage = true
+            record.requiresTriageRetry = false
+            record.clientRequestId = UUID()
+            record.serverJobId = nil
+            record.retryOfJobId = nil
+            record.triageResult = nil
+            record.confirmation = nil
+            record.failureKind = nil
+            record.errorCode = nil
+            record.errorMessage = nil
+            record.status = isNetworkAvailable() ? .submitting : .failed
+            record.failureKind = isNetworkAvailable() ? nil : .submitOffline
+            record.startedAt = now()
+            record.updatedAt = now()
+            if replace(record), record.status == .submitting { startSubmit(record) }
+            return
+        }
         _ = submit(sourceText: record.sourceText, replacingFailedTaskID: id)
     }
 
@@ -291,7 +415,7 @@ final class RecipeGenerationCoordinator {
     private static func activeItem(_ record: ActiveRecipeJobRecord) -> ActiveRecipeGenerationItem {
         .init(id: record.localID, plateSeedID: record.plateSeedID, stage: record.status,
               startedAt: record.startedAt, processingStartedAt: record.processingStartedAt,
-              attemptCount: record.attemptCount)
+              attemptCount: record.attemptCount, resolvedName: record.displayTitle, progressStage: record.progressStage)
     }
 
     private func startSubmit(_ record: ActiveRecipeJobRecord) {
@@ -304,11 +428,11 @@ final class RecipeGenerationCoordinator {
         guard canWork, !Task.isCancelled else { return }
         defer { submitTasks[record.localID] = nil }
         do {
-            let job = try await api.submitRecipeGenerate(
-                .init(sourceText: record.sourceText, clientRequestId: record.clientRequestId,
-                      retryOfJobId: record.retryOfJobId, plateSeedId: record.plateSeedID),
-                deadline: .now + .seconds(15)
-            )
+            let request = CreateRecipeGenerateJobRequest(sourceText: record.requiresTriageRetry && record.retryOfJobId != nil ? nil : record.sourceText, clientRequestId: record.clientRequestId,
+                retryOfJobId: record.retryOfJobId, plateSeedId: record.plateSeedID)
+            let job = try await (record.isTriage
+                ? api.submitRecipeTriage(request, deadline: .now + .seconds(15))
+                : api.submitRecipeGenerate(request, deadline: .now + .seconds(15)))
             guard canWork, !Task.isCancelled else { return }
             apply(job, to: record)
             if job.status != .failed {
@@ -332,7 +456,7 @@ final class RecipeGenerationCoordinator {
                 failWithNewKey(record, code: "JOB_NOT_FOUND")
             case .validationError(let message):
                 fail(record, kind: .submitFailed, code: "VALIDATION_ERROR", message: message)
-            case .tooManyActiveJobs(let message):
+            case .tooManyActiveJobs(let message), .triageTooManyActiveJobs(let message, _):
                 fail(record, kind: .submitFailed, code: "TOO_MANY_ACTIVE_JOBS", message: message)
             default:
                 fail(record, kind: .submitFailed)
@@ -355,8 +479,11 @@ final class RecipeGenerationCoordinator {
     private func apply(_ job: BackendJobSummary, to record: ActiveRecipeJobRecord) {
         var updated = record
         updated.serverJobId = job.id
+        updated.isTriage = job.type == "recipe_triage"
         updated.updatedAt = job.updatedAt
         updated.attemptCount = max(1, job.attemptCount)
+        if let title = job.displayTitle { updated.displayTitle = title }
+        updated.progressStage = job.progressStage
         switch job.status {
         case .failed:
             fail(updated, kind: .serverFailed, code: job.errorCode, message: job.errorMessage)
@@ -414,7 +541,26 @@ final class RecipeGenerationCoordinator {
             let detail = try await api.fetchJobDetail(id: id, deadline: .now + .seconds(10))
             guard canWork, !Task.isCancelled else { return }
             isOfflineWaiting = false
-            if detail.job.status == .succeeded {
+            if detail.job.status == .succeeded, record.isTriage {
+                guard case let .recipeTriage(result) = detail.result else { throw BackendAPIError.invalidResponse }
+                var updated = record
+                updated.triageResult = result
+                switch result.outcome {
+                case "auto_dispatched":
+                    guard let childID = result.autoDispatchedJobId else { throw BackendAPIError.invalidResponse }
+                    updated.displayTitle = result.candidates.first?.title
+                    updated.progressStage = nil
+                    updated.serverJobId = childID
+                    updated.isTriage = false
+                    updated.status = .queued
+                    updated.startedAt = now()
+                    updated.processingStartedAt = nil
+                case "needs_selection": updated.status = .awaitingSelection
+                case "rejected": updated.status = .rejected
+                default: throw BackendAPIError.invalidResponse
+                }
+                _ = replace(updated)
+            } else if detail.job.status == .succeeded {
                 try complete(record, from: detail.recipe)
             } else {
                 apply(detail.job, to: record)

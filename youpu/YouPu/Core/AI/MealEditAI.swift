@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 AIJSONResponse 与食记营养快照。
  * [OUTPUT]: 提供食记快照、编辑结果、追问判定与响应校验。
- * [POS]: 同步仓储与对话视图共用营养和编辑模型。
+ * [POS]: 同步仓储与食记详情共用营养和编辑模型。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -48,7 +48,6 @@ struct MealNutritionSnapshot: Codable, Equatable, Sendable {
     }
     var name: String
     var foods: [Food]
-    var summary: String
 
     var isValid: Bool {
         let ids = foods.map(\.id) + foods.flatMap { $0.ingredients.map(\.id) }
@@ -111,7 +110,6 @@ struct MealEditResult: Codable, Equatable, Sendable {
     var snapshot: MealNutritionSnapshot?
     var changes: [MealEditChange]
     var unresolved: [String]
-    var summary: String
 }
 
 struct MealEditFollowUpContext: Codable, Sendable {
@@ -170,8 +168,7 @@ enum MealEditParser {
                 return oldFood == newFood
             }
         }
-        guard !result.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              result.changes.allSatisfy({ !$0.displayText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { QiShiLogger.error(.mealArchive, "mealEdit.validation diagnosticID=\(diagnosticID) reason=empty_summary_or_change_text"); throw QiShiAIError.invalidResponse }
+        guard result.changes.allSatisfy({ !$0.displayText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { QiShiLogger.error(.mealArchive, "mealEdit.validation diagnosticID=\(diagnosticID) reason=empty_change_text"); throw QiShiAIError.invalidResponse }
         let allowedStatuses = Set(["keep", "modify", "delete", "add"])
         guard result.changes.allSatisfy({ $0.status.map(allowedStatuses.contains) == true }) else { throw invalid("invalid_change_status") }
         guard result.changes.allSatisfy({ $0.status == "add" || $0.before != nil }) else { throw invalid("missing_change_before") }
@@ -342,7 +339,7 @@ extension MealNutritionSnapshot {
                          estimatedGrams: food.servingG.map(Double.init), estimatedEatenGrams: food.servingG.map(Double.init),
                          eaten: true, isDeleted: false, ingredients: ingredients, nutrition: nutrition(food.nutrition), assumption: nil)
         }
-        return .init(name: result.name, foods: foods, summary: result.summary)
+        return .init(name: result.name, foods: foods)
     }
 
     static func fromRecognition(_ recognition: ObjectRecognition) -> Self {
@@ -359,7 +356,7 @@ extension MealNutritionSnapshot {
                         quantityText: food.quantity, estimatedGrams: Double(food.servingG), estimatedEatenGrams: Double(food.servingG),
                         eaten: true, isDeleted: false, ingredients: ingredients, nutrition: nutrition, assumption: nil)
         }
-        return .init(name: recognition.name, foods: foods, summary: recognition.summary ?? "")
+        return .init(name: recognition.name, foods: foods)
     }
 }
 
@@ -380,9 +377,7 @@ extension FixtureObjectRecognizer: MealEditing {
                 changes.append(.init(foodID: updated.foods[foodIndex].id, ingredientID: ingredient.id, before: "已食用", after: "未食用", displayText: ingredient.name + "未食用"))
             }
         }
-        let result = MealEditResult(snapshot: changes.isEmpty ? nil : updated, changes: changes,
-                                    unresolved: changes.isEmpty ? ["无法确定修改内容"] : [],
-                                    summary: changes.isEmpty ? "无法确定修改内容。" : "已记录\(updated.foods.flatMap(\.ingredients).filter { !$0.eaten }.map(\.name).joined(separator: "、"))未食用。")
+        let result = MealEditResult(snapshot: changes.isEmpty ? nil : updated, changes: changes, unresolved: [])
         return .init(result: result, provider: "Fixture", modelName: "fixture", promptVersion: "food-edit-prompt-v1.0.1")
     }
 }

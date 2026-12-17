@@ -81,7 +81,7 @@ struct MealBalanceAggregatorTests {
         let source = MealBalanceSource(
             mealID: UUID(),
             mealDate: .now,
-            snapshot: MealNutritionSnapshot(name: "泡菜", foods: [kimchi, sauce], summary: "")
+            snapshot: MealNutritionSnapshot(name: "泡菜", foods: [kimchi, sauce])
         )
 
         let summary = MealBalanceAggregator.summarize([source])
@@ -120,7 +120,7 @@ struct MealBalanceAggregatorTests {
         let source = MealBalanceSource(
             mealID: UUID(),
             mealDate: .now,
-            snapshot: MealNutritionSnapshot(name: "午餐", foods: [jellyfish, meatballSoup, latte], summary: "")
+            snapshot: MealNutritionSnapshot(name: "午餐", foods: [jellyfish, meatballSoup, latte])
         )
 
         let summary = MealBalanceAggregator.summarize([source])

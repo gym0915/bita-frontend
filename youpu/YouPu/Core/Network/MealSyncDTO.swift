@@ -140,7 +140,6 @@ struct MealSyncServerDataDTO: Codable, Equatable, Sendable {
     var plating: MealSyncPlating?
     var pendingStickerBounds: MealSyncRect?
     var edible: Bool?
-    var initialSummary: String?
     var imageRecognitionStatus: String?
     var currentSnapshotId: UUID?
     var nutritionAnalyses: [MealSyncedNutritionAnalysisDTO]
@@ -163,7 +162,6 @@ struct MealSyncedNutritionAnalysisDTO: Codable, Equatable, Sendable {
 struct MealEditResponsePayloadDTO: Codable, Equatable, Sendable {
     let changes: [MealEditChange]
     let unresolved: [String]
-    let summary: String
 }
 
 struct MealSyncedEditDTO: Codable, Equatable, Sendable {

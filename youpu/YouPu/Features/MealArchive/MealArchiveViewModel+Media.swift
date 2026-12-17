@@ -302,7 +302,7 @@ extension MealArchiveViewModel {
                 mealLocalDate: meal?.mealLocalDate ?? MealLocalDateFormatter.localDateString(from: day, in: selectedCalendar),
                 mealTimezone: meal?.mealTimezone ?? MealLocalDateFormatter.recordingTimezoneIdentifier(),
                 photoTakenAt: meal?.photoTakenAt ?? result.photoTakenAt,
-                edible: meal?.edible, initialSummary: meal?.initialSummary,
+                edible: meal?.edible,
                 imageRecognitionStatus: meal?.imageRecognitionStatus, showsOriginalSticker: result.usesOriginalDisplay,
                 originalStickerRequest: storedOriginalSticker(for: result.id) ?? landing.originalStickerRequest), at: 0)
         }

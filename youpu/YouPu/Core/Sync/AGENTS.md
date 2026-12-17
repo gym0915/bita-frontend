@@ -2,7 +2,7 @@
 
 > L2 | Parent: [Core](../AGENTS.md)
 
-- MealAnalysisJobCoordinator.swift 提交营养、对话和摆盘任务。原图只用于营养分析。摆盘任务临时绑定前景。
+- MealAnalysisJobCoordinator.swift 提交营养、分量修改和摆盘任务。原图只用于营养分析。摆盘任务临时绑定前景。
 - MealSyncBridge.swift 按食记展示形态补齐上传。显式识别请求临时加入所需图片。保留同步合并基准。
 - PlatingStateMapper.swift 双向映射食谱与食记摆盘。归一化图片坐标，将服务端矩形对角点展开为本地四角。
 - RecipeSyncBridge.swift 为唯一展示角色准备上传副本。确认时回填资产元数据与账号文件路径。

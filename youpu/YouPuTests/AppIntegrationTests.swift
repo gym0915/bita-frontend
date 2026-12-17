@@ -94,29 +94,27 @@ struct YouPuTests {
         #expect(try reopened.edits(for: mealID).first?.text == "我没吃蘑菇")
     }
 
-    @Test("初始总结和每次修改总结分别显示")
+    @Test("食记详情显示最新营养快照")
     @MainActor
-    func mealSummaryRemainsIndependentForEachRevision() async throws {
+    func mealDetailShowsLatestRevision() async throws {
         let store = try SwiftDataMealPhotoStore(inMemory: true)
         let input = MealSnapshot(name: "汉堡", source: .recipe, ingredients: [], recipeServingsText: nil,
             recipeEstimatedPeople: nil, consumedAmountText: nil, consumedMultiplier: nil,
             sourceRecipeID: UUID(), sourceRecipeName: "汉堡", sourceRecipeUpdatedAt: nil)
         let id = try await store.createRecipe(snapshot: input, images: [:], on: .now)
-        var snapshot = MealNutritionSnapshot(name: "汉堡", foods: [], summary: "初始总结")
+        var snapshot = MealNutritionSnapshot(name: "汉堡", foods: [])
         #expect(try store.saveInitialRevision(mealID: id, payload: JSONEncoder().encode(snapshot), provider: nil, model: nil, promptVersion: nil))
         for message in ["第一次", "第二次"] {
             let request = try store.beginEdit(mealID: id, text: message)
-            snapshot.summary = message + "总结"
-            let result = MealEditResult(snapshot: snapshot, changes: [], unresolved: [], summary: message)
+            snapshot.name = message + "总结"
+            let result = MealEditResult(snapshot: snapshot, changes: [], unresolved: [])
             #expect(try store.finishEdit(mealID: id, editID: request.editID, requestID: request.requestID,
                 baseSnapshotID: request.base.id, response: JSONEncoder().encode(result), snapshot: JSONEncoder().encode(snapshot),
                 provider: nil, model: nil, promptVersion: nil))
         }
         let viewModel = MealArchiveViewModel(store: store, recognizer: FixtureObjectRecognizer())
         viewModel.refreshMealRevision(id: id)
-        #expect(viewModel.initialMealSummaries[id] == "初始总结")
-        #expect(viewModel.nutritionSnapshots[id]?.summary == "第二次总结")
-        #expect(viewModel.editChats[id]?.compactMap(\.summary) == ["第一次总结", "第二次总结"])
+        #expect(viewModel.nutritionSnapshots[id]?.name == "第二次总结")
     }
 
     @Test("食记快照版本、保留失败指令和迟到请求")
@@ -129,7 +127,7 @@ struct YouPuTests {
         let id = try await store.createRecipe(snapshot: input, images: [:], on: .now)
         #expect(try store.currentRevision(for: id) == nil)
         #expect(throws: (any Error).self) { try store.beginEdit(mealID: id, text: "没吃") }
-        let first = MealNutritionSnapshot(name: "菜", foods: [], summary: "初始")
+        let first = MealNutritionSnapshot(name: "菜", foods: [])
         #expect(try store.saveInitialRevision(mealID: id, payload: JSONEncoder().encode(first), provider: nil, model: nil, promptVersion: nil))
         let original = try #require(try store.currentRevision(for: id))
         #expect(original.version == 1)
@@ -142,7 +140,7 @@ struct YouPuTests {
         #expect(try !store.finishEdit(mealID: id, editID: failed.editID, requestID: failed.requestID,
                                       baseSnapshotID: failed.base.id, response: Data(), snapshot: nil,
                                       provider: nil, model: nil, promptVersion: nil))
-        var next = first; next.summary = "修改后"
+        var next = first; next.name = "修改后"
         #expect(try store.finishEdit(mealID: id, editID: second.editID, requestID: second.requestID,
                                      baseSnapshotID: second.base.id, response: Data("{}".utf8),
                                      snapshot: JSONEncoder().encode(next), provider: "test", model: "test", promptVersion: "1"))
@@ -150,8 +148,8 @@ struct YouPuTests {
         #expect(current.version == 2 && current.id != original.id)
         let firstRevision = try #require(try store.initialRevision(for: id))
         #expect(firstRevision.id == original.id)
-        #expect(try JSONDecoder().decode(MealNutritionSnapshot.self, from: firstRevision.payload).summary == "初始")
-        #expect(try JSONDecoder().decode(MealNutritionSnapshot.self, from: current.payload).summary == "修改后")
+        #expect(try JSONDecoder().decode(MealNutritionSnapshot.self, from: firstRevision.payload).name == "菜")
+        #expect(try JSONDecoder().decode(MealNutritionSnapshot.self, from: current.payload).name == "修改后")
         let saved = try #require(try store.mealRecord(for: id))
         #expect(saved.nutritionAnalyses.count == 2)
         #expect(saved.nutritionAnalyses.first(where: { $0.id == current.id })?.previousSnapshotID == original.id)
@@ -178,7 +176,7 @@ struct YouPuTests {
         let before = try #require(try store.mealRecord(for: photo.id))
         #expect(before.initialInputs.count == 1)
         #expect(before.initialInputs.first?.imageID != nil)
-        let recognition = ObjectRecognition(name: "面", edible: true, language: "zh-CN", foods: [], summary: "识别")
+        let recognition = ObjectRecognition(name: "面", edible: true, language: "zh-CN", foods: [])
         let input = MealSnapshot(name: "面", source: .image, recognition: recognition, ingredients: [],
             recipeServingsText: nil, recipeEstimatedPeople: nil, consumedAmountText: nil, consumedMultiplier: nil,
             sourceRecipeID: nil, sourceRecipeName: nil, sourceRecipeUpdatedAt: nil)
@@ -206,7 +204,7 @@ struct YouPuTests {
                 recipeEstimatedPeople: nil, consumedAmountText: nil, consumedMultiplier: nil,
                 sourceRecipeID: UUID(), sourceRecipeName: "菜", sourceRecipeUpdatedAt: nil)
             mealID = try await store.createRecipe(snapshot: input, images: [:], on: .now)
-            let first = MealNutritionSnapshot(name: "菜", foods: [], summary: "初始")
+            let first = MealNutritionSnapshot(name: "菜", foods: [])
             #expect(try store.saveInitialRevision(mealID: mealID, payload: JSONEncoder().encode(first), provider: nil, model: nil, promptVersion: nil))
             editID = try store.beginEdit(mealID: mealID, text: "吃了一半").editID
         }
@@ -816,12 +814,12 @@ struct YouPuTests {
         #expect(model.analyses[photo.id]?.isAnalyzing == true)
         #expect(try store.snapshot(for: photo.id)?.recognition == nil)
         #expect(try store.currentRevision(for: photo.id) == nil)
-        await recognizer.finish(with: ObjectRecognition(name: "苹果", edible: true, summary: "看着想来一口。"))
+        await recognizer.finish(with: ObjectRecognition(name: "苹果", edible: true))
         for _ in 0..<100 where model.analyses[photo.id]?.isAnalyzing == true {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.analyses[photo.id]?.isAnalyzing == false)
-        #expect(try store.snapshot(for: photo.id)?.recognition?.summary == "看着想来一口。")
+        #expect(try store.snapshot(for: photo.id)?.recognition?.name == "苹果")
     }
 
     @Test("食记分析结束后关闭系统任务")
@@ -882,7 +880,7 @@ struct YouPuTests {
         let saved = try await store.photos(on: date, calendar: .autoupdatingCurrent)
         #expect(!saved.contains { $0.id == photo.id })
         #expect(saved.contains { $0.id == other.id })
-        await recognizer.finish(with: ObjectRecognition(name: "苹果", edible: true, summary: "完成"))
+        await recognizer.finish(with: ObjectRecognition(name: "苹果", edible: true))
         #expect(try store.snapshot(for: photo.id) == nil)
     }
 
@@ -1179,11 +1177,10 @@ struct YouPuTests {
         await recognizer.waitUntilReady()
         await recognizer.send(content: "{\"name\":\"面汤\",\"summary\":\"\(summary)\"")
         #expect(model.analyses[photo.id]?.recognition == nil)
-        await recognizer.finish(with: ObjectRecognition(name: "面汤", edible: true, summary: summary))
+        await recognizer.finish(with: ObjectRecognition(name: "面汤", edible: true))
         for _ in 0..<100 where model.analyses[photo.id]?.isAnalyzing == true {
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(model.analyses[photo.id]?.recognition?.summary == summary)
     }
 
     @Test("识别和摆盘数据必须包含负提示点字段")
@@ -3919,9 +3916,6 @@ struct YouPuTests {
         #expect(!viewModel.generate())
         #expect(viewModel.inputError == .empty)
 
-        viewModel.sourceText = "太短"
-        #expect(!viewModel.generate())
-        #expect(viewModel.inputError == .tooShort)
         #expect(await generator.numberOfRequests == 0)
     }
 
@@ -6795,13 +6789,13 @@ struct RecipeStreamProgressTests {
 
     @Test("原文校验保留完整内容并检查长度边界")
     func recipeSourceValidationBoundaries() {
-        let maximum = String(repeating: "菜", count: 3_500)
+        let maximum = String(repeating: "菜", count: 20_000)
         #expect(RecipeSourceValidation.validate(" \n\t ") == .empty)
-        #expect(RecipeSourceValidation.validate(" 红烧 ") == .tooShort(length: 2))
+        #expect(RecipeSourceValidation.validate(" 红烧 ") == .valid("红烧"))
         #expect(RecipeSourceValidation.validate(" 红烧肉\n") == .valid("红烧肉"))
-        #expect(RecipeSourceValidation.warningThreshold == 3_150)
+        #expect(RecipeSourceValidation.warningThreshold == 18_000)
         #expect(RecipeSourceValidation.validate(maximum) == .valid(maximum))
-        #expect(RecipeSourceValidation.validate(maximum + "菜") == .tooLong(length: 3_501))
+        #expect(RecipeSourceValidation.validate(maximum + "菜") == .tooLong(length: 20_001))
         #expect(RecipeSourceValidation.normalizedForSubmission("  红烧肉\n  小火慢炖 ") == "红烧肉\n  小火慢炖")
         #expect(RecipeSourceValidation.normalizedForDeduplication("  红烧肉\n\t　小火慢炖 ") == "红烧肉 小火慢炖")
     }
@@ -6819,7 +6813,7 @@ struct RecipeStreamProgressTests {
             ("recipeEntry.footer.dismissKeyboard", "收起键盘", "Dismiss Keyboard"),
             ("recipeEntry.footer.clipboardEmpty", "剪贴板暂无文字", "Clipboard is empty"),
             ("recipeEntry.footer.tooShort", "再多写几个字吧（至少 3 字）", "Add a bit more (at least 3 characters)"),
-            ("recipeEntry.footer.tooLong", "内容偏长，精简至 3,500 字内更准", "Keep within 3,500 characters for best results"),
+            ("recipeEntry.footer.tooLong", "内容不能超过 20,000 字", "Keep within 20,000 characters"),
             ("recipeEntry.footer.duplicateActive", "这份菜谱已在整理中", "Already organizing this recipe"),
             ("recipeEntry.footer.duplicateFailed", "已有相同原文待重试", "Same recipe is waiting to retry"),
         ]

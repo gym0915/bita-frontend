@@ -25,7 +25,7 @@ struct MealDetailUIStateTests {
 
             photo.edible = false
             photo.name = "瓷盘"
-            photo.initialSummary = "这是一个瓷盘。"
+
             #expect(MealNutritionPresentation(photo: photo, analysis: nil, hasNutrition: false) == .inedible)
             #expect(MealCardLabel(photo: photo, analysis: nil) == .name("瓷盘"))
 
@@ -71,7 +71,7 @@ struct MealDetailUIStateTests {
         let path = try #require(Bundle.main.path(forResource: "zh-Hans", ofType: "lproj"))
         let chinese = try #require(Bundle(path: path))
         let copy = chinese.localizedString(forKey: "mealDetail.nutritionEstimateDisclaimer", value: nil, table: nil)
-        #expect(copy == "营养数据为 AI 估算，仅供参考；可在下方对话微调实际食量")
+        #expect(copy == "营养数据为系统估算，仅供参考")
         #expect(MealDetailView.nutritionDisclaimerAccessibilityIdentifier == "meal-detail-nutrition-disclaimer")
     }
 }

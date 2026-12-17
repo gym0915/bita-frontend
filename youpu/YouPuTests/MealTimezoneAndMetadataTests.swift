@@ -38,7 +38,7 @@ struct MealTimezoneAndMetadataTests {
                                               emoji: nil, quantityText: nil, estimatedGrams: nil,
                                               estimatedEatenGrams: nil, eaten: true, isDeleted: false,
                                               ingredients: [ingredient], nutrition: .unknown, assumption: nil)
-        let nutrition = MealNutritionSnapshot(name: "番茄", foods: [food], summary: "")
+        let nutrition = MealNutritionSnapshot(name: "番茄", foods: [food])
         let analysis = MealNutritionAnalysisRecord(version: 1, previousSnapshotID: nil,
                                                    payload: try JSONEncoder().encode(nutrition),
                                                    provider: nil, modelName: nil, promptVersion: nil)

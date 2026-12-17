@@ -502,7 +502,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                                   displayAssetID: display?.mediaAssetID, isDisplayLocalReady: fileName.map { FileManager.default.fileExists(atPath: imageDirectory.appending(path: $0).path) } ?? true,
                                   isSyncedFromRemote: meal.isSyncedFromRemote, mealLocalDate: meal.mealLocalDate,
                                   mealTimezone: meal.mealTimezone, photoTakenAt: meal.photoTakenAt, edible: meal.edible,
-                                  initialSummary: meal.initialSummary, imageRecognitionStatus: status, platedArtwork: plated,
+                                  imageRecognitionStatus: status, platedArtwork: plated,
                                   showsOriginalSticker: display?.role == "original",
                                   originalStickerRequest: display.flatMap { originalStickerRequest(for: $0) })
             return (photo, isRecipe)

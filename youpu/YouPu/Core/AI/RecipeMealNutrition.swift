@@ -93,7 +93,6 @@ struct RecipeMealNutritionResult: Codable, Equatable, Sendable {
         }
     }
     let name: String
-    let summary: String
     let edible: Bool
     let foods: [Food]
 }
@@ -111,7 +110,7 @@ enum RecipeMealNutritionParser {
         guard input.foods.count == 1, let source = input.foods.first, source.sourceKind == "recipe" else { throw QiShiAIError.validationFailed }
         let data = try AIJSONResponse.extract(raw, requestID: requestID)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              requiredKeys(root, ["name", "summary", "edible", "foods"]),
+              requiredKeys(root, ["name", "edible", "foods"]),
               let foods = root["foods"] as? [[String: Any]], foods.count == 1,
               let food = foods.first,
               requiredKeys(food, ["name", "category", "quantity", "serving_g", "ingredients", "ingredient_analysis", "weight_adjustment_g", "weight_adjustment_reason", "nutrition"]),
@@ -125,7 +124,6 @@ enum RecipeMealNutritionParser {
         let result = try JSONDecoder().decode(RecipeMealNutritionResult.self, from: data)
         let output = result.foods[0]
         guard !result.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              !result.summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               result.name == source.name, output.name == source.name, output.category == source.category,
               output.quantity.value == 1, output.quantity.unit == "portion", output.quantity.size == nil,
               output.servingG.map({ $0 >= 0 }) ?? true,
@@ -183,7 +181,7 @@ extension FixtureObjectRecognizer: RecipeMealNutritionAnalyzing {
             quantity: .init(value: 1, unit: "portion", size: nil), servingG: nil,
             ingredients: source.ingredients.map { .init(name: $0.name, category: $0.category) },
             ingredientAnalysis: analyses, weightAdjustmentG: nil, weightAdjustmentReason: "", nutrition: unknown)
-        let result = RecipeMealNutritionResult(name: source.name, summary: "食谱成品营养估算。", edible: true, foods: [food])
+        let result = RecipeMealNutritionResult(name: source.name, edible: true, foods: [food])
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let rawJSON = String(decoding: try encoder.encode(result), as: UTF8.self)

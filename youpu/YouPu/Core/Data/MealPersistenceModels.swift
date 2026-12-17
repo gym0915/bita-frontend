@@ -29,7 +29,6 @@ struct MealPhoto: Identifiable {
     var mealTimezone: String = MealLocalDateFormatter.recordingTimezoneIdentifier()
     var photoTakenAt: Date? = nil
     var edible: Bool? = nil
-    var initialSummary: String? = nil
     var imageRecognitionStatus: String? = nil
     var platedArtwork: PlatedArtworkRequest? = nil
     var showsOriginalSticker = false
@@ -55,7 +54,6 @@ final class MealRecord {
     var mealTimezone: String
     var photoTakenAt: Date?
     var edible: Bool?
-    var initialSummary: String?
     var blocksAutomaticAnalysisSync: Bool = false
     var createdAt: Date
     var updatedAt: Date

@@ -637,14 +637,14 @@ struct RecipeDetailView: View {
                         icon: isInCookingList ? .minus : .plus,
                         size: QiShiIconSize.small,
                         isDecorative: true,
-                        tint: QiShiColor.textInverse
+                        tint: isInCookingList ? QiShiColor.iconSecondary : QiShiColor.textInverse
                     )
                     Text(LocalizedStringKey(isInCookingList
                         ? "recipeDetail.action.removeFromCookingList"
                         : "recipeDetail.action.addToCookingList"))
                 }
             }
-            .buttonStyle(RecipeDetailCookingButtonStyle())
+            .buttonStyle(RecipeDetailCookingButtonStyle(isInCookingList: isInCookingList))
             .accessibilityIdentifier("recipe-detail-add-to-cooking-list")
             .accessibilityValue(cookingList.cookingList.dishes.count > 0
                 ? Text(cookingList.cookingList.dishes.count, format: .number) : Text(verbatim: ""))
@@ -736,16 +736,22 @@ struct RecipeDetailView: View {
     }
 }
 private struct RecipeDetailCookingButtonStyle: ButtonStyle {
+    let isInCookingList: Bool
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .qiShiTypography(.buttonLabel)
-            .foregroundStyle(QiShiColor.textInverse)
+            .foregroundStyle(isInCookingList ? QiShiColor.textSecondary : QiShiColor.textInverse)
             .padding(.horizontal, QiShiSpacing.xLarge)
             .frame(minHeight: QiShiSpacing.section)
-            .background(QiShiColor.brandPrimary, in: Capsule())
-            .shadow(color: QiShiColor.shadowPrimary.opacity(0.25), radius: QiShiSpacing.small,
+            .background(isInCookingList ? QiShiColor.surfaceSubtle : QiShiColor.brandPrimary, in: Capsule())
+            .overlay {
+                if isInCookingList {
+                    Capsule().strokeBorder(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                }
+            }
+            .shadow(color: QiShiColor.shadowPrimary.opacity(isInCookingList ? 0.12 : 0.25), radius: QiShiSpacing.small,
                     y: QiShiSpacing.xxSmall)
             .contentShape(Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.72 : 1) : 0.38)

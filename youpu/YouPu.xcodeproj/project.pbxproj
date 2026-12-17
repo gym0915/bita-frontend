@@ -241,6 +241,9 @@
 		84C46B803FDD4C79A2B902F6 /* SyncMergeBlocksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E2B8202857649F59C6DC755 /* SyncMergeBlocksTests.swift */; };
 		40EA0B25AF224EC4932F6446 /* MealSyncConflictIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CA68454CC854BCA82F036FC /* MealSyncConflictIntegrationTests.swift */; };
 		1DFF99B8C4F6489D8F394BE5 /* SyncRecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C28CE52983714B669CCC3836 /* SyncRecoveryTests.swift */; };
+		A71000000000000000000001 /* YouPu/Core/Speech/MealVoiceTranscriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72000000000000000000001 /* YouPu/Core/Speech/MealVoiceTranscriber.swift */; };
+		A71000000000000000000002 /* YouPu/Core/Speech/MealVoiceInputController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72000000000000000000002 /* YouPu/Core/Speech/MealVoiceInputController.swift */; };
+		A71000000000000000000003 /* YouPuTests/MealVoiceInputTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A72000000000000000000003 /* YouPuTests/MealVoiceInputTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -494,6 +497,9 @@
 		9E2B8202857649F59C6DC755 /* SyncMergeBlocksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyncMergeBlocksTests.swift"; sourceTree = "<group>"; };
 		3CA68454CC854BCA82F036FC /* MealSyncConflictIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MealSyncConflictIntegrationTests.swift"; sourceTree = "<group>"; };
 		C28CE52983714B669CCC3836 /* SyncRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SyncRecoveryTests.swift"; sourceTree = "<group>"; };
+		A72000000000000000000001 /* YouPu/Core/Speech/MealVoiceTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouPu/Core/Speech/MealVoiceTranscriber.swift; sourceTree = SOURCE_ROOT; };
+		A72000000000000000000002 /* YouPu/Core/Speech/MealVoiceInputController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouPu/Core/Speech/MealVoiceInputController.swift; sourceTree = SOURCE_ROOT; };
+		A72000000000000000000003 /* YouPuTests/MealVoiceInputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YouPuTests/MealVoiceInputTests.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -605,6 +611,7 @@
 				C92A00000000000000000003 /* MasonryLayoutTests.swift */,
 				C93000000000000000000001 /* MealArchivePerformanceTests.swift */,
 				C00000000000000000000004 /* AppIntegrationTests.swift */,
+				A72000000000000000000003 /* YouPuTests/MealVoiceInputTests.swift */,
 				CA7D00000000000000000003 /* RecipeEntryPolishTests.swift */,
 				CA1100000000000000000013 /* RecipeMealNutritionTests.swift */,
 				CA1100000000000000000024 /* MealEditAITests.swift */,
@@ -789,6 +796,8 @@
 				AE1400000000000000000034 /* Auth */,
 				C70100000000000000000001 /* YouPu/Features/MealArchive/MealArchiveView.swift */,
 				C8A11C09AD324504A1234203 /* YouPu/Features/MealArchive/MealDetailView.swift */,
+				A72000000000000000000002 /* YouPu/Core/Speech/MealVoiceInputController.swift */,
+				A72000000000000000000001 /* YouPu/Core/Speech/MealVoiceTranscriber.swift */,
 				AE6600000000000000000003 /* YouPu/Features/MealArchive/MealDetailNutritionViews.swift */,
 				CA7D00000000000000000004 /* YouPu/Features/MealArchive/MealDetailAnalysisCards.swift */,
 				C8A11C09AD324504A1234202 /* YouPu/Features/MealArchive/MealArchiveViewModel.swift */,
@@ -1228,6 +1237,8 @@
 				B8A11C09AD324504A1234105 /* RootOverlays.swift in Sources */,
 				B70100000000000000000001 /* YouPu/Features/MealArchive/MealArchiveView.swift in Sources */,
 				B8A11C09AD324504A1234203 /* YouPu/Features/MealArchive/MealDetailView.swift in Sources */,
+				A71000000000000000000002 /* YouPu/Core/Speech/MealVoiceInputController.swift in Sources */,
+				A71000000000000000000001 /* YouPu/Core/Speech/MealVoiceTranscriber.swift in Sources */,
 				AE6600000000000000000103 /* YouPu/Features/MealArchive/MealDetailNutritionViews.swift in Sources */,
 				BA7D00000000000000000004 /* YouPu/Features/MealArchive/MealDetailAnalysisCards.swift in Sources */,
 				B8A11C09AD324504A1234202 /* YouPu/Features/MealArchive/MealArchiveViewModel.swift in Sources */,
@@ -1415,6 +1426,7 @@
 				B92A00000000000000000003 /* MasonryLayoutTests.swift in Sources */,
 				B93000000000000000000001 /* MealArchivePerformanceTests.swift in Sources */,
 				B00000000000000000000004 /* AppIntegrationTests.swift in Sources */,
+				A71000000000000000000003 /* YouPuTests/MealVoiceInputTests.swift in Sources */,
 				BA7D00000000000000000003 /* RecipeEntryPolishTests.swift in Sources */,
 				BA1100000000000000000013 /* RecipeMealNutritionTests.swift in Sources */,
 				BA1100000000000000000024 /* MealEditAITests.swift in Sources */,

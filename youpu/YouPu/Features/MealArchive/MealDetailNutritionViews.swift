@@ -7,54 +7,6 @@
 import SwiftUI
 import UIKit
 
-struct MealSummaryView: View {
-    let summary: String
-    let animate: Bool
-    @Environment(AppSession.self) private var session
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var visible = ""
-
-    init(summary: String, animate: Bool) {
-        self.summary = summary
-        self.animate = animate
-    }
-
-    var body: some View {
-        Text(verbatim: summary)
-            .hidden()
-            .overlay(alignment: .topLeading) {
-                Text(verbatim: visible)
-            }
-            .qiShiTypography(.body)
-            .foregroundStyle(QiShiColor.textPrimary)
-            .padding(QiShiSpacing.regular)
-            .background {
-                RoundedRectangle(cornerRadius: QiShiRadius.card)
-                    .fill(QiShiColor.surfaceRaised)
-                    .qiShiShadow(.surfaceFloating)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(Text(verbatim: summary))
-            .fixedSize(horizontal: false, vertical: true)
-            .task(id: AnimationID(summary: summary, animate: animate, reduceMotion: reduceMotion)) {
-                visible = ""
-                if !animate || reduceMotion { visible = summary; return }
-                for (index, character) in summary.enumerated() {
-                    guard !Task.isCancelled else { return }
-                    visible.append(character)
-                    if index % 4 == 0 { session.emitFeedback(.selection) }
-                    do { try await Task.sleep(for: .milliseconds(35)) } catch { return }
-                }
-            }
-    }
-
-    private struct AnimationID: Equatable {
-        let summary: String
-        let animate: Bool
-        let reduceMotion: Bool
-    }
-}
-
 struct MealFoodIngredient {
     let name: String
     let category: String?
@@ -144,6 +96,7 @@ struct MealFoodRow: View {
                                 }
                             } else {
                                 Text(ingredient.intakeGrams.map { "≈\(formattedGrams($0)) g" } ?? "—")
+                                    .contentTransition(.numericText())
                                     .qiShiTypography(usesCompactNutrition ? .quantity : .body)
                                     .foregroundStyle(QiShiColor.textSecondary)
                             }
@@ -192,6 +145,7 @@ struct MealFoodRow: View {
                 Spacer(minLength: QiShiSpacing.small)
                 if let nutrition {
                     Text(nutrition.energy.map { "\($0.formatted(.number.precision(.fractionLength(0...2)))) kcal" } ?? "— kcal")
+                        .contentTransition(.numericText())
                         .qiShiTypography(usesCompactNutrition ? .quantity : .body)
                         .foregroundStyle(usesCompactNutrition ? QiShiColor.textSecondary : QiShiColor.textPrimary)
                 }
@@ -228,6 +182,7 @@ struct MealFoodRow: View {
             Text(title)
                 .foregroundStyle(QiShiColor.textSecondary)
             Text(value.map { "\($0.formatted(.number.precision(.fractionLength(0...2)))) g" } ?? "—")
+                .contentTransition(.numericText())
                 .qiShiTypography(.quantity)
                 .foregroundStyle(QiShiColor.textPrimary)
         }

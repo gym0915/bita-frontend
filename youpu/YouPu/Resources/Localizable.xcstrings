@@ -5972,13 +5972,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nutrition values are AI estimates for reference. You can adjust the amount eaten in the chat below."
+            "value" : "Nutrition values are system estimates for reference only."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "营养数据为 AI 估算，仅供参考；可在下方对话微调实际食量"
+            "value" : "营养数据为系统估算，仅供参考"
           }
         }
       }
@@ -6299,6 +6299,7 @@
       }
     },
     "mealEdit.failed" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6347,6 +6348,7 @@
       }
     },
     "mealEdit.nutritionNow" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6379,6 +6381,7 @@
       }
     },
     "mealEdit.placeholder" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6427,6 +6430,7 @@
       }
     },
     "mealEdit.send" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6510,6 +6514,7 @@
       }
     },
     "mealEdit.updating" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7733,7 +7738,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "备餐"
+            "value" : "灶单"
           }
         }
       }
@@ -7850,7 +7855,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "备餐"
+            "value" : "灶单"
           }
         }
       }
@@ -9784,13 +9789,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keep within 3,500 characters for best results"
+            "value" : "Keep within 20,000 characters"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "内容偏长，精简至 3,500 字内更准"
+            "value" : "内容不能超过 20,000 字"
           }
         }
       }
@@ -10420,6 +10425,7 @@
       }
     },
     "recipeGeneration.card.continuesInBackground" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11619,7 +11625,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "备餐"
+            "value" : "灶单"
           }
         }
       }
@@ -11636,7 +11642,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已备餐"
+            "value" : "灶单"
           }
         }
       }
@@ -12799,6 +12805,12 @@
         }
       }
     },
+    "修改" : {
+
+    },
+    "关闭" : {
+
+    },
     "其他" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12817,6 +12829,18 @@
       }
     },
     "最近同步冲突" : {
+
+    },
+    "去设置" : {
+
+    },
+    "去选择 ›" : {
+
+    },
+    "发现 %lld 道菜谱" : {
+
+    },
+    "取消" : {
 
     },
     "基础制作" : {
@@ -12921,7 +12945,34 @@
         }
       }
     },
+    "开始整理（已选 %lld 道）" : {
+
+    },
+    "当前已有 5 道菜正在整理中，请稍后再试" : {
+
+    },
     "待同步队列" : {
+
+    },
+    "按住语音调整分量" : {
+
+    },
+    "整理中，请稍等" : {
+
+    },
+    "松手取消调整" : {
+
+    },
+    "松手更新分量 · 上滑取消" : {
+
+    },
+    "正在准备语音模型..." : {
+
+    },
+    "正在更新数据..." : {
+
+    },
+    "每次最多同时整理 5 道，当前可选 %lld 道" : {
 
     },
     "水" : {
@@ -13216,6 +13267,9 @@
         }
       }
     },
+    "调整记录" : {
+
+    },
     "豆类与豆制品" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13232,6 +13286,9 @@
           }
         }
       }
+    },
+    "还可说 %lld 秒" : {
+
     },
     "这一周还没有识别到食材分类。" : {
 
@@ -13257,6 +13314,12 @@
       }
     },
     "重置游标并重新全量拉取" : {
+
+    },
+    "重试" : {
+
+    },
+    "需要麦克风权限才能通过语音调整分量" : {
 
     },
     "面食" : {
