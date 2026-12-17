@@ -7,7 +7,7 @@
 import ImageIO
 import Testing
 import UIKit
-@testable import YouPu
+@testable import Bita
 
 @MainActor
 struct Story66MediaTests {

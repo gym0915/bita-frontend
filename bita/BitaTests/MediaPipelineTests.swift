@@ -10,7 +10,7 @@ import ImageIO
 import Testing
 import UIKit
 import UniformTypeIdentifiers
-@testable import YouPu
+@testable import Bita
 
 @MainActor
 @Suite(.serialized)

@@ -15,7 +15,7 @@ import UIKit
 import UserNotifications
 import Vision
 import SAMKit
-@testable import YouPu
+@testable import Bita
 
 struct YouPuTests {
     @Test("食物图片尺寸随可用空间变化并遵守上限")

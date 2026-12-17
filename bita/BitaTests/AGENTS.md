@@ -1,4 +1,4 @@
-# YouPuTests/
+# BitaTests/
 
 > L2 | Parent: [项目规范](../../AGENTS.md)
 

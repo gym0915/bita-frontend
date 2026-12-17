@@ -7,7 +7,7 @@
 import Foundation
 import Testing
 import SwiftData
-@testable import YouPu
+@testable import Bita
 
 struct RecipeV16DetailPresentationTests {
     private let chinese = Locale(identifier: "zh_Hans_CN")

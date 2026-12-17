@@ -7,7 +7,7 @@
 import Foundation
 import SwiftUI
 import Testing
-@testable import YouPu
+@testable import Bita
 
 struct RecipeEntryPolishTests {
     @Test("失败卡折叠空白并按字符截断删除摘要")

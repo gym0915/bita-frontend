@@ -8,7 +8,7 @@
 import Foundation
 import Security
 import Testing
-@testable import YouPu
+@testable import Bita
 
 private let testUser = AuthUser(userId: "user", account: "dev_user", displayName: "测试账号")
 private let testSession = AuthSession(

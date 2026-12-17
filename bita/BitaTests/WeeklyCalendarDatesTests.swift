@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import YouPu
+@testable import Bita
 
 struct WeeklyCalendarDatesTests {
     private func model(zone: String = "Asia/Shanghai", lower: Date? = nil, upper: Date? = nil) -> WeeklyCalendarDates {

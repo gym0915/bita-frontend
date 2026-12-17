@@ -7,7 +7,7 @@
 import Foundation
 import SwiftData
 import Testing
-@testable import YouPu
+@testable import Bita
 
 @MainActor
 struct SyncRecoveryTests {

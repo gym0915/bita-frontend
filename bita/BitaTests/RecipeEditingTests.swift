@@ -7,7 +7,7 @@
 import Testing
 import XCTest
 import UIKit
-@testable import YouPu
+@testable import Bita
 
 final class RecipeEditingTests: XCTestCase {
     func testQuantityValidationAndFormat() throws {

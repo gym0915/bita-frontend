@@ -7,7 +7,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import YouPu
+@testable import Bita
 
 struct MealSyncTests {
     private func remoteMeal(mealDate: Date, sourceKind: String, title: String?, recognitionInputRole: String?,

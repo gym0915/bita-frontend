@@ -6,7 +6,7 @@
  */
 import Foundation
 import Testing
-@testable import YouPu
+@testable import Bita
 
 struct MealJobAPIContractTests {
     @Test func submissionRoutesEncodeExactFieldsAndLowercaseIds() async throws {

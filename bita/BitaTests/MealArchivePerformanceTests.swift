@@ -9,7 +9,7 @@ import Foundation
 import os
 import Testing
 import UIKit
-@testable import YouPu
+@testable import Bita
 
 @Suite(.serialized)
 struct MealArchivePerformanceTests {

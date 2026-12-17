@@ -7,7 +7,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import YouPu
+@testable import Bita
 
 @MainActor
 struct MealDetailUIStateTests {

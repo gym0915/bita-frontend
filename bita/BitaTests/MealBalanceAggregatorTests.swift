@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import YouPu
+@testable import Bita
 
 struct MealBalanceAggregatorTests {
     private func makeIngredient(

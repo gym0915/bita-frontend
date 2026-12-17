@@ -6,7 +6,7 @@
  */
 import Foundation
 import Testing
-@testable import YouPu
+@testable import Bita
 
 struct SyncMergeBlocksTests {
     @Test("食记跨块保留本机摆盘与服务端标题和营养")

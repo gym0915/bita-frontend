@@ -5,7 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
-@testable import YouPu
+@testable import Bita
 
 enum CurrentRecipeFixture {
     private static let json = #"""

@@ -7,7 +7,7 @@
 import Foundation
 import Synchronization
 import Testing
-@testable import YouPu
+@testable import Bita
 
 @MainActor
 struct ServerRecipeJobTests {

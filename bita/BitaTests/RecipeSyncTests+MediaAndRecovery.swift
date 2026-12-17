@@ -6,7 +6,7 @@
  */
 import Foundation
 import Testing
-@testable import YouPu
+@testable import Bita
 
 extension RecipeSyncTests {
     @Test func serverTombstoneRemovesRecipeAndCookingListReference() async throws {

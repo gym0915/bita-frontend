@@ -7,7 +7,7 @@
 import Foundation
 import Testing
 import SwiftData
-@testable import YouPu
+@testable import Bita
 
 struct RecipeV16ModelTests {
     @Test("食谱盘面保存在 JSON 载荷中，旧载荷按食谱 ID 选盘")

@@ -5,7 +5,7 @@
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import XCTest
-@testable import YouPu
+@testable import Bita
 
 final class MealEditAITests: XCTestCase {
     func testTitleOnlyEditAndMisreportedFoodChange() throws {

@@ -7,7 +7,7 @@
 import Foundation
 import Testing
 import UIKit
-@testable import YouPu
+@testable import Bita
 
 struct RecipeMealNutritionTests {
     private let snapshot = #"{"foods":[{"name":"番茄炒蛋","category":null,"sourceKind":"recipe","ingredients":[{"id":"ingredient-1","name":"番茄","category":null,"amounts":[{"id":"amount-1"}]}]}]}"#

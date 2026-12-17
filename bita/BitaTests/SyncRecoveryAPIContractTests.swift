@@ -6,7 +6,7 @@
  */
 import Foundation
 import Testing
-@testable import YouPu
+@testable import Bita
 
 struct SyncRecoveryAPIContractTests {
     @Test func bootstrapAndBackfillMatchWireContract() async throws {

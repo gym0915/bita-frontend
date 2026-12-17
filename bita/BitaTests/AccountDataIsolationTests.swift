@@ -9,7 +9,7 @@ import Foundation
 import SwiftData
 import Testing
 import UIKit
-@testable import YouPu
+@testable import Bita
 
 @MainActor
 struct AccountDataIsolationTests {
