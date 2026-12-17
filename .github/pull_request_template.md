@@ -18,5 +18,5 @@
 ## 验证方式
 
 - [ ] Debug 与 Release 构建通过（`CODE_SIGNING_ALLOWED=NO`）
-- [ ] `YouPuTests` 模拟器单测通过
+- [ ] `BitaTests` 模拟器单测通过
 - [ ] 其他验证说明：

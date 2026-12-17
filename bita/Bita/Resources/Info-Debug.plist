@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.guqinghua.youpu.mobilesam.recipe-generation.*</string>
+	</array>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>zh-Hans</string>
+	</array>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>设置烹饪倒计时，并在时间结束时提醒你。</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>UIAppFonts</key>
+	<array>
+		<string>jf-openhuninn-2.1.ttf</string>
+		<string>Inter.ttf</string>
+		<string>JetBrainsMono.ttf</string>
+	</array>
+	<key>YouPuDevBackendURL</key>
+	<string>http://$(YOUPU_DEV_BACKEND_HOST):$(YOUPU_DEV_BACKEND_PORT)</string>
+</dict>
+</plist>
