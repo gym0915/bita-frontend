@@ -192,7 +192,6 @@ struct MealDetailView: View {
 
                     }
                     .padding(QiShiSpacing.large)
-                    .animation(QiShiMotion.transition(reduceMotion: reduceMotion), value: nutritionPresentation)
                     .id("meal-detail-content-end")
                 }
             }
@@ -520,7 +519,6 @@ struct MealDetailView: View {
         .phaseAnimator((viewModel.editChats[id] ?? []).contains { $0.status == .processing } && !reduceMotion ? [1.0, 0.76] : [1.0]) { content, opacity in
             content.opacity(opacity)
         } animation: { _ in .easeInOut(duration: 0.8) }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: result)
         .background(QiShiColor.surfaceRaised)
         .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card))
         .qiShiShadow(.surfaceFloating)
