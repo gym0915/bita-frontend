@@ -12,6 +12,7 @@
 - MealDetailView.swift 展示派生成品、营养和语音调整入口。原图模式隐藏摆盘入口。
 - MealEditChatView.swift 定义编辑状态模型。提供语音输入、拍照入口和无变更提示。
 - MealArchiveViewModel+Analysis.swift 提交、取消和重试营养分析任务。
+- MealArchiveViewModel+BatchSubmit.swift 编排多图连拍草稿的批量真实落库、独立营养分析与摆盘识别。
 - MealArchiveViewModel+Media.swift 按需下载展示图片。换图后更新成品请求。更换原图时取消摆盘任务。
 - MealDetailNutritionViews.swift 绘制食记营养摘要与食物行。
 

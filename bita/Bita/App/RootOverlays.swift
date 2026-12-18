@@ -485,38 +485,25 @@ struct RootMealCaptureFlowView: View {
                     .transition(.opacity)
                     .onAppear { mealImageHandoff.land(after: reduceMotion ? 0 : 0.5) }
                 } else {
-                    PhotoCaptureView(
-                        selectionLimit: 1,
-                        captureDate: captureDate,
-                        onReview: { result in
-                            try await mealArchive.saveImmediately(result, date: captureDate)
-                            mealArchive.startAnalysis(result)
-                            if !result.usesOriginalDisplay { mealArchive.startPlatingRecognition(id: result.id) }
+                    MealMultiCaptureFlowView(
+                        onConfirmBatch: { resolveDrafts in
+                            let targetDate = captureDate
+                            let archive = mealArchive
+                            onConfirmedNavigateToCalendar()
+                            onDismiss()
+                            Task { @MainActor in
+                                let finalizedDrafts = await resolveDrafts()
+                                await archive.submitBatchCapture(finalizedDrafts, date: targetDate)
+                            }
                         },
-                        onDiscard: { mealArchive.discardAnalysis($0) },
-                        onRetryAnalysis: { mealArchive.retryPreview($0) },
-                        selectsPlate: false,
-                        reviewColorScheme: .light,
-                        onImageHandoff: { image, frame in mealImageHandoff.begin(image: image, frame: frame) },
-                        onMealConfirmed: { result, image in
-                            openConfirmedMeal(result, image: image)
-                            mealArchive.finishPreview()
-                        },
-                        onClose: onDismiss,
-                        onDemandWarmUp: onDemandWarmUp,
-                        onConfirm: { result in
-                            try await mealArchive.saveImmediately(result, date: captureDate)
-                        }
+                        onClose: onDismiss
                     )
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .ignoresSafeArea()
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.05, anchor: .bottomTrailing).combined(with: .opacity))
                     .zIndex(1)
                 }
             }
             .frame(width: geometry.size.width, height: geometry.size.height)
         }
-        .ignoresSafeArea()
         .background(PhotoImageHandoffAnchor(handoff: mealImageHandoff))
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { mealImageHandoff.cancel() }
