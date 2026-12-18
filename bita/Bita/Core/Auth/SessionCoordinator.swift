@@ -26,6 +26,8 @@ final class SessionCoordinator {
     struct PendingChangesNotice { let count: Int }
     private(set) var pendingChangesNotice: PendingChangesNotice?
     var onWillEndSession: (() -> Void)?
+    var onWillLogout: (() async -> Void)?
+    var onSessionInvalidatedCleanup: (() async -> Void)?
     var pendingChangesCounter: (String) -> Int = { AccountPendingChangesCounter.count(for: $0) }
     private(set) var pendingSessionRevokedNotice = false
     var serverURL: URL? { client.baseURL }
@@ -198,6 +200,7 @@ final class SessionCoordinator {
         scheduledProbe?.cancel()
         scheduledProbe = nil
         onWillEndSession?()
+        await onWillLogout?()
         if networkAvailable != false, client.baseURL != nil {
             try? await client.logout(deadline: .now + .milliseconds(2_500))
         }
@@ -253,6 +256,7 @@ final class SessionCoordinator {
         scheduledProbe?.cancel()
         scheduledProbe = nil
         onWillEndSession?()
+        await onSessionInvalidatedCleanup?()
         let targetUserId = userId ?? user?.userId
         let count = targetUserId.map { pendingChangesCounter($0) } ?? 0
         pendingChangesNotice = count > 0 ? PendingChangesNotice(count: count) : nil

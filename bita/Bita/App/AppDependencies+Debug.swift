@@ -231,7 +231,8 @@ extension AppDependencies {
             mealPhotoStore: mealPhotoStore ?? UnavailableMealPhotoStore(),
             recipeRepository: repository,
             cookingListRepository: cookingListRepository,
-            recipeBackgroundActivity: ImmediateRecipeBackgroundActivityManager()
+            recipeBackgroundActivity: ImmediateRecipeBackgroundActivityManager(),
+            pushNotifications: PushNotificationCoordinator(api: nil)
         )
     }
 

@@ -31,6 +31,11 @@
 		AB1234000000000000000001 /* ../Components/Stagger.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1234000000000000000002 /* ../Components/Stagger.swift */; };
 		AE1400000000000000000003 /* AuthSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000002 /* AuthSessionStore.swift */; };
 		AE1400000000000000000005 /* SessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000004 /* SessionCoordinator.swift */; };
+		AE7300000000000000000002 /* PushDeviceAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000001 /* PushDeviceAPI.swift */; };
+		AE7300000000000000000004 /* PushNotificationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000003 /* PushNotificationCoordinator.swift */; };
+		AE7300000000000000000006 /* AppPushDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000005 /* AppPushDelegate.swift */; };
+		AE7300000000000000000008 /* NotificationPrePromptSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000007 /* NotificationPrePromptSheet.swift */; };
+		AE730000000000000000000A /* PushNotificationCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000009 /* PushNotificationCoordinatorTests.swift */; };
 		AE1400000000000000000007 /* BackendAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000006 /* BackendAPIClient.swift */; };
 		AE1400000000000000000009 /* SingleFlightTokenRefresher.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */; };
 		AE140000000000000000000B /* BootCheckingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000A /* BootCheckingView.swift */; };
@@ -275,11 +280,17 @@
 		A72000000000000000000001 /* Bita/Core/Speech/MealVoiceTranscriber.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Speech/MealVoiceTranscriber.swift; sourceTree = SOURCE_ROOT; };
 		A72000000000000000000002 /* Bita/Core/Speech/MealVoiceInputController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Speech/MealVoiceInputController.swift; sourceTree = SOURCE_ROOT; };
 		A72000000000000000000003 /* BitaTests/MealVoiceInputTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BitaTests/MealVoiceInputTests.swift; sourceTree = SOURCE_ROOT; };
+		AA7B293A30D5298F0035FDDE /* Bita.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Bita.entitlements; sourceTree = "<group>"; };
 		AB1234000000000000000002 /* ../Components/Stagger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ../Components/Stagger.swift; sourceTree = "<group>"; };
 		AB4E93F657C64C0F96A3F809 /* MealDetailUIStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealDetailUIStateTests.swift; sourceTree = "<group>"; };
 		ABFFBE66CEB2483B89AC50F4 /* MealTimezoneAndMetadataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealTimezoneAndMetadataTests.swift; sourceTree = "<group>"; };
 		AE1400000000000000000002 /* AuthSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSessionStore.swift; sourceTree = "<group>"; };
 		AE1400000000000000000004 /* SessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCoordinator.swift; sourceTree = "<group>"; };
+		AE7300000000000000000001 /* PushDeviceAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushDeviceAPI.swift; sourceTree = "<group>"; };
+		AE7300000000000000000003 /* PushNotificationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationCoordinator.swift; sourceTree = "<group>"; };
+		AE7300000000000000000005 /* AppPushDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPushDelegate.swift; sourceTree = "<group>"; };
+		AE7300000000000000000007 /* NotificationPrePromptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationPrePromptSheet.swift; sourceTree = "<group>"; };
+		AE7300000000000000000009 /* PushNotificationCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationCoordinatorTests.swift; sourceTree = "<group>"; };
 		AE1400000000000000000006 /* BackendAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendAPIClient.swift; sourceTree = "<group>"; };
 		AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleFlightTokenRefresher.swift; sourceTree = "<group>"; };
 		AE140000000000000000000A /* BootCheckingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootCheckingView.swift; sourceTree = "<group>"; };
@@ -538,6 +549,7 @@
 		100000000000000000000002 /* Bita */ = {
 			isa = PBXGroup;
 			children = (
+				AA7B293A30D5298F0035FDDE /* Bita.entitlements */,
 				100000000000000000000003 /* App */,
 				100000000000000000000028 /* Extension */,
 				100000000000000000000020 /* Features */,
@@ -554,6 +566,8 @@
 				C00000000000000000000033 /* AppDependencies.swift */,
 				C8A11C09AD324504A1234209 /* AppDependencies+Debug.swift */,
 				C00000000000000000000034 /* AppRoute.swift */,
+				AE7300000000000000000005 /* AppPushDelegate.swift */,
+				AE7300000000000000000007 /* NotificationPrePromptSheet.swift */,
 				A63F92000000000000000001 /* CookingMealConfirmSheet.swift */,
 				C00000000000000000000002 /* RootView.swift */,
 				7CF67E5CA3904DAA8FAFF712 /* AppSectionView.swift */,
@@ -607,6 +621,7 @@
 				C92A00000000000000000003 /* MasonryLayoutTests.swift */,
 				C93000000000000000000001 /* MealArchivePerformanceTests.swift */,
 				C00000000000000000000004 /* AppIntegrationTests.swift */,
+				AE7300000000000000000009 /* PushNotificationCoordinatorTests.swift */,
 				A72000000000000000000003 /* BitaTests/MealVoiceInputTests.swift */,
 				CA7D00000000000000000003 /* RecipeEntryPolishTests.swift */,
 				CA1100000000000000000013 /* RecipeMealNutritionTests.swift */,
@@ -1011,6 +1026,7 @@
 			isa = PBXGroup;
 			children = (
 				AE1400000000000000000004 /* SessionCoordinator.swift */,
+				AE7300000000000000000003 /* PushNotificationCoordinator.swift */,
 			);
 			path = Auth;
 			sourceTree = "<group>";
@@ -1022,6 +1038,7 @@
 				AE4400000000000000000002 /* ObjectStorageTransferClient.swift */,
 				AE1400000000000000000006 /* BackendAPIClient.swift */,
 				AE2400000000000000000011 /* RecipeJobAPI.swift */,
+				AE7300000000000000000001 /* PushDeviceAPI.swift */,
 				BD895FD0F52B447B8683A0F8 /* MealJobAPI.swift */,
 				AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */,
 			);
@@ -1212,6 +1229,10 @@
 			files = (
 				AE1400000000000000000003 /* AuthSessionStore.swift in Sources */,
 				AE1400000000000000000005 /* SessionCoordinator.swift in Sources */,
+				AE7300000000000000000002 /* PushDeviceAPI.swift in Sources */,
+				AE7300000000000000000004 /* PushNotificationCoordinator.swift in Sources */,
+				AE7300000000000000000006 /* AppPushDelegate.swift in Sources */,
+				AE7300000000000000000008 /* NotificationPrePromptSheet.swift in Sources */,
 				AE1400000000000000000007 /* BackendAPIClient.swift in Sources */,
 				AE2400000000000000000012 /* RecipeJobAPI.swift in Sources */,
 				DF6647158DF84EA78AE72047 /* MealJobAPI.swift in Sources */,
@@ -1422,6 +1443,7 @@
 				B92A00000000000000000003 /* MasonryLayoutTests.swift in Sources */,
 				B93000000000000000000001 /* MealArchivePerformanceTests.swift in Sources */,
 				B00000000000000000000004 /* AppIntegrationTests.swift in Sources */,
+				AE730000000000000000000A /* PushNotificationCoordinatorTests.swift in Sources */,
 				A71000000000000000000003 /* BitaTests/MealVoiceInputTests.swift in Sources */,
 				BA7D00000000000000000003 /* RecipeEntryPolishTests.swift in Sources */,
 				BA1100000000000000000013 /* RecipeMealNutritionTests.swift in Sources */,
@@ -1497,6 +1519,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Bita/Bita.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 95J84WS55Z;
@@ -1533,6 +1556,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Bita/Bita.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 95J84WS55Z;

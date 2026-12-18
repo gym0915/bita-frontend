@@ -22,11 +22,13 @@ enum StartupDiagnostics {
 
 @main
 struct QiShiApp: App {
+    @UIApplicationDelegateAdaptor(AppPushDelegate.self) private var pushDelegate
     private let dependencies: AppDependencies
 
     init() {
         StartupDiagnostics.stage("dependencies.begin")
         dependencies = AppDependencies.resolve()
+        AppPushDelegate.bind(dependencies.pushNotifications)
         StartupDiagnostics.stage("dependencies.end")
         CookingCountdownStore.cancelScheduledAlarms()
     }
@@ -269,15 +271,25 @@ private struct AppStartupView: View {
             scope?.close()
             scope = nil
             session.onWillEndSession = nil
+            session.onWillLogout = { [push = dependencies.pushNotifications] in
+                await push.unbindCurrentDeviceBeforeLogout()
+            }
+            session.onSessionInvalidatedCleanup = { [push = dependencies.pushNotifications] in
+                await push.handleSessionInvalidated()
+            }
             if let userId {
                 let accountScope = ActiveAccountScope(userId: userId, dependencies: dependencies.scoped(for: userId))
                 scope = accountScope
                 session.onWillEndSession = { [weak accountScope] in accountScope?.close() }
+                Task { await dependencies.pushNotifications.handleSignedIn(userId: userId) }
             }
         }
         .task { await session.start() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { session.handleSceneBecameActive() }
+            if phase == .active {
+                session.handleSceneBecameActive()
+                Task { await dependencies.pushNotifications.refreshAuthorizationStatus() }
+            }
         }
         .authRevokedAlert(session)
     }

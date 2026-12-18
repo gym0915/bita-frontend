@@ -172,6 +172,8 @@ struct BackendAPIClient: Sendable {
         let ok: Bool
     }
 
+    struct EmptyResponse: Decodable, Sendable {}
+
     func authorized<Response: Decodable & Sendable>(
         _ path: String, deadline: ContinuousClock.Instant
     ) async throws -> Response {
@@ -243,6 +245,9 @@ struct BackendAPIClient: Sendable {
                     guard let http = response as? HTTPURLResponse else { throw BackendAPIError.invalidResponse }
                     guard (200...299).contains(http.statusCode) else {
                         throw BackendAPIError.decode(status: http.statusCode, data: data)
+                    }
+                    if Response.self == EmptyResponse.self, data.isEmpty, let empty = EmptyResponse() as? Response {
+                        return empty
                     }
                     guard let value = try? Self.responseDecoder().decode(Response.self, from: data) else {
                         throw BackendAPIError.invalidResponse
