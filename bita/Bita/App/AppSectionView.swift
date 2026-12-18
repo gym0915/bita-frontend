@@ -112,6 +112,9 @@ struct AppSectionView: View {
                                   onDelete: { id in
                                       try mealArchive.deleteAnalysis(id)
                                       session.emitFeedback(.success)
+                                  },
+                                  onRetry: { id in
+                                      Task { await mealArchive.retryAnalysis(id: id) }
                                   })
                     .toolbar(.hidden, for: .navigationBar)
                     .transition(.identity)

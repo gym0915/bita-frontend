@@ -23,7 +23,7 @@ struct QiShiShellCaptureFace: View {
 
     private enum Style {
         // 内嵌深焙茶漆章与透明玻璃外座之间保留清透呼吸环缝。
-        static let innerDiameterRatio: CGFloat = 0.82
+        static let innerDiameterRatio: CGFloat = 0.90
         static let frameInterval: TimeInterval = 1.0 / 30.0
         static let capturePulseDuration: TimeInterval = 0.72
     }
@@ -58,15 +58,11 @@ struct QiShiShellCaptureFace: View {
         .frame(width: diameter, height: diameter)
         .background {
             Color.clear
-                .qiShiCircularNavigationSurface(interactive: isInteractive)
+                .qiShiCircularNavigationSurface(interactive: false)
         }
         .qiShiShadow(.imageContact)
         .contentShape(Circle())
         .accessibilityHidden(true)
-        .onChange(of: captureTrigger) { _, _ in
-            guard !reduceMotion else { return }
-            capturePulseStartDate = Date()
-        }
         .onAppear {
             motion.setActive(isLiveAnimating)
         }

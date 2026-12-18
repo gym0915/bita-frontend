@@ -29,6 +29,7 @@ struct MealArchiveCanvas: View {
     let onLoadMore: (UUID?) -> Void
     let onSelect: (UUID) -> Void
     let onDelete: (UUID) throws -> Void
+    var onRetry: (UUID) -> Void = { _ in }
     @State private var selectedForDeletion: UUID?
     @State private var showDeleteError = false
     @State private var isBalanceSheetPresented = false
@@ -220,7 +221,14 @@ struct MealArchiveCanvas: View {
                             MealNameSticker(name: Text("mealArchive.card.analyzing"), cacheKey: "analyzing", id: photo.id)
                                 .accessibilityIdentifier("meal-photo-analyzing")
                         case .retry:
-                            MealNameSticker(name: Text("mealArchive.card.retry"), cacheKey: "retry", id: photo.id)
+                            Button {
+                                session.emitFeedback(.selection)
+                                onRetry(photo.id)
+                            } label: {
+                                MealNameSticker(name: Text("mealArchive.card.retry"), cacheKey: "retry", id: photo.id)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("meal-photo-retry-\(photo.id.uuidString)")
                         case .name(let name):
                             MealNameSticker(name: Text(verbatim: name), cacheKey: name, id: photo.id)
                         case .none:
@@ -355,7 +363,7 @@ struct MealArchiveCanvas: View {
                         .foregroundStyle(QiShiColor.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 160)
                         .accessibilityLabel(Text("mealDetail.imageUnavailable"))
-                } else if !photo.showsOriginalSticker {
+                } else {
                     Image(uiImage: photo.image).resizable().scaledToFit()
                         .frame(maxWidth: .infinity)
                 }

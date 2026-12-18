@@ -124,12 +124,6 @@ struct CapturePrimaryButtonStyle: ButtonStyle {
                     isActive: isLiveActive,
                     isInteractive: isEnabled
                 )
-                .phaseAnimator([1.0, 0.90, 1.0], trigger: captureTrigger) { content, scale in
-                    content.scaleEffect(reduceMotion ? 1 : scale)
-                } animation: { scale in
-                    scale < 1 ? .easeOut(duration: QiShiMotion.feedbackDuration)
-                        : .spring(duration: QiShiMotion.emphasisDuration, bounce: 0.18)
-                }
             } else {
                 // 非快门态（确认/加载/语音）使用纯原生品牌色液态玻璃圆钮，直径 72pt 与快门内章严格同宽。
                 configuration.label
@@ -144,9 +138,9 @@ struct CapturePrimaryButtonStyle: ButtonStyle {
                     .frame(width: 88, height: 88)
             }
         }
-        .scaleEffect(reduceMotion ? 1 : (isPressed ? 0.93 : 1))
+        .scaleEffect(reduceMotion ? 1 : (isPressed ? 0.86 : 1))
         .animation(
-            reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.74),
+            reduceMotion ? nil : (isPressed ? .easeOut(duration: 0.08) : .spring(response: 0.26, dampingFraction: 0.62)),
             value: isPressed
         )
     }
