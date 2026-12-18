@@ -10,5 +10,6 @@
 - SingleFlightTokenRefresher.swift 合并并发刷新。仅当前会话代际可持久化刷新结果。
 - MealSyncDTO.swift 定义共用摆盘与媒体契约、食记同步正文和食谱冻结输入。
 - SyncAPI.swift 通过共享鉴权客户端推送、拉取增量、引导首屏和回填历史。保留回填键时间精度。
+- PushDeviceAPI.swift 封装推送设备登记（POST /api/v1/devices）与解绑（DELETE /api/v1/devices/:id）接口。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

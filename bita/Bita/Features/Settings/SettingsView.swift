@@ -88,9 +88,12 @@ private struct DevelopmentSyncSection: View {
 struct SettingsView: View {
     let onBack: () -> Void
     private let authSession: SessionCoordinator
+    private let pushNotifications: PushNotificationCoordinator
     private let recipeSync: SyncCoordinator?
     private let mediaUpload: MediaUploadCoordinator?
     private let onRetryMealSync: () -> Void
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @State private var syncToast: String?
     @State private var syncToastID = 0
     @State private var confirmsLogout = false
@@ -101,6 +104,7 @@ struct SettingsView: View {
          onRetryMealSync: @escaping () -> Void = {}, onBack: @escaping () -> Void) {
         self.onBack = onBack
         authSession = dependencies.authSession
+        pushNotifications = dependencies.pushNotifications
         self.recipeSync = recipeSync
         self.mediaUpload = mediaUpload
         self.onRetryMealSync = onRetryMealSync
@@ -138,6 +142,8 @@ struct SettingsView: View {
 
             Section {
                 dataSyncRow
+                    .listRowBackground(QiShiColor.surfaceCanvas)
+                notificationSettingsRow
                     .listRowBackground(QiShiColor.surfaceCanvas)
             }
 
@@ -224,8 +230,46 @@ struct SettingsView: View {
                 syncToast = nil
             } catch { }
         }
-        .task { settings.loadStorageSummary() }
+        .task {
+            settings.loadStorageSummary()
+            await pushNotifications.refreshAuthorizationStatus()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                Task { await pushNotifications.refreshAuthorizationStatus() }
+            }
+        }
         .accessibilityIdentifier("settings-screen")
+    }
+
+    private var notificationSettingsRow: some View {
+        Button {
+            if pushNotifications.authorizationStatus == .notDetermined {
+                Task { await pushNotifications.requestPermissionFromSettings() }
+            } else if let url = URL(string: UIApplication.openSettingsURLString) {
+                openURL(url)
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: QiShiSpacing.small) {
+                LabeledContent {
+                    Text(pushNotifications.isAuthorized ? "已开启" : "未开启")
+                        .foregroundStyle(QiShiColor.textSecondary)
+                } label: {
+                    Text("任务完成提醒")
+                }
+                .qiShiTypography(.controlLabel)
+
+                Text(
+                    pushNotifications.isAuthorized
+                        ? "食谱整理或食记分析完成后推送提醒，点击可前往系统设置管理"
+                        : "食谱整理或食记分析完成后推送提醒，点击开启"
+                )
+                .qiShiTypography(.caption)
+                .foregroundStyle(QiShiColor.textSecondary)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("settings-push-notifications")
     }
 
     private var dataSyncRow: some View {

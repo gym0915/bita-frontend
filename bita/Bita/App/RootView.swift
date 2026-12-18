@@ -40,6 +40,9 @@ struct RootView: View {
     @State private var showsRecipeSubmitToast = false
     @State private var syncErrorToastID = 0
     @State private var showsSyncErrorToast = false
+    @State private var pushRouteNoticeToast: String?
+    @State private var pushRouteNoticeToastID = 0
+    @State private var pushForegroundRefreshTask: Task<Void, Never>?
     @State private var manualRefreshTask: Task<Void, Never>?
     @State private var syncedMealReloadTask: Task<Bool, Never>?
     @State private var cookingMealToastTask: Task<Void, Never>?
@@ -376,10 +379,26 @@ struct RootView: View {
                 stickerCoordinator?.cancelAll()
             }
         }
+        .onAppear {
+            dependencies.pushNotifications.onForegroundRemotePush = {
+                pushForegroundRefreshTask?.cancel()
+                pushForegroundRefreshTask = Task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    guard !Task.isCancelled else { return }
+                    try? await recipeSync?.syncNow()
+                    recipeLibrary.load()
+                }
+            }
+        }
+        .task(id: dependencies.pushNotifications.pendingRoute) {
+            await handlePendingPushRoute()
+        }
         .onDisappear {
             calendarPaginationTask?.cancel()
             manualRefreshTask?.cancel()
             syncedMealReloadTask?.cancel()
+            pushForegroundRefreshTask?.cancel()
+            dependencies.pushNotifications.onForegroundRemotePush = nil
             UIApplication.shared.isIdleTimerDisabled = false
         }
         .sheet(item: presentedSheetBinding) { sheet in
@@ -406,11 +425,38 @@ struct RootView: View {
                 onConfirmedNavigateToCalendar: {
                     router.selectedSection = .calendar
                     router.setPath([], for: .calendar)
+                    Task { await dependencies.pushNotifications.presentPrePromptIfNeeded() }
                 },
                 onDismiss: { router.presentedSheet = nil }
             )
             .navigationTransition(.zoom(sourceID: "meal-camera", in: cameraPresentationNamespace))
             .interactiveDismissDisabled()
+        }
+        .sheet(isPresented: pushPrePromptBinding) {
+            NotificationPrePromptSheet(
+                onAccept: {
+                    Task { await dependencies.pushNotifications.acceptPrePrompt() }
+                },
+                onDismiss: {
+                    dependencies.pushNotifications.dismissPrePrompt()
+                }
+            )
+        }
+        .overlay(alignment: .top) {
+            if let pushRouteNoticeToast {
+                Text(pushRouteNoticeToast)
+                    .qiShiTypography(.bodyEmphasized)
+                    .padding(QiShiSpacing.regular)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(.top, QiShiSpacing.large)
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("push-route-notice-toast")
+            }
+        }
+        .task(id: pushRouteNoticeToastID) {
+            guard pushRouteNoticeToast != nil else { return }
+            try? await Task.sleep(for: .seconds(2.5))
+            if !Task.isCancelled { pushRouteNoticeToast = nil }
         }
         .background {
             if AppSectionNavigation.sections.contains(router.selectedSection)
@@ -499,7 +545,60 @@ struct RootView: View {
         router.presentedSheet = nil
         showsRecipeSubmitToast = true
         recipeSubmitToastID += 1
+        Task { await dependencies.pushNotifications.presentPrePromptIfNeeded() }
         return result
+    }
+
+    private var pushPrePromptBinding: Binding<Bool> {
+        Binding(
+            get: { dependencies.pushNotifications.showsPrePrompt },
+            set: { newValue in
+                if !newValue && dependencies.pushNotifications.showsPrePrompt {
+                    dependencies.pushNotifications.dismissPrePrompt()
+                }
+            }
+        )
+    }
+
+    private func handlePendingPushRoute() async {
+        guard let route = dependencies.pushNotifications.consumePendingRoute() else { return }
+        router.presentedSheet = nil
+        try? await recipeSync?.syncNow()
+
+        switch route.entityType {
+        case .recipe:
+            recipeLibrary.load()
+            router.selectedSection = .home
+            let recipe = try? await dependencies.recipeRepository.recipeAsync(id: route.entityId)
+            if recipe != nil {
+                router.setPath([.detail(id: route.entityId)], for: .home)
+            } else {
+                router.setPath([], for: .home)
+                pushRouteNoticeToast = "该内容已不存在"
+                pushRouteNoticeToastID += 1
+            }
+        case .meal:
+            var calendar = Calendar.current
+            calendar.timeZone = calendarTimezone
+            let targetDate: Date
+            if let localDate = route.mealLocalDate,
+               let parsed = MealLocalDateFormatter.date(fromLocalDate: localDate, in: calendar) {
+                targetDate = parsed
+                calendarSelection = parsed
+            } else {
+                targetDate = calendarSelection
+            }
+            router.selectedSection = .calendar
+            await mealArchive.reloadSyncedMeals(date: targetDate, calendar: calendar)
+            let photos = (try? await dependencies.mealPhotoStore.photos(on: targetDate, calendar: calendar)) ?? []
+            if photos.contains(where: { $0.id == route.entityId }) {
+                router.setPath([.mealDetail(id: route.entityId)], for: .calendar)
+            } else {
+                router.setPath([], for: .calendar)
+                pushRouteNoticeToast = "该内容已不存在"
+                pushRouteNoticeToastID += 1
+            }
+        }
     }
 
     private func pathBinding(for section: AppSection) -> Binding<[AppRoute]> {

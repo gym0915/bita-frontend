@@ -175,7 +175,7 @@ final class MealAnalysisJobCoordinator {
         }
         guard online() else { return }
         let plating = try? store.platingRecord(for: id)
-        let requestsPlating = meal.sourceKind != "recipe" && meal.recognitionInputRole != "original"
+        let requestsPlating = meal.recognitionInputRole != "original"
             && plating?.disabled != true && plating?.recognition == nil
             && meal.images.contains { ["plating_foreground", "foreground"].contains(ServerMealMapper.serverRole($0.role)) }
             && !records.contains { $0.targetType == .meal && $0.targetID == id &&

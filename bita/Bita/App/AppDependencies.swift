@@ -38,6 +38,7 @@ struct AppDependencies {
     let recipeRepository: any RecipeRepository
     let cookingListRepository: any CookingListRepository
     let recipeBackgroundActivity: any RecipeBackgroundActivityManaging
+    let pushNotifications: PushNotificationCoordinator
 
     var initialSection: AppSection {
 #if DEBUG
@@ -95,7 +96,8 @@ struct AppDependencies {
             } ?? UnavailableMealPhotoStore(),
             recipeRepository: repositories.recipes,
             cookingListRepository: repositories.cookingList,
-            recipeBackgroundActivity: base?.recipeBackgroundActivity ?? SystemRecipeBackgroundActivityManager()
+            recipeBackgroundActivity: base?.recipeBackgroundActivity ?? SystemRecipeBackgroundActivityManager(),
+            pushNotifications: base?.pushNotifications ?? PushNotificationCoordinator(api: session.client)
         )
 #if DEBUG
         if let base {
