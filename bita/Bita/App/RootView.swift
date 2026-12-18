@@ -589,9 +589,10 @@ struct RootView: View {
                 targetDate = calendarSelection
             }
             router.selectedSection = .calendar
-            await mealArchive.reloadSyncedMeals(date: targetDate, calendar: calendar)
+            await mealArchive.load(date: targetDate, calendar: calendar)
             let photos = (try? await dependencies.mealPhotoStore.photos(on: targetDate, calendar: calendar)) ?? []
-            if photos.contains(where: { $0.id == route.entityId }) {
+            if mealArchive.photos.contains(where: { $0.id == route.entityId })
+                || photos.contains(where: { $0.id == route.entityId }) {
                 router.setPath([.mealDetail(id: route.entityId)], for: .calendar)
             } else {
                 router.setPath([], for: .calendar)
