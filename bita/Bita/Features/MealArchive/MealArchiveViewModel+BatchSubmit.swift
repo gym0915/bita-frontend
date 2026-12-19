@@ -13,9 +13,12 @@ extension MealArchiveViewModel {
         guard !drafts.isEmpty, !isAccountClosed else { return }
         for draft in drafts {
             guard !isAccountClosed, !Task.isCancelled else { break }
-            let result = await Task.detached(priority: .userInitiated) {
+            var result = await Task.detached(priority: .userInitiated) {
                 draft.makePhotoCaptureResult()
             }.value
+            if !result.usesOriginalDisplay, let stickerData = result.confirmedSubjectSticker {
+                result.visionSticker = try? await VisionStickerStore.shared.saveRendered(stickerData)
+            }
             guard !isAccountClosed, !Task.isCancelled else { break }
             do {
                 try await saveImmediately(result, date: date)

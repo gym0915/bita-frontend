@@ -361,7 +361,7 @@ enum DieCutStickerRenderer {
         let logicalSize = CGSize(width: CGFloat(targetWidth) / safeScale, height: CGFloat(targetHeight) / safeScale)
         let borderPixels = options.borderWidth(for: logicalSize) * safeScale
 
-        // 大图在 <= 1024px 单通道网格上计算距离场，控制耗时在 ~10-18ms，主体彩图仍按原分辨率叠放。
+        // 大图在 <= 512px 单通道网格上计算距离场并合成阴影，再单次放大到目标尺寸，主体彩图仍按原分辨率叠放。
         let maxSide = max(targetWidth, targetHeight)
         let workScale: CGFloat = maxSide > maxWorkingDimension
             ? CGFloat(maxWorkingDimension) / CGFloat(maxSide)
@@ -379,47 +379,46 @@ enum DieCutStickerRenderer {
             paper: appearance.paper
         )
 
-        guard let context = makeContext(width: targetWidth, height: targetHeight) else {
+        // 1) 在工作网格尺寸上叠阴影 + 纸片，避免全分辨率下两次高斯阴影绘制
+        guard let small = makeContext(width: workWidth, height: workHeight) else {
             throw RecipeImageError.invalidSubject
         }
-        let rect = CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight)
-        context.interpolationQuality = .high
+        let smallRect = CGRect(x: 0, y: 0, width: workWidth, height: workHeight)
+        small.interpolationQuality = .high
 
         let shadow = appearance.shadow
         let intensity = max(0, shadow.intensity)
-        if intensity > 0, borderPixels > 0 {
-            let ambientOpacity = shadow.ambientOpacity * intensity
-            if ambientOpacity > 0 {
-                let offsetY = borderPixels * shadow.ambientOffsetYRatio
-                let blur = borderPixels * shadow.ambientRadiusRatio * 2
+        if intensity > 0, workBorder > 0 {
+            let layers: [(opacity: Double, offsetRatio: CGFloat, radiusRatio: CGFloat)] = [
+                (shadow.ambientOpacity * intensity, shadow.ambientOffsetYRatio, shadow.ambientRadiusRatio),
+                (shadow.contactOpacity * intensity, shadow.contactOffsetYRatio, shadow.contactRadiusRatio)
+            ]
+            for layer in layers where layer.opacity > 0 {
                 // CGContext 原点在左下角，负 height 表示阴影向图片正下方偏移。
-                context.saveGState()
-                context.setShadow(
-                    offset: CGSize(width: 0, height: -offsetY),
-                    blur: blur,
-                    color: cgColor(shadow.color, alphaMultiplier: ambientOpacity)
+                small.saveGState()
+                small.setShadow(
+                    offset: CGSize(width: 0, height: -workBorder * layer.offsetRatio),
+                    blur: workBorder * layer.radiusRatio * 2,
+                    color: cgColor(shadow.color, alphaMultiplier: layer.opacity)
                 )
-                context.draw(paperImage, in: rect)
-                context.restoreGState()
-            }
-
-            let contactOpacity = shadow.contactOpacity * intensity
-            if contactOpacity > 0 {
-                let offsetY = borderPixels * shadow.contactOffsetYRatio
-                let blur = borderPixels * shadow.contactRadiusRatio * 2
-                context.saveGState()
-                context.setShadow(
-                    offset: CGSize(width: 0, height: -offsetY),
-                    blur: blur,
-                    color: cgColor(shadow.color, alphaMultiplier: contactOpacity)
-                )
-                context.draw(paperImage, in: rect)
-                context.restoreGState()
+                small.draw(paperImage, in: smallRect)
+                small.restoreGState()
             }
         }
 
         // 无阴影再覆盖一遍纸片本体，保证暖白纸面与极细切口边纯净无二次混暗。
-        context.draw(paperImage, in: rect)
+        small.draw(paperImage, in: smallRect)
+        guard let smallBacking = small.makeImage() else { throw RecipeImageError.invalidSubject }
+
+        // 2) 仅放大一次到目标画布尺寸
+        if workWidth == targetWidth, workHeight == targetHeight {
+            return smallBacking
+        }
+        guard let context = makeContext(width: targetWidth, height: targetHeight) else {
+            throw RecipeImageError.invalidSubject
+        }
+        context.interpolationQuality = .high
+        context.draw(smallBacking, in: CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight))
         guard let result = context.makeImage() else { throw RecipeImageError.invalidSubject }
         return result
     }

@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖 Vision、CoreImage、ImageIO、MaskSmoothing 与 ForegroundInstanceScanner。
+ * [OUTPUT]: 提供 PhotoSubjectExtractor、ForegroundCandidate 与 ForegroundCandidateRenderer。
+ * [POS]: 单图主体提取与主体重选的 Vision 编排 actor；连拍多图已改走无 actor 的 StickerCutoutPipeline。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import Foundation
 import Vision
 import CoreImage
@@ -144,35 +150,20 @@ actor PhotoSubjectExtractor: PhotoSubjectExtracting, PhotoPreparing, ForegroundC
            image.width != expectedSize.width || image.height != expectedSize.height {
             throw PhotoSubjectError.invalidImage
         }
-        let buffer = observation.instanceMask
-        CVPixelBufferLockBaseAddress(buffer, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
-        let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
-        let stride = CVPixelBufferGetBytesPerRow(buffer)
-        guard let address = CVPixelBufferGetBaseAddress(buffer) else { throw PhotoSubjectError.noSubject }
-        let bytes = address.assumingMemoryBound(to: UInt8.self)
-        var labels = Data(count: width * height)
-        var scores: [Int: Double] = [:]
-        var boxes: [Int: CGRect] = [:]
-        for y in 0..<height {
-            for x in 0..<width {
-                let label = Int(bytes[y * stride + x])
-                labels[y * width + x] = UInt8(label)
-                guard label > 0 else { continue }
-                let px = Double(x) / Double(width), py = Double(y) / Double(height)
-                // 中央定位区的重叠优先，外围面积只提供较低权重，不按实例编号猜主体。
-                scores[label, default: 0] += (0.12...0.88).contains(px) && (0.22...0.70).contains(py) ? 4 : 0.25
-                let pixel = CGRect(x: px, y: py, width: 1 / Double(width), height: 1 / Double(height))
-                boxes[label] = boxes[label]?.union(pixel) ?? pixel
-            }
-        }
-        let selected = instance ?? scores.max(by: { $0.value < $1.value })?.key
-        guard let selected, observation.allInstances.contains(selected), let bounds = boxes[selected] else { throw PhotoSubjectError.noSubject }
+        guard let pick = ForegroundInstanceScanner.selectInstance(
+            in: observation.instanceMask,
+            allowed: observation.allInstances,
+            forced: instance,
+            includeLabels: includeAllForeground
+        ) else { throw PhotoSubjectError.noSubject }
+        let selected = pick.label
+        let bounds = pick.bounds
         let conversion = QiShiLogInterval(.subjectImage, "Vision 主体转换（含 PNG 编码）", id: id.uuidString)
         defer { conversion.end() }
         let maskBuffer = try observation.generateScaledMaskForImage(forInstances: IndexSet(integer: selected), from: handler)
-        let mask = CIImage(cvPixelBuffer: maskBuffer)
         let extent = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        let rawMask = CIImage(cvPixelBuffer: maskBuffer).cropped(to: extent)
+        let mask = MaskSmoothing.default.apply(to: rawMask, extent: extent)
         let subject = CIImage(cgImage: image).applyingFilter("CIBlendWithMask", parameters: [
             kCIInputBackgroundImageKey: CIImage(color: .clear).cropped(to: extent),
             kCIInputMaskImageKey: mask
@@ -203,9 +194,9 @@ actor PhotoSubjectExtractor: PhotoSubjectExtracting, PhotoPreparing, ForegroundC
             candidate: candidate,
             selectedInstance: selected,
             instances: Array(observation.allInstances),
-            labels: labels,
-            labelWidth: width,
-            labelHeight: height
+            labels: pick.labels ?? Data(),
+            labelWidth: pick.labelWidth,
+            labelHeight: pick.labelHeight
         )
     }
 
