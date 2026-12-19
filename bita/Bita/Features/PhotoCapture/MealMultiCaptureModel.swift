@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 PhotoCaptureService、PhotoSubjectExtractor、PhotosUI、SwiftUI 与 UIKit。
- * [OUTPUT]: 提供 MealCaptureDisplayMode、MealCutoutState、CapturedMealDraft 与 MealMultiCaptureViewModel。
- * [POS]: 管理食记多图连拍会话、上限门控、相册多选与后台端侧 Vision 静默预抠图管线。
+ * [INPUT]: 依赖 PhotoCaptureService、StickerCutoutPipeline、CutoutGate、StickerImageRenderer、PhotosUI、SwiftUI 与 UIKit。
+ * [OUTPUT]: 提供 MealCaptureDisplayMode、CutoutSubject、MealCutoutState、CapturedMealDraft 与 MealMultiCaptureViewModel。
+ * [POS]: 管理食记多图连拍会话、上限门控、相册多选与受闸门控制的后台端侧 Vision 静默预抠图管线。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -15,17 +15,27 @@ enum MealCaptureDisplayMode: String, Codable, Sendable, Equatable {
     case original
 }
 
+/// 连拍路径产出的轻量主体数据（已裁好并经边缘平滑的透明主体 + 归一化边界）。
+struct CutoutSubject: @unchecked Sendable, Equatable {
+    let image: CGImage
+    let bounds: CGRect
+
+    static func == (lhs: CutoutSubject, rhs: CutoutSubject) -> Bool {
+        lhs.image === rhs.image && lhs.bounds == rhs.bounds
+    }
+}
+
 enum MealCutoutState: Equatable {
     case pending
-    case ready(image: UIImage, candidate: ForegroundCandidate)
+    case ready(image: UIImage, subject: CutoutSubject)
     case failed
 
     static func == (lhs: MealCutoutState, rhs: MealCutoutState) -> Bool {
         switch (lhs, rhs) {
         case (.pending, .pending), (.failed, .failed):
             return true
-        case let (.ready(lImg, lCand), .ready(rImg, rCand)):
-            return lImg === rImg && lCand == rCand
+        case let (.ready(lImg, lSub), .ready(rImg, rSub)):
+            return lImg === rImg && lSub == rSub
         default:
             return false
         }
@@ -64,14 +74,17 @@ struct CapturedMealDraft: Identifiable {
         return false
     }
 
-    /// 构造标准 PhotoCaptureResult，统一将原图转为 JPEG（避免 HEIC 触发服务端视觉模型格式拒绝）。
+    /// 构造标准 PhotoCaptureResult：统一将原图转为 JPEG，并在落库阶段延迟编码透明主体 PNG（避免占用连拍阶段）。
     nonisolated func makePhotoCaptureResult() -> PhotoCaptureResult {
         let jpegData = originalImage.jpegData(compressionQuality: 0.86) ?? originalData
-        if displayMode == .cutout, case let .ready(stickerImage, candidate) = cutoutState {
+        if displayMode == .cutout,
+           case let .ready(stickerImage, cutSubject) = cutoutState,
+           let subjectPng = UIImage(cgImage: cutSubject.image).pngData() {
+            // subject.image 已按主体紧致裁切；归一化 bounds 置为全幅兜底，防止下游误触发二次裁切。
             let subject = PhotoSubject(
-                image: candidate.visionSubjectImage,
-                mask: candidate.mask,
-                bounds: candidate.bounds
+                image: subjectPng,
+                mask: Data(),
+                bounds: CGRect(x: 0, y: 0, width: 1, height: 1)
             )
             return PhotoCaptureResult(
                 id: id,
@@ -101,7 +114,7 @@ final class MealMultiCaptureViewModel {
     static let maxDraftCount = 6
 
     let captureService: any PhotoCaptureService
-    private let extractor: PhotoSubjectExtractor
+    private let cutoutGate: CutoutGate
     private var cutoutTasks: [UUID: Task<Void, Never>] = [:]
     private var focusClearTask: Task<Void, Never>?
     private var limitBannerTask: Task<Void, Never>?
@@ -127,7 +140,7 @@ final class MealMultiCaptureViewModel {
 
     init(
         captureService: (any PhotoCaptureService)? = nil,
-        extractor: PhotoSubjectExtractor = PhotoSubjectExtractor()
+        cutoutLimit: Int = 2
     ) {
         if let captureService {
             self.captureService = captureService
@@ -138,7 +151,7 @@ final class MealMultiCaptureViewModel {
             self.captureService = LivePhotoCaptureService()
             #endif
         }
-        self.extractor = extractor
+        self.cutoutGate = CutoutGate(limit: cutoutLimit)
     }
 
     // MARK: - 相机生命周期
@@ -171,21 +184,27 @@ final class MealMultiCaptureViewModel {
         limitBannerTask?.cancel()
     }
 
-    /// 若用户拍完最后一张秒点「确认」，短暂等待进行中的 Vision 预抠图完成（超时自动回退原图，不阻塞落库）。
+    /// 若用户拍完最后一张秒点「确认」，短暂等待进行中的 Vision 预抠图完成（超时取消在途后台任务并回退原图，不阻塞落库）。
     func awaitPendingCutouts(maxWait: Duration = .milliseconds(1600)) async -> [CapturedMealDraft] {
         let pendingTasks = Array(cutoutTasks.values)
         guard !pendingTasks.isEmpty else { return drafts }
-        await withTaskGroup(of: Void.self) { group in
+        let finishedInTime = await withTaskGroup(of: Bool.self) { group -> Bool in
             group.addTask {
                 for task in pendingTasks {
                     await task.value
                 }
+                return true
             }
             group.addTask {
                 try? await Task.sleep(for: maxWait)
+                return false
             }
-            await group.next()
+            let first = await group.next() ?? false
             group.cancelAll()
+            return first
+        }
+        if !finishedInTime {
+            cancelAllCutoutTasks()
         }
         return drafts
     }
@@ -307,24 +326,34 @@ final class MealMultiCaptureViewModel {
     // MARK: - 后台静默 Vision 预抠图
 
     private func startBackgroundCutout(for id: UUID, rawData: Data, originalImage: UIImage) {
-        let extractor = self.extractor
+        let gate = cutoutGate
+        let reusableCGImage: CGImage? = originalImage.imageOrientation == .up ? originalImage.cgImage : nil
         cutoutTasks[id]?.cancel()
         cutoutTasks[id] = Task.detached(priority: .utility) { [weak self] in
-            // 错开快门缩放回弹动效的 220ms 窗口，避免 Vision / CoreImage 抢占主线程与 GPU
+            // 错开快门缩放回弹动效的 220ms 窗口（在闸门外等待，不占并发名额）
             try? await Task.sleep(for: .milliseconds(220))
             if Task.isCancelled { return }
 
             let outcome: MealCutoutState
             do {
-                let prepared = try await extractor.preparePhoto(rawData)
-                try Task.checkCancellation()
-                let candidate = try await extractor.generateSelected(from: prepared, id: id)
+                // Vision + 蒙版平滑 + ROI 裁切受闸门控制；非 actor 实现，可与下一张的 CPU 渲染重叠
+                let output = try await gate.run {
+                    if let cgImage = reusableCGImage {
+                        try await StickerCutoutPipeline.cutout(image: cgImage)
+                    } else {
+                        try await StickerCutoutPipeline.cutout(data: rawData, maxPixelSize: 1280)
+                    }
+                }
                 try Task.checkCancellation()
 
-                let areaRatio = candidate.bounds.width * candidate.bounds.height
+                // 贴纸轮廓与阴影渲染放在闸门外，仅消耗 CPU，可与下一张的 Vision 分割并行重叠
+                let areaRatio = output.bounds.width * output.bounds.height
                 if areaRatio >= 0.04, areaRatio <= 0.94,
-                   let sticker = Self.renderTightSticker(from: candidate.visionSubjectImage, bounds: candidate.bounds) {
-                    outcome = .ready(image: sticker, candidate: candidate)
+                   let sticker = Self.renderTightSticker(from: output.image) {
+                    outcome = .ready(
+                        image: sticker,
+                        subject: CutoutSubject(image: output.image, bounds: output.bounds)
+                    )
                 } else {
                     outcome = .failed
                 }
@@ -375,12 +404,7 @@ final class MealMultiCaptureViewModel {
     // MARK: - 图像辅助（非主线程安全）
 
     nonisolated private static func decodedOrientedImage(from data: Data) -> UIImage? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-                kCGImageSourceThumbnailMaxPixelSize: 1600
-              ] as CFDictionary) else {
+        guard let cgImage = ImageDownsampler.cgImage(from: data, maxPixelSize: 1280) else {
             return UIImage(data: data)
         }
         return UIImage(cgImage: cgImage)
@@ -395,25 +419,10 @@ final class MealMultiCaptureViewModel {
         return UIImage(cgImage: rendered, scale: 1, orientation: .up)
     }
 
-    /// 按前景归一化边界裁剪透明抠图，留出贴纸纸边与阴影所需的透明画布边距，再用实体刀模渲染器生成贴纸成品。
-    nonisolated private static func renderTightSticker(from pngData: Data, bounds: CGRect) -> UIImage? {
-        guard let sourceImage = UIImage(data: pngData),
-              let cgImage = sourceImage.cgImage else { return nil }
-        let width = CGFloat(cgImage.width)
-        let height = CGFloat(cgImage.height)
-        guard width > 0, height > 0 else { return sourceImage }
-
-        // PhotoSubjectExtractor 从 CVPixelBuffer 顶行向下扫描，bounds 已是左上角原点坐标系（与 CGImage 一致）
-        let cropRect = CGRect(
-            x: floor(max(0, bounds.minX) * width),
-            y: floor(max(0, bounds.minY) * height),
-            width: ceil(min(1, bounds.width) * width),
-            height: ceil(min(1, bounds.height) * height)
-        ).intersection(CGRect(x: 0, y: 0, width: width, height: height))
-
-        guard cropRect.width >= 32, cropRect.height >= 32,
-              let cropped = cgImage.cropping(to: cropRect) else {
-            return sourceImage
+    /// 在已裁好的透明主体四周补透明留白，再渲染模切贴纸（直接接收 CGImage，避免二次 PNG 解码与二次裁切）。
+    nonisolated private static func renderTightSticker(from cropped: CGImage) -> UIImage? {
+        guard cropped.width >= 32, cropped.height >= 32 else {
+            return UIImage(cgImage: cropped, scale: 1, orientation: .up)
         }
 
         // 围绕主体补充透明留白，确保 3.2% 暖白纸边与 1.25× 厚底影完整落在画布内不被裁切

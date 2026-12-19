@@ -59,6 +59,12 @@ actor VisionStickerStore {
         return VisionStickerFile(url: directory.appendingPathComponent(path), store: store, path: path)
     }
 
+    func saveRendered(_ pngData: Data) async throws -> VisionStickerFile {
+        let store = LocalRecipeImageStore(directory: directory)
+        let path = try await store.savePreRenderedSticker(pngData)
+        return VisionStickerFile(url: directory.appendingPathComponent(path), store: store, path: path)
+    }
+
 }
 
 enum RecipeImageReference {
@@ -250,6 +256,14 @@ actor LocalRecipeImageStore: RecipeImageStoring {
             defer { timing.end() }
             try data.write(to: url, options: .atomic)
         }
+        return url.lastPathComponent
+    }
+
+    func savePreRenderedSticker(_ data: Data) throws -> String {
+        try Task.checkCancellation()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension("png")
+        try data.write(to: url, options: .atomic)
         return url.lastPathComponent
     }
 
