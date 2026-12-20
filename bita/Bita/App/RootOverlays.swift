@@ -486,6 +486,7 @@ struct RootMealCaptureFlowView: View {
                     .onAppear { mealImageHandoff.land(after: reduceMotion ? 0 : 0.5) }
                 } else {
                     MealMultiCaptureFlowView(
+                        captureDate: captureDate,
                         onConfirmBatch: { resolveDrafts in
                             let targetDate = captureDate
                             let archive = mealArchive

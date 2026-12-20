@@ -1080,9 +1080,9 @@ struct YouPuTests {
         let persistedRecipe = try JSONDecoder().decode(RecipePersistencePayload.self, from: JSONEncoder().encode(RecipePersistencePayload(recipe: recipe))).recipe()
         #expect(persistedRecipe.ingredients.map(\.role) == ["main", "seasoning"])
 
-        #expect(MealFoodIngredient(name: "螺管面", category: "grains_tubers", role: "main").displayName == "螺管面（main）")
-        #expect(MealFoodIngredient(name: "紫洋葱", category: "vegetables", role: "supporting").displayName == "紫洋葱（supporting）")
-        #expect(MealFoodIngredient(name: "葱花", category: "vegetables", role: "seasoning").displayName == "葱花（seasoning）")
+        #expect(MealFoodIngredient(name: "螺管面", category: "grains_tubers", role: "main").displayName == "螺管面")
+        #expect(MealFoodIngredient(name: "紫洋葱", category: "vegetables", role: "supporting").displayName == "紫洋葱")
+        #expect(MealFoodIngredient(name: "葱花", category: "vegetables", role: "seasoning").displayName == "葱花")
     }
 
     @Test("食材分类对应指定的表情")

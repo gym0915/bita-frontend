@@ -228,9 +228,7 @@ struct RecipeDetailView: View {
                     onPhotoSaved()
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height)
-                .ignoresSafeArea()
             }
-            .ignoresSafeArea()
             .navigationTransition(.zoom(sourceID: "recipe-camera", in: cameraPresentationNamespace))
             .interactiveDismissDisabled()
         }

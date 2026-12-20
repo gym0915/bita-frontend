@@ -190,4 +190,28 @@ struct MealMultiCaptureCutoutTests {
             }
         }
     }
+
+    @Test("多图连拍支持自定义上限与单张精修确认写回")
+    @MainActor
+    func multiCaptureRespectsCustomLimitAndUpdatesDraft() async throws {
+        let model = MealMultiCaptureViewModel(maxDraftCount: 2, captureService: MultiCaptureSimulatorService(), cutoutLimit: 2)
+        await model.capturePhoto()
+        await model.capturePhoto()
+        await model.capturePhoto() // 超出 2 张上限应被拦截
+        #expect(model.drafts.count == 2)
+        #expect(model.canCaptureMore == false)
+        #expect(model.remainingSlots == 0)
+
+        let first = try #require(model.drafts.first)
+        model.updateDraft(
+            id: first.id,
+            originalData: first.originalData,
+            originalImage: first.originalImage,
+            originalStickerImage: first.originalStickerImage,
+            cutoutState: first.cutoutState,
+            displayMode: .original
+        )
+        #expect(model.drafts.first?.displayMode == .original)
+        #expect(model.drafts.first?.userOverriddenMode == true)
+    }
 }

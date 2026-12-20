@@ -348,9 +348,7 @@ struct MealDetailView: View {
                             }
                         )
                         .frame(width: geometry.size.width, height: geometry.size.height)
-                        .ignoresSafeArea()
                 }
-                .ignoresSafeArea()
                 .navigationTransition(.zoom(sourceID: "meal-replacement-camera", in: cameraPresentationNamespace))
                 .interactiveDismissDisabled()
             }
@@ -454,7 +452,7 @@ struct MealDetailView: View {
                 .qiShiTypography(.titleEditorial)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let energy {
-                Text("\(energy.formatted(.number.precision(.fractionLength(0...2)))) kcal")
+                Text("\(energy.formatted(.number.precision(.fractionLength(0)))) kcal")
                     .contentTransition(.numericText())
                     .qiShiTypography(.quantity)
                     .fontWeight(.semibold)
@@ -491,6 +489,7 @@ struct MealDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.white.opacity(colorScheme == .dark ? 0.06 : 0.55))
 
+            let showsFoodNutrition = visibleFoods.count > 1
             VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
                 ForEach(Array(visibleFoods.enumerated()), id: \.element.id) { index, food in
                     MealFoodRow(name: food.name,
@@ -505,7 +504,9 @@ struct MealDetailView: View {
                             carbs: food.eaten ? food.nutrition.carbsG : 0,
                             fiber: food.eaten ? food.nutrition.fiberG : 0),
                         identifier: "meal-detail-food-\(index)", titleStyle: .bodyEmphasized,
-                        usesCompactNutrition: true, isUneaten: !food.eaten)
+                        usesCompactNutrition: true,
+                        showsNutritionSummary: showsFoodNutrition,
+                        isUneaten: !food.eaten)
                 }
                 Text("mealDetail.nutritionEstimateDisclaimer")
                     .qiShiTypography(.caption)
@@ -536,7 +537,7 @@ struct MealDetailView: View {
             Text(title)
                 .qiShiTypography(.caption)
                 .foregroundStyle(QiShiColor.textSecondary)
-            Text(grams.map { "\($0.formatted(.number.precision(.fractionLength(0...2)))) g" } ?? "—")
+            Text(grams.map { "\($0.formatted(.number.precision(.fractionLength(0)))) g" } ?? "—")
                 .contentTransition(.numericText())
                 .qiShiTypography(.quantity)
                 .fontWeight(.semibold)
