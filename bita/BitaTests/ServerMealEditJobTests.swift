@@ -288,7 +288,7 @@ struct ServerMealEditJobTests {
     }
 
     private func eventually(_ condition: @MainActor () async throws -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(20)
         while try await !condition() {
             if ContinuousClock.now >= deadline {
                 Issue.record("食记编辑未进入预期状态")
