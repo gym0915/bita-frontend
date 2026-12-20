@@ -1,23 +1,36 @@
 /**
- * [INPUT]: 依赖 MealMultiCaptureViewModel、CameraPreview、CapturePrimaryButtonStyle、QiShiIconView 与设计令牌。
- * [OUTPUT]: 提供 MealMultiCaptureFlowView 与 MealMultiCaptureView（食记多图连拍相机页）。
- * [POS]: 承载食记多图连拍取景、顶部紧凑单行缩略图、固定焦距栏、相册多选与一键确认直达食记页。
+ * [INPUT]: 依赖 MealMultiCaptureViewModel、MealDraftReviewOverlay、CameraPreview、PhotoCaptureFraming、CapturePrimaryButtonStyle 与设计令牌。
+ * [OUTPUT]: 提供 MealMultiCaptureFlowView 与 MealMultiCaptureView（与食谱拍照统一视觉的食记多拍相机页）。
+ * [POS]: 承载食记多图连拍取景、年月日标题、底部缩略图条、单张精修分支与确认直达食记页。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import PhotosUI
 import SwiftUI
 import UIKit
 
-/// 食记多图连拍全屏流容器：拍完直接点击确认返回食记列表。
+/// 食记多图连拍全屏流容器：与食谱拍照统一取景界面，支持单张精修或直接确认提交。
 struct MealMultiCaptureFlowView: View {
-    @State private var viewModel = MealMultiCaptureViewModel()
-
+    @State private var viewModel: MealMultiCaptureViewModel
+    let captureDate: Date
     let onConfirmBatch: (@escaping () async -> [CapturedMealDraft]) -> Void
     let onClose: () -> Void
+
+    init(
+        captureDate: Date = .now,
+        maxDraftCount: Int = MealMultiCaptureViewModel.defaultMaxDraftCount,
+        onConfirmBatch: @escaping (@escaping () async -> [CapturedMealDraft]) -> Void,
+        onClose: @escaping () -> Void
+    ) {
+        self.captureDate = captureDate
+        self.onConfirmBatch = onConfirmBatch
+        self.onClose = onClose
+        _viewModel = State(initialValue: MealMultiCaptureViewModel(maxDraftCount: maxDraftCount))
+    }
 
     var body: some View {
         MealMultiCaptureView(
             viewModel: viewModel,
+            captureDate: captureDate,
             onClose: {
                 viewModel.cancelAllCutoutTasks()
                 onClose()
@@ -40,28 +53,156 @@ struct MealMultiCaptureFlowView: View {
 
 struct MealMultiCaptureView: View {
     @Bindable var viewModel: MealMultiCaptureViewModel
+    let captureDate: Date
     let onClose: () -> Void
     let onConfirm: () -> Void
 
     @State private var isPhotoPickerPresented = false
     @State private var selectedPickerItems: [PhotosPickerItem] = []
     @State private var showsShutterFlash = false
+    @State private var reviewingDraftID: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(AppSession.self) private var session: AppSession?
+
+    private static let sideControlSize: CGFloat = 52
+
+    private var reviewingDraft: CapturedMealDraft? {
+        guard let reviewingDraftID else { return nil }
+        return viewModel.drafts.first(where: { $0.id == reviewingDraftID })
+    }
 
     var body: some View {
-        ZStack {
-            QiShiColor.cameraPreview.ignoresSafeArea()
+        GeometryReader { geometry in
+            let screenHeight = geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
+            let previewHeight = PhotoCaptureFraming.previewHeight(in: CGSize(width: geometry.size.width, height: screenHeight))
+            let viewfinder = PhotoCaptureFraming.viewfinder(in: CGSize(width: geometry.size.width, height: previewHeight))
+                .offsetBy(dx: 0, dy: -geometry.safeAreaInsets.top)
 
-            cameraStage
-            shutterFlashOverlay
-            chromeOverlay
+            ZStack {
+                QiShiPaperTextureBackground()
+
+                // 顶部取景区域（与食谱拍照保持完全一致的预览比例与取景框）
+                VStack(spacing: 0) {
+                    cameraStage
+                        .frame(width: geometry.size.width, height: previewHeight)
+                        .clipped()
+                    Spacer(minLength: 0)
+                }
+                .ignoresSafeArea()
+
+                shutterFlashOverlay
+
+                // 四角取景框 + 引导文案（拍完第 1 张后自动淡出文案）
+                VStack(spacing: QiShiSpacing.small) {
+                    ViewfinderCorners()
+                        .stroke(QiShiColor.cameraOverlay.opacity(0.78), style: StrokeStyle(
+                            lineWidth: QiShiBorder.emphasized,
+                            lineCap: .round
+                        ))
+                        .overlay(alignment: .bottom) {
+                            if !viewModel.hasDrafts {
+                                Text("photoCapture.guidance")
+                                    .qiShiTypography(.body)
+                                    .foregroundStyle(QiShiColor.cameraOverlay.opacity(0.9))
+                                    .padding(.horizontal, QiShiSpacing.small)
+                                    .padding(.bottom, QiShiSpacing.xxSmall)
+                                    .transition(.opacity)
+                            }
+                        }
+                }
+                .frame(width: viewfinder.width, height: viewfinder.height)
+                .position(x: viewfinder.midX, y: viewfinder.midY)
+                .allowsHitTesting(false)
+                .animation(.easeOut(duration: 0.2), value: viewModel.hasDrafts)
+
+                // 左上角：关闭按钮 × + 年月日（紧贴安全区下沿）
+                HStack(alignment: .center, spacing: QiShiSpacing.small) {
+                    Button {
+                        session?.emitFeedback(.impactLight)
+                        onClose()
+                    } label: {
+                        QiShiIconView(icon: .close, size: 18, isDecorative: true, tint: QiShiColor.cameraOverlay)
+                            .frame(width: 38, height: 38)
+                            .background(.ultraThinMaterial, in: Circle())
+                            .environment(\.colorScheme, .dark)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("关闭相机")
+                    .accessibilityIdentifier("meal-multi-capture-close")
+
+                    Text(captureDate, format: .dateTime.year().month().day())
+                        .qiShiTypography(.title)
+                        .foregroundStyle(QiShiColor.cameraOverlay)
+                        .qiShiShadow(.imageContact)
+                        .lineLimit(1)
+                        .allowsHitTesting(false)
+                        .accessibilityIdentifier("meal-multi-capture-date")
+                }
+                .padding(.leading, QiShiSpacing.large)
+                .padding(.trailing, QiShiSpacing.screen)
+                .padding(.top, QiShiSpacing.small)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+
+                // 限额/错误提示条
+                if let message = viewModel.limitBannerMessage {
+                    Text(message)
+                        .qiShiTypography(.caption)
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, QiShiSpacing.medium)
+                        .padding(.vertical, QiShiSpacing.xSmall)
+                        .background(Color.black.opacity(0.68), in: Capsule())
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .padding(.top, QiShiSpacing.small + 48)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+
+                // 底部：通栏缩略图条（置于黑色取景区底边内侧） + 白色控制栏
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    if viewModel.hasDrafts {
+                        filmstripTray
+                            .padding(.bottom, 14)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
+                    }
+                    shutterControlBar
+                        .padding(.horizontal, QiShiSpacing.xxLarge)
+                        .padding(.top, QiShiSpacing.medium)
+                        .padding(.bottom, QiShiSpacing.large)
+                }
+                .animation(.spring(response: 0.32, dampingFraction: 0.82), value: viewModel.drafts.count)
+            }
         }
-        .statusBarHidden(true)
+        .overlay {
+            if let draft = reviewingDraft {
+                MealDraftReviewOverlay(
+                    draft: draft,
+                    onCancel: {
+                        reviewingDraftID = nil
+                    },
+                    onCommit: { data, image, originalSticker, cutoutState, displayMode in
+                        viewModel.updateDraft(
+                            id: draft.id,
+                            originalData: data,
+                            originalImage: image,
+                            originalStickerImage: originalSticker,
+                            cutoutState: cutoutState,
+                            displayMode: displayMode
+                        )
+                        reviewingDraftID = nil
+                    }
+                )
+                .ignoresSafeArea()
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeInOut(duration: 0.2), value: reviewingDraftID)
         .photosPicker(
             isPresented: $isPhotoPickerPresented,
             selection: $selectedPickerItems,
             maxSelectionCount: max(1, viewModel.remainingSlots),
-            matching: .images
+            selectionBehavior: .ordered,
+            matching: .images,
+            preferredItemEncoding: .current
         )
         .onChange(of: selectedPickerItems) { _, items in
             guard !items.isEmpty else { return }
@@ -95,7 +236,6 @@ struct MealMultiCaptureView: View {
                         viewModel.focus(at: layerPoint, devicePoint: devicePoint)
                     }
                 )
-                .ignoresSafeArea()
             } else {
                 simulatorViewfinder
             }
@@ -119,36 +259,35 @@ struct MealMultiCaptureView: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .ignoresSafeArea()
-
             VStack(spacing: QiShiSpacing.small) {
                 QiShiIconView(icon: .capture, size: 40, isDecorative: true, tint: .white.opacity(0.5))
                 Text("连拍多道菜品，自动抠出食物贴纸")
                     .qiShiTypography(.caption)
                     .foregroundStyle(.white.opacity(0.65))
             }
-            .padding(.bottom, 160)
         }
     }
 
     private var cameraUnavailableView: some View {
-        VStack(spacing: QiShiSpacing.regular) {
-            QiShiIconView(icon: .captureDisabled, size: 36, isDecorative: true, tint: .white.opacity(0.75))
-            Text("无法访问相机，可从相册多选照片")
-                .qiShiTypography(.body)
-                .foregroundStyle(.white.opacity(0.85))
-            Button {
-                isPhotoPickerPresented = true
-            } label: {
-                Text("打开相册")
-                    .qiShiTypography(.bodyEmphasized)
-                    .foregroundStyle(QiShiColor.textPrimary)
-                    .padding(.horizontal, QiShiSpacing.large)
-                    .padding(.vertical, QiShiSpacing.small)
-                    .background(QiShiColor.surfaceCanvas, in: Capsule())
+        ZStack {
+            QiShiColor.cameraPreview
+            VStack(spacing: QiShiSpacing.regular) {
+                QiShiIconView(icon: .captureDisabled, size: 36, isDecorative: true, tint: .white.opacity(0.75))
+                Text("无法访问相机，可从相册多选照片")
+                    .qiShiTypography(.body)
+                    .foregroundStyle(.white.opacity(0.85))
+                Button {
+                    isPhotoPickerPresented = true
+                } label: {
+                    Text("打开相册")
+                        .qiShiTypography(.bodyEmphasized)
+                        .foregroundStyle(QiShiColor.textPrimary)
+                        .padding(.horizontal, QiShiSpacing.large)
+                        .padding(.vertical, QiShiSpacing.small)
+                        .background(QiShiColor.surfaceCanvas, in: Capsule())
+                }
             }
         }
-        .padding(.bottom, 120)
     }
 
     private var shutterFlashOverlay: some View {
@@ -158,173 +297,74 @@ struct MealMultiCaptureView: View {
             .allowsHitTesting(false)
     }
 
-    // MARK: - 顶部与底部浮层控件
+    // MARK: - 底部通栏缩略图条（点击进入单张精修，左右全宽不裁切）
 
-    private var chromeOverlay: some View {
-        VStack(spacing: 0) {
-            topBar
-            if let message = viewModel.limitBannerMessage {
-                Text(message)
-                    .qiShiTypography(.caption)
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, QiShiSpacing.medium)
-                    .padding(.vertical, QiShiSpacing.xSmall)
-                    .background(Color.black.opacity(0.68), in: Capsule())
-                    .padding(.top, QiShiSpacing.xSmall)
-                    .transition(.move(edge: .top).combined(with: .opacity))
-            }
-            Spacer(minLength: 0)
-            bottomDock
-        }
-        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: viewModel.limitBannerMessage)
-    }
-
-    private var topBar: some View {
-        HStack(alignment: .center, spacing: 10) {
-            Button(action: onClose) {
-                QiShiIconView(icon: .close, size: 18, isDecorative: true, tint: .white)
-                    .frame(width: 40, height: 40)
-                    .background(.ultraThinMaterial, in: Circle())
-                    .environment(\.colorScheme, .dark)
-            }
-            .accessibilityLabel("关闭相机")
-            .accessibilityIdentifier("meal-multi-capture-close")
-
-            filmstripTraySlot
-        }
-        .padding(.leading, QiShiSpacing.regular)
-        .padding(.trailing, QiShiSpacing.small)
-        .padding(.top, QiShiSpacing.medium)
-    }
-
-    private var bottomDock: some View {
-        VStack(spacing: QiShiSpacing.medium) {
-            if viewModel.zoom.presets.count > 1 && viewModel.cameraError == nil {
-                zoomPresetBar
-            } else {
-                Color.clear.frame(height: 36)
-            }
-
-            shutterControlBar
-        }
-        .padding(.top, QiShiSpacing.medium)
-        .padding(.bottom, QiShiSpacing.large)
-        .background(
-            LinearGradient(
-                colors: [.clear, Color.black.opacity(0.55), Color.black.opacity(0.86)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-        )
-        .animation(.spring(response: 0.34, dampingFraction: 0.82), value: viewModel.drafts.count)
-    }
-
-    private var zoomPresetBar: some View {
-        HStack(spacing: 6) {
-            ForEach(viewModel.zoom.presets, id: \.self) { preset in
-                let isSelected = abs(viewModel.zoom.factor - preset) < 0.12
-                Button {
-                    viewModel.setZoom(preset)
-                } label: {
-                    Text(preset == floor(preset) ? "\(Int(preset))x" : String(format: "%.1fx", preset))
-                        .font(.system(size: 12, weight: .semibold, design: .rounded))
-                        .foregroundStyle(isSelected ? Color.black : Color.white.opacity(0.9))
-                        .frame(width: 34, height: 28)
-                        .background(isSelected ? Color.white : Color.black.opacity(0.38), in: Capsule())
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(4)
-        .background(Color.black.opacity(0.32), in: Capsule())
-    }
-
-    // MARK: - 顶部紧凑单行连拍缩略图槽位（关闭按钮右侧，可左右滚动）
-
-    private var filmstripTraySlot: some View {
-        ZStack(alignment: .leading) {
-            if viewModel.hasDrafts {
-                ScrollViewReader { proxy in
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            ForEach(viewModel.drafts) { draft in
-                                FilmstripThumbnailItem(
-                                    draft: draft,
-                                    onDelete: {
-                                        withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                                            viewModel.removeDraft(id: draft.id)
-                                        }
-                                    }
-                                )
-                                .id(draft.id)
-                                .transition(.asymmetric(
-                                    insertion: .scale(scale: 0.65).combined(with: .opacity),
-                                    removal: .scale(scale: 0.5).combined(with: .opacity)
-                                ))
+    private var filmstripTray: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 10) {
+                    ForEach(viewModel.drafts) { draft in
+                        FilmstripThumbnailItem(
+                            draft: draft,
+                            onTap: {
+                                session?.emitFeedback(.impactLight)
+                                reviewingDraftID = draft.id
+                            },
+                            onDelete: {
+                                withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                    viewModel.removeDraft(id: draft.id)
+                                }
                             }
-                        }
-                        .padding(.trailing, QiShiSpacing.regular)
-                        .padding(.vertical, 4)
-                    }
-                    .onChange(of: viewModel.drafts.count) { _, _ in
-                        if let lastID = viewModel.drafts.last?.id {
-                            withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
-                                proxy.scrollTo(lastID, anchor: .trailing)
-                            }
-                        }
+                        )
+                        .id(draft.id)
+                        .transition(.asymmetric(
+                            insertion: .scale(scale: 0.65).combined(with: .opacity),
+                            removal: .scale(scale: 0.5).combined(with: .opacity)
+                        ))
                     }
                 }
-                .transition(.opacity)
+                .padding(.horizontal, QiShiSpacing.large)
+                .padding(.top, 6)
+                .padding(.bottom, 2)
+            }
+            .onChange(of: viewModel.drafts.count) { _, _ in
+                if let lastID = viewModel.drafts.last?.id {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.82)) {
+                        proxy.scrollTo(lastID, anchor: .trailing)
+                    }
+                }
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 54)
+        .frame(height: 60)
         .accessibilityIdentifier("meal-multi-capture-filmstrip")
     }
 
-    // MARK: - 快门控制栏（右侧白色「确认」按钮直达食记）
+    // MARK: - 底部控制栏（左相册 / 中快门 / 右深色实心确认 ✓）
 
     private var shutterControlBar: some View {
-        HStack(alignment: .center) {
-            // 左侧：相册多选入口
+        HStack {
+            // 左侧：相册多选
             Button {
+                session?.emitFeedback(.impactLight)
                 isPhotoPickerPresented = true
             } label: {
-                ZStack {
-                    if let thumb = viewModel.recentThumbnail {
-                        Image(uiImage: thumb)
-                            .resizable()
-                            .scaledToFill()
-                            .frame(width: 48, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .stroke(.white.opacity(0.65), lineWidth: 1.5)
-                            )
-                    } else {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(.white.opacity(0.16))
-                            .frame(width: 48, height: 48)
-                            .overlay {
-                                QiShiIconView(icon: .photo, size: 20, isDecorative: true, tint: .white)
-                            }
-                    }
-                }
+                QiShiIconView(icon: .photo, size: QiShiIconSize.medium, isDecorative: true, tint: QiShiColor.iconPrimary)
+                    .frame(width: Self.sideControlSize, height: Self.sideControlSize)
             }
+            .buttonStyle(CameraControlButtonStyle())
             .disabled(!viewModel.canCaptureMore)
-            .opacity(viewModel.canCaptureMore ? 1 : 0.45)
-            .frame(minWidth: 96, alignment: .leading)
+            .opacity(viewModel.canCaptureMore ? 1 : 0.65)
             .accessibilityLabel("从相册选择照片")
             .accessibilityIdentifier("meal-multi-capture-album")
 
-            Spacer()
+            Spacer(minLength: QiShiSpacing.regular)
 
-            // 中间：项目原版贝壳胡桃漆器快门
+            // 中间：统一贝壳胡桃漆器快门
             Button {
+                session?.emitFeedback(.impactSoft)
                 Task { await viewModel.capturePhoto() }
             } label: {
-                Color.clear.frame(width: 88, height: 88)
+                Color.clear
             }
             .buttonStyle(CapturePrimaryButtonStyle(
                 isLiveShutter: true,
@@ -335,69 +375,78 @@ struct MealMultiCaptureView: View {
             .accessibilityLabel("拍摄食物照片")
             .accessibilityIdentifier("meal-multi-capture-shutter")
 
-            Spacer()
+            Spacer(minLength: QiShiSpacing.regular)
 
-            // 右侧：白色「确认」按钮，点击直接提交回到食记列表
-            Group {
-                if viewModel.hasDrafts {
-                    Button(action: onConfirm) {
-                        Text("确认")
-                            .font(.system(size: 15, weight: .semibold))
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-                            .foregroundStyle(QiShiColor.textPrimary)
-                            .padding(.horizontal, 20)
-                            .padding(.vertical, 12)
-                            .background(Color.white, in: Capsule())
-                            .shadow(color: .black.opacity(0.24), radius: 10, y: 4)
+            // 右侧：有草稿时显示深色实心确认按钮（带张数角标），无草稿时留空占位
+            if viewModel.hasDrafts {
+                Button {
+                    session?.emitFeedback(.impactLight)
+                    onConfirm()
+                } label: {
+                    HStack(spacing: 4) {
+                        QiShiIconView(icon: .checkFat, size: 18, isDecorative: true, tint: QiShiColor.textInverse)
+                        Text("\(viewModel.drafts.count)")
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundStyle(QiShiColor.textInverse)
                     }
-                    .buttonStyle(.plain)
-                    .transition(.scale(scale: 0.82).combined(with: .opacity))
-                    .accessibilityIdentifier("meal-multi-capture-confirm")
-                } else {
-                    Color.clear.frame(width: 96, height: 44)
+                    .frame(minWidth: Self.sideControlSize, minHeight: Self.sideControlSize)
+                    .padding(.horizontal, 6)
+                    .background(QiShiColor.textPrimary, in: Capsule())
+                    .qiShiShadow(.imageSoft)
                 }
+                .buttonStyle(.plain)
+                .transition(.scale(scale: 0.82).combined(with: .opacity))
+                .accessibilityLabel(Text("photoCapture.confirm"))
+                .accessibilityIdentifier("meal-multi-capture-confirm")
+            } else {
+                Color.clear
+                    .frame(width: Self.sideControlSize, height: Self.sideControlSize)
+                    .accessibilityHidden(true)
             }
-            .frame(minWidth: 96, alignment: .trailing)
         }
-        .padding(.horizontal, QiShiSpacing.large)
     }
 }
 
 private struct FilmstripThumbnailItem: View {
     let draft: CapturedMealDraft
+    let onTap: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Group {
-                if draft.displayMode == .cutout && draft.isCutoutReady {
-                    Image(uiImage: draft.displayImage)
-                        .resizable()
-                        .scaledToFit()
-                        .padding(3)
-                } else {
-                    Image(uiImage: draft.displayImage)
-                        .resizable()
-                        .scaledToFill()
+            Button(action: onTap) {
+                Group {
+                    if draft.displayMode == .cutout && draft.isCutoutReady {
+                        Image(uiImage: draft.displayImage)
+                            .resizable()
+                            .scaledToFit()
+                            .padding(3)
+                    } else {
+                        Image(uiImage: draft.displayImage)
+                            .resizable()
+                            .scaledToFill()
+                    }
                 }
+                .frame(width: 48, height: 48)
+                .background(.ultraThinMaterial)
+                .environment(\.colorScheme, .dark)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(.white.opacity(0.35), lineWidth: 1)
+                )
             }
-            .frame(width: 44, height: 44)
-            .background(Color.white.opacity(0.18))
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(.white.opacity(0.75), lineWidth: 1)
-            )
+            .buttonStyle(.plain)
+            .accessibilityLabel("编辑这张照片")
 
             Button(action: onDelete) {
                 QiShiIconView(icon: .close, size: 9, isDecorative: true, tint: .white)
-                    .frame(width: 17, height: 17)
-                    .background(Color.black.opacity(0.76), in: Circle())
-                    .overlay(Circle().stroke(.white.opacity(0.5), lineWidth: 0.8))
+                    .frame(width: 18, height: 18)
+                    .background(Color.black.opacity(0.8), in: Circle())
+                    .overlay(Circle().stroke(.white.opacity(0.55), lineWidth: 0.8))
             }
             .buttonStyle(.plain)
-            .offset(x: 4, y: -4)
+            .offset(x: 5, y: -5)
             .accessibilityLabel("移除这张照片")
         }
         .padding(.top, 4)

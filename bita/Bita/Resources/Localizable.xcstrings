@@ -10,6 +10,9 @@
     " %@ g" : {
 
     },
+    " → " : {
+
+    },
     " 种食材" : {
 
     },
@@ -100,6 +103,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@%2$@"
+          }
+        }
+      }
+    },
+    "%@%@%@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@%2$@%3$@"
           }
         }
       }
@@ -6567,7 +6580,6 @@
       }
     },
     "photoCapture.confirm" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -13164,9 +13176,6 @@
         }
       }
     },
-    "确认" : {
-
-    },
     "禽类" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13203,6 +13212,9 @@
           }
         }
       }
+    },
+    "编辑这张照片" : {
+
     },
     "网络状态" : {
 

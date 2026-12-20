@@ -23,12 +23,28 @@ struct MealEditChatItem: Identifiable, Equatable {
         let isWarning: Bool
 
         static func rows(from result: MealEditResult) -> [Feedback] {
-            var shown = Set<String>()
-            let completed = result.changes.compactMap { change -> Feedback? in
-                guard change.status != "keep" else { return nil }
+            let active = result.changes.filter { $0.status != "keep" }
+            let foodDeletes = active.filter { $0.ingredientID == nil && $0.status == "delete" }
+            let foodAdds = active.filter { $0.ingredientID == nil && $0.status == "add" }
+            var merged: [Feedback] = []
+            var consumedIndexes = Set<Int>()
+            if foodDeletes.count == foodAdds.count && !foodDeletes.isEmpty {
+                for (deleted, added) in zip(foodDeletes, foodAdds) {
+                    let beforeText = (deleted.before ?? deleted.displayText).trimmingCharacters(in: .whitespacesAndNewlines)
+                    let afterText = added.after.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !beforeText.isEmpty && !afterText.isEmpty {
+                        merged.append(Feedback(text: "\(beforeText) → \(afterText)", isWarning: false))
+                        if let i = active.firstIndex(where: { $0 == deleted }) { consumedIndexes.insert(i) }
+                        if let j = active.firstIndex(where: { $0 == added }) { consumedIndexes.insert(j) }
+                    }
+                }
+            }
+            var shown = Set(merged.map(\.text))
+            var completed = merged
+            for (index, change) in active.enumerated() where !consumedIndexes.contains(index) {
                 let text = change.displayText.trimmingCharacters(in: .whitespacesAndNewlines)
-                guard !text.isEmpty, shown.insert(text).inserted else { return nil }
-                return Feedback(text: text, isWarning: false)
+                guard !text.isEmpty, shown.insert(text).inserted else { continue }
+                completed.append(Feedback(text: text, isWarning: false))
             }
             return completed + result.unresolved.map { Feedback(text: $0, isWarning: true) }
         }
@@ -36,7 +52,7 @@ struct MealEditChatItem: Identifiable, Equatable {
 
     static func verifiedFeedback(before: MealNutritionSnapshot, after: MealNutritionSnapshot, unresolved: [String]) -> [Feedback] {
         func grams(_ value: Double?) -> String {
-            value.map { " \($0.formatted(.number.precision(.fractionLength(0...2)))) g" } ?? ""
+            value.map { " \($0.formatted(.number.precision(.fractionLength(0)))) g" } ?? ""
         }
         func foodLabel(_ food: MealNutritionSnapshot.Food) -> String {
             (food.quantityText ?? "") + food.name
@@ -44,13 +60,24 @@ struct MealEditChatItem: Identifiable, Equatable {
         func ingredientLabel(_ ingredient: MealNutritionSnapshot.Ingredient) -> String {
             ingredient.name + grams(ingredient.estimatedEatenGrams)
         }
+        let addedFoods = after.foods.filter { current in
+            !current.isDeleted && !before.foods.contains(where: { $0.id == current.id })
+        }
+        let removedFoods = after.foods.compactMap { current -> MealNutritionSnapshot.Food? in
+            guard let old = before.foods.first(where: { $0.id == current.id }),
+                  !old.isDeleted, current.isDeleted else { return nil }
+            return old
+        }
+        let isSingleReplacement = removedFoods.count == 1 && addedFoods.count == 1
         var rows: [Feedback] = []
-        if before.name != after.name {
+        if isSingleReplacement {
+            rows.append(Feedback(text: "\(foodLabel(removedFoods[0])) → \(foodLabel(addedFoods[0]))", isWarning: false))
+        } else if before.name != after.name {
             rows.append(Feedback(text: "\(before.name) → \(after.name)", isWarning: false))
         }
         for current in after.foods {
             guard let old = before.foods.first(where: { $0.id == current.id }) else {
-                if !current.isDeleted {
+                if !current.isDeleted && !isSingleReplacement {
                     rows.append(Feedback(text: String(localized: "mealEdit.addedPrefix") + foodLabel(current), isWarning: false))
                 }
                 continue
@@ -59,6 +86,7 @@ struct MealEditChatItem: Identifiable, Equatable {
             let foodChanged = old.name != current.name || old.quantityText != current.quantityText ||
                 old.eaten != current.eaten || old.isDeleted != current.isDeleted
             if foodChanged {
+                if current.isDeleted && isSingleReplacement { continue }
                 let text: String
                 if current.isDeleted {
                     text = String(localized: "mealEdit.removedPrefix") + old.name
@@ -307,38 +335,75 @@ struct MealAdjustmentLogView: View {
 
     var body: some View {
         if !visibleItems.isEmpty {
-            VStack(alignment: .leading, spacing: QiShiSpacing.medium) {
-                Text("调整记录")
-                    .qiShiTypography(.caption)
-                    .foregroundStyle(QiShiColor.textSecondary)
+            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+                HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.xSmall) {
+                    Text("调整记录")
+                        .qiShiTypography(.caption)
+                        .foregroundStyle(QiShiColor.textSecondary)
+                    if visibleItems.count > 1 {
+                        Text(verbatim: "· \(visibleItems.count) 次")
+                            .qiShiTypography(.caption)
+                            .foregroundStyle(QiShiColor.textSecondary.opacity(0.8))
+                    }
+                }
 
-                ForEach(visibleItems) { item in
-                    if item.status == .failed {
-                        HStack(spacing: QiShiSpacing.small) {
-                            Text(item.failureMessage ?? "更新失败，请重试")
-                                .qiShiTypography(.body)
-                                .foregroundStyle(QiShiColor.textSecondary)
-                            Spacer()
-                            Button("重试") { onRetry(item.id) }
-                                .qiShiTypography(.caption)
-                                .foregroundStyle(QiShiColor.textPrimary)
-                        }
-                    } else {
-                        VStack(alignment: .leading, spacing: QiShiSpacing.small) {
-                            ForEach(Array(item.feedback.enumerated()), id: \.offset) { _, row in
-                                HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.small) {
-                                    Text("·")
-                                        .qiShiTypography(.body)
-                                        .foregroundStyle(QiShiColor.textSecondary)
-                                    Text(row.text)
-                                        .qiShiTypography(.body)
-                                        .foregroundStyle(row.isWarning ? QiShiColor.textSecondary : QiShiColor.textPrimary)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
+                        let isLast = index == visibleItems.count - 1
+                        HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                            VStack(spacing: 0) {
+                                Circle()
+                                    .fill(item.status == .failed ? QiShiColor.textSecondary.opacity(0.5) : QiShiColor.textPrimary.opacity(0.75))
+                                    .frame(width: 6, height: 6)
+                                    .padding(.top, 6)
+                                if !isLast {
+                                    Rectangle()
+                                        .fill(QiShiColor.borderSubtle.opacity(0.65))
+                                        .frame(width: 1)
+                                        .frame(maxHeight: .infinity)
+                                        .padding(.top, 4)
                                 }
                             }
+                            .frame(width: 10)
+
+                            VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                                let trimmedPrompt = item.userText.trimmingCharacters(in: .whitespacesAndNewlines)
+                                if !trimmedPrompt.isEmpty {
+                                    HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.small) {
+                                        Text(verbatim: "“\(trimmedPrompt)”")
+                                            .qiShiTypography(.caption)
+                                            .foregroundStyle(QiShiColor.textSecondary)
+                                            .lineLimit(2)
+                                        Spacer(minLength: QiShiSpacing.xSmall)
+                                        Text(verbatim: MealLocalDateFormatter.formatMealTime(item.repliedAt ?? item.sentAt, timezoneIdentifier: TimeZone.current.identifier))
+                                            .qiShiTypography(.caption)
+                                            .foregroundStyle(QiShiColor.textSecondary.opacity(0.7))
+                                            .fixedSize()
+                                    }
+                                }
+
+                                if item.status == .failed {
+                                    HStack(spacing: QiShiSpacing.small) {
+                                        Text(item.failureMessage ?? "更新失败，请重试")
+                                            .qiShiTypography(.body)
+                                            .foregroundStyle(QiShiColor.textSecondary)
+                                        Spacer()
+                                        Button("重试") { onRetry(item.id) }
+                                            .qiShiTypography(.caption)
+                                            .foregroundStyle(QiShiColor.textPrimary)
+                                    }
+                                } else {
+                                    VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                                        ForEach(Array(item.feedback.enumerated()), id: \.offset) { _, row in
+                                            adjustmentRowText(row)
+                                                .qiShiTypography(.body)
+                                                .fixedSize(horizontal: false, vertical: true)
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(.bottom, isLast ? 0 : QiShiSpacing.medium)
                         }
-                    }
-                    if item.id != visibleItems.last?.id {
-                        Divider()
                     }
                 }
             }
@@ -348,5 +413,19 @@ struct MealAdjustmentLogView: View {
             .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card))
             .qiShiShadow(.surfaceFloating)
         }
+    }
+
+    private func adjustmentRowText(_ row: MealEditChatItem.Feedback) -> Text {
+        if row.isWarning {
+            return Text(row.text).foregroundStyle(QiShiColor.textSecondary)
+        }
+        let parts = row.text.components(separatedBy: " → ")
+        if parts.count == 2 {
+            let before = Text(parts[0]).foregroundStyle(QiShiColor.textSecondary)
+            let arrow = Text(" → ").foregroundStyle(QiShiColor.textSecondary.opacity(0.6))
+            let after = Text(parts[1]).foregroundStyle(QiShiColor.textPrimary).fontWeight(.semibold)
+            return Text("\(before)\(arrow)\(after)")
+        }
+        return Text(row.text).foregroundStyle(QiShiColor.textPrimary)
     }
 }

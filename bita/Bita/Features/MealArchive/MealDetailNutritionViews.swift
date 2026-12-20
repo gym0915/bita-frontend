@@ -17,7 +17,7 @@ struct MealFoodIngredient {
     var preparedGrams: Double? = nil
 
     var displayName: String {
-        "\(name)（\(role)）"
+        name
     }
 }
 
@@ -48,6 +48,7 @@ struct MealFoodRow: View {
     let identifier: String
     let titleStyle: QiShiTypographyStyle
     var usesCompactNutrition = false
+    var showsNutritionSummary = true
     var isUneaten = false
     @State private var isExpanded = false
 
@@ -143,8 +144,8 @@ struct MealFoodRow: View {
                     .qiShiTypography(titleStyle)
                 if isUneaten { uneatenBadge }
                 Spacer(minLength: QiShiSpacing.small)
-                if let nutrition {
-                    Text(nutrition.energy.map { "\($0.formatted(.number.precision(.fractionLength(0...2)))) kcal" } ?? "— kcal")
+                if let nutrition, showsNutritionSummary {
+                    Text(nutrition.energy.map { "\($0.formatted(.number.precision(.fractionLength(0)))) kcal" } ?? "— kcal")
                         .contentTransition(.numericText())
                         .qiShiTypography(usesCompactNutrition ? .quantity : .body)
                         .foregroundStyle(usesCompactNutrition ? QiShiColor.textSecondary : QiShiColor.textPrimary)
@@ -156,7 +157,7 @@ struct MealFoodRow: View {
                         .accessibilityHidden(true)
                 }
             }
-            if let nutrition, !isUneaten || isExpanded {
+            if let nutrition, showsNutritionSummary, !isUneaten || isExpanded {
                 if usesCompactNutrition {
                     HStack(alignment: .top, spacing: QiShiSpacing.small) {
                         compactNutrient("mealDetail.protein", nutrition.protein)
@@ -181,7 +182,7 @@ struct MealFoodRow: View {
         VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
             Text(title)
                 .foregroundStyle(QiShiColor.textSecondary)
-            Text(value.map { "\($0.formatted(.number.precision(.fractionLength(0...2)))) g" } ?? "—")
+            Text(value.map { "\($0.formatted(.number.precision(.fractionLength(0)))) g" } ?? "—")
                 .contentTransition(.numericText())
                 .qiShiTypography(.quantity)
                 .foregroundStyle(QiShiColor.textPrimary)
@@ -192,7 +193,7 @@ struct MealFoodRow: View {
     }
 
     private func nutrientLabel(_ title: LocalizedStringKey, _ value: Double?) -> some View {
-        Text("\(Text(title))\(Text(value.map { " \($0.formatted(.number.precision(.fractionLength(0...2)))) g" } ?? " —"))")
+        Text("\(Text(title))\(Text(value.map { " \($0.formatted(.number.precision(.fractionLength(0)))) g" } ?? " —"))")
             .qiShiTypography(.detailStepNumber)
             .fixedSize(horizontal: false, vertical: true)
     }

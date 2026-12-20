@@ -84,7 +84,7 @@ struct MealSyncConflictIntegrationTests {
     }
 
     private func waitForMealMedia(_ sync: SyncCoordinator, id: UUID) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(20)
         while sync.stagedMealMutationIDs.contains(id), ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(20))
         }

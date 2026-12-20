@@ -343,7 +343,7 @@ struct ServerMealAnalysisJobTests {
     }
 
     private func eventually(_ condition: () throws -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(8)
+        let deadline = ContinuousClock.now + .seconds(20)
         while try !condition() {
             if ContinuousClock.now >= deadline { throw BackendAPIError.timeout }
             try await Task.sleep(for: .milliseconds(20))

@@ -111,8 +111,9 @@ struct CapturedMealDraft: Identifiable {
 @MainActor
 @Observable
 final class MealMultiCaptureViewModel {
-    static let maxDraftCount = 6
+    static let defaultMaxDraftCount = 6
 
+    let maxDraftCount: Int
     let captureService: any PhotoCaptureService
     private let cutoutGate: CutoutGate
     private var cutoutTasks: [UUID: Task<Void, Never>] = [:]
@@ -134,14 +135,16 @@ final class MealMultiCaptureViewModel {
     /// Phase 1 调试开关：开启后在批量 Mock 分析中随机令 1 条失败，便于验证单条失败重试体验。
     var simulateSingleFailure = false
 
-    var canCaptureMore: Bool { drafts.count < Self.maxDraftCount }
-    var remainingSlots: Int { max(0, Self.maxDraftCount - drafts.count) }
+    var canCaptureMore: Bool { drafts.count < maxDraftCount }
+    var remainingSlots: Int { max(0, maxDraftCount - drafts.count) }
     var hasDrafts: Bool { !drafts.isEmpty }
 
     init(
+        maxDraftCount: Int = defaultMaxDraftCount,
         captureService: (any PhotoCaptureService)? = nil,
         cutoutLimit: Int = 2
     ) {
+        self.maxDraftCount = max(1, maxDraftCount)
         if let captureService {
             self.captureService = captureService
         } else {
@@ -233,7 +236,7 @@ final class MealMultiCaptureViewModel {
     func capturePhoto() async {
         guard !isCapturing else { return }
         guard canCaptureMore else {
-            showLimitBanner("单次最多拍 \(Self.maxDraftCount) 张")
+            showLimitBanner("单次最多拍 \(maxDraftCount) 张")
             return
         }
         isCapturing = true
@@ -260,7 +263,7 @@ final class MealMultiCaptureViewModel {
             }
         }
         if items.count > remainingSlots && !canCaptureMore {
-            showLimitBanner("已达单次 \(Self.maxDraftCount) 张上限")
+            showLimitBanner("已达单次 \(maxDraftCount) 张上限")
         }
         return addedAny
     }
@@ -290,6 +293,30 @@ final class MealMultiCaptureViewModel {
         cutoutTasks[id]?.cancel()
         cutoutTasks[id] = nil
         drafts.removeAll { $0.id == id }
+    }
+
+    /// 确认单张精修（切换原图/抠图或裁剪重抠）后写回草稿，同时取消该草稿旧的后台抠图任务。
+    func updateDraft(
+        id: UUID,
+        originalData: Data,
+        originalImage: UIImage,
+        originalStickerImage: UIImage?,
+        cutoutState: MealCutoutState,
+        displayMode: MealCaptureDisplayMode
+    ) {
+        guard let index = drafts.firstIndex(where: { $0.id == id }) else { return }
+        cutoutTasks[id]?.cancel()
+        cutoutTasks[id] = nil
+        drafts[index] = CapturedMealDraft(
+            id: id,
+            capturedAt: drafts[index].capturedAt,
+            originalData: originalData,
+            originalImage: originalImage,
+            originalStickerImage: originalStickerImage,
+            cutoutState: cutoutState,
+            displayMode: displayMode,
+            userOverriddenMode: true
+        )
     }
 
     func setDisplayMode(_ mode: MealCaptureDisplayMode, for id: UUID) {
@@ -411,7 +438,7 @@ final class MealMultiCaptureViewModel {
     }
 
     /// 为原图渲染与全 App 一致的暖白纸边与落纸阴影贴纸成品。
-    nonisolated private static func renderOriginalSticker(from image: UIImage) -> UIImage? {
+    nonisolated static func renderOriginalSticker(from image: UIImage) -> UIImage? {
         guard let cgImage = image.cgImage,
               let rendered = try? StickerImageRenderer.renderOriginalPhoto(cgImage) else {
             return nil
@@ -420,7 +447,7 @@ final class MealMultiCaptureViewModel {
     }
 
     /// 在已裁好的透明主体四周补透明留白，再渲染模切贴纸（直接接收 CGImage，避免二次 PNG 解码与二次裁切）。
-    nonisolated private static func renderTightSticker(from cropped: CGImage) -> UIImage? {
+    nonisolated static func renderTightSticker(from cropped: CGImage) -> UIImage? {
         guard cropped.width >= 32, cropped.height >= 32 else {
             return UIImage(cgImage: cropped, scale: 1, orientation: .up)
         }
