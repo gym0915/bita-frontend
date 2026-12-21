@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 XCTest 和 YouPu 调试启动配置。
- * [OUTPUT]: 验证应用导航、食记菜单、设置页和入谱状态卡。
+ * [OUTPUT]: 验证应用导航、食记菜单、设置页、注销确认和入谱状态卡。
  * [POS]: YouPuUITests 的端到端界面测试入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -106,6 +106,31 @@ final class YouPuUITests: XCTestCase {
         XCTAssertEqual(cookingTitle.frame.midY, homeTitleCenter.y, accuracy: 2)
         XCTAssertEqual(textSize.frame.midX, homeButtonCenter.x, accuracy: 2)
         XCTAssertEqual(textSize.frame.midY, homeButtonCenter.y, accuracy: 2)
+    }
+
+    @MainActor
+    func testDeletionRequiresConsentAndAllowsCancellation() {
+        let app = launchUITestApp()
+        openSettings(in: app)
+        let settings = XCTAttachment(screenshot: app.screenshot())
+        settings.name = "账号设置"
+        settings.lifetime = .keepAlways
+        add(settings)
+        element("settings-delete-account", in: app).tap()
+        let submit = element("deletion-submit", in: app)
+        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        XCTAssertFalse(submit.isEnabled)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "注销说明"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        let consent = app.buttons["我已了解，注销后所有数据都无法恢复"]
+        if !consent.isHittable { app.swipeUp() }
+        consent.tap()
+        XCTAssertTrue(submit.wait(for: \.isEnabled, toEqual: true, timeout: 8))
+        submit.tap()
+        app.alerts.buttons["取消"].tap()
+        XCTAssertTrue(submit.exists)
     }
 
     @MainActor

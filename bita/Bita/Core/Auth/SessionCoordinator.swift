@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Apple 授权、共享后端客户端、认证存储和网络可达状态。
+ * [INPUT]: 依赖 Apple 授权、账号删除清理器、共享后端客户端、认证存储和网络可达状态。
  * [OUTPUT]: 提供会话状态、未同步提示与失效收口。
  * [POS]: 启动、探活和任务 API 共用会话失效流程。冷启动使用已保存账号统计未同步实体。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -18,7 +18,7 @@ final class SessionCoordinator {
     enum State: Equatable {
         case booting, unauthenticated, authenticating, awaitingTakeover, confirmingTakeover
         case authenticated(isOffline: Bool)
-        case loggingOut
+        case loggingOut, deleting
     }
 
     private(set) var state: State = .booting
@@ -33,6 +33,11 @@ final class SessionCoordinator {
     private(set) var pendingSessionRevokedNotice = false
     var serverURL: URL? { client.baseURL }
     var isNetworkAvailable: Bool { networkAvailable != false }
+
+    private let cleanup = AccountDeletionCleanup()
+    private(set) var submittingDeletion = false
+    private(set) var deletionOutcome: DeletionOutcome?
+    private(set) var cleanupRetryUser: String?
 
     private let store: any AuthSessionStoring
     let client: BackendAPIClient
@@ -77,6 +82,10 @@ final class SessionCoordinator {
         }
         monitor?.start(queue: DispatchQueue(label: "com.youpu.auth.network"))
 
+        if let id = cleanup.pendingUserId {
+            await completeDeletion(userId: id, receipt: nil)
+            return
+        }
         guard let session = try? store.loadSession() else {
             state = .unauthenticated
             return
@@ -255,8 +264,59 @@ final class SessionCoordinator {
         }
     }
 
+    func deleteAccount(userId: String, credential: AppleSignInCoordinator.Credential?) async throws {
+        guard case .authenticated = state, user?.userId == userId, !submittingDeletion,
+              (user?.provider == .apple) == (credential != nil) else { throw BackendAPIError.appleTokenInvalid }
+        submittingDeletion = true
+        defer { submittingDeletion = false }
+        sessionRevision += 1
+        scheduledProbe?.cancel()
+        let receipt = try await client.deleteAccount(credential: credential)
+        await completeDeletion(userId: userId, receipt: receipt)
+    }
+
+    private func completeDeletion(userId: String, receipt: DeletionReceipt?) async {
+        cleanupRetryUser = nil
+        state = .deleting
+        onWillEndSession?()
+        user = nil
+        pendingChangesNotice = nil
+        pendingSessionRevokedNotice = false
+        loginMessage = nil
+        do {
+            try cleanup.markAccepted(userId: userId)
+            if let active = try store.loadSession(), active.user.userId != userId {
+                try await cleanup.finish(userId: userId, store: store)
+                showMain(for: active.user, offline: true)
+                return
+            }
+            await onSessionInvalidatedCleanup?()
+            try await client.clearSession()
+            try await cleanup.finish(userId: userId, store: store)
+        } catch {
+            cleanupRetryUser = userId
+            return
+        }
+        if let receipt {
+            deletionOutcome = await client.deletionOutcome(receipt)
+        } else {
+            deletionOutcome = .unknown
+        }
+    }
+
+    func retryDeletionCleanup() async {
+        guard let id = cleanupRetryUser else { return }
+        await completeDeletion(userId: id, receipt: nil)
+    }
+
+    func dismissDeletionResult() {
+        guard deletionOutcome != nil else { return }
+        deletionOutcome = nil
+        state = .unauthenticated
+    }
+
     func logout() async {
-        guard case .authenticated = state else { return }
+        guard case .authenticated = state, !submittingDeletion else { return }
         await signOut(revokedAppleUser: nil)
     }
 
@@ -321,6 +381,7 @@ final class SessionCoordinator {
     }
 
     func handleSessionInvalidated() async {
+        guard !submittingDeletion else { return }
         guard case .authenticated = state else { return }
         await invalidateSession()
     }
@@ -339,6 +400,7 @@ final class SessionCoordinator {
     }
 
     private var acceptsValidation: Bool {
+        guard !submittingDeletion else { return false }
         if case .authenticated = state { return true }
         return state == .booting
     }
@@ -352,6 +414,7 @@ final class SessionCoordinator {
     }
 
     private func scheduleProbe() {
+        guard !submittingDeletion else { return }
         guard case .authenticated = state,
               networkAvailable != false, client.baseURL != nil, !isProbing else { return }
         scheduledProbe?.cancel()
