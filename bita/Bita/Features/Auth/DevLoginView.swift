@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftUI、会话协调器和认证文案。
- * [OUTPUT]: 提供开发登录表单与未同步提示。
+ * [OUTPUT]: 提供开发登录表单折叠入口。
  * [POS]: 在 Debug 构建收集凭证并保留接管失败后的账号输入。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -18,54 +18,32 @@ struct DevLoginView: View {
     }
 
     var body: some View {
-        Form {
-            if let notice = session.pendingChangesNotice {
-                Section { PendingSyncChangesBanner(count: notice.count) }
-            }
-            Section {
-                TextField("auth.account.title", text: $account)
+        DisclosureGroup("开发测试账号登录") {
+            VStack(spacing: QiShiSpacing.small) {
+                TextField("账号", text: $account)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("auth-account")
-                SecureField("auth.login.password", text: $password)
+                SecureField("密码", text: $password)
                     .textContentType(.password)
                     .submitLabel(.go)
                     .onSubmit(submit)
                     .accessibilityIdentifier("auth-password")
-            } header: {
-                Text("auth.login.development")
-            }
-            .disabled(isBusy)
-
-            Section {
-                Button(action: submit) {
-                    if session.state == .authenticating || session.state == .confirmingTakeover {
-                        ProgressView("auth.login.submitting")
-                    } else {
-                        Text("auth.login.submit")
-                    }
-                }
-                .disabled(!canSubmit)
-                .accessibilityIdentifier("auth-login")
-            } footer: {
-                if let message = session.loginMessage {
-                    Text(LocalizedStringKey(message))
-                        .foregroundStyle(.red)
-                        .accessibilityIdentifier("auth-login-error")
+                Button("登录", action: submit)
+                    .disabled(!canSubmit)
+                    .accessibilityIdentifier("auth-login")
+                if let serverURL = session.serverURL {
+                    Text(verbatim: serverURL.absoluteString)
+                        .qiShiTypography(.caption)
+                        .foregroundStyle(QiShiColor.textSecondary)
                 }
             }
-
-            if let serverURL = session.serverURL {
-                Text("auth.login.server.label \(serverURL.absoluteString)")
-                    .qiShiTypography(.caption)
-                    .foregroundStyle(QiShiColor.textSecondary)
-            }
+            .textFieldStyle(.roundedBorder)
+            .padding(.top, QiShiSpacing.small)
         }
-        .scrollContentBackground(.hidden)
-        .background(QiShiColor.surfaceCanvas.ignoresSafeArea())
+        .disabled(isBusy)
         .accessibilityIdentifier("auth-dev-login")
-        .authTakeoverAlert(session)
     }
 
     private func submit() {

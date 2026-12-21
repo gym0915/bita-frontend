@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 使用账号任务文件、食记仓储、媒体上传、同步协调器、共用摆盘映射与食记任务 API。
+ * [INPUT]: 使用账号任务文件、食记仓储、媒体上传、同步协调器、共用摆盘映射与食记任务 API及 QiShiLogger。
  * [OUTPUT]: 提交食记营养、摆盘与分量修改任务，恢复已受理的轮询，并回写食谱摆盘坐标。
  * [POS]: 原图只用于营养分析。摆盘临时绑定识别前景。保留可恢复的服务端任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -209,6 +209,7 @@ final class MealAnalysisJobCoordinator {
                 }
             } catch {
                 if closed { return }
+                for record in created { logFailure(error, record: record) }
                 if (error as? BackendAPIError)?.invalidatesSession == true {
                     await invalidateSession()
                 } else {
@@ -393,9 +394,11 @@ final class MealAnalysisJobCoordinator {
                     return
                 }
             } catch BackendAPIError.jobNotFound {
+                logFailure(BackendAPIError.jobNotFound, record: record)
                 try remove(id)
                 return
             } catch let error as BackendAPIError where record.jobType != .mealEdit && isTransient(error) {
+                logFailure(error, record: record)
                 if !online() { return }
             }
             try await sleep(delays[delayIndex])
@@ -513,9 +516,11 @@ final class MealAnalysisJobCoordinator {
             }
             do { try await operation() }
             catch let error as BackendAPIError where error.invalidatesSession {
+                logFailure(error, record: recordFor(id) ?? record)
                 traceEdit(recordFor(id) ?? record, "task.sessionInvalidated code=\(errorCode(error))")
                 if !Task.isCancelled { await invalidateSession() }
             } catch {
+                logFailure(error, record: recordFor(id) ?? record)
                 traceEdit(recordFor(id) ?? record, "task.error code=\(errorCode(error)) cancelled=\(Task.isCancelled)")
                 if !closed && !Task.isCancelled { fail(id, code: errorCode(error)) }
             }
@@ -586,6 +591,12 @@ final class MealAnalysisJobCoordinator {
         case .networkUnavailable, .timeout, .serverError: true
         default: false
         }
+    }
+
+    private func logFailure(_ error: Error, record: ActiveMealJobRecord) {
+        guard record.jobType != .mealEdit else { return }
+        QiShiLogger.error(.mealJob, "\(record.jobType.rawValue).failed itemId=\(record.localID) " +
+            "state=\(record.status.rawValue) \(QiShiLogger.diagnosticFields(error))")
     }
 
     private func errorCode(_ error: Error) -> String { String(describing: error) }

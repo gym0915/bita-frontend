@@ -31,6 +31,7 @@
 		AB1234000000000000000001 /* ../Components/Stagger.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1234000000000000000002 /* ../Components/Stagger.swift */; };
 		AE1400000000000000000003 /* AuthSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000002 /* AuthSessionStore.swift */; };
 		AE1400000000000000000005 /* SessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000004 /* SessionCoordinator.swift */; };
+		AE8300000000000000000005 /* AppleSignInCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8300000000000000000004 /* AppleSignInCoordinator.swift */; };
 		AE7300000000000000000002 /* PushDeviceAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000001 /* PushDeviceAPI.swift */; };
 		AE7300000000000000000004 /* PushNotificationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000003 /* PushNotificationCoordinator.swift */; };
 		AE7300000000000000000006 /* AppPushDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000005 /* AppPushDelegate.swift */; };
@@ -40,7 +41,7 @@
 		AE1400000000000000000009 /* SingleFlightTokenRefresher.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */; };
 		AE140000000000000000000B /* BootCheckingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000A /* BootCheckingView.swift */; };
 		AE140000000000000000000D /* DevLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000C /* DevLoginView.swift */; };
-		AE140000000000000000000F /* ReleaseLoginPlaceholderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000E /* ReleaseLoginPlaceholderView.swift */; };
+		AE140000000000000000000F /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000E /* LoginView.swift */; };
 		AE1400000000000000000011 /* AuthAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000010 /* AuthAlerts.swift */; };
 		AE1400000000000000000015 /* AuthSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000014 /* AuthSessionTests.swift */; };
 		AE1500000000000000000002 /* AccountDataIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1500000000000000000001 /* AccountDataIsolationTests.swift */; };
@@ -295,6 +296,7 @@
 		ABFFBE66CEB2483B89AC50F4 /* MealTimezoneAndMetadataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealTimezoneAndMetadataTests.swift; sourceTree = "<group>"; };
 		AE1400000000000000000002 /* AuthSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSessionStore.swift; sourceTree = "<group>"; };
 		AE1400000000000000000004 /* SessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCoordinator.swift; sourceTree = "<group>"; };
+		AE8300000000000000000004 /* AppleSignInCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInCoordinator.swift; sourceTree = "<group>"; };
 		AE7300000000000000000001 /* PushDeviceAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushDeviceAPI.swift; sourceTree = "<group>"; };
 		AE7300000000000000000003 /* PushNotificationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationCoordinator.swift; sourceTree = "<group>"; };
 		AE7300000000000000000005 /* AppPushDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPushDelegate.swift; sourceTree = "<group>"; };
@@ -304,7 +306,7 @@
 		AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleFlightTokenRefresher.swift; sourceTree = "<group>"; };
 		AE140000000000000000000A /* BootCheckingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootCheckingView.swift; sourceTree = "<group>"; };
 		AE140000000000000000000C /* DevLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevLoginView.swift; sourceTree = "<group>"; };
-		AE140000000000000000000E /* ReleaseLoginPlaceholderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseLoginPlaceholderView.swift; sourceTree = "<group>"; };
+		AE140000000000000000000E /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		AE1400000000000000000010 /* AuthAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthAlerts.swift; sourceTree = "<group>"; };
 		AE1400000000000000000012 /* Info-Debug.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Debug.plist"; sourceTree = "<group>"; };
 		AE1400000000000000000014 /* AuthSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSessionTests.swift; sourceTree = "<group>"; };
@@ -1053,6 +1055,7 @@
 			isa = PBXGroup;
 			children = (
 				AE1400000000000000000004 /* SessionCoordinator.swift */,
+				AE8300000000000000000004 /* AppleSignInCoordinator.swift */,
 				AE7300000000000000000003 /* PushNotificationCoordinator.swift */,
 			);
 			path = Auth;
@@ -1078,7 +1081,7 @@
 				AE140000000000000000000A /* BootCheckingView.swift */,
 				AE140000000000000000000C /* DevLoginView.swift */,
 				AE9900000000000000000003 /* PendingSyncChangesBanner.swift */,
-				AE140000000000000000000E /* ReleaseLoginPlaceholderView.swift */,
+				AE140000000000000000000E /* LoginView.swift */,
 				AE1400000000000000000010 /* AuthAlerts.swift */,
 			);
 			path = Auth;
@@ -1256,6 +1259,7 @@
 			files = (
 				AE1400000000000000000003 /* AuthSessionStore.swift in Sources */,
 				AE1400000000000000000005 /* SessionCoordinator.swift in Sources */,
+				AE8300000000000000000005 /* AppleSignInCoordinator.swift in Sources */,
 				AE7300000000000000000002 /* PushDeviceAPI.swift in Sources */,
 				AE7300000000000000000004 /* PushNotificationCoordinator.swift in Sources */,
 				AE7300000000000000000006 /* AppPushDelegate.swift in Sources */,
@@ -1267,7 +1271,7 @@
 				AE140000000000000000000B /* BootCheckingView.swift in Sources */,
 				AE140000000000000000000D /* DevLoginView.swift in Sources */,
 				AE9900000000000000000004 /* PendingSyncChangesBanner.swift in Sources */,
-				AE140000000000000000000F /* ReleaseLoginPlaceholderView.swift in Sources */,
+				AE140000000000000000000F /* LoginView.swift in Sources */,
 				AE1400000000000000000011 /* AuthAlerts.swift in Sources */,
 				B00000000000000000000001 /* App.swift in Sources */,
 				B00000000000000000000027 /* AppDependencies.swift in Sources */,

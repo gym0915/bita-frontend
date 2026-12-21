@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Security 和 Synchronization。
- * [OUTPUT]: 提供认证会话、安装标识和两种会话存储。
+ * [OUTPUT]: 提供登录来源、Apple 标识、令牌有效期和认证会话、安装标识和两种会话存储。
  * [POS]: 隔离激活会话与安装标识。清除会话时保留安装标识。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -10,10 +10,31 @@ import Security
 import Synchronization
 #endif
 
+enum AuthProvider: String, Codable, Sendable {
+    case apple
+    case devPassword = "dev_password"
+}
+
 struct AuthUser: Codable, Equatable, Sendable {
     let userId: String
     let account: String
     let displayName: String
+    var provider: AuthProvider = .devPassword
+    var email: String?
+    var isPrivateEmail = false
+}
+
+extension AuthUser {
+    init(from decoder: Decoder) throws {
+        let fields = try decoder.container(keyedBy: CodingKeys.self)
+        userId = try fields.decode(String.self, forKey: .userId)
+        displayName = try fields.decode(String.self, forKey: .displayName)
+        provider = try fields.decodeIfPresent(AuthProvider.self, forKey: .provider) ?? .devPassword
+        email = try fields.decodeIfPresent(String.self, forKey: .email)
+        account = try fields.decodeIfPresent(String.self, forKey: .account) ?? email ?? displayName
+        isPrivateEmail = try fields.decodeIfPresent(Bool.self, forKey: .isPrivateEmail)
+            ?? (email?.lowercased().hasSuffix("@privaterelay.appleid.com") == true)
+    }
 }
 
 struct AuthSession: Codable, Equatable, Sendable {
@@ -21,6 +42,8 @@ struct AuthSession: Codable, Equatable, Sendable {
     let sessionId: String
     let accessToken: String
     let refreshToken: String
+    var appleUserIdentifier: String?
+    var accessTokenExpiresAt: Date?
 }
 
 enum AuthSessionStoreError: Error, Equatable, Sendable {

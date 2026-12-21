@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖认证存储、单飞刷新与 URLSession。
- * [OUTPUT]: 提供鉴权请求、构建地址配置和后端错误类型。
+ * [OUTPUT]: 提供 Apple 登录、通用接管、鉴权请求、构建地址配置和后端错误类型。
  * [POS]: 统一鉴权请求和错误映射。分诊配额错误保留剩余名额。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -19,11 +19,17 @@ struct BackendConfiguration {
             return Self(baseURL: url)
         }
 #endif
+        if let value = Bundle.main.object(forInfoDictionaryKey: "BackendURL") as? String,
+           let url = URL(string: value), url.scheme == "https", url.host != nil,
+           url.user == nil, url.password == nil, url.query == nil, url.fragment == nil {
+            return Self(baseURL: url)
+        }
         return Self(baseURL: nil)
     }
 }
 
 enum BackendAPIError: Error, Equatable, Sendable {
+    case appleTokenInvalid, appleAuthUnavailable, accountDeleted
     case networkUnavailable, timeout, serverError(Int), invalidResponse, notConfigured
     case noSession, tokenExpired, tokenInvalid, sessionRevoked, invalidRefreshToken
     case invalidCredentials, validationError(message: String?), takeoverTokenInvalid, takeoverConflict
@@ -45,9 +51,12 @@ enum BackendAPIError: Error, Equatable, Sendable {
     }
 
     fileprivate static func decode(status: Int, data: Data) -> Self {
-        if (500...599).contains(status) { return .serverError(status) }
         let payload = try? JSONDecoder().decode(ErrorPayload.self, from: data)
         switch (status, payload?.code) {
+        case (_, "APPLE_TOKEN_INVALID"): return .appleTokenInvalid
+        case (_, "APPLE_AUTH_UNAVAILABLE"): return .appleAuthUnavailable
+        case (_, "ACCOUNT_DELETED"): return .accountDeleted
+        case (500...599, _): return .serverError(status)
         case (400, "VALIDATION_ERROR"): return .validationError(message: payload?.message)
         case (404, "JOB_NOT_FOUND"): return .jobNotFound
         case (404, "MEDIA_NOT_FOUND"): return .mediaNotFound
@@ -109,15 +118,39 @@ enum BackendAPIError: Error, Equatable, Sendable {
 struct BackendTokenPair: Decodable, Sendable {
     let accessToken: String
     let refreshToken: String
+    var expiresIn: Int?
+
+    var expiration: Date? { expiresIn.map { Date().addingTimeInterval(Double($0)) } }
+}
+
+private struct LoginResponse: Decodable, Sendable {
+    let user: AuthUser
+    let sessionId: String
+    let tokens: BackendTokenPair
+
+    init(from decoder: Decoder) throws {
+        enum Keys: CodingKey { case user, sessionId }
+        let fields = try decoder.container(keyedBy: Keys.self)
+        user = try fields.decode(AuthUser.self, forKey: .user)
+        sessionId = try fields.decode(String.self, forKey: .sessionId)
+        tokens = try BackendTokenPair(from: decoder)
+    }
+
+    var session: AuthSession {
+        AuthSession(user: user, sessionId: sessionId, accessToken: tokens.accessToken,
+                    refreshToken: tokens.refreshToken, accessTokenExpiresAt: tokens.expiration)
+    }
 }
 
 struct BackendIdentity: Decodable, Sendable {
-    let userId: String
-    let account: String
-    let displayName: String
+    let user: AuthUser
     let sessionId: String
 
-    var user: AuthUser { AuthUser(userId: userId, account: account, displayName: displayName) }
+    init(from decoder: Decoder) throws {
+        enum Keys: CodingKey { case sessionId }
+        user = try AuthUser(from: decoder)
+        sessionId = try decoder.container(keyedBy: Keys.self).decode(String.self, forKey: .sessionId)
+    }
 }
 
 struct BackendAPIClient: Sendable {
@@ -145,27 +178,36 @@ struct BackendAPIClient: Sendable {
 
 #if DEBUG
     func login(account: String, password: String) async throws -> AuthSession {
-        try await request(
+        let response: LoginResponse = try await request(
             "auth/dev-login", body: ["account": account, "password": password, "installationId": store.installationID()]
         )
-    }
-
-    func confirmTakeover(token: String) async throws -> AuthSession {
-        try await request(
-            "auth/dev-login/takeover", body: ["takeoverToken": token, "installationId": store.installationID()]
-        )
+        return response.session
     }
 #endif
+
+    func loginWithApple(identityToken: String, rawNonce: String, displayName: String?) async throws -> AuthSession {
+        var body = ["identityToken": identityToken, "rawNonce": rawNonce, "installationId": try store.installationID()]
+        body["displayName"] = displayName
+        let response: LoginResponse = try await request("auth/apple", body: body)
+        return response.session
+    }
+
+    func confirmTakeover(takeoverToken: String) async throws -> AuthSession {
+        let response: LoginResponse = try await request(
+            "auth/takeover", body: ["takeoverToken": takeoverToken, "installationId": store.installationID()]
+        )
+        return response.session
+    }
 
     func me(deadline: ContinuousClock.Instant) async throws -> BackendIdentity {
         try await authorized("me", deadline: deadline)
     }
 
     func logout(deadline: ContinuousClock.Instant) async throws {
-        let snapshot = try await refresher.current()
-        let _: LogoutResponse = try await request(
-            "auth/logout", body: [String: String](), accessToken: snapshot.session.accessToken, deadline: deadline
+        let result: LogoutResponse = try await authorized(
+            "auth/logout", method: "POST", body: [String: String](), deadline: deadline
         )
+        guard result.ok else { throw BackendAPIError.invalidResponse }
     }
 
     private struct LogoutResponse: Decodable, Sendable {
@@ -189,6 +231,9 @@ struct BackendAPIClient: Sendable {
     ) async throws -> Response {
         let original = try await refresher.current()
         do {
+            if let expiry = original.session.accessTokenExpiresAt, expiry <= .now {
+                throw BackendAPIError.tokenExpired
+            }
             return try await send(using: original)
         } catch BackendAPIError.tokenExpired {
             try Task.checkCancellation()

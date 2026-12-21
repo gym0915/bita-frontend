@@ -1,9 +1,10 @@
 /**
- * [INPUT]: 依赖账号作用域、食谱与食记同步桥和媒体管线。
+ * [INPUT]: 依赖 Apple 授权通知、账号作用域、食谱与食记同步桥和媒体管线。
  * [OUTPUT]: 提供应用入口与账号生命周期。
  * [POS]: 账号作用域持有派生成品、上传下载和缓存维护任务。成品落盘后调度配额维护。关闭时释放内存并取消任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
+import AuthenticationServices
 import SwiftUI
 import os
 
@@ -247,8 +248,10 @@ private struct AppStartupView: View {
     private var sessionContent: some View {
         Group {
             switch session.state {
-            case .booting, .loggingOut:
-                BootCheckingView()
+            case .loggingOut:
+                BootCheckingView(phase: .loggingOut)
+            case .booting:
+                BootCheckingView(phase: .booting)
             case .authenticated:
                 if let scope, scope.userId == activeUserId {
                     RootView(dependencies: scope.dependencies, accountScope: scope)
@@ -256,14 +259,10 @@ private struct AppStartupView: View {
                         .environment(scope.recipeArtworkCache)
                         .id(scope.userId)
                 } else {
-                    BootCheckingView()
+                    BootCheckingView(phase: .booting)
                 }
             default:
-#if DEBUG
-                DevLoginView(session: session)
-#else
-                ReleaseLoginPlaceholderView(session: session)
-#endif
+                LoginView(session: session)
             }
         }
         .onChange(of: activeUserId, initial: true) { _, userId in
@@ -271,12 +270,6 @@ private struct AppStartupView: View {
             scope?.close()
             scope = nil
             session.onWillEndSession = nil
-            session.onWillLogout = { [push = dependencies.pushNotifications] in
-                await push.unbindCurrentDeviceBeforeLogout()
-            }
-            session.onSessionInvalidatedCleanup = { [push = dependencies.pushNotifications] in
-                await push.handleSessionInvalidated()
-            }
             if let userId {
                 let accountScope = ActiveAccountScope(userId: userId, dependencies: dependencies.scoped(for: userId))
                 scope = accountScope
@@ -284,7 +277,21 @@ private struct AppStartupView: View {
                 Task { await dependencies.pushNotifications.handleSignedIn(userId: userId) }
             }
         }
-        .task { await session.start() }
+        .task {
+            if scope == nil {
+                session.onWillEndSession = { [store = dependencies.cookingCountdownStore] in store.cancelAll() }
+            }
+            session.onWillLogout = { [push = dependencies.pushNotifications] in
+                await push.unbindCurrentDeviceBeforeLogout()
+            }
+            session.onSessionInvalidatedCleanup = { [push = dependencies.pushNotifications] in
+                await push.handleSessionInvalidated()
+            }
+            await session.start()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
+            Task { await session.checkAppleCredential() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 session.handleSceneBecameActive()

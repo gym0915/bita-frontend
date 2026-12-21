@@ -7,19 +7,17 @@
 import SwiftUI
 
 extension View {
-#if DEBUG
     func authTakeoverAlert(_ session: SessionCoordinator) -> some View {
         // 提交状态由按钮更新。系统关闭弹窗时保留原按钮动作。
         alert("auth.takeover.title", isPresented: Binding(
             get: { session.state == .awaitingTakeover }, set: { _ in }
         )) {
-            Button("auth.cancel", role: .cancel) { session.cancelTakeover() }
+            Button("auth.cancel", role: .cancel) { session.cancelTakeover() }.keyboardShortcut(.defaultAction)
             Button("auth.takeover.confirm") { Task { await session.confirmTakeover() } }
         } message: {
             Text("auth.takeover.message")
         }
     }
-#endif
 
     func authRevokedAlert(_ session: SessionCoordinator) -> some View {
         alert("auth.revoked.title", isPresented: Binding(
