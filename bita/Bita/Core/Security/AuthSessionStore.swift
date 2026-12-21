@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 Security 和 Synchronization。
  * [OUTPUT]: 提供登录来源、Apple 标识、令牌有效期和认证会话、安装标识和两种会话存储。
- * [POS]: 隔离激活会话与安装标识。清除会话时保留安装标识。
+ * [POS]: 隔离激活会话与安装标识。退出保留安装标识，注销清除安装标识。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -56,6 +56,7 @@ protocol AuthSessionStoring: Sendable {
     func saveSession(_ session: AuthSession) throws
     func clearSession() throws
     func installationID() throws -> String
+    func clearInstallationID() throws
 }
 
 struct KeychainAuthSessionStore: AuthSessionStoring {
@@ -86,7 +87,15 @@ struct KeychainAuthSessionStore: AuthSessionStoring {
     }
 
     func clearSession() throws {
-        let status = SecItemDelete(query(.session) as CFDictionary)
+        try delete(.session)
+    }
+
+    func clearInstallationID() throws {
+        try delete(.installation)
+    }
+
+    private func delete(_ record: Record) throws {
+        let status = SecItemDelete(query(record) as CFDictionary)
         if status != errSecItemNotFound { try check(status) }
     }
 
@@ -143,16 +152,17 @@ struct KeychainAuthSessionStore: AuthSessionStoring {
 #if DEBUG
 final class InMemoryAuthSessionStore: AuthSessionStoring {
     private let session: Mutex<AuthSession?>
-    private let id: String
+    private let id: Mutex<String>
 
     init(session: AuthSession? = nil, installationID: String = UUID().uuidString) {
         self.session = Mutex(session)
-        id = installationID
+        id = Mutex(installationID)
     }
 
     func loadSession() -> AuthSession? { session.withLock { $0 } }
     func saveSession(_ value: AuthSession) { session.withLock { $0 = value } }
     func clearSession() { session.withLock { $0 = nil } }
-    func installationID() -> String { id }
+    func installationID() -> String { id.withLock { $0 } }
+    func clearInstallationID() { id.withLock { $0 = UUID().uuidString } }
 }
 #endif

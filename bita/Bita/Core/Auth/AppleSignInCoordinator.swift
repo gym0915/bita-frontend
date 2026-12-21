@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 AuthenticationServices、Security 和 CryptoKit。
- * [OUTPUT]: 提供 Apple 登录与注销重认证凭证。
+ * [OUTPUT]: 从登录结果或系统 Apple ID 凭证生成重认证和登录参数。
  * [POS]: 将单次授权请求的随机串与系统返回的凭证配对。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -45,7 +45,15 @@ final class AppleSignInCoordinator {
 
     func finish(_ result: Result<ASAuthorization, Error>) throws -> Credential {
         defer { pending = nil }
-        guard let pending, let credential = try result.get().credential as? ASAuthorizationAppleIDCredential,
+        guard let credential = try result.get().credential as? ASAuthorizationAppleIDCredential else {
+            throw BackendAPIError.appleTokenInvalid
+        }
+        return try finish(credential)
+    }
+
+    func finish(_ credential: ASAuthorizationAppleIDCredential) throws -> Credential {
+        defer { pending = nil }
+        guard let pending,
               let data = credential.identityToken, let token = String(data: data, encoding: .utf8),
               !token.isEmpty, !credential.user.isEmpty else { throw BackendAPIError.appleTokenInvalid }
         let name = credential.fullName.map {

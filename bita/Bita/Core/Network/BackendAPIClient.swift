@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖认证存储、单飞刷新与 URLSession。
- * [OUTPUT]: 提供 Apple 登录、通用接管、鉴权请求、构建地址配置和后端错误类型。
+ * [OUTPUT]: 提供 Apple 登录、通用接管、鉴权请求、注销进度查询凭证传递、构建地址配置和后端错误类型。
  * [POS]: 统一鉴权请求和错误映射。分诊配额错误保留剩余名额。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -257,12 +257,13 @@ struct BackendAPIClient: Sendable {
         }
     }
 
-    private func request<Body: Encodable & Sendable, Response: Decodable & Sendable>(
+    func request<Body: Encodable & Sendable, Response: Decodable & Sendable>(
         _ path: String,
         method: String = "POST",
         body: Body?,
         query: [URLQueryItem] = [],
         accessToken: String? = nil,
+        deletionStatusToken: String? = nil,
         deadline: ContinuousClock.Instant = .now + .seconds(10)
     ) async throws -> Response {
         guard let baseURL else { throw BackendAPIError.notConfigured }
@@ -282,6 +283,9 @@ struct BackendAPIClient: Sendable {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
         if let accessToken { request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization") }
+        if let deletionStatusToken {
+            request.setValue(deletionStatusToken, forHTTPHeaderField: "X-Deletion-Status-Token")
+        }
         let outbound = request
         do {
             return try await withThrowingTaskGroup(of: Response.self) { group in
@@ -289,7 +293,12 @@ struct BackendAPIClient: Sendable {
                     let (data, response) = try await transport(outbound)
                     guard let http = response as? HTTPURLResponse else { throw BackendAPIError.invalidResponse }
                     guard (200...299).contains(http.statusCode) else {
+                        if Response.self == DeletionReceipt.self,
+                           let reason = DeletionRequestError.decode(data) { throw reason }
                         throw BackendAPIError.decode(status: http.statusCode, data: data)
+                    }
+                    if Response.self == DeletionReceipt.self, http.statusCode != 202 {
+                        throw BackendAPIError.invalidResponse
                     }
                     if Response.self == EmptyResponse.self, data.isEmpty, let empty = EmptyResponse() as? Response {
                         return empty

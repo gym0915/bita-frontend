@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Apple 授权通知、账号作用域、食谱与食记同步桥和媒体管线。
- * [OUTPUT]: 提供应用入口与账号生命周期。
+ * [OUTPUT]: 提供应用入口、账号生命周期与注销结果页。
  * [POS]: 账号作用域持有派生成品、上传下载和缓存维护任务。成品落盘后调度配额维护。关闭时释放内存并取消任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -248,6 +248,8 @@ private struct AppStartupView: View {
     private var sessionContent: some View {
         Group {
             switch session.state {
+            case .deleting:
+                AccountDeletionResultView(session: session)
             case .loggingOut:
                 BootCheckingView(phase: .loggingOut)
             case .booting:

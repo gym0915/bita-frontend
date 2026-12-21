@@ -38,14 +38,18 @@
 		AE7300000000000000000008 /* NotificationPrePromptSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000007 /* NotificationPrePromptSheet.swift */; };
 		AE730000000000000000000A /* PushNotificationCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000009 /* PushNotificationCoordinatorTests.swift */; };
 		AE1400000000000000000007 /* BackendAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000006 /* BackendAPIClient.swift */; };
+		DE8400000000000000000003 /* AccountDeletionAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000002 /* AccountDeletionAPI.swift */; };
 		AE1400000000000000000009 /* SingleFlightTokenRefresher.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */; };
 		AE140000000000000000000B /* BootCheckingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000A /* BootCheckingView.swift */; };
 		AE140000000000000000000D /* DevLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000C /* DevLoginView.swift */; };
 		AE140000000000000000000F /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000E /* LoginView.swift */; };
 		AE1400000000000000000011 /* AuthAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000010 /* AuthAlerts.swift */; };
 		AE1400000000000000000015 /* AuthSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000014 /* AuthSessionTests.swift */; };
+		DE8400000000000000000009 /* DeletionCleanupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000008 /* DeletionCleanupTests.swift */; };
+		DE8400000000000000000007 /* DeletionNetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000006 /* DeletionNetworkTests.swift */; };
 		AE1500000000000000000002 /* AccountDataIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1500000000000000000001 /* AccountDataIsolationTests.swift */; };
 		AE1500000000000000000004 /* Bita/Core/Data/AccountDataIsolation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1500000000000000000003 /* Bita/Core/Data/AccountDataIsolation.swift */; };
+		DE8400000000000000000005 /* Bita/Core/Data/AccountDeletionCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000004 /* Bita/Core/Data/AccountDeletionCleanup.swift */; };
 		AE2400000000000000000012 /* RecipeJobAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2400000000000000000011 /* RecipeJobAPI.swift */; };
 		AE2400000000000000000022 /* ActiveRecipeJobStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2400000000000000000021 /* ActiveRecipeJobStore.swift */; };
 		AE2400000000000000000032 /* ServerRecipeMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2400000000000000000031 /* ServerRecipeMapper.swift */; };
@@ -118,6 +122,7 @@
 		B00000000000000000000031 /* MockRecipeDraftGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000037 /* MockRecipeDraftGenerator.swift */; };
 		B00000000000000000000032 /* AIJSONResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000038 /* AIJSONResponse.swift */; };
 		B00000000000000000000036 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000042 /* SettingsView.swift */; };
+		DE8400000000000000000000 /* AccountDeletionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000001 /* AccountDeletionView.swift */; };
 		B00000000000000000000037 /* RecipeEntryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000043 /* RecipeEntryViewModel.swift */; };
 		B00000000000000000000038 /* RecipeEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000044 /* RecipeEntryView.swift */; };
 		B00000000000000000000039 /* Recipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000045 /* Recipe.swift */; };
@@ -303,6 +308,7 @@
 		AE7300000000000000000007 /* NotificationPrePromptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationPrePromptSheet.swift; sourceTree = "<group>"; };
 		AE7300000000000000000009 /* PushNotificationCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationCoordinatorTests.swift; sourceTree = "<group>"; };
 		AE1400000000000000000006 /* BackendAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendAPIClient.swift; sourceTree = "<group>"; };
+		DE8400000000000000000002 /* AccountDeletionAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionAPI.swift; sourceTree = "<group>"; };
 		AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleFlightTokenRefresher.swift; sourceTree = "<group>"; };
 		AE140000000000000000000A /* BootCheckingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootCheckingView.swift; sourceTree = "<group>"; };
 		AE140000000000000000000C /* DevLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevLoginView.swift; sourceTree = "<group>"; };
@@ -310,8 +316,11 @@
 		AE1400000000000000000010 /* AuthAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthAlerts.swift; sourceTree = "<group>"; };
 		AE1400000000000000000012 /* Info-Debug.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Debug.plist"; sourceTree = "<group>"; };
 		AE1400000000000000000014 /* AuthSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSessionTests.swift; sourceTree = "<group>"; };
+		DE8400000000000000000008 /* DeletionCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletionCleanupTests.swift; sourceTree = "<group>"; };
+		DE8400000000000000000006 /* DeletionNetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletionNetworkTests.swift; sourceTree = "<group>"; };
 		AE1500000000000000000001 /* AccountDataIsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDataIsolationTests.swift; sourceTree = "<group>"; };
 		AE1500000000000000000003 /* Bita/Core/Data/AccountDataIsolation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/AccountDataIsolation.swift; sourceTree = SOURCE_ROOT; };
+		DE8400000000000000000004 /* Bita/Core/Data/AccountDeletionCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/AccountDeletionCleanup.swift; sourceTree = SOURCE_ROOT; };
 		AE2400000000000000000011 /* RecipeJobAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeJobAPI.swift; sourceTree = "<group>"; };
 		AE2400000000000000000021 /* ActiveRecipeJobStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveRecipeJobStore.swift; sourceTree = "<group>"; };
 		AE2400000000000000000031 /* ServerRecipeMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerRecipeMapper.swift; sourceTree = "<group>"; };
@@ -395,6 +404,7 @@
 		C00000000000000000000037 /* MockRecipeDraftGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockRecipeDraftGenerator.swift; sourceTree = "<group>"; };
 		C00000000000000000000038 /* AIJSONResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIJSONResponse.swift; sourceTree = "<group>"; };
 		C00000000000000000000042 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		DE8400000000000000000001 /* AccountDeletionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionView.swift; sourceTree = "<group>"; };
 		C00000000000000000000043 /* RecipeEntryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeEntryViewModel.swift; sourceTree = "<group>"; };
 		C00000000000000000000044 /* RecipeEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeEntryView.swift; sourceTree = "<group>"; };
 		C00000000000000000000045 /* Recipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recipe.swift; sourceTree = "<group>"; };
@@ -618,6 +628,8 @@
 			isa = PBXGroup;
 			children = (
 				AE1400000000000000000014 /* AuthSessionTests.swift */,
+				DE8400000000000000000008 /* DeletionCleanupTests.swift */,
+				DE8400000000000000000006 /* DeletionNetworkTests.swift */,
 				AE1500000000000000000001 /* AccountDataIsolationTests.swift */,
 				AE3500000000000000000006 /* RecipeSyncTests.swift */,
 				AE6100000000000000000004 /* RecipeSharedMediaStoreTests.swift */,
@@ -875,6 +887,7 @@
 				C8A11C09AD324504A1234204 /* Bita/Features/PhotoCapture/PhotoCropView.swift */,
 				C10000000000000000000010 /* Bita/Core/Data/RecipeImageStore.swift */,
 				AE1500000000000000000003 /* Bita/Core/Data/AccountDataIsolation.swift */,
+				DE8400000000000000000004 /* Bita/Core/Data/AccountDeletionCleanup.swift */,
 				0FBBBEC913C742C791E4B165 /* Bita/Core/Sync/SyncCoordinator+Recovery.swift */,
 				2C2CA664DC4949E1AF145CE1 /* Bita/Core/Sync/SyncCoordinator+Conflicts.swift */,
 				86C2E139688A420EBA1B8D86 /* Bita/Core/Sync/SyncMergeBlocks.swift */,
@@ -912,6 +925,7 @@
 			isa = PBXGroup;
 			children = (
 				C00000000000000000000042 /* SettingsView.swift */,
+				DE8400000000000000000001 /* AccountDeletionView.swift */,
 			);
 			path = Settings;
 			sourceTree = "<group>";
@@ -1067,6 +1081,7 @@
 				AE4400000000000000000001 /* MediaAPI.swift */,
 				AE4400000000000000000002 /* ObjectStorageTransferClient.swift */,
 				AE1400000000000000000006 /* BackendAPIClient.swift */,
+				DE8400000000000000000002 /* AccountDeletionAPI.swift */,
 				AE2400000000000000000011 /* RecipeJobAPI.swift */,
 				AE7300000000000000000001 /* PushDeviceAPI.swift */,
 				BD895FD0F52B447B8683A0F8 /* MealJobAPI.swift */,
@@ -1265,6 +1280,7 @@
 				AE7300000000000000000006 /* AppPushDelegate.swift in Sources */,
 				AE7300000000000000000008 /* NotificationPrePromptSheet.swift in Sources */,
 				AE1400000000000000000007 /* BackendAPIClient.swift in Sources */,
+				DE8400000000000000000003 /* AccountDeletionAPI.swift in Sources */,
 				AE2400000000000000000012 /* RecipeJobAPI.swift in Sources */,
 				DF6647158DF84EA78AE72047 /* MealJobAPI.swift in Sources */,
 				AE1400000000000000000009 /* SingleFlightTokenRefresher.swift in Sources */,
@@ -1324,6 +1340,7 @@
 				B40000000000000000000008 /* MobileSAMBoxSegmenter.swift in Sources */,
 				B40000000000000000000019 /* Logger.swift in Sources */,
 				B00000000000000000000036 /* SettingsView.swift in Sources */,
+				DE8400000000000000000000 /* AccountDeletionView.swift in Sources */,
 				B00000000000000000000037 /* RecipeEntryViewModel.swift in Sources */,
 				B00000000000000000000038 /* RecipeEntryView.swift in Sources */,
 				BA7D00000000000000000001 /* RecipeEntryDraftStore.swift in Sources */,
@@ -1370,6 +1387,7 @@
 				B8A11C09AD324504A1234204 /* Bita/Features/PhotoCapture/PhotoCropView.swift in Sources */,
 				B10000000000000000000010 /* Bita/Core/Data/RecipeImageStore.swift in Sources */,
 				AE1500000000000000000004 /* Bita/Core/Data/AccountDataIsolation.swift in Sources */,
+				DE8400000000000000000005 /* Bita/Core/Data/AccountDeletionCleanup.swift in Sources */,
 				39CFBD009B2A488FAA1B187E /* Bita/Core/Sync/SyncCoordinator+Recovery.swift in Sources */,
 				8291EC6B751F4E91AD64DEFB /* Bita/Core/Sync/SyncCoordinator+Conflicts.swift in Sources */,
 				63912F546FA8430BBA5399F1 /* Bita/Core/Sync/SyncMergeBlocks.swift in Sources */,
@@ -1459,6 +1477,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				AE1400000000000000000015 /* AuthSessionTests.swift in Sources */,
+				DE8400000000000000000009 /* DeletionCleanupTests.swift in Sources */,
+				DE8400000000000000000007 /* DeletionNetworkTests.swift in Sources */,
 				AE1500000000000000000002 /* AccountDataIsolationTests.swift in Sources */,
 				AE3500000000000000000106 /* RecipeSyncTests.swift in Sources */,
 				AE6100000000000000000104 /* RecipeSharedMediaStoreTests.swift in Sources */,

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、设置行、认证和同步协调器。
  * [OUTPUT]: 提供 SettingsView 和 SettingsViewModel。
- * [POS]: 账号区汇总记录与图片的同步状态，并重试图片上传。Debug 开发区显示游标、队列、冲突和会话校验。
+ * [POS]: 账号区提供退出与注销入口，汇总记录与图片的同步状态，并重试图片上传。Debug 开发区显示游标、队列、冲突和会话校验。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -96,6 +96,8 @@ struct SettingsView: View {
     @Environment(\.openURL) private var openURL
     @State private var syncToast: String?
     @State private var syncToastID = 0
+    @State private var showsDeletion = false
+    @State private var logoutCount = 0
     @State private var confirmsLogout = false
     @Environment(AppSession.self) private var session
     @State private var settings: SettingsViewModel
@@ -123,7 +125,7 @@ struct SettingsView: View {
                     VStack(alignment: .leading, spacing: QiShiSpacing.small) {
                         Text(user.displayName)
                             .qiShiTypography(.controlLabel)
-                        Text(user.account)
+                        Text(verbatim: user.accountSubtitle)
                             .qiShiTypography(.caption)
                             .foregroundStyle(QiShiColor.textSecondary)
                     }
@@ -132,10 +134,17 @@ struct SettingsView: View {
                     .listRowBackground(QiShiColor.surfaceCanvas)
 
                     QiShiSettingsRow(icon: .settings, title: "auth.logout.action") {
+                        logoutCount = authSession.pendingChangesCounter(user.userId)
                         confirmsLogout = true
                     }
                     .disabled(authSession.state == .loggingOut)
                     .accessibilityIdentifier("settings-auth-logout")
+                    .listRowBackground(QiShiColor.surfaceCanvas)
+
+                    QiShiSettingsRow(icon: .deleteMenu, title: "注销账号") {
+                        showsDeletion = true
+                    }
+                    .accessibilityIdentifier("settings-delete-account")
                     .listRowBackground(QiShiColor.surfaceCanvas)
                 }
             }
@@ -194,7 +203,12 @@ struct SettingsView: View {
             }
 #endif
         }
-        .authLogoutAlert(authSession, isPresented: $confirmsLogout)
+        .navigationDestination(isPresented: $showsDeletion) {
+            if let user = authSession.user {
+                AccountDeletionView(session: authSession, user: user)
+            }
+        }
+        .authLogoutAlert(authSession, isPresented: $confirmsLogout, count: logoutCount)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, QiShiSpacing.regular, for: .scrollContent)
         .listSectionSpacing(.custom(QiShiSpacing.large))
