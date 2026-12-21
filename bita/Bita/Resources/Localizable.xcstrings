@@ -240,40 +240,6 @@
         }
       }
     },
-    "auth.account.title" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Account"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "账号"
-          }
-        }
-      }
-    },
-    "auth.boot.checking" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checking login…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在检查登录状态…"
-          }
-        }
-      }
-    },
     "auth.cancel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -291,23 +257,6 @@
         }
       }
     },
-    "auth.login.configuration" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Set the development server address first"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请先设置开发服务器地址"
-          }
-        }
-      }
-    },
     "auth.login.credentials" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -321,23 +270,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "账号或密码错误，请检查后重试"
-          }
-        }
-      }
-    },
-    "auth.login.development" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Development login (Debug)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开发登录（Debug）"
           }
         }
       }
@@ -365,30 +297,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Connect to a network to log in"
+            "value" : "Network unavailable. Check your connection and try again."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "当前无网络连接，请联网后登录"
-          }
-        }
-      }
-    },
-    "auth.login.password" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Password"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "密码"
+            "value" : "当前网络不可用，请检查网络连接后重试"
           }
         }
       }
@@ -422,40 +337,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "服务暂不可用，请稍后重试"
-          }
-        }
-      }
-    },
-    "auth.login.server.label %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Server: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前服务：%@"
-          }
-        }
-      }
-    },
-    "auth.login.submit" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Log In"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录"
           }
         }
       }
@@ -542,6 +423,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出后不会删除你已保存在本机的食谱、食记或未同步改动，也不会展示给其他账号，正在进行的烹饪计时将停止。"
+          }
+        }
+      }
+    },
+    "auth.logout.progress" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signing out securely…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安全退出…"
           }
         }
       }
@@ -723,13 +621,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continuing will log out the other device."
+            "value" : "This account is currently in use on another device. Continuing will sign out the previous device; unsynced changes on it stay local and will not automatically overwrite cloud data."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "继续登录后，其他设备将退出登录。"
+            "value" : "该账号当前正在另一台设备使用。继续登录将使旧设备退出登录；旧设备尚未同步的改动会保留在本地，不会自动覆盖云端。"
           }
         }
       }
@@ -757,13 +655,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Logged in on another device"
+            "value" : "Signed in on another device"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "其他设备已登录"
+            "value" : "已在其他设备登录"
           }
         }
       }

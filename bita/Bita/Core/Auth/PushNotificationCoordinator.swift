@@ -247,7 +247,6 @@ final class PushNotificationCoordinator {
 
     func handleSessionInvalidated() async {
         clearLocalRegistrationState()
-        pendingRoute = nil
         await center.clearBadgeCount()
     }
 
@@ -276,6 +275,7 @@ final class PushNotificationCoordinator {
     }
 
     private func clearLocalRegistrationState() {
+        pendingRoute = nil
         activeUserId = nil
         registeredDeviceId = nil
         defaults.removeObject(forKey: StorageKey.lastUploadedToken)

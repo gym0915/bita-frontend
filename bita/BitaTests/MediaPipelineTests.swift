@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖媒体管线、可控 API、对象传输和临时账号目录。
+ * [INPUT]: 依赖媒体管线、可控 API、对象传输和临时账号目录及 QiShiLogger。
  * [OUTPUT]: 验证预处理、上传断点、下载校验、不可用资产记忆和会话失效。
  * [POS]: 使用本地生成的图像和可控传输验证端侧管线。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -15,6 +15,15 @@ import UniformTypeIdentifiers
 @MainActor
 @Suite(.serialized)
 struct MediaPipelineTests {
+    @Test func diagnosticFieldsExcludeCredentialsAndMessages() {
+        let takeover = BackendAPIError.takeoverRequired(takeoverToken: "secret", expiresIn: 60)
+        #expect(!QiShiLogger.diagnosticFields(takeover).contains("secret"))
+        let invalid = BackendAPIError.validationError(message: "https://example.org/?signature=secret")
+        #expect(QiShiLogger.diagnosticFields(invalid) == "errorType=BackendAPIError errorCode=validationError")
+        let denied = ObjectStorageTransferError.nonRetryableHTTPStatus(400)
+        #expect(QiShiLogger.diagnosticFields(denied) == "errorType=ObjectStorageTransferError httpStatusCode=400")
+    }
+
     @Test func originalUsesOrientedPixelsAndOverwritesWithJPEG() async throws {
         let fixture = try MediaTestDirectory()
         let file = fixture.layout.mealImages.appending(path: "capture.jpg")

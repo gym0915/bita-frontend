@@ -1,9 +1,10 @@
 /**
- * [INPUT]: 依赖共享后端客户端、认证存储和网络可达状态。
+ * [INPUT]: 依赖 Apple 授权、共享后端客户端、认证存储和网络可达状态。
  * [OUTPUT]: 提供会话状态、未同步提示与失效收口。
  * [POS]: 启动、探活和任务 API 共用会话失效流程。冷启动使用已保存账号统计未同步实体。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
+import AuthenticationServices
 import Foundation
 import Network
 import Observation
@@ -44,9 +45,10 @@ final class SessionCoordinator {
     private var scheduledProbe: Task<Void, Never>?
     private var isProbing = false
     private var sessionRevision = 0
-#if DEBUG
-    private var pendingTakeoverToken: String?
-#endif
+    private var pendingTakeover: (token: String, appleID: String?)?
+    var credentialRevoked: (String) async -> Bool = { id in
+        (try? await ASAuthorizationAppleIDProvider().credentialState(forUserID: id)) == .revoked
+    }
 
     init(
         store: any AuthSessionStoring,
@@ -84,6 +86,8 @@ final class SessionCoordinator {
         while monitor != nil, networkAvailable == nil, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(20))
         }
+        await checkAppleCredential()
+        guard state == .booting else { return }
         if networkAvailable == false || client.baseURL == nil {
             showMain(for: session.user, offline: true)
             return
@@ -102,7 +106,20 @@ final class SessionCoordinator {
         }
     }
 
-    func handleSceneBecameActive() { scheduleProbe() }
+    func handleSceneBecameActive() {
+        Task {
+            await checkAppleCredential()
+            scheduleProbe()
+        }
+    }
+
+    func checkAppleCredential() async {
+        let revision = sessionRevision
+        guard acceptsValidation, let session = try? store.loadSession(),
+              session.user.provider == .apple, let id = session.appleUserIdentifier,
+              await credentialRevoked(id), revision == sessionRevision, acceptsValidation else { return }
+        await signOut(revokedAppleUser: session.user.userId)
+    }
 
     func dismissRevokedNotice() { pendingSessionRevokedNotice = false }
 
@@ -137,10 +154,49 @@ final class SessionCoordinator {
             return
         }
         state = .authenticating
+        await authenticate(appleID: nil) { try await client.login(account: account, password: password) }
+    }
+#endif
+
+    func beginAppleLogin() -> Bool {
+        guard state == .unauthenticated else { return false }
+        loginMessage = nil
+        guard isNetworkAvailable else {
+            loginMessage = "auth.login.offline"
+            return false
+        }
+        state = .authenticating
+        return true
+    }
+
+    func completeAppleLogin(_ result: Result<ASAuthorization, Error>, using apple: AppleSignInCoordinator) async {
+        guard state == .authenticating else { return }
         do {
-            try await accept(client.login(account: account, password: password))
+            await loginWithApple(try apple.finish(result))
+        } catch {
+            failAppleLogin(error)
+        }
+    }
+
+    func failAppleLogin(_ error: Error) {
+        guard state == .authenticating else { return }
+        loginMessage = (error as? ASAuthorizationError)?.code == .canceled ? nil : "Apple 登录未完成，请重试"
+        state = .unauthenticated
+    }
+
+    func loginWithApple(_ credential: AppleSignInCoordinator.Credential) async {
+        guard state == .authenticating else { return }
+        await authenticate(appleID: credential.userIdentifier) {
+            try await client.loginWithApple(identityToken: credential.identityToken,
+                                            rawNonce: credential.rawNonce, displayName: credential.displayName)
+        }
+    }
+
+    private func authenticate(appleID: String?, request: () async throws -> AuthSession) async {
+        do {
+            try await accept(request(), appleID: appleID)
         } catch BackendAPIError.takeoverRequired(let token, _) {
-            pendingTakeoverToken = token
+            pendingTakeover = (token, appleID)
             state = .awaitingTakeover
         } catch {
             loginMessage = loginErrorMessage(error)
@@ -150,21 +206,21 @@ final class SessionCoordinator {
 
     func cancelTakeover() {
         guard state == .awaitingTakeover else { return }
-        pendingTakeoverToken = nil
+        pendingTakeover = nil
         state = .unauthenticated
     }
 
     func confirmTakeover() async {
-        guard state == .awaitingTakeover, let token = pendingTakeoverToken else { return }
-        pendingTakeoverToken = nil
+        guard state == .awaitingTakeover, let pending = pendingTakeover else { return }
+        pendingTakeover = nil
         state = .confirmingTakeover
         do {
             guard networkAvailable != false else { throw BackendAPIError.networkUnavailable }
-            try await accept(client.confirmTakeover(token: token))
+            try await accept(client.confirmTakeover(takeoverToken: pending.token), appleID: pending.appleID)
         } catch BackendAPIError.takeoverTokenInvalid {
-            failTakeover("auth.takeover.expired")
+            failTakeover(pending.appleID == nil ? "auth.takeover.expired" : "登录状态已变化，请重新通过 Apple 登录")
         } catch BackendAPIError.takeoverConflict {
-            failTakeover("auth.takeover.conflict")
+            failTakeover(pending.appleID == nil ? "auth.takeover.conflict" : "登录状态已变化，请重新通过 Apple 登录")
         } catch {
             failTakeover("auth.takeover.network")
         }
@@ -175,7 +231,9 @@ final class SessionCoordinator {
         state = .unauthenticated
     }
 
-    private func accept(_ session: AuthSession) async throws {
+    private func accept(_ session: AuthSession, appleID: String?) async throws {
+        var session = session
+        session.appleUserIdentifier = appleID
         try await client.activate(session)
         pendingChangesNotice = nil
         showMain(for: session.user, offline: networkAvailable == false)
@@ -183,28 +241,45 @@ final class SessionCoordinator {
 
     private func loginErrorMessage(_ error: Error) -> String {
         switch error as? BackendAPIError {
+#if DEBUG
         case .invalidCredentials: "auth.login.credentials"
         case .validationError: "auth.login.validation"
-        case .networkUnavailable: "auth.login.network"
+#endif
+        case .networkUnavailable: "auth.login.offline"
+        case .appleTokenInvalid: "Apple 登录凭证无效，请重新登录"
+        case .appleAuthUnavailable: "Apple 登录服务暂时不可用，请稍后重试"
+        case .accountDeleted: "该账号已注销"
         case .timeout: "auth.login.timeout"
-        case .notConfigured: "auth.login.configuration"
+        case .notConfigured: "登录服务尚未配置，请稍后重试"
         default: "auth.login.server"
         }
     }
-#endif
 
     func logout() async {
         guard case .authenticated = state else { return }
+        await signOut(revokedAppleUser: nil)
+    }
+
+    private func signOut(revokedAppleUser: String?) async {
         state = .loggingOut
         sessionRevision += 1
         scheduledProbe?.cancel()
         scheduledProbe = nil
         onWillEndSession?()
-        await onWillLogout?()
+        if let userId = revokedAppleUser {
+            let count = pendingChangesCounter(userId)
+            pendingChangesNotice = count > 0 ? PendingChangesNotice(count: count) : nil
+        }
+        if isNetworkAvailable {
+            await onWillLogout?()
+        } else {
+            await onSessionInvalidatedCleanup?()
+        }
         if networkAvailable != false, client.baseURL != nil {
             try? await client.logout(deadline: .now + .milliseconds(2_500))
         }
         await endSession(revoked: false)
+        if revokedAppleUser != nil { loginMessage = "你的 Apple 登录授权已撤销，请重新登录" }
     }
 
     private func showMain(for user: AuthUser, offline: Bool) {

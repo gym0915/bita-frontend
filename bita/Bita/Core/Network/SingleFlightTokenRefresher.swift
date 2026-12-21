@@ -64,7 +64,8 @@ actor SingleFlightTokenRefresher {
             try checkCurrent(expired)
             let session = AuthSession(
                 user: expired.session.user, sessionId: expired.session.sessionId,
-                accessToken: tokens.accessToken, refreshToken: tokens.refreshToken
+                accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
+                appleUserIdentifier: expired.session.appleUserIdentifier, accessTokenExpiresAt: tokens.expiration
             )
             try store.saveSession(session)
             return Snapshot(session: session, generation: generation)

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖账号媒体队列、缓存索引和对象存储传输。
+ * [INPUT]: 依赖账号媒体队列、缓存索引和对象存储传输及 QiShiLogger。
  * [OUTPUT]: 提供三步上传、上传权限、断点恢复、实体状态和同步回调。
  * [POS]: 串行提交队列变更。按文件与哈希约束上传，清除过期角色与重传资产索引。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -302,6 +302,7 @@ final class MediaUploadCoordinator {
         }
         guard let item = items.first(where: { $0.id == id }), canContinue(id) else { return }
         do {
+            trace("upload.begin", id: id)
             if item.state == .confirming, let assetId = item.assetId {
                 if let sha = item.sha256, !claimHash(sha, for: id) { return }
                 try await confirm(id, assetId: assetId)
@@ -331,8 +332,10 @@ final class MediaUploadCoordinator {
                 completeLocally(id, assetId: cachedAsset)
                 return
             }
+            trace("requestUpload.begin", id: id)
             let response = try await api.requestUpload(prepared.request, deadline: .now + Self.requestTimeout)
             guard canContinue(id) else { return }
+            trace("requestUpload.received", id: id)
             switch response.status {
             case .reused:
                 try ready(id, asset: response.asset)
@@ -341,16 +344,19 @@ final class MediaUploadCoordinator {
                 let assetId = response.asset.id
                 guard update(id, { $0.assetId = assetId; $0.state = .uploading }) else { return }
                 do {
+                    trace("oss.begin", id: id)
                     try await transfer.uploadFile(fileURL: fileURL, to: upload.url, method: upload.method,
                                                   headers: upload.headers, timeout: Self.transferTimeout)
                 } catch ObjectStorageTransferError.preconditionAlreadyExists {
-                    // 对象已存在，交给服务端核验。
+                    trace("oss.alreadyExists httpStatusCode=412", id: id)
                 }
+                trace("oss.finished", id: id)
                 guard canContinue(id), update(id, { $0.state = .confirming }) else { return }
                 try await confirm(id, assetId: assetId)
             }
         } catch let error as BackendAPIError where error.invalidatesSession {
             guard canContinue(id) else { return }
+            trace("upload.sessionInvalidated", id: id, error: error)
             close()
             await onSessionInvalidated()
         } catch {
@@ -371,6 +377,7 @@ final class MediaUploadCoordinator {
     }
 
     private func confirm(_ id: UUID, assetId: UUID) async throws {
+        trace("completeUpload.begin", id: id)
         let response = try await api.completeUpload(assetId: assetId, deadline: .now + Self.requestTimeout)
         guard canContinue(id) else { return }
         try ready(id, asset: response.asset)
@@ -388,6 +395,7 @@ final class MediaUploadCoordinator {
     private func completeLocally(_ id: UUID, assetId: UUID) {
         guard update(id, { $0.assetId = assetId; $0.state = .ready }),
               let item = items.first(where: { $0.id == id }) else { return }
+        trace("upload.ready", id: id)
         let ready = items.allSatisfy {
             $0.ownerEntityType != item.ownerEntityType || $0.ownerEntityId != item.ownerEntityId || $0.state == .ready
         }
@@ -399,9 +407,28 @@ final class MediaUploadCoordinator {
         }
     }
 
+    private func trace(_ event: String, id: UUID, error: Error? = nil) {
+        guard QiShiLogger.isEnabled, let item = items.first(where: { $0.id == id }) else { return }
+        let state = switch item.state {
+        case .pending: "pending"
+        case .uploading: "uploading"
+        case .confirming: "confirming"
+        case .ready: "ready"
+        case .failed: "failed"
+        }
+        let fields = "\(event) itemId=\(id) ownerEntityType=\(item.ownerEntityType.rawValue) " +
+            "role=\(item.role.rawValue) state=\(state) attemptCount=\(item.attemptCount)"
+        if let error {
+            QiShiLogger.error(.mediaUpload, "\(fields) \(QiShiLogger.diagnosticFields(error))")
+        } else {
+            QiShiLogger.info(.mediaUpload, fields)
+        }
+    }
+
     private func recordFailure(_ error: Error, for id: UUID) {
         guard let item = items.first(where: { $0.id == id }) else { return }
         let failure = Failure(error)
+        trace("upload.failed retryable=\(failure.retryable)", id: id, error: error)
         let keepsConfirmation = item.state == .confirming && failure.retryable && !failure.restartsUpload
         if failsImmediately?(item) != true, failure.retryable, item.attemptCount < Self.retryDelays.count {
             guard update(id, {

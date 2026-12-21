@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Foundation 和 os。
+ * [INPUT]: 依赖 Foundation 和 os、对象存储与后端错误类型。
  * [OUTPUT]: 提供 QiShiLogLevel、QiShiLogCategory 和 QiShiLogger。
  * [POS]: 应用日志的统一入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -26,6 +26,8 @@ enum QiShiLogCategory: String, Sendable {
     case samKit = "SAMKit"
     case subjectImage = "SubjectImage"
     case recipeGeneration = "RecipeGeneration"
+    case mediaUpload = "MediaUpload"
+    case mealJob = "MealJob"
     case recipeSync = "RecipeSync"
 }
 
@@ -83,6 +85,39 @@ enum QiShiLogger {
 #if DEBUG
         log(.info, category: .mealArchive, message: "[DEBUG-MEAL-EDIT] \(message())")
 #endif
+    }
+
+    static func diagnosticFields(_ error: Error) -> String {
+        let type = "errorType=\(type(of: error))"
+        let code: String
+        switch error {
+        case ObjectStorageTransferError.retryableHTTPStatus(let status),
+             ObjectStorageTransferError.nonRetryableHTTPStatus(let status),
+             BackendAPIError.serverError(let status), BackendAPIError.unexpectedStatus(let status):
+            return "\(type) httpStatusCode=\(status)"
+        case ObjectStorageTransferError.presignedExpired: return "\(type) httpStatusCode=403"
+        case ObjectStorageTransferError.networkFailure(let reason): code = String(reason.rawValue)
+        case ObjectStorageTransferError.invalidRequest: code = "invalidRequest"
+        case ObjectStorageTransferError.invalidResponse, BackendAPIError.invalidResponse: code = "invalidResponse"
+        case ObjectStorageTransferError.insecureURLInRelease: code = "insecureURLInRelease"
+        case ObjectStorageTransferError.fileTransferFailed: code = "fileTransferFailed"
+        case ObjectStorageTransferError.cancelled: code = "cancelled"
+        case BackendAPIError.validationError: code = "validationError"
+        case BackendAPIError.networkUnavailable: code = "networkUnavailable"
+        case BackendAPIError.timeout: code = "timeout"
+        case BackendAPIError.tooManyActiveJobs: code = "tooManyActiveJobs"
+        case BackendAPIError.jobNotFound: code = "jobNotFound"
+        case BackendAPIError.idempotencyConflict: code = "idempotencyConflict"
+        case BackendAPIError.jobRetryNotAllowed: code = "jobRetryNotAllowed"
+        case BackendAPIError.mediaNotFound: code = "mediaNotFound"
+        case BackendAPIError.mediaDeleted: code = "mediaDeleted"
+        case BackendAPIError.mediaObjectMissing: code = "mediaObjectMissing"
+        case BackendAPIError.mediaVerificationFailed: code = "mediaVerificationFailed"
+        case let backend as BackendAPIError where backend.invalidatesSession: code = "sessionInvalidated"
+        case let preparation as MediaPreparationError: code = preparation.code
+        default: code = String((error as NSError).code)
+        }
+        return "\(type) errorCode=\(code)"
     }
 
     static func errorData(_ category: QiShiLogCategory, label: String, data: Data) {

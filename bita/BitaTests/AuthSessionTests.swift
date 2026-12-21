@@ -8,6 +8,7 @@
 import Foundation
 import Security
 import Testing
+import Synchronization
 @testable import Bita
 
 private let testUser = AuthUser(userId: "user", account: "dev_user", displayName: "测试账号")
@@ -24,6 +25,115 @@ private let acceptedLogin = """
     """
 
 struct AuthSessionTests {
+    @Test @MainActor func appleNonceAndDigest() throws {
+        let nonce = try AppleSignInCoordinator.rawNonce()
+        #expect(nonce.count == 64)
+        #expect(nonce.allSatisfy { "0123456789abcdef".contains($0) })
+        #expect(try AppleSignInCoordinator.rawNonce() != nonce)
+        #expect(AppleSignInCoordinator.digest("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    }
+
+    @Test(arguments: [0, 200, 409, 401])
+    @MainActor func appleLoginAndTakeover(status: Int) async throws {
+        let store = InMemoryAuthSessionStore()
+        let success = """
+        {"user":{"userId":"user","account":null,"displayName":"小厨","provider":"apple","email":"a@privaterelay.appleid.com"},
+        "sessionId":"sid","accessToken":"access","refreshToken":"refresh","expiresIn":900}
+        """
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            let body = try JSONDecoder().decode([String: String].self, from: request.httpBody ?? Data())
+            #expect(request.httpMethod == "POST")
+            #expect(body["installationId"] == store.installationID())
+            if request.url?.path == "/api/v1/auth/apple" {
+                #expect(body["identityToken"] == "jwt")
+                #expect(body["rawNonce"] == "nonce")
+                #expect(body["displayName"] == nil)
+                if status == 0 { return response(request, 200, success) }
+                return response(request, 409, #"{"code":"TAKEOVER_REQUIRED","takeoverToken":"ticket","expiresIn":300}"#)
+            }
+            #expect(request.url?.path == "/api/v1/auth/takeover")
+            #expect(body["takeoverToken"] == "ticket")
+            if status == 409 { return response(request, status, #"{"code":"TAKEOVER_CONFLICT"}"#) }
+            if status == 401 { return response(request, status, #"{"code":"TAKEOVER_TOKEN_INVALID"}"#) }
+            return response(request, 200, success)
+        }
+        let session = SessionCoordinator(store: store, client: client, monitorNetwork: false)
+        await session.start()
+        #expect(session.beginAppleLogin())
+        #expect(!session.beginAppleLogin())
+        await session.loginWithApple(.init(identityToken: "jwt", rawNonce: "nonce", userIdentifier: "apple-id",
+                                           displayName: nil, authorizationCode: nil))
+        if status != 0 {
+            #expect(session.state == .awaitingTakeover)
+            #expect(store.loadSession() == nil)
+            await session.confirmTakeover()
+        }
+        if status >= 400 {
+            #expect(session.state == .unauthenticated)
+            #expect(session.loginMessage == "登录状态已变化，请重新通过 Apple 登录")
+            #expect(store.loadSession() == nil)
+        } else {
+            let saved = try #require(store.loadSession())
+            #expect(saved.appleUserIdentifier == "apple-id")
+            #expect(saved.user.provider == .apple)
+            #expect(saved.user.isPrivateEmail)
+            #expect(saved.accessTokenExpiresAt != nil)
+            #expect(session.state == .authenticated(isOffline: false))
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func logoutRefreshesExpiredAccessToken(localExpiry: Bool) async throws {
+        var saved = testSession
+        saved.accessTokenExpiresAt = localExpiry ? .distantPast : nil
+        saved.appleUserIdentifier = "apple-id"
+        let store = InMemoryAuthSessionStore(session: saved)
+        let paths = Mutex<[String]>([])
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            paths.withLock { $0.append(request.url!.lastPathComponent) }
+            #expect(request.httpMethod == "POST")
+            if request.url?.path == "/api/v1/auth/refresh" {
+                return response(request, 200, #"{"accessToken":"fresh","refreshToken":"next","expiresIn":900}"#)
+            }
+            let bearer = request.value(forHTTPHeaderField: "Authorization")
+            if bearer == "Bearer expired-access" { return response(request, 401, #"{"code":"TOKEN_EXPIRED"}"#) }
+            #expect(bearer == "Bearer fresh")
+            return response(request, 200, #"{"ok":true}"#)
+        }
+        try await client.logout(deadline: .now + .seconds(3))
+        let requests = paths.withLock { $0 }
+        #expect(requests == (localExpiry ? ["refresh", "logout"] : ["logout", "refresh", "logout"]))
+        #expect(store.loadSession()?.appleUserIdentifier == "apple-id")
+    }
+
+    @Test @MainActor func revokedAppleCredentialClearsTimersAndSessionDespiteServerFailure() async {
+        let saved = AuthSession(
+            user: AuthUser(userId: "user", account: "apple", displayName: "小厨", provider: .apple),
+            sessionId: "sid", accessToken: "access", refreshToken: "refresh", appleUserIdentifier: "apple-id"
+        )
+        let store = InMemoryAuthSessionStore(session: saved)
+        let client = BackendAPIClient(baseURL: baseURL, store: store) { request in
+            #expect(request.url?.path == "/api/v1/auth/logout")
+            throw URLError(.notConnectedToInternet)
+        }
+        let timers = CookingCountdownStore()
+        timers.toggle("step", duration: 60)
+        #expect(!timers.entries.isEmpty)
+        let session = SessionCoordinator(store: store, client: client, monitorNetwork: false)
+        session.credentialRevoked = { $0 == "apple-id" }
+        session.pendingChangesCounter = { _ in 2 }
+        session.onWillEndSession = { timers.cancelAll() }
+        var unbound = false
+        session.onWillLogout = { unbound = true }
+        await session.start()
+        #expect(unbound)
+        #expect(timers.entries.isEmpty)
+        #expect(store.loadSession() == nil)
+        #expect(session.state == .unauthenticated)
+        #expect(session.pendingChangesNotice?.count == 2)
+        #expect(session.loginMessage == "你的 Apple 登录授权已撤销，请重新登录")
+    }
+
     @Test @MainActor func invalidationClosesBeforeCountingAndRunsOnce() async {
         let store = InMemoryAuthSessionStore(session: testSession)
         let client = BackendAPIClient(baseURL: nil, store: store)
