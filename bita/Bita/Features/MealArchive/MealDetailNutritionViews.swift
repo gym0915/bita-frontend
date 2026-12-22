@@ -19,6 +19,15 @@ struct MealFoodIngredient {
     var displayName: String {
         name
     }
+
+    var roleLabelKey: LocalizedStringKey? {
+        switch role {
+        case "main": "mealDetail.ingredientRole.main"
+        case "supporting": "mealDetail.ingredientRole.supporting"
+        case "seasoning": "mealDetail.ingredientRole.seasoning"
+        default: nil
+        }
+    }
 }
 
 extension MealFoodIngredient {
@@ -87,6 +96,7 @@ struct MealFoodRow: View {
                             Text(verbatim: emoji).accessibilityHidden(true)
                         }
                         Text(verbatim: ingredient.displayName)
+                        if let roleKey = ingredient.roleLabelKey { badge(roleKey) }
                         if ingredient.isUneaten { uneatenBadge }
                         if nutrition != nil {
                             Spacer()
@@ -115,7 +125,11 @@ struct MealFoodRow: View {
     }
 
     private var uneatenBadge: some View {
-        Text("mealEdit.notEaten")
+        badge("mealEdit.notEaten")
+    }
+
+    private func badge(_ key: LocalizedStringKey) -> some View {
+        Text(key)
             .qiShiTypography(.caption)
             .foregroundStyle(QiShiColor.textSecondary)
             .padding(.horizontal, QiShiSpacing.small)
