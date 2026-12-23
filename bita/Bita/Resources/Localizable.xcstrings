@@ -5897,6 +5897,54 @@
         }
       }
     },
+    "mealDetail.ingredientRole.main" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主料"
+          }
+        }
+      }
+    },
+    "mealDetail.ingredientRole.seasoning" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seasoning"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "调味"
+          }
+        }
+      }
+    },
+    "mealDetail.ingredientRole.supporting" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supporting"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辅料"
+          }
+        }
+      }
+    },
     "mealDetail.preparedWeight %@" : {
       "localizations" : {
         "en" : {
