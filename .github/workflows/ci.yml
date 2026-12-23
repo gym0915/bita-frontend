@@ -17,6 +17,7 @@ jobs:
   ios-ci:
     name: iOS Build & Test
     runs-on: macos-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -48,13 +49,35 @@ jobs:
           ")
           echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
 
+      - name: Cache SwiftPM Packages
+        uses: actions/cache@v4
+        with:
+          path: .spm-cache
+          key: spm-${{ runner.os }}-${{ hashFiles('**/Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+
       - name: Build Debug
         run: |
-          xcodebuild build             -project bita/Bita.xcodeproj             -scheme Bita             -configuration Debug             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"             -derivedDataPath .derived-data-ci             CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
+          xcodebuild build \
+            -project bita/Bita.xcodeproj \
+            -scheme Bita \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath .derived-data-ci \
+            -clonedSourcePackagesDirPath .spm-cache \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
 
       - name: Build Release & Verify No Debug/LocalNetworking Leak
         run: |
-          xcodebuild build             -project bita/Bita.xcodeproj             -scheme Bita             -configuration Release             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"             -derivedDataPath .derived-data-release-ci             CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
+          xcodebuild build \
+            -project bita/Bita.xcodeproj \
+            -scheme Bita \
+            -configuration Release \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath .derived-data-release-ci \
+            -clonedSourcePackagesDirPath .spm-cache \
+            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
           PLIST=".derived-data-release-ci/Build/Products/Release-iphonesimulator/Bita.app/Info.plist"
           if /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity:NSAllowsLocalNetworking" "$PLIST" 2>/dev/null | grep -qi "true"; then
             echo "ERROR: NSAllowsLocalNetworking must not be enabled in Release!"
@@ -86,6 +109,7 @@ jobs:
             -configuration Debug \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath .derived-data-ci \
+            -clonedSourcePackagesDirPath .spm-cache \
             -parallel-testing-enabled NO \
             -testLanguage zh-Hans \
             -testRegion CN \
