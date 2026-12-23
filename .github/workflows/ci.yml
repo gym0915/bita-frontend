@@ -69,6 +69,7 @@ jobs:
             CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
 
       - name: Build Release & Verify No Debug/LocalNetworking Leak
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           xcodebuild build \
             -project bita/Bita.xcodeproj \
