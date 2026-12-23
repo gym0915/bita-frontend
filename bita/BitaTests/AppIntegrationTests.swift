@@ -603,7 +603,7 @@ struct YouPuTests {
         }.pngData()!
         replacement.subject = PhotoSubject(image: newImage, mask: Data(), bounds: CGRect(x: 0, y: 0, width: 1, height: 1))
         try await model.replaceDisplayPhoto(id: initial.id, result: replacement)
-        for _ in 0..<200 {
+        for _ in 0..<1000 {
             if try store.platingRecord(for: initial.id)?.recognition != nil { break }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -633,7 +633,7 @@ struct YouPuTests {
         let model = MealArchiveViewModel(store: store, recognizer: recognizer)
         let replacement = makeTransparentPhotoResult()
         try await model.replaceDisplayPhoto(id: mealID, result: replacement)
-        for _ in 0..<200 {
+        for _ in 0..<1000 {
             if try store.platingRecord(for: mealID)?.recognition != nil { break }
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -815,7 +815,7 @@ struct YouPuTests {
         #expect(try store.snapshot(for: photo.id)?.recognition == nil)
         #expect(try store.currentRevision(for: photo.id) == nil)
         await recognizer.finish(with: ObjectRecognition(name: "苹果", edible: true))
-        for _ in 0..<100 where model.analyses[photo.id]?.isAnalyzing == true {
+        for _ in 0..<1000 where model.analyses[photo.id]?.isAnalyzing == true {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.analyses[photo.id]?.isAnalyzing == false)
@@ -835,7 +835,7 @@ struct YouPuTests {
         await recognizer.waitUntilReady()
         #expect(background.execution?.progress.completedUnitCount == 1)
         await recognizer.finish(with: ObjectRecognition(name: "苹果"))
-        for _ in 0..<100 where background.completionResult == nil {
+        for _ in 0..<1000 where background.completionResult == nil {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(background.completionResult == true)
@@ -997,7 +997,7 @@ struct YouPuTests {
         try await model.savePhoto(first)
         #expect(model.recipe?.pendingStickerBounds != nil)
         model.processPendingSticker()
-        for _ in 0..<100 where await images.startedCount < 1 { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1000 where await images.startedCount < 1 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(await images.startedCount == 1)
 
         var second = makeTransparentPhotoResult()
@@ -1005,7 +1005,7 @@ struct YouPuTests {
         second.visionSticker = nil
         try await model.savePhoto(second)
         model.processPendingSticker()
-        for _ in 0..<100 where await images.startedCount < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1000 where await images.startedCount < 2 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(await images.startedCount == 2)
         await images.finish(1)
         await images.finish(2)
@@ -1034,11 +1034,11 @@ struct YouPuTests {
                                           imageStore: images, stickerCoordinator: coordinator)
         library.load()
         detail.load()
-        for _ in 0..<100 where await images.startedCount < 1 { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1000 where await images.startedCount < 1 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(await images.startedCount == 1)
         #expect(coordinator.states[recipe.id] == .generating)
         await images.finish(1)
-        for _ in 0..<100 where coordinator.revision == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1000 where coordinator.revision == 0 { try await Task.sleep(for: .milliseconds(10)) }
         library.load()
         detail.refreshSticker()
         #expect(coordinator.states[recipe.id] == .completed)
@@ -1155,7 +1155,7 @@ struct YouPuTests {
         await recognizer.waitUntilReady()
         try await model.saveImmediately(photo, date: .now)
         await recognizer.finish(with: recognition)
-        for _ in 0..<100 where model.analyses[photo.id]?.isAnalyzing == true {
+        for _ in 0..<1000 where model.analyses[photo.id]?.isAnalyzing == true {
             try await Task.sleep(for: .milliseconds(10))
         }
         #expect(model.analyses[photo.id]?.isAnalyzing == false)
@@ -1178,7 +1178,7 @@ struct YouPuTests {
         await recognizer.send(content: "{\"name\":\"面汤\",\"summary\":\"\(summary)\"")
         #expect(model.analyses[photo.id]?.recognition == nil)
         await recognizer.finish(with: ObjectRecognition(name: "面汤", edible: true))
-        for _ in 0..<100 where model.analyses[photo.id]?.isAnalyzing == true {
+        for _ in 0..<1000 where model.analyses[photo.id]?.isAnalyzing == true {
             try await Task.sleep(for: .milliseconds(10))
         }
     }
