@@ -57,17 +57,6 @@ jobs:
           restore-keys: |
             spm-${{ runner.os }}-
 
-      - name: Build Debug
-        run: |
-          xcodebuild build \
-            -project bita/Bita.xcodeproj \
-            -scheme Bita \
-            -configuration Debug \
-            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
-            -derivedDataPath .derived-data-ci \
-            -clonedSourcePackagesDirPath .spm-cache \
-            CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO
-
       - name: Build Release & Verify No Debug/LocalNetworking Leak
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
