@@ -28,6 +28,9 @@ struct CalendarReturnTodayButton: View {
                         .qiShiTypography(.controlLabel)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
+                        .padding(.horizontal, QiShiSpacing.small)
+                        .frame(minHeight: 32)
+                        .qiShiNavigationCapsuleSurface(interactive: true)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
