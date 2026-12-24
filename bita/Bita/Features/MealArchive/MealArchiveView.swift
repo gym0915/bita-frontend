@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
- * [OUTPUT]: 提供 MealArchiveCanvas（可切换背景的饮食洞洞墙、一行 3 盘图防重叠摆放、拆解式 Peel-Off 长按揭起/拖放/旋转/点击落地交互与切换日期动效）和 MealMicrophoneTip。
+ * [OUTPUT]: 提供 MealArchiveCanvas（交错竖孔洞洞墙、一行 3 盘图防重叠摆放、拆解式 Peel-Off 长按揭起/拖放/旋转/点击落地交互与切换日期动效）和 MealMicrophoneTip。
  * [POS]: 食记主页洞洞墙画布。原图和盘图等待完整成品，空间位置与角度实时持久化同步。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -32,8 +32,6 @@ struct MealArchiveCanvas: View {
     var onRetry: (UUID) -> Void = { _ in }
     var onUpdateWallPlacement: (UUID, MealWallPlacement) -> Void = { _, _ in }
 
-    @AppStorage("meal.pegboard.theme") private var pegboardThemeRawValue: String = MealPegboardTheme.galleryPeg.rawValue
-    @State private var isThemePickerExpanded = false
     @State private var liftedMealID: UUID?
     @State private var peelDirections: [UUID: CGVector] = [:]
     @State private var livePlacements: [UUID: MealWallPlacement] = [:]
@@ -51,13 +49,6 @@ struct MealArchiveCanvas: View {
     @Environment(AppSession.self) private var session
     @Environment(MediaDownloadCoordinator.self) private var mediaDownload: MediaDownloadCoordinator?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var pegboardThemeBinding: Binding<MealPegboardTheme> {
-        Binding(
-            get: { MealPegboardTheme(rawValue: pegboardThemeRawValue) ?? .galleryPeg },
-            set: { pegboardThemeRawValue = $0.rawValue }
-        )
-    }
 
     private var selectedDateKey: String {
         MealLocalDateFormatter.localDateString(from: selection, in: .autoupdatingCurrent)
@@ -104,7 +95,6 @@ struct MealArchiveCanvas: View {
                 )
                 .onChange(of: selection) { _, date in
                     landActiveSticker(animated: false)
-                    isThemePickerExpanded = false
                     livePlacements.removeAll()
                     peelDirections.removeAll()
                     entranceSettledIDs.removeAll()
@@ -125,7 +115,6 @@ struct MealArchiveCanvas: View {
                 .onChange(of: isCapturePresented) { _, presented in
                     if presented {
                         landActiveSticker(animated: false)
-                        isThemePickerExpanded = false
                         scrollPosition.scrollTo(edge: .top)
                         headerCollapseDistance = 0
                     }
@@ -205,44 +194,21 @@ struct MealArchiveCanvas: View {
         )
 
         return ZStack(alignment: .topLeading) {
-            // 1. 洞洞墙底板（点击空白处让悬空贴纸平稳落地，或收起调色盘）
-            MealPegboardBackground(theme: pegboardThemeBinding.wrappedValue)
+            MealPegboardBackground()
                 .contentShape(Rectangle())
-                .onTapGesture {
-                    if isThemePickerExpanded {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.82)) {
-                            isThemePickerExpanded = false
-                        }
-                    }
-                    if liftedMealID != nil {
-                        landActiveSticker(animated: true)
-                    }
-                }
+                .onTapGesture { landActiveSticker(animated: true) }
 
-            // 2. 左上角：模切日期贴纸（不含天气图标）+ 可展开背景调色盘
-            HStack(spacing: 2) {
-                MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
-                    .padding(.leading, 14)
-                    .padding(.vertical, 6)
+            MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
+                .padding(.leading, 14)
+                .padding(.top, 14)
+                .zIndex(40)
 
-                MealPegboardThemePicker(
-                    theme: pegboardThemeBinding,
-                    isExpanded: $isThemePickerExpanded
-                ) { _ in
-                    session.emitFeedback(.selection)
-                }
-            }
-            .padding(.top, 8)
-            .zIndex(40)
-
-            // 3. 右上角：角落彩虹模切贴纸（移除原顶部居中统计胶囊，改为角落彩虹）
             if hasRainbow {
                 MealRainbowCornerSticker(
                     summary: dailyBalance,
                     dateKey: selectedDateKey
                 ) {
                     landActiveSticker(animated: true)
-                    isThemePickerExpanded = false
                     session.emitFeedback(.selection)
                     isBalanceSheetPresented = true
                 }
@@ -251,7 +217,7 @@ struct MealArchiveCanvas: View {
                 .transition(.scale(scale: 0.82, anchor: .topTrailing).combined(with: .opacity))
             }
 
-            // 4. 洞洞墙盘图贴纸层（按时间顺序排布，支持长按揭起、拖放、旋转、点击详情）
+            // 洞洞墙盘图贴纸层（按时间顺序排布，支持长按揭起、拖放、旋转、点击详情）
             ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
                 if let placement = resolvedPlacements[photo.id] {
                     let center = MealWallLayoutEngine.point(for: placement, boardWidth: safeWidth)
@@ -273,7 +239,7 @@ struct MealArchiveCanvas: View {
                 }
             }
 
-            // 5. 空状态与加载错误提示
+            // 空状态与加载错误提示
             emptyOrErrorOverlay(boardWidth: safeWidth, viewportHeight: boardHeight)
         }
         .coordinateSpace(name: "pegboard")
@@ -281,7 +247,7 @@ struct MealArchiveCanvas: View {
         .clipShape(clipShape)
         .overlay(alignment: .top) {
             clipShape
-                .stroke(pegboardThemeBinding.wrappedValue.borderColor, lineWidth: QiShiBorder.standard)
+                .stroke(QiShiColor.brandPrimary.opacity(0.10), lineWidth: QiShiBorder.standard)
                 .allowsHitTesting(false)
         }
         .padding(.top, QiShiSpacing.xSmall)
@@ -349,7 +315,6 @@ struct MealArchiveCanvas: View {
                 if liftedMealID != photo.id { landActiveSticker(animated: true) }
                 return
             }
-            isThemePickerExpanded = false
             onSelect(photo.id)
         }
 
@@ -665,7 +630,6 @@ struct MealArchiveCanvas: View {
     }
 
     private func liftSticker(_ id: UUID) {
-        isThemePickerExpanded = false
         peelDirections[id] = nil
         liftedMealID = id
         session.emitFeedback(.selection)

@@ -1,138 +1,40 @@
 /**
- * [INPUT]: 依赖 SwiftUI、UIKit、MealWallPlacement 与设计系统令牌。
- * [OUTPUT]: 提供 MealPegboardTheme（4 套 GPU 平铺背景）、MealPegboardDateSticker（无天气模切日期贴纸）、MealPegboardThemePicker（调色盘展开切换器）与 MealWallLayoutEngine（一行 3 盘图防重叠排布算法）。
- * [POS]: 食记洞洞墙视觉背景与空间布局纯值支撑模块，供 MealArchiveView 与单元测试复用。
+ * [INPUT]: 依赖 SwiftUI、MealWallPlacement 与设计系统令牌。
+ * [OUTPUT]: 提供交错竖孔背景、模切日期贴纸和三列盘图排布算法。
+ * [POS]: 为食记画布提供洞洞墙外观和摆放几何。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
-import UIKit
-
-// =========================================================================
-// 洞洞墙可切换背景（预渲染 26×26pt 单元位图，GPU 硬件平铺零掉帧）
-// =========================================================================
-
-enum MealPegboardTheme: String, CaseIterable, Identifiable, Sendable {
-    case galleryPeg
-    case oatWoodPeg
-    case sageCeramicPeg
-    case notebookGrid
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .galleryPeg: "画廊灰"
-        case .oatWoodPeg: "燕麦木"
-        case .sageCeramicPeg: "鼠尾草"
-        case .notebookGrid: "手账点"
-        }
-    }
-
-    var baseColor: Color {
-        Color(uiColor: baseUIColor)
-    }
-
-    var dotColor: Color {
-        Color(uiColor: dotUIColor)
-    }
-
-    var borderColor: Color {
-        Color(uiColor: borderUIColor)
-    }
-
-    fileprivate var baseUIColor: UIColor {
-        switch self {
-        case .galleryPeg: UIColor(red: 247 / 255, green: 247 / 255, blue: 246 / 255, alpha: 1) // #F7F7F6
-        case .oatWoodPeg: UIColor(red: 245 / 255, green: 239 / 255, blue: 230 / 255, alpha: 1) // #F5EFE6
-        case .sageCeramicPeg: UIColor(red: 239 / 255, green: 243 / 255, blue: 239 / 255, alpha: 1) // #EFF3EF
-        case .notebookGrid: UIColor(red: 250 / 255, green: 249 / 255, blue: 245 / 255, alpha: 1) // #FAF9F5
-        }
-    }
-
-    fileprivate var dotUIColor: UIColor {
-        switch self {
-        case .galleryPeg: UIColor(red: 229 / 255, green: 229 / 255, blue: 226 / 255, alpha: 1) // #E5E5E2
-        case .oatWoodPeg: UIColor(red: 223 / 255, green: 211 / 255, blue: 195 / 255, alpha: 1) // #DFD3C3
-        case .sageCeramicPeg: UIColor(red: 212 / 255, green: 223 / 255, blue: 213 / 255, alpha: 1) // #D4DFD5
-        case .notebookGrid: UIColor(red: 224 / 255, green: 219 / 255, blue: 210 / 255, alpha: 1) // #E0DBD2
-        }
-    }
-
-    fileprivate var borderUIColor: UIColor {
-        switch self {
-        case .galleryPeg: UIColor(red: 232 / 255, green: 232 / 255, blue: 230 / 255, alpha: 1)
-        case .oatWoodPeg: UIColor(red: 231 / 255, green: 221 / 255, blue: 207 / 255, alpha: 1)
-        case .sageCeramicPeg: UIColor(red: 221 / 255, green: 230 / 255, blue: 222 / 255, alpha: 1)
-        case .notebookGrid: UIColor(red: 235 / 255, green: 231 / 255, blue: 223 / 255, alpha: 1)
-        }
-    }
-
-    fileprivate var holeRadius: CGFloat {
-        switch self {
-        case .notebookGrid: 1.5
-        default: 2.35
-        }
-    }
-
-    fileprivate var tileSide: CGFloat {
-        switch self {
-        case .notebookGrid: 22
-        default: 26
-        }
-    }
-}
-
-@MainActor
-private enum MealPegboardTileCache {
-    private static var tiles: [MealPegboardTheme: UIImage] = [:]
-
-    static func tile(for theme: MealPegboardTheme) -> UIImage {
-        if let cached = tiles[theme] { return cached }
-        let side = theme.tileSide
-        let format = UIGraphicsImageRendererFormat()
-        format.scale = 3
-        format.opaque = true
-        let image = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format).image { ctx in
-            let cg = ctx.cgContext
-            theme.baseUIColor.setFill()
-            cg.fill(CGRect(x: 0, y: 0, width: side, height: side))
-
-            let center = CGPoint(x: side / 2, y: side / 2)
-            let r = theme.holeRadius
-
-            if theme != .notebookGrid {
-                // 洞孔底缘微高光，模拟浅凹质感。
-                UIColor.white.withAlphaComponent(0.92).setFill()
-                cg.fillEllipse(in: CGRect(x: center.x - r, y: center.y - r + 0.85, width: r * 2, height: r * 2))
-            }
-
-            theme.dotUIColor.setFill()
-            cg.fillEllipse(in: CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2))
-        }
-        tiles[theme] = image
-        return image
-    }
-}
 
 struct MealPegboardBackground: View {
-    let theme: MealPegboardTheme
-
     var body: some View {
-        let tileImage = MealPegboardTileCache.tile(for: theme)
-        ZStack(alignment: .top) {
-            Rectangle()
-                .fill(ImagePaint(image: Image(uiImage: tileImage), scale: 1))
-            Rectangle()
-                .fill(theme.borderColor)
-                .frame(height: QiShiBorder.hairline)
+        Canvas { context, size in
+            let pitch: CGFloat = 26
+            let columns = Int((size.width - 56) / pitch) + 1
+            let rows = Int((size.height - 100) / pitch) + 1
+            guard columns > 1, rows > 0 else { return }
+
+            // 每隔一行少一个孔，两侧留白对称。
+            var slots = Path()
+            for row in 0..<rows {
+                let count = columns - row % 2
+                let start = (size.width - CGFloat(count - 1) * pitch) / 2
+                let y = 64 + CGFloat(row) * pitch
+                for column in 0..<count {
+                    let x = start + CGFloat(column) * pitch
+                    slots.addRoundedRect(
+                        in: CGRect(x: x - 1.4, y: y - 4.5, width: 2.8, height: 9),
+                        cornerSize: CGSize(width: 1.4, height: 1.4)
+                    )
+                }
+            }
+            context.fill(slots.offsetBy(dx: 0, dy: 0.8), with: .color(QiShiColor.surfaceRaised))
+            context.fill(slots, with: .color(QiShiColor.brandPrimary.opacity(0.21)))
         }
-        .animation(.easeOut(duration: 0.22), value: theme)
+        .background(QiShiColor.brandPrimary.opacity(0.055))
+        .background(QiShiColor.surfaceCanvas)
     }
 }
-
-// =========================================================================
-// 左上角模切日期贴纸（不含天气图标）+ 背景切换调色盘胶囊
-// =========================================================================
 
 struct MealPegboardDateSticker: View {
     let date: Date
@@ -196,95 +98,6 @@ struct MealPegboardDateSticker: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(dateText) \(weekdayText)")
             .accessibilityIdentifier("meal-pegboard-date-sticker")
-    }
-}
-
-struct MealPegboardThemePicker: View {
-    @Binding var theme: MealPegboardTheme
-    @Binding var isExpanded: Bool
-    var onSelect: (MealPegboardTheme) -> Void = { _ in }
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 4) {
-            Button {
-                withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.78)) {
-                    isExpanded.toggle()
-                }
-            } label: {
-                QiShiIconView(
-                    icon: .palette,
-                    size: 15,
-                    isDecorative: true,
-                    tint: isExpanded ? QiShiColor.brandPrimary : QiShiColor.textSecondary
-                )
-                .frame(width: 28, height: 28)
-                .background(QiShiColor.surfaceRaised, in: Circle())
-                .overlay {
-                    Circle().stroke(
-                        isExpanded ? QiShiColor.brandPrimary.opacity(0.4) : QiShiColor.borderSubtle,
-                        lineWidth: QiShiBorder.standard
-                    )
-                }
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.08), radius: 4, x: 0, y: 2)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("切换洞洞墙背景"))
-            .accessibilityIdentifier("meal-pegboard-theme-toggle")
-
-            if isExpanded {
-                HStack(spacing: 8) {
-                    ForEach(MealPegboardTheme.allCases) { option in
-                        let selected = option == theme
-                        Button {
-                            guard option != theme else {
-                                withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.82)) {
-                                    isExpanded = false
-                                }
-                                return
-                            }
-                            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
-                                theme = option
-                            }
-                            onSelect(option)
-                        } label: {
-                            ZStack {
-                                Circle()
-                                    .fill(option.baseColor)
-                                Circle()
-                                    .stroke(option.dotColor, lineWidth: 1.5)
-                                Circle()
-                                    .fill(option.dotColor)
-                                    .frame(width: 5, height: 5)
-                            }
-                            .frame(width: 22, height: 22)
-                            .overlay {
-                                if selected {
-                                    Circle()
-                                        .stroke(QiShiColor.brandPrimary, lineWidth: 1.8)
-                                        .padding(-2.5)
-                                }
-                            }
-                            .contentShape(Circle().inset(by: -6))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(option.title)
-                        .accessibilityAddTraits(selected ? .isSelected : [])
-                        .accessibilityIdentifier("meal-pegboard-theme-\(option.rawValue)")
-                    }
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(QiShiColor.surfaceRaised, in: Capsule())
-                .overlay {
-                    Capsule().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
-                }
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.08), radius: 8, x: 0, y: 3)
-                .transition(.scale(scale: 0.88, anchor: .leading).combined(with: .opacity))
-            }
-        }
     }
 }
 

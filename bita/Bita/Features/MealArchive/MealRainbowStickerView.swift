@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 MealBalanceSummary、QiShiColor、QiShiTypography 与 SwiftUI 动画能力。
- * [OUTPUT]: 提供 MealRainbowCornerSticker（洞洞墙右上角模切彩虹贴纸，色带厚度随食材种数动态加权，带角标与切换日期绽放动效）。
- * [POS]: 取代原食记顶部统计胶囊，贴合洞洞墙右上角作为营养统计 Sheet 的入口。
+ * [INPUT]: 依赖 MealBalanceSummary、QiShiColor 与 SwiftUI 动画能力。
+ * [OUTPUT]: 提供 MealRainbowCornerSticker（洞洞墙右上角模切彩虹贴纸，色带厚度随食材种数动态加权，切换日期时绽放）。
+ * [POS]: 贴合洞洞墙右上角作为营养统计 Sheet 的入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -13,7 +13,6 @@ struct MealRainbowCornerSticker: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var bloomProgress: [Int: CGFloat] = [:]
-    @State private var badgeVisible = false
 
     private struct RainbowBand: Identifiable {
         let id: Int
@@ -117,44 +116,12 @@ struct MealRainbowCornerSticker: View {
                     }
                     .shadow(color: QiShiColor.shadowPrimary.opacity(0.06), radius: 5, x: -1, y: 2)
                 }
-
-                // 4. 右上内角手账印章角标：直接展示分类数与食材种数
-                HStack(spacing: 1.5) {
-                    Text("\(summary.coveredGroupCount)")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(QiShiColor.brandPrimary)
-                    Text("类")
-                        .foregroundStyle(QiShiColor.textMuted)
-                    Text("·")
-                        .foregroundStyle(QiShiColor.textMuted)
-                        .padding(.horizontal, 1)
-                    Text("\(summary.uniqueIngredientCount)")
-                        .fontWeight(.semibold)
-                        .foregroundStyle(QiShiColor.brandPrimary)
-                    Text("种")
-                        .foregroundStyle(QiShiColor.textMuted)
-                }
-                .font(.system(size: 10, design: .monospaced))
-                .monospacedDigit()
-                .padding(.horizontal, 6.5)
-                .padding(.vertical, 3)
-                .background(Color(red: 1, green: 0.992, blue: 0.976), in: Capsule())
-                .overlay {
-                    Capsule()
-                        .stroke(QiShiColor.borderSubtle, lineWidth: 0.6)
-                }
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.07), radius: 3, x: 0, y: 1.5)
-                .rotationEffect(.degrees(-4))
-                .padding(.top, 7)
-                .padding(.trailing, 7)
-                .scaleEffect(badgeVisible || reduceMotion ? 1 : 0.72, anchor: .topTrailing)
-                .opacity(badgeVisible || reduceMotion ? 1 : 0)
             }
             .frame(width: 98, height: 96)
             .contentShape(QuarterSectorShape(center: CGPoint(x: 98, y: 0), radius: 96))
         }
         .buttonStyle(RainbowStickerPressStyle())
-        .accessibilityLabel("今日饮食彩虹：\(summary.coveredGroupCount) 类，\(summary.uniqueIngredientCount) 种食材，点击查看营养统计")
+        .accessibilityLabel("查看营养统计")
         .accessibilityIdentifier("meal-archive-rainbow-sticker")
         .onAppear { triggerBloom() }
         .onChange(of: dateKey) { _, _ in triggerBloom() }
@@ -165,20 +132,15 @@ struct MealRainbowCornerSticker: View {
         let ordered = bands
         if reduceMotion {
             for band in ordered { bloomProgress[band.id] = 1 }
-            badgeVisible = true
             return
         }
         bloomProgress = Dictionary(uniqueKeysWithValues: ordered.map { ($0.id, 0.52) })
-        badgeVisible = false
         for (index, band) in ordered.enumerated() {
             let innerIndex = ordered.count - 1 - index
             let delay = 0.04 + Double(innerIndex) * 0.022
             withAnimation(.spring(response: 0.34, dampingFraction: 0.76).delay(delay)) {
                 bloomProgress[band.id] = 1
             }
-        }
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.72).delay(0.09)) {
-            badgeVisible = true
         }
     }
 }
