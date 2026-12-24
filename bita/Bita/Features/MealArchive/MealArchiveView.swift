@@ -38,6 +38,7 @@ struct MealArchiveCanvas: View {
     @State private var peelDirections: [UUID: CGVector] = [:]
     @State private var livePlacements: [UUID: MealWallPlacement] = [:]
     @State private var dragStartCenter: [UUID: CGPoint] = [:]
+    @GestureState private var rotationTouch: CGPoint?
     @State private var rotateLastRadians: [UUID: Double] = [:]
     @State private var rotateLiveDegrees: [UUID: Double] = [:]
     @State private var entranceSettledIDs: Set<UUID> = []
@@ -384,16 +385,29 @@ struct MealArchiveCanvas: View {
                 isLifted: isLifted,
                 direction: peelDirections[photo.id] ?? CGVector(dx: 0, dy: -1)
             )
-            .overlay(alignment: .bottom) {
+            .overlay {
                 if isLifted {
-                    rotateHandle(
-                        for: photo,
-                        center: center,
-                        currentAngle: angle,
-                        boardWidth: boardWidth
-                    )
-                    .offset(y: 34 - StickerPeelEffect.liftOffset)
-                    .transition(.scale(scale: 0.7).combined(with: .opacity))
+                    GeometryReader { proxy in
+                        let radius = proxy.size.height / 2 + 12
+                        let radians = angle * .pi / 180
+                        let resting = CGPoint(
+                            x: center.x - radius * sin(radians),
+                            y: center.y - StickerPeelEffect.liftOffset + radius * cos(radians)
+                        )
+                        let target = rotationTouch ?? resting
+                        let x = min(max(target.x, 22), boardWidth - 22)
+                        rotateHandle(
+                            for: photo,
+                            center: center,
+                            currentAngle: angle,
+                            boardWidth: boardWidth
+                        )
+                        .position(
+                            x: proxy.size.width / 2 + x - center.x,
+                            y: proxy.size.height / 2 + max(22, target.y) - center.y
+                        )
+                    }
+                    .transition(.opacity)
                 }
             }
             .overlay(alignment: .topTrailing) {
@@ -425,6 +439,9 @@ struct MealArchiveCanvas: View {
         boardWidth: CGFloat
     ) -> some View {
         let rotateGesture = DragGesture(minimumDistance: 0, coordinateSpace: .named("pegboard"))
+            .updating($rotationTouch) { value, touch, _ in
+                touch = value.location
+            }
             .onChanged { value in
                 let dx = Double(value.location.x - center.x)
                 let dy = Double(value.location.y - (center.y - StickerPeelEffect.liftOffset))
