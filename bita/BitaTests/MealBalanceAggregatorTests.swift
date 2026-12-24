@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖食记营养快照、饮食统计与洞洞墙排布引擎。
+ * [OUTPUT]: 验证食材聚合、营养统计、贴纸位置与堆叠顺序。
+ * [POS]: 食记页面纯值测试。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import Foundation
 import Testing
 @testable import Bita
@@ -214,7 +220,7 @@ struct MealBalanceAggregatorTests {
         let firstNewID = UUID()
         let secondNewID = UUID()
         let boardWidth: CGFloat = 390
-        let existing = MealWallPlacement(x: 0.19, y: 0.34, angle: -2)
+        let existing = MealWallPlacement(x: 0.19, y: 0.34, angle: -2, zIndex: 41)
         let assigned = MealWallLayoutEngine.assignMissingPlacements(
             items: [
                 (id: existingID, existing: existing),
@@ -227,6 +233,14 @@ struct MealBalanceAggregatorTests {
         #expect(assigned[existingID] == nil)
         let p1 = assigned[firstNewID]!
         let p2 = assigned[secondNewID]!
+        #expect(p1.zIndex == 42)
+        #expect(p2.zIndex == 43)
+        var layers = [existingID: existing, firstNewID: p1, secondNewID: p2]
+        #expect(MealWallLayoutEngine.stackRanks(layers)[secondNewID] == 3)
+        let next = MealWallLayoutEngine.nextLayer(layers.values)
+        layers[existingID]?.zIndex = next
+        #expect(MealWallLayoutEngine.stackRanks(layers)[existingID] == 3)
+        #expect(MealWallLayoutEngine.stackRanks(layers)[firstNewID] == 1)
         let c0 = MealWallLayoutEngine.point(for: existing, boardWidth: boardWidth)
         let c1 = MealWallLayoutEngine.point(for: p1, boardWidth: boardWidth)
         let c2 = MealWallLayoutEngine.point(for: p2, boardWidth: boardWidth)

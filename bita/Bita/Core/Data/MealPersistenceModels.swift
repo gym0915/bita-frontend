@@ -8,11 +8,12 @@ import Foundation
 import SwiftData
 import UIKit
 
-/// 食记盘图在洞洞墙上的归一化空间坐标与旋转角度（以墙宽为统一标尺，跨机型等比同构）。
+/// 食记盘图在洞洞墙上的归一化空间坐标、旋转角度与摆放层级（以墙宽为统一标尺，跨机型等比同构）。
 struct MealWallPlacement: Codable, Equatable, Sendable {
     var x: Double
     var y: Double
     var angle: Double
+    var zIndex: Int? = nil
 
     /// 将坐标与角度约束到服务端契约合法范围内（x: 0...1, y: 0...20, angle: -180...180）。
     func clamped() -> MealWallPlacement {
@@ -21,7 +22,7 @@ struct MealWallPlacement: Codable, Equatable, Sendable {
         var safeAngle = angle.isFinite ? angle.truncatingRemainder(dividingBy: 360) : 0
         if safeAngle > 180 { safeAngle -= 360 }
         if safeAngle < -180 { safeAngle += 360 }
-        return MealWallPlacement(x: safeX, y: safeY, angle: safeAngle)
+        return MealWallPlacement(x: safeX, y: safeY, angle: safeAngle, zIndex: zIndex)
     }
 }
 

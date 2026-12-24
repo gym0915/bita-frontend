@@ -176,6 +176,8 @@ struct MealArchiveCanvas: View {
         let safeWidth = max(320, boardWidth)
         let hasRainbow = !photos.isEmpty && !dailyBalance.isEmpty
         let resolvedPlacements = currentResolvedPlacements(boardWidth: safeWidth, hasRainbow: hasRainbow)
+        let ranks = MealWallLayoutEngine.stackRanks(resolvedPlacements)
+        let top = Double(photos.count)
         let centers = photos.compactMap { photo in
             resolvedPlacements[photo.id].map { MealWallLayoutEngine.point(for: $0, boardWidth: safeWidth) }
         }
@@ -201,7 +203,7 @@ struct MealArchiveCanvas: View {
             MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
                 .padding(.leading, 14)
                 .padding(.top, 14)
-                .zIndex(40)
+                .zIndex(top + 3)
 
             if hasRainbow {
                 MealRainbowCornerSticker(
@@ -213,12 +215,12 @@ struct MealArchiveCanvas: View {
                     isBalanceSheetPresented = true
                 }
                 .frame(maxWidth: .infinity, alignment: .topTrailing)
-                .zIndex(41)
+                .zIndex(top + 4)
                 .transition(.scale(scale: 0.82, anchor: .topTrailing).combined(with: .opacity))
             }
 
-            // 洞洞墙盘图贴纸层（按时间顺序排布，支持长按揭起、拖放、旋转、点击详情）
-            ForEach(Array(photos.enumerated()), id: \.element.id) { index, photo in
+            // 洞洞墙盘图贴纸层（按摆放顺序堆叠，支持长按揭起、拖放、旋转、点击详情）
+            ForEach(photos, id: \.id) { photo in
                 if let placement = resolvedPlacements[photo.id] {
                     let center = MealWallLayoutEngine.point(for: placement, boardWidth: safeWidth)
                     let isLifted = liftedMealID == photo.id
@@ -226,7 +228,7 @@ struct MealArchiveCanvas: View {
 
                     pegboardStickerItem(
                         photo: photo,
-                        index: index,
+                        placement: placement,
                         center: center,
                         angle: rotateLiveDegrees[photo.id] ?? placement.angle,
                         plateSide: plateSide,
@@ -235,7 +237,7 @@ struct MealArchiveCanvas: View {
                         isSettled: isSettled
                     )
                     .position(x: center.x, y: center.y)
-                    .zIndex(isLifted ? 30 : (landing?.id == photo.id ? 25 : Double(index + 1)))
+                    .zIndex(isLifted ? top + 2 : (landing?.id == photo.id ? top + 1 : Double(ranks[photo.id] ?? 0)))
                 }
             }
 
@@ -255,7 +257,11 @@ struct MealArchiveCanvas: View {
             if !reduceMotion { await StickerPeelEffect.prepare() }
         }
         .task(id: "\(selectedDateKey)-\(photos.map(\.id.uuidString).joined(separator: ","))") {
-            persistMissingPlacementsIfNeeded(boardWidth: safeWidth, hasRainbow: hasRainbow)
+            for photo in photos where photo.wallPlacement == nil && livePlacements[photo.id] == nil {
+                if let initial = resolvedPlacements[photo.id] {
+                    onUpdateWallPlacement(photo.id, initial)
+                }
+            }
             scheduleStickerEntranceAnimations()
             if !photos.isEmpty && !isLoading {
                 onLoadMore(photos.last?.id)
@@ -269,7 +275,7 @@ struct MealArchiveCanvas: View {
 
     private func pegboardStickerItem(
         photo: MealPhoto,
-        index: Int,
+        placement: MealWallPlacement,
         center: CGPoint,
         angle: Double,
         plateSide: CGFloat,
@@ -285,7 +291,7 @@ struct MealArchiveCanvas: View {
                     break
                 case .second(true, let drag):
                     if liftedMealID != photo.id {
-                        liftSticker(photo.id)
+                        liftSticker(photo.id, placement: placement)
                     }
                     if let drag {
                         if peelDirections[photo.id] == nil {
@@ -307,7 +313,7 @@ struct MealArchiveCanvas: View {
             }
             .onEnded { value in
                 guard case .second(true, _) = value, dragStartCenter[photo.id] != nil else { return }
-                commitStickerDragEnded(photoID: photo.id, fallbackCenter: center, angle: angle, boardWidth: boardWidth)
+                commitStickerDragEnded(photoID: photo.id)
             }
 
         let tap = TapGesture().onEnded {
@@ -331,7 +337,7 @@ struct MealArchiveCanvas: View {
                 .contentShape(Rectangle())
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(named: Text("icon.remove.label")) {
-                    liftSticker(photo.id)
+                    liftSticker(photo.id, placement: placement)
                 }
                 .accessibilityIdentifier(
                     landing?.id == photo.id
@@ -426,8 +432,11 @@ struct MealArchiveCanvas: View {
             .onEnded { _ in
                 rotateLastRadians[photo.id] = nil
                 let finalAngle = rotateLiveDegrees.removeValue(forKey: photo.id) ?? currentAngle
-                let saved = MealWallLayoutEngine.placement(for: center, angle: finalAngle, boardWidth: boardWidth)
-                livePlacements[photo.id] = saved
+                let saved = MealWallLayoutEngine.placement(
+                    for: center, angle: finalAngle, boardWidth: boardWidth,
+                    zIndex: livePlacements[photo.id]?.zIndex ?? photo.wallPlacement?.zIndex
+                )
+                livePlacements[photo.id] = nil
                 onUpdateWallPlacement(photo.id, saved)
                 session.emitFeedback(.selection)
             }
@@ -588,29 +597,6 @@ struct MealArchiveCanvas: View {
         return merged
     }
 
-    private func persistMissingPlacementsIfNeeded(boardWidth: CGFloat, hasRainbow: Bool) {
-        guard !photos.isEmpty else { return }
-        let chronological = photos.sorted {
-            if $0.savedAt != $1.savedAt { return $0.savedAt < $1.savedAt }
-            return $0.id.uuidString < $1.id.uuidString
-        }
-        guard chronological.contains(where: { $0.wallPlacement == nil && livePlacements[$0.id] == nil }) else {
-            return
-        }
-        let inputs: [(id: UUID, existing: MealWallPlacement?)] = chronological.map {
-            ($0.id, livePlacements[$0.id] ?? $0.wallPlacement)
-        }
-        let generated = MealWallLayoutEngine.assignMissingPlacements(
-            items: inputs,
-            boardWidth: boardWidth,
-            hasRainbow: hasRainbow
-        )
-        for (id, placement) in generated {
-            livePlacements[id] = placement
-            onUpdateWallPlacement(id, placement)
-        }
-    }
-
     private func scheduleStickerEntranceAnimations() {
         let ids = photos.map(\.id)
         if reduceMotion {
@@ -629,14 +615,19 @@ struct MealArchiveCanvas: View {
         }
     }
 
-    private func liftSticker(_ id: UUID) {
+    private func liftSticker(_ id: UUID, placement: MealWallPlacement) {
+        var raised = placement
+        raised.zIndex = MealWallLayoutEngine.nextLayer(photos.compactMap { livePlacements[$0.id] ?? $0.wallPlacement })
+        livePlacements[id] = raised
+        onUpdateWallPlacement(id, raised)
         peelDirections[id] = nil
         liftedMealID = id
         session.emitFeedback(.selection)
     }
 
     private func landActiveSticker(animated: Bool) {
-        guard liftedMealID != nil else { return }
+        guard let activeID = liftedMealID else { return }
+        livePlacements[activeID] = nil
         dragStartCenter.removeAll()
         rotateLastRadians.removeAll()
         rotateLiveDegrees.removeAll()
@@ -658,23 +649,18 @@ struct MealArchiveCanvas: View {
             dragStartCenter[photo.id] = origin
         }
         let target = CGPoint(x: origin.x + translation.width, y: origin.y + translation.height)
-        livePlacements[photo.id] = MealWallLayoutEngine.placement(for: target, angle: angle, boardWidth: boardWidth)
+        livePlacements[photo.id] = MealWallLayoutEngine.placement(
+            for: target, angle: angle, boardWidth: boardWidth,
+            zIndex: livePlacements[photo.id]?.zIndex ?? photo.wallPlacement?.zIndex
+        )
     }
 
-    private func commitStickerDragEnded(
-        photoID: UUID,
-        fallbackCenter: CGPoint,
-        angle: Double,
-        boardWidth: CGFloat
-    ) {
-        dragStartCenter.removeValue(forKey: photoID)
-        let saved = livePlacements[photoID] ?? MealWallLayoutEngine.placement(
-            for: fallbackCenter,
-            angle: angle,
-            boardWidth: boardWidth
-        )
-        livePlacements[photoID] = saved
-        onUpdateWallPlacement(photoID, saved)
+    private func commitStickerDragEnded(photoID: UUID) {
+        dragStartCenter[photoID] = nil
+        guard let saved = livePlacements.removeValue(forKey: photoID) else { return }
+        if photos.first(where: { $0.id == photoID })?.wallPlacement != saved {
+            onUpdateWallPlacement(photoID, saved)
+        }
     }
 
     // =========================================================================

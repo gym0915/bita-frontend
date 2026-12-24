@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftUI、MealWallPlacement 与设计系统令牌。
- * [OUTPUT]: 提供交错竖孔背景、模切日期贴纸和三列盘图排布算法。
+ * [OUTPUT]: 提供交错竖孔背景、模切日期贴纸和盘图排布与堆叠顺序。
  * [POS]: 为食记画布提供洞洞墙外观和摆放几何。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -106,6 +106,20 @@ struct MealPegboardDateSticker: View {
 // =========================================================================
 
 enum MealWallLayoutEngine {
+    // 旧记录和离线并发可能同层。用稳定标识保证各设备的显示顺序一致。
+    static func stackRanks(_ placements: [UUID: MealWallPlacement]) -> [UUID: Int] {
+        let ordered = placements.sorted { lhs, rhs in
+            let left = lhs.value.zIndex ?? 0
+            let right = rhs.value.zIndex ?? 0
+            return left == right ? lhs.key.uuidString < rhs.key.uuidString : left < right
+        }
+        return Dictionary(uniqueKeysWithValues: ordered.enumerated().map { ($0.element.key, $0.offset + 1) })
+    }
+
+    static func nextLayer(_ placements: some Sequence<MealWallPlacement>) -> Int {
+        (placements.compactMap(\.zIndex).max() ?? 0) + 1
+    }
+
     static let horizontalPadding: CGFloat = 14
     static let topDateKeepOutBottom: CGFloat = 68
     static let topRainbowKeepOutWidth: CGFloat = 104
@@ -154,7 +168,7 @@ enum MealWallLayoutEngine {
     }
 
     /// 墙面像素中心点 -> 钳制到安全范围的归一化坐标。
-    static func placement(for center: CGPoint, angle: Double, boardWidth: CGFloat) -> MealWallPlacement {
+    static func placement(for center: CGPoint, angle: Double, boardWidth: CGFloat, zIndex: Int? = nil) -> MealWallPlacement {
         let safeW = max(1, boardWidth)
         let halfPlate = plateSide(for: safeW) / 2
         let minX = halfPlate + 8
@@ -165,7 +179,8 @@ enum MealWallLayoutEngine {
         return MealWallPlacement(
             x: Double(clampedX / safeW),
             y: Double(clampedY / safeW),
-            angle: angle
+            angle: angle,
+            zIndex: zIndex
         ).clamped()
     }
 
@@ -225,6 +240,7 @@ enum MealWallLayoutEngine {
             }
         }
 
+        var layer = nextLayer(items.compactMap(\.existing))
         for item in items where item.existing == nil {
             let jitter = subtleJitter(for: item.id)
             var chosen: CGPoint?
@@ -261,8 +277,10 @@ enum MealWallLayoutEngine {
             assignments[item.id] = placement(
                 for: finalPoint,
                 angle: defaultAngle(for: item.id),
-                boardWidth: safeW
+                boardWidth: safeW,
+                zIndex: layer
             )
+            layer += 1
         }
 
         return assignments
