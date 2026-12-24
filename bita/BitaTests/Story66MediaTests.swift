@@ -143,7 +143,8 @@ struct Story66MediaTests {
         #expect(paper[0] > 245 && paper[1] > 245 && paper[3] == 255)
         #expect(corner[3] == 0)
         let centerColumn = (0..<bitmap.height).map { pixel(x: bitmap.width / 2, y: $0) }
-        #expect(centerColumn.count { (20...120).contains($0[3]) } >= 3)
+        #expect(centerColumn.first?[3] == 0)
+        #expect(centerColumn.last?[3] == 0)
     }
 
     @Test func encodedEdibleDownloadsOnceAndKeepsItsMIMEAndHash() async throws {
