@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖共用折叠导航、原生刷新、洞洞墙支撑模块、角落彩虹贴纸、食记照片与饮食摘要。
+ * [INPUT]: 依赖共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas（可切换背景的饮食洞洞墙、一行 3 盘图防重叠摆放、拆解式 Peel-Off 长按揭起/拖放/旋转/点击落地交互与切换日期动效）和 MealMicrophoneTip。
  * [POS]: 食记主页洞洞墙画布。原图和盘图等待完整成品，空间位置与角度实时持久化同步。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -35,7 +35,7 @@ struct MealArchiveCanvas: View {
     @AppStorage("meal.pegboard.theme") private var pegboardThemeRawValue: String = MealPegboardTheme.galleryPeg.rawValue
     @State private var isThemePickerExpanded = false
     @State private var liftedMealID: UUID?
-    @State private var peelWaveMealID: UUID?
+    @State private var peelDirections: [UUID: CGVector] = [:]
     @State private var livePlacements: [UUID: MealWallPlacement] = [:]
     @State private var dragStartCenter: [UUID: CGPoint] = [:]
     @State private var rotateLastRadians: [UUID: Double] = [:]
@@ -105,6 +105,7 @@ struct MealArchiveCanvas: View {
                     landActiveSticker(animated: false)
                     isThemePickerExpanded = false
                     livePlacements.removeAll()
+                    peelDirections.removeAll()
                     entranceSettledIDs.removeAll()
                     Task { @MainActor in
                         await Task.yield()
@@ -254,7 +255,6 @@ struct MealArchiveCanvas: View {
                 if let placement = resolvedPlacements[photo.id] {
                     let center = MealWallLayoutEngine.point(for: placement, boardWidth: safeWidth)
                     let isLifted = liftedMealID == photo.id
-                    let isPeeling = peelWaveMealID == photo.id
                     let isSettled = reduceMotion || entranceSettledIDs.contains(photo.id)
 
                     pegboardStickerItem(
@@ -265,7 +265,6 @@ struct MealArchiveCanvas: View {
                         plateSide: plateSide,
                         boardWidth: safeWidth,
                         isLifted: isLifted,
-                        isPeeling: isPeeling,
                         isSettled: isSettled
                     )
                     .position(x: center.x, y: center.y)
@@ -285,6 +284,9 @@ struct MealArchiveCanvas: View {
                 .allowsHitTesting(false)
         }
         .padding(.top, QiShiSpacing.xSmall)
+        .task {
+            if !reduceMotion { await StickerPeelEffect.prepare() }
+        }
         .task(id: "\(selectedDateKey)-\(photos.map(\.id.uuidString).joined(separator: ","))") {
             persistMissingPlacementsIfNeeded(boardWidth: safeWidth, hasRainbow: hasRainbow)
             scheduleStickerEntranceAnimations()
@@ -295,10 +297,8 @@ struct MealArchiveCanvas: View {
     }
 
     // =========================================================================
-    // 单个盘图贴纸（三层分离变换：墙面坐标 -> Peel-Off 揭起高度与双层阴影 -> 旋转）
+    // 盘图与名称共用纸面形变，编辑控件独立接收手势。
     // =========================================================================
-
-    private static let liftOffset: CGFloat = 8
 
     private func pegboardStickerItem(
         photo: MealPhoto,
@@ -308,10 +308,8 @@ struct MealArchiveCanvas: View {
         plateSide: CGFloat,
         boardWidth: CGFloat,
         isLifted: Bool,
-        isPeeling: Bool,
         isSettled: Bool
     ) -> some View {
-        let liftAmount: CGFloat = isLifted ? 1 : (isSettled ? 0 : 0.42)
         let longPressAndDrag = LongPressGesture(minimumDuration: isLifted ? 0 : 0.3, maximumDistance: 10)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("pegboard")))
             .onChanged { value in
@@ -323,6 +321,11 @@ struct MealArchiveCanvas: View {
                         liftSticker(photo.id)
                     }
                     if let drag {
+                        if peelDirections[photo.id] == nil {
+                            peelDirections[photo.id] = CGVector(
+                                dx: drag.startLocation.x - center.x, dy: drag.startLocation.y - center.y
+                            )
+                        }
                         handleStickerDragChanged(
                             photo: photo,
                             currentCenter: center,
@@ -341,7 +344,10 @@ struct MealArchiveCanvas: View {
             }
 
         let tap = TapGesture().onEnded {
-            guard liftedMealID == nil else { return }
+            if let liftedMealID {
+                if liftedMealID != photo.id { landActiveSticker(animated: true) }
+                return
+            }
             isThemePickerExpanded = false
             onSelect(photo.id)
         }
@@ -374,10 +380,9 @@ struct MealArchiveCanvas: View {
             .gesture(longPressAndDrag)
             .simultaneousGesture(tap)
             .rotationEffect(.degrees(angle))
-            .rotation3DEffect(
-                .degrees(isPeeling ? -9 : 0),
-                axis: (x: 1, y: -0.2, z: 0),
-                perspective: 0.55
+            .stickerPeelEffect(
+                isLifted: isLifted,
+                direction: peelDirections[photo.id] ?? CGVector(dx: 0, dy: -1)
             )
             .overlay(alignment: .bottom) {
                 if isLifted {
@@ -387,36 +392,22 @@ struct MealArchiveCanvas: View {
                         currentAngle: angle,
                         boardWidth: boardWidth
                     )
-                    .offset(y: 34)
+                    .offset(y: 34 - StickerPeelEffect.liftOffset)
                     .transition(.scale(scale: 0.7).combined(with: .opacity))
                 }
             }
             .overlay(alignment: .topTrailing) {
                 if isLifted {
                     deleteBadge(for: photo)
-                        .offset(x: 10, y: -8)
+                        .offset(x: 10, y: -8 - StickerPeelEffect.liftOffset)
                         .transition(.scale(scale: 0.7).combined(with: .opacity))
                 }
             }
         }
-        // 拆解式 Peel-Off 离墙高度与双层物理阴影过渡
-        .scaleEffect(1 + 0.055 * liftAmount)
-        .offset(y: -Self.liftOffset * liftAmount)
+        .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: isLifted)
+        .scaleEffect(isSettled ? 1 : 1.023)
+        .offset(y: isSettled ? 0 : -3.36)
         .opacity(isSettled ? 1 : 0)
-        .shadow(
-            color: QiShiColor.shadowPrimary.opacity(Double(0.08 * (1 - liftAmount))),
-            radius: 4,
-            x: 0,
-            y: 2
-        )
-        .shadow(
-            color: QiShiColor.shadowPrimary.opacity(Double(0.16 * liftAmount)),
-            radius: 15,
-            x: 0,
-            y: 12
-        )
-        .animation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.76), value: isLifted)
-        .animation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.68), value: isPeeling)
         .animation(
             reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.22),
             value: isSettled
@@ -436,7 +427,7 @@ struct MealArchiveCanvas: View {
         let rotateGesture = DragGesture(minimumDistance: 0, coordinateSpace: .named("pegboard"))
             .onChanged { value in
                 let dx = Double(value.location.x - center.x)
-                let dy = Double(value.location.y - (center.y - Self.liftOffset))
+                let dy = Double(value.location.y - (center.y - StickerPeelEffect.liftOffset))
                 guard hypot(dx, dy) >= 8 else {
                     rotateLastRadians[photo.id] = nil
                     return
@@ -444,7 +435,7 @@ struct MealArchiveCanvas: View {
                 let radians = atan2(dy, dx)
                 let start = value.startLocation
                 let last = rotateLastRadians[photo.id] ?? atan2(
-                    Double(start.y - (center.y - Self.liftOffset)), Double(start.x - center.x)
+                    Double(start.y - (center.y - StickerPeelEffect.liftOffset)), Double(start.x - center.x)
                 )
                 let delta = MealWallLayoutEngine.shortestAngleDeltaDegrees(from: last, to: radians)
                 rotateLiveDegrees[photo.id] = (rotateLiveDegrees[photo.id] ?? currentAngle) + delta
@@ -658,16 +649,9 @@ struct MealArchiveCanvas: View {
 
     private func liftSticker(_ id: UUID) {
         isThemePickerExpanded = false
+        peelDirections[id] = nil
         liftedMealID = id
         session.emitFeedback(.selection)
-        guard !reduceMotion else { return }
-        peelWaveMealID = id
-        Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(160))
-            if peelWaveMealID == id {
-                peelWaveMealID = nil
-            }
-        }
     }
 
     private func landActiveSticker(animated: Bool) {
@@ -675,15 +659,10 @@ struct MealArchiveCanvas: View {
         dragStartCenter.removeAll()
         rotateLastRadians.removeAll()
         rotateLiveDegrees.removeAll()
-        peelWaveMealID = nil
-        if animated && !reduceMotion {
-            withAnimation(.spring(response: 0.24, dampingFraction: 0.8)) {
-                liftedMealID = nil
-            }
-            session.emitFeedback(.selection)
-        } else {
-            liftedMealID = nil
-        }
+        var transaction = Transaction()
+        transaction.disablesAnimations = !animated
+        withTransaction(transaction) { liftedMealID = nil }
+        if animated && !reduceMotion { session.emitFeedback(.selection) }
     }
 
     private func handleStickerDragChanged(

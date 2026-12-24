@@ -139,6 +139,8 @@
 		B00000000000000000000052 /* CookingListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000057 /* CookingListView.swift */; };
 		B00000000000000000000053 /* ToolbarIconButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000058 /* ToolbarIconButton.swift */; };
 		B00000000000000000000059 /* LocalImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000059 /* LocalImageView.swift */; };
+		BA9E00000000000000000001 /* StickerPeel.metal in Sources */ = {isa = PBXBuildFile; fileRef = CA9E00000000000000000001 /* StickerPeel.metal */; };
+		BA9E00000000000000000000 /* StickerPeelEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9E00000000000000000000 /* StickerPeelEffect.swift */; };
 		B00000000000000000000060 /* NavigationBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000060 /* NavigationBackdrop.swift */; };
 		B00000000000000000000061 /* CircularNavigationControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000061 /* CircularNavigationControl.swift */; };
 		B00000000000000000000062 /* UINavigationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000062 /* UINavigationController.swift */; };
@@ -423,6 +425,8 @@
 		C00000000000000000000057 /* CookingListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingListView.swift; sourceTree = "<group>"; };
 		C00000000000000000000058 /* ToolbarIconButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarIconButton.swift; sourceTree = "<group>"; };
 		C00000000000000000000059 /* LocalImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalImageView.swift; sourceTree = "<group>"; };
+		CA9E00000000000000000001 /* StickerPeel.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = StickerPeel.metal; sourceTree = "<group>"; };
+		CA9E00000000000000000000 /* StickerPeelEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickerPeelEffect.swift; sourceTree = "<group>"; };
 		C00000000000000000000060 /* NavigationBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBackdrop.swift; sourceTree = "<group>"; };
 		C00000000000000000000061 /* CircularNavigationControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CircularNavigationControl.swift; sourceTree = "<group>"; };
 		C00000000000000000000062 /* UINavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UINavigationController.swift; sourceTree = "<group>"; };
@@ -808,6 +812,8 @@
 				C00000000000000000000031 /* SettingsRow.swift */,
 				C00000000000000000000032 /* StateView.swift */,
 				C00000000000000000000059 /* LocalImageView.swift */,
+				CA9E00000000000000000001 /* StickerPeel.metal */,
+				CA9E00000000000000000000 /* StickerPeelEffect.swift */,
 				C00000000000000000000060 /* NavigationBackdrop.swift */,
 				C00000000000000000000061 /* CircularNavigationControl.swift */,
 				C50000000000000000000001 /* PaperTextureBackground.swift */,
@@ -1467,6 +1473,8 @@
 				B00000000000000000000025 /* SettingsRow.swift in Sources */,
 				B00000000000000000000026 /* StateView.swift in Sources */,
 				B00000000000000000000059 /* LocalImageView.swift in Sources */,
+				BA9E00000000000000000001 /* StickerPeel.metal in Sources */,
+				BA9E00000000000000000000 /* StickerPeelEffect.swift in Sources */,
 				B00000000000000000000060 /* NavigationBackdrop.swift in Sources */,
 				B00000000000000000000061 /* CircularNavigationControl.swift in Sources */,
 				B50000000000000000000001 /* PaperTextureBackground.swift in Sources */,
