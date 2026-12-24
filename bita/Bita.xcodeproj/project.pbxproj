@@ -139,6 +139,8 @@
 		B00000000000000000000052 /* CookingListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000057 /* CookingListView.swift */; };
 		B00000000000000000000053 /* ToolbarIconButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000058 /* ToolbarIconButton.swift */; };
 		B00000000000000000000059 /* LocalImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000059 /* LocalImageView.swift */; };
+		BA9E00000000000000000001 /* StickerPeel.metal in Sources */ = {isa = PBXBuildFile; fileRef = CA9E00000000000000000001 /* StickerPeel.metal */; };
+		BA9E00000000000000000000 /* StickerPeelEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9E00000000000000000000 /* StickerPeelEffect.swift */; };
 		B00000000000000000000060 /* NavigationBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000060 /* NavigationBackdrop.swift */; };
 		B00000000000000000000061 /* CircularNavigationControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000061 /* CircularNavigationControl.swift */; };
 		B00000000000000000000062 /* UINavigationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000062 /* UINavigationController.swift */; };
@@ -224,6 +226,8 @@
 		B8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift */; };
 		B8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift */; };
 		B8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */; };
+		B8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */; };
+		B8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift */; };
 		B8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */; };
 		B92A00000000000000000001 /* MasonryGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92A00000000000000000001 /* MasonryGrid.swift */; };
 		B92A00000000000000000003 /* MasonryLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92A00000000000000000003 /* MasonryLayoutTests.swift */; };
@@ -421,6 +425,8 @@
 		C00000000000000000000057 /* CookingListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingListView.swift; sourceTree = "<group>"; };
 		C00000000000000000000058 /* ToolbarIconButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarIconButton.swift; sourceTree = "<group>"; };
 		C00000000000000000000059 /* LocalImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalImageView.swift; sourceTree = "<group>"; };
+		CA9E00000000000000000001 /* StickerPeel.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = StickerPeel.metal; sourceTree = "<group>"; };
+		CA9E00000000000000000000 /* StickerPeelEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickerPeelEffect.swift; sourceTree = "<group>"; };
 		C00000000000000000000060 /* NavigationBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBackdrop.swift; sourceTree = "<group>"; };
 		C00000000000000000000061 /* CircularNavigationControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CircularNavigationControl.swift; sourceTree = "<group>"; };
 		C00000000000000000000062 /* UINavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UINavigationController.swift; sourceTree = "<group>"; };
@@ -503,6 +509,8 @@
 		C8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealBalanceModels.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealPlantCanvasView.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealBalanceSheetView.swift; sourceTree = SOURCE_ROOT; };
+		C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealPegboardSupport.swift; sourceTree = SOURCE_ROOT; };
+		C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealRainbowStickerView.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealBalanceAggregatorTests.swift; sourceTree = "<group>"; };
 		C92A00000000000000000001 /* MasonryGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasonryGrid.swift; sourceTree = "<group>"; };
 		C92A00000000000000000003 /* MasonryLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasonryLayoutTests.swift; sourceTree = "<group>"; };
@@ -804,6 +812,8 @@
 				C00000000000000000000031 /* SettingsRow.swift */,
 				C00000000000000000000032 /* StateView.swift */,
 				C00000000000000000000059 /* LocalImageView.swift */,
+				CA9E00000000000000000001 /* StickerPeel.metal */,
+				CA9E00000000000000000000 /* StickerPeelEffect.swift */,
 				C00000000000000000000060 /* NavigationBackdrop.swift */,
 				C00000000000000000000061 /* CircularNavigationControl.swift */,
 				C50000000000000000000001 /* PaperTextureBackground.swift */,
@@ -851,6 +861,8 @@
 				C8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift */,
 				C8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift */,
 				C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */,
+				C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */,
+				C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift */,
 				C8A408000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift */,
 				C70100000000000000000002 /* Bita/Core/Data/MealPhotoStore.swift */,
 				ECE2B3218B674C28B41E2DF9 /* Bita/Core/Data/ActiveMealJobStore.swift */,
@@ -1312,6 +1324,8 @@
 				B8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift in Sources */,
 				B8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift in Sources */,
 				B8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift in Sources */,
+				B8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift in Sources */,
+				B8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift in Sources */,
 				B70100000000000000000002 /* Bita/Core/Data/MealPhotoStore.swift in Sources */,
 				96F24DC7933D42DA946F09FC /* Bita/Core/Data/ActiveMealJobStore.swift in Sources */,
 				B8A11C09AD324504A1234208 /* Bita/Core/Data/MealPhotoStore+RevisionsAndPlating.swift in Sources */,
@@ -1459,6 +1473,8 @@
 				B00000000000000000000025 /* SettingsRow.swift in Sources */,
 				B00000000000000000000026 /* StateView.swift in Sources */,
 				B00000000000000000000059 /* LocalImageView.swift in Sources */,
+				BA9E00000000000000000001 /* StickerPeel.metal in Sources */,
+				BA9E00000000000000000000 /* StickerPeelEffect.swift in Sources */,
 				B00000000000000000000060 /* NavigationBackdrop.swift in Sources */,
 				B00000000000000000000061 /* CircularNavigationControl.swift in Sources */,
 				B50000000000000000000001 /* PaperTextureBackground.swift in Sources */,

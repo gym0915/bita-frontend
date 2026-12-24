@@ -191,38 +191,59 @@ struct RootSectionNavigationBar: View {
 
 struct AppSectionNavigation: View {
     private static let badgeBounceSpring = Spring.bouncy(duration: QiShiMotion.transitionDuration, extraBounce: 0.08)
+    private static let selectionSpring = Animation.spring(response: 0.38, dampingFraction: 0.82)
+    private static let coordinateSpaceName = "AppSectionNavigationTrack"
 
     let selectedSection: AppSection
     let cookingListCount: Int
     let cookingListAdditionCount: Int
     let onSelect: (AppSection) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var visualSection: AppSection
+    @State private var buttonFrames: [AppSection: CGRect] = [:]
     @State private var badgeBounceStart: Date?
 
+    init(
+        selectedSection: AppSection,
+        cookingListCount: Int,
+        cookingListAdditionCount: Int,
+        onSelect: @escaping (AppSection) -> Void
+    ) {
+        self.selectedSection = selectedSection
+        self.cookingListCount = cookingListCount
+        self.cookingListAdditionCount = cookingListAdditionCount
+        self.onSelect = onSelect
+        _visualSection = State(initialValue: selectedSection)
+    }
+
     var body: some View {
-        HStack(spacing: QiShiSpacing.small) {
+        HStack(spacing: 4) {
             ForEach(Self.sections) { section in
                 sectionButton(section)
             }
         }
+        .background(alignment: .topLeading) {
+            if let frame = buttonFrames[visualSection], frame.width > 0 {
+                Color.clear
+                    .qiShiGlassSurface(in: Capsule(), interactive: true, showsFallbackBorder: true)
+                    .frame(width: frame.width, height: frame.height)
+                    .offset(x: frame.minX, y: frame.minY)
+                    .allowsHitTesting(false)
+            }
+        }
+        .coordinateSpace(name: Self.coordinateSpaceName)
+        .padding(4)
+        .background { recessedCapsuleTrack }
         .fixedSize(horizontal: true, vertical: false)
-        .overlay {
-            HStack(spacing: QiShiSpacing.small) {
-                ForEach(Self.sections) { section in
-                    Color.clear
-                        .frame(width: 44, height: 44)
-                        .overlay(alignment: .topTrailing) {
-                            if section == .cookingList {
-                                cookingListBadge
-                                    .offset(x: 3, y: 1)
-                            }
-                        }
+        .onChange(of: selectedSection) { _, newValue in
+            if reduceMotion {
+                visualSection = newValue
+            } else {
+                withAnimation(Self.selectionSpring) {
+                    visualSection = newValue
                 }
             }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
         }
-        .animation(QiShiMotion.navigationSelection(reduceMotion: reduceMotion), value: selectedSection)
         .onChange(of: cookingListAdditionCount) { _, _ in
             if !reduceMotion { badgeBounceStart = .now }
         }
@@ -234,10 +255,49 @@ struct AppSectionNavigation: View {
         }
     }
 
+    /// 凹陷大胶囊底槽：复用 GlassReliefButtonStyle 的内阴影光学层次，呈现嵌于页面的轨道质感。
+    private var recessedCapsuleTrack: some View {
+        ZStack {
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            QiShiColor.shadowPrimary.opacity(0.08),
+                            QiShiColor.brandPrimary.opacity(0.03),
+                            Color.white.opacity(0.14)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+            // 顶部柔光主内阴影
+            Capsule()
+                .stroke(QiShiColor.shadowPrimary.opacity(0.24), lineWidth: 4.5)
+                .blur(radius: 2.5)
+                .offset(y: 2.2)
+            // 顶部近缘接触内影
+            Capsule()
+                .stroke(QiShiColor.shadowPrimary.opacity(0.16), lineWidth: 1.2)
+                .blur(radius: 0.6)
+                .offset(y: 0.8)
+            // 底部受光内缘高光
+            Capsule()
+                .stroke(Color.white.opacity(0.92), lineWidth: 2.0)
+                .blur(radius: 1.0)
+                .offset(y: -1.4)
+        }
+        .clipShape(Capsule())
+        .overlay {
+            Capsule()
+                .strokeBorder(QiShiColor.shadowPrimary.opacity(0.08), lineWidth: 0.75)
+        }
+        .allowsHitTesting(false)
+    }
+
     private var cookingListBadge: some View {
         TimelineView(.animation(paused: badgeBounceStart == nil || reduceMotion)) { context in
             let lift = badgeLift(at: context.date)
-            QiShiCountBadge(count: cookingListCount, isSelected: selectedSection == .cookingList, showsBorder: true)
+            QiShiCountBadge(count: cookingListCount, isSelected: false, showsBorder: true)
                 .scaleEffect(x: 1 - 0.08 * lift, y: 1 + 0.12 * lift, anchor: .top)
                 .offset(y: -4 * lift)
         }
@@ -262,16 +322,56 @@ struct AppSectionNavigation: View {
     }
 
     private func sectionButton(_ section: AppSection) -> some View {
-        let isSelected = selectedSection == section
+        let isSelected = visualSection == section
         return Button {
+            if reduceMotion {
+                visualSection = section
+            } else {
+                withAnimation(Self.selectionSpring) {
+                    visualSection = section
+                }
+            }
             onSelect(section)
         } label: {
-            PikaIcon(iconName(for: section), size: 22, color: isSelected ? QiShiColor.brandPrimary : QiShiColor.iconSecondary)
-            .accessibilityHidden(true)
-            .frame(width: 44, height: 44)
-            .contentShape(Circle())
+            HStack(spacing: isSelected ? 6 : 0) {
+                PikaIcon(
+                    iconName(for: section),
+                    size: 20,
+                    color: isSelected ? QiShiColor.textPrimary : QiShiColor.iconSecondary
+                )
+                .accessibilityHidden(true)
+
+                if isSelected {
+                    Text(LocalizedStringKey(section.tabTitleKey))
+                        .qiShiTypography(.controlLabel)
+                        .foregroundStyle(QiShiColor.textPrimary)
+                        .lineLimit(1)
+                        .fixedSize()
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.85, anchor: .leading)),
+                            removal: .opacity
+                        ))
+                }
+            }
+            .padding(.horizontal, isSelected ? 14 : 12)
+            .frame(minWidth: 40, minHeight: 38)
+            .clipped()
+            .contentShape(Capsule())
+            .onGeometryChange(for: CGRect.self) { proxy in
+                proxy.frame(in: .named(Self.coordinateSpaceName))
+            } action: { newFrame in
+                if buttonFrames[section] != newFrame {
+                    buttonFrames[section] = newFrame
+                }
+            }
         }
-        .buttonStyle(GlassReliefButtonStyle(isSelected: isSelected))
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            if section == .cookingList {
+                cookingListBadge
+                    .offset(x: 4, y: -4)
+            }
+        }
         .accessibilityLabel(LocalizedStringKey(section.tabTitleKey))
         .accessibilityValue(section == .cookingList && cookingListCount > 0
             ? Text(cookingListCount, format: .number) : Text(verbatim: ""))

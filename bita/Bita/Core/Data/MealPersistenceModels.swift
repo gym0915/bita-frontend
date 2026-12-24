@@ -1,12 +1,30 @@
 /**
  * [INPUT]: 依赖 SwiftData、食记日期键、食记快照和摆盘值。
- * [OUTPUT]: 定义食记、图片角色、原图贴纸标记、派生成品请求及仓储接口。
+ * [OUTPUT]: 定义食记、洞洞墙摆放参数、图片角色、原图贴纸标记、派生成品请求及仓储接口。
  * [POS]: 食记数据层共享的持久化与视图契约。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
 import SwiftData
 import UIKit
+
+/// 食记盘图在洞洞墙上的归一化空间坐标、旋转角度与摆放层级（以墙宽为统一标尺，跨机型等比同构）。
+struct MealWallPlacement: Codable, Equatable, Sendable {
+    var x: Double
+    var y: Double
+    var angle: Double
+    var zIndex: Int? = nil
+
+    /// 将坐标与角度约束到服务端契约合法范围内（x: 0...1, y: 0...20, angle: -180...180）。
+    func clamped() -> MealWallPlacement {
+        let safeX = x.isFinite ? min(1, max(0, x)) : 0.5
+        let safeY = y.isFinite ? min(20, max(0, y)) : 0.35
+        var safeAngle = angle.isFinite ? angle.truncatingRemainder(dividingBy: 360) : 0
+        if safeAngle > 180 { safeAngle -= 360 }
+        if safeAngle < -180 { safeAngle += 360 }
+        return MealWallPlacement(x: safeX, y: safeY, angle: safeAngle, zIndex: zIndex)
+    }
+}
 
 struct MealPhoto: Identifiable {
     let id: UUID
@@ -33,6 +51,7 @@ struct MealPhoto: Identifiable {
     var platedArtwork: PlatedArtworkRequest? = nil
     var showsOriginalSticker = false
     var originalStickerRequest: OriginalStickerRequest?
+    var wallPlacement: MealWallPlacement? = nil
 
     var derivedArtworkRequest: (any DerivedArtworkRequest)? {
         if let platedArtwork { return platedArtwork }
@@ -62,6 +81,7 @@ final class MealRecord {
     var imageRecognitionStatus: String?
     var recognitionInputRole: String?
     var pendingStickerBounds: Data?
+    var wallPlacementData: Data?
     var serverRevision: Int?
     var syncedTitle: String?
     var isSyncedFromRemote: Bool = false
@@ -344,6 +364,11 @@ protocol MealProcessLogging {
 @MainActor
 protocol MealBalanceStoring {
     func balanceSources(fromLocalDate start: String, toExclusiveLocalDate end: String) throws -> [MealBalanceSource]
+}
+
+@MainActor
+protocol MealWallPlacementStoring {
+    func updateWallPlacement(_ placement: MealWallPlacement, for id: UUID) throws
 }
 
 

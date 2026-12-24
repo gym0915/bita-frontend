@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖食记仓储、服务端食记正文、图片元数据和共用摆盘映射。读取媒体资产版本以构建成品请求。
- * [OUTPUT]: 按角色导出展示图和临时前景。原图模式只导出 original。应用服务端营养、对话及摆盘。为原图和盘图提供下载描述。
+ * [OUTPUT]: 按角色导出展示图和临时前景。原图模式只导出 original。应用服务端营养、对话、摆盘与洞洞墙摆放参数。为原图和盘图提供下载描述。
  * [POS]: 同步页共用食记写入事务。服务端编辑 ID 关联本地对话。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -115,11 +115,13 @@ extension SwiftDataMealPhotoStore {
         }
         let initialInput = try meal.sourceKind == "recipe" ? recipe.map(ServerMealMapper.initialInput) : nil
         let bounds = meal.pendingStickerBounds.flatMap { try? JSONDecoder().decode(CGRect.self, from: $0) }
+        let wallPlacement = meal.wallPlacementData.flatMap { try? JSONDecoder().decode(MealWallPlacement.self, from: $0) }
         return MealSyncPayloadDTO(mealDate: meal.mealDate, mealLocalDate: meal.mealLocalDate,
             mealTimezone: meal.mealTimezone, photoTakenAt: meal.photoTakenAt, sourceKind: meal.sourceKind,
             title: (meal.syncedTitle ?? recipe?.name).map(Self.syncTitle),
             recognitionInputRole: bindings.contains { $0.role == meal.recognitionInputRole } ? meal.recognitionInputRole : nil, images: bindings, plating: plating,
-            pendingStickerBounds: bounds.map(PlatingStateMapper.bounds), initialInput: initialInput)
+            pendingStickerBounds: bounds.map(PlatingStateMapper.bounds),
+            wallPlacement: wallPlacement, initialInput: initialInput)
     }
 
     func updateImageMediaMetadata(mealID: UUID, role: String, assetID: UUID,
@@ -221,6 +223,9 @@ extension SwiftDataMealPhotoStore {
             if let bounds = data.pendingStickerBounds {
                 meal.pendingStickerBounds = try JSONEncoder().encode(PlatingStateMapper.bounds(bounds))
             } else { meal.pendingStickerBounds = nil }
+            if let wallPlacement = data.wallPlacement {
+                meal.wallPlacementData = try JSONEncoder().encode(wallPlacement.clamped())
+            } else { meal.wallPlacementData = nil }
             let allImages = try context.fetch(FetchDescriptor<MealImageRecord>())
             for remote in data.images {
                 let role = ServerMealMapper.localRole(remote.role)

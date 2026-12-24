@@ -2757,9 +2757,9 @@ struct YouPuTests {
         #expect(alpha(sticker, x: 60 - expectedBorder, y: 120 - expectedBorder) < 60)
     }
 
-    @Test("模切贴纸阴影偏向正下方且四边画布外缘无裁切")
+    @Test("扁平模切贴纸无阴影且画布外缘透明")
     @MainActor
-    func dieCutShadowIsDownwardAndUnclippedAtCanvasEdge() throws {
+    func dieCutIsFlatAndUnclippedAtCanvasEdge() throws {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = false
@@ -2778,7 +2778,7 @@ struct YouPuTests {
         #expect(alpha(sticker, x: 0, y: sticker.height / 2) == 0)
         #expect(alpha(sticker, x: sticker.width - 1, y: sticker.height / 2) == 0)
 
-        // 寻找纸边顶沿与底沿（alpha >= 240），对比纸边外侧 3px 处的上方与下方阴影浓度
+        // 寻找纸边顶沿与底沿，确认纸边外侧没有阴影。
         let midX = sticker.width / 2
         var topPaper = sticker.height
         var bottomPaper = 0
@@ -2788,9 +2788,8 @@ struct YouPuTests {
         }
         let aboveShadow = alpha(sticker, x: midX, y: max(0, topPaper - 3))
         let belowShadow = alpha(sticker, x: midX, y: min(sticker.height - 1, bottomPaper + 3))
-        #expect(aboveShadow <= 2)
-        #expect(belowShadow > aboveShadow)
-        #expect(belowShadow >= 30)
+        #expect(aboveShadow == 0)
+        #expect(belowShadow == 0)
     }
 
     @Test("文字模切闭运算自动桥接字间窄缝")

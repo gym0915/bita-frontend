@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖根视图传入的导航状态、功能模型和刷新回调。
  * [OUTPUT]: 提供食谱库、灶单和食记的首页内容。
- * [POS]: 将同步日期索引、刷新、回填和可见图片下载回调传给功能页。
+ * [POS]: 将同步日期索引、刷新、回填、洞洞墙位置更新和可见图片下载回调传给功能页。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -115,6 +115,9 @@ struct AppSectionView: View {
                                   },
                                   onRetry: { id in
                                       Task { await mealArchive.retryAnalysis(id: id) }
+                                  },
+                                  onUpdateWallPlacement: { id, placement in
+                                      mealArchive.updateWallPlacement(placement, for: id)
                                   })
                     .toolbar(.hidden, for: .navigationBar)
                     .transition(.identity)

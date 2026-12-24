@@ -25,7 +25,7 @@ extension DerivedArtworkRequest {
 }
 
 struct OriginalStickerRequest: DerivedArtworkRequest {
-    private static let composerVersion = "1"
+    private static let composerVersion = "2"
     let key: String
     let localURL: URL?
     let descriptor: MediaDownloadDescriptor?
@@ -108,7 +108,7 @@ struct PlatedArtworkRequest: Equatable, DerivedArtworkRequest {
             let value: Double = abs($0) < 0.0000005 ? 0 : $0
             return String(format: "%.6f", locale: Locale(identifier: "en_US_POSIX"), value)
         }
-        let value = ([sourceKey, selection.template.id] + parameters + ["1"]).joined(separator: "|")
+        let value = ([sourceKey, selection.template.id] + parameters + ["2"]).joined(separator: "|")
         return artworkDigest(Data(value.utf8))
     }
 
@@ -141,6 +141,18 @@ final class DerivedDisplayCache {
     func image(for request: (any DerivedArtworkRequest)?) -> UIImage? {
         guard !closed, let request else { return nil }
         return entries.object(forKey: request.key as NSString)
+    }
+
+    func seed(_ data: Data, for request: any DerivedArtworkRequest) async {
+        guard !closed else { return }
+        guard let image = await Self.prepareImage(data) else { return }
+        guard !closed else { return }
+        let key = request.key
+        remember(image, key: key)
+        if let output = directory?.appending(path: "\(key).png") {
+            try? await Self.write(data, to: output)
+            onDiskWrite?()
+        }
     }
 
     func load(_ request: any DerivedArtworkRequest, download: MediaDownloadCoordinator?) async throws -> UIImage {
@@ -271,12 +283,15 @@ struct DerivedArtworkImage: View {
                     .id(visible.key)
                     .transition(.opacity)
             } else {
-                QiShiImageLoadingSkeleton(isRound: true)
-                    .transition(.opacity)
+                Color.clear
             }
         }
         .task(id: "\(request.key)|\(retry)") {
             guard let cache else { return }
+            if let cached = cache.image(for: request) {
+                rendered = RenderedArtwork(key: request.key, transitionSourceKey: request.transitionSourceKey, image: cached)
+                return
+            }
             do {
                 let image = try await cache.load(request, download: download)
                 guard !Task.isCancelled else { return }

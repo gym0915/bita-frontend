@@ -15,12 +15,12 @@ enum StickerContourStyle: Equatable, Hashable, Sendable {
 
 /// 轮廓模切参数：控制纸边厚度、形态学闭运算平滑度与去噪阈值。
 struct DieCutOptions: Equatable, Hashable, Sendable {
-    /// 纸边宽度相对参考宽度的比例（默认 0.032，双列 170 pt 宽约 5.4 pt，详情 300 pt 宽约 9.6 pt）。
-    var borderFraction: CGFloat = 0.032
+    /// 纸边宽度相对参考宽度的比例（默认 0.048，饱满圆润的手账模切白边）。
+    var borderFraction: CGFloat = 0.048
     /// 对超宽扁画布按高度比例限幅，避免扁平主体纸边过厚。
     var maxAspectRatio: CGFloat = 1.5
     /// 形态学闭运算平滑半径（相对纸边宽度的比例），用于熨平锯齿与文字窄缝。
-    var smoothingRatio: CGFloat = 0.35
+    var smoothingRatio: CGFloat = 0.45
     /// 主体前景有效 alpha 阈值，过滤 Vision 边缘极弱半透明噪点。
     var alphaThreshold: Float = 0.08
     /// 指定固定纸边宽度（单位与渲染输入一致，如文字贴纸按 pt 指定）。
@@ -38,7 +38,7 @@ struct DieCutOptions: Equatable, Hashable, Sendable {
     }
 }
 
-/// 贴纸纸面材质：极净暖白纸面与最外沿极细刀切纸边。
+/// 贴纸纸面材质：纯净白底 + 360° 均匀清晰的极细浅灰刀模描边。
 struct StickerPaperStyle: Equatable, Hashable, Sendable {
     struct RGBA: Equatable, Hashable, Sendable {
         let r: CGFloat
@@ -47,35 +47,33 @@ struct StickerPaperStyle: Equatable, Hashable, Sendable {
         let a: CGFloat
     }
 
-    /// 纸面底色（极净暖白，与暖纸背景同色温且清亮干净）。
-    var surface = RGBA(r: 1.000, g: 0.999, b: 0.996, a: 1.0)
-    /// 外沿极淡纸片切口色（对齐 QiShiColor.borderSubtle，压至极轻，避免顶部出现灰线）。
-    var rim = RGBA(r: 0.847, g: 0.835, b: 0.808, a: 1.0)
-    /// 切口混色强度，保持顶面干净融纸、把立体反差让给下缘底影。
-    var rimOpacity: CGFloat = 0.08
-    /// 切口宽度占纸边宽度的比例（双列 170 pt 下约 0.5 pt）。
-    var rimWidthRatio: CGFloat = 0.06
+    /// 纸面底色（纯净白底）。
+    var surface = RGBA(r: 1.000, g: 1.000, b: 1.000, a: 1.0)
+    /// 外沿极细浅灰刀模线色（#C6C4C0）。
+    var rim = RGBA(r: 0.776, g: 0.769, b: 0.753, a: 1.0)
+    /// 刀模线混色强度，保证在浅色纸底上清晰利落。
+    var rimOpacity: CGFloat = 0.72
+    /// 刀模线宽度占纸边宽度的比例（双列 170 pt 下约 1.1 pt 均匀细线）。
+    var rimWidthRatio: CGFloat = 0.14
 
     static let warmMatte = StickerPaperStyle()
 }
 
-/// 落纸阴影样式：强单向顶光（offsetY ≈ 2×radius），顶边零阴影、下边缘厚实微翘。
+/// 落纸阴影样式：扁平手账贴纸风格，无落纸厚底影，依靠纯白边与细灰刀模线立住。
 struct StickerShadowStyle: Equatable, Hashable, Sendable {
-    /// 整体阴影强度倍率（文字贴纸叠加在食物图上时适度收轻）。
-    var intensity: Double = 1.0
-    /// 暖深褐阴影基础色（对齐 QiShiColor.shadowPrimary）。
+    /// 整体阴影强度倍率（0 表示完全扁平无阴影）。
+    var intensity: Double = 0.0
+    /// 阴影基础色（保留结构字段以兼容扩展）。
     var color = StickerPaperStyle.RGBA(r: 0.16, g: 0.12, b: 0.09, a: 1.0)
-    /// 近底辅助影（关闭以避免双色台阶，保持整块厚阴影色彩均匀一致）。
     var contactOpacity: Double = 0.0
     var contactRadiusRatio: CGFloat = 0.0
     var contactOffsetYRatio: CGFloat = 0.0
-    /// 主厚底影：大下偏移（1.25×纸边）配合紧收外缘羽化（0.26×纸边），阴影主体呈单一均匀色调，仅最外沿柔和渐变。
-    var ambientOpacity: Double = 0.30
-    var ambientRadiusRatio: CGFloat = 0.26
-    var ambientOffsetYRatio: CGFloat = 1.25
+    var ambientOpacity: Double = 0.0
+    var ambientRadiusRatio: CGFloat = 0.0
+    var ambientOffsetYRatio: CGFloat = 0.0
 
     static let cardstock = StickerShadowStyle()
-    static let subtleLabel = StickerShadowStyle(intensity: 0.85)
+    static let subtleLabel = StickerShadowStyle(intensity: 0.0)
 }
 
 /// 贴纸三层外观配置：轮廓造型 + 纸张材质 + 落纸阴影。
@@ -86,7 +84,7 @@ struct StickerAppearance: Equatable, Hashable, Sendable {
 
     static let foodDieCut = StickerAppearance()
     static let labelDieCut = StickerAppearance(
-        contour: .dieCut(DieCutOptions(smoothingRatio: 0.55, fixedBorderWidth: 5.5)),
+        contour: .dieCut(DieCutOptions(smoothingRatio: 0.60, fixedBorderWidth: 6.5)),
         paper: .warmMatte,
         shadow: .subtleLabel
     )
@@ -485,7 +483,7 @@ enum DieCutStickerRenderer {
         let distSq = squaredEDT2D(mask: mask, width: workWidth, height: workHeight, seedValue: true)
         let border = Float(max(0, borderWidth))
         let aaWidth = max(1.2, border * 0.03)
-        let rimWidth = max(0.8, border * Float(max(0, paper.rimWidthRatio)))
+        let rimWidth = max(1.2, border * Float(max(0, paper.rimWidthRatio)))
         let rimStart = max(0, border - rimWidth)
         let rimOpacity = Float(max(0, min(1, paper.rimOpacity)))
 

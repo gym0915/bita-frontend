@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖食记营养快照、饮食统计与洞洞墙排布引擎。
+ * [OUTPUT]: 验证食材聚合、营养统计、贴纸位置与堆叠顺序。
+ * [POS]: 食记页面纯值测试。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import Foundation
 import Testing
 @testable import Bita
@@ -138,5 +144,118 @@ struct MealBalanceAggregatorTests {
         #expect(meatGroup?.dishCount == 2)
         #expect(meatGroup?.subcategories.count == 2)
         #expect(summary.bonusStats.map(\.bonus) == [.teaCoffee])
+    }
+
+    @Test func aggregatesMacrosAcrossMealsAndOrdersRainbowFromOuterToInner() {
+        let day1 = "2026-12-22"
+        let day2 = "2026-12-23"
+        let foodA = MealNutritionSnapshot.Food(
+            id: UUID(),
+            name: "番茄炒蛋",
+            category: "vegetables",
+            emoji: nil,
+            quantityText: nil,
+            estimatedGrams: 200,
+            estimatedEatenGrams: 200,
+            eaten: true,
+            isDeleted: false,
+            ingredients: [
+                makeIngredient(name: "番茄", category: "vegetables", role: "main"),
+                makeIngredient(name: "鸡蛋", category: "eggs", role: "main")
+            ],
+            nutrition: .init(energyKcal: 240, proteinG: 14, fatG: 16, carbsG: 10, fiberG: 2.5),
+            assumption: nil
+        )
+        let foodB = MealNutritionSnapshot.Food(
+            id: UUID(),
+            name: "蓝莓燕麦碗",
+            category: "grains_tubers",
+            emoji: nil,
+            quantityText: nil,
+            estimatedGrams: 250,
+            estimatedEatenGrams: 250,
+            eaten: true,
+            isDeleted: false,
+            ingredients: [
+                makeIngredient(name: "燕麦", category: "grains_tubers", role: "main"),
+                makeIngredient(name: "蓝莓", category: "fruits", role: "supporting")
+            ],
+            nutrition: .init(energyKcal: 360, proteinG: 12, fatG: 8, carbsG: 60, fiberG: 7.5),
+            assumption: nil
+        )
+        let uneatenFood = MealNutritionSnapshot.Food(
+            id: UUID(),
+            name: "未吃炸鸡",
+            category: "poultry",
+            emoji: nil,
+            quantityText: nil,
+            estimatedGrams: 150,
+            estimatedEatenGrams: 0,
+            eaten: false,
+            isDeleted: false,
+            ingredients: [makeIngredient(name: "鸡肉", category: "poultry", role: "main", eaten: false)],
+            nutrition: .init(energyKcal: 500, proteinG: 30, fatG: 35, carbsG: 15, fiberG: 0),
+            assumption: nil
+        )
+
+        let summary = MealBalanceAggregator.summarize([
+            MealBalanceSource(mealID: UUID(), mealDate: .now, mealLocalDate: day1, snapshot: .init(name: "餐1", foods: [foodA, uneatenFood])),
+            MealBalanceSource(mealID: UUID(), mealDate: .now, mealLocalDate: day2, snapshot: .init(name: "餐2", foods: [foodB]))
+        ])
+
+        #expect(summary.macros.hasNutritionData)
+        #expect(summary.macros.energyKcal == 600)
+        #expect(summary.macros.proteinG == 26)
+        #expect(summary.macros.fatG == 24)
+        #expect(summary.macros.carbsG == 70)
+        #expect(summary.macros.fiberG == 10)
+        #expect(summary.macros.recordedDayCount == 2)
+        #expect(summary.dailyPoints.map(\.localDate) == [day1, day2])
+        // 彩虹顺序：水果(1) -> 蛋类(3) -> 蔬菜菌菇(5) -> 谷物薯类(7)
+        #expect(summary.rainbowCoveredGroups.map(\.group) == [.fruits, .eggs, .vegetablesMushrooms, .grainsTubers])
+    }
+
+    @Test func pegboardLayoutPlacesNewItemsBelowDateAndAvoidsExistingAndRainbow() {
+        let existingID = UUID()
+        let firstNewID = UUID()
+        let secondNewID = UUID()
+        let boardWidth: CGFloat = 390
+        let existing = MealWallPlacement(x: 0.19, y: 0.34, angle: -2, zIndex: 41)
+        let assigned = MealWallLayoutEngine.assignMissingPlacements(
+            items: [
+                (id: existingID, existing: existing),
+                (id: firstNewID, existing: nil),
+                (id: secondNewID, existing: nil)
+            ],
+            boardWidth: boardWidth,
+            hasRainbow: true
+        )
+        #expect(assigned[existingID] == nil)
+        let p1 = assigned[firstNewID]!
+        let p2 = assigned[secondNewID]!
+        #expect(p1.zIndex == 42)
+        #expect(p2.zIndex == 43)
+        var layers = [existingID: existing, firstNewID: p1, secondNewID: p2]
+        #expect(MealWallLayoutEngine.stackRanks(layers)[secondNewID] == 3)
+        let next = MealWallLayoutEngine.nextLayer(layers.values)
+        layers[existingID]?.zIndex = next
+        #expect(MealWallLayoutEngine.stackRanks(layers)[existingID] == 3)
+        #expect(MealWallLayoutEngine.stackRanks(layers)[firstNewID] == 1)
+        let c0 = MealWallLayoutEngine.point(for: existing, boardWidth: boardWidth)
+        let c1 = MealWallLayoutEngine.point(for: p1, boardWidth: boardWidth)
+        let c2 = MealWallLayoutEngine.point(for: p2, boardWidth: boardWidth)
+        #expect(c1.y >= MealWallLayoutEngine.topDateKeepOutBottom)
+        #expect(hypot(c1.x - c0.x, c1.y - c0.y) >= 80)
+        #expect(hypot(c2.x - c1.x, c2.y - c1.y) >= 80)
+        // 右上角彩虹禁入区不得被默认落点侵入
+        let rainbowRect = CGRect(
+            x: boardWidth - MealWallLayoutEngine.topRainbowKeepOutWidth,
+            y: 0,
+            width: MealWallLayoutEngine.topRainbowKeepOutWidth,
+            height: MealWallLayoutEngine.topRainbowKeepOutHeight
+        )
+        let side = MealWallLayoutEngine.plateSide(for: boardWidth)
+        #expect(!rainbowRect.intersects(CGRect(x: c1.x - side / 2, y: c1.y - side / 2, width: side, height: side)))
+        #expect(!rainbowRect.intersects(CGRect(x: c2.x - side / 2, y: c2.y - side / 2, width: side, height: side)))
     }
 }

@@ -123,6 +123,45 @@ struct SyncMergeBlocksTests {
         #expect(queue.count == 1)
         #expect(queue.first?.operation == .delete)
     }
+
+    @Test("洞洞墙只修改层级时，编码和重新加载保留置顶结果")
+    func mealStackOrderRoundTrip() throws {
+        let decoder = JSONDecoder()
+        let original = try decoder.decode(MealWallPlacement.self, from: Data(#"{"x":0.25,"y":0.45,"angle":8.5}"#.utf8))
+        #expect(original.zIndex == nil)
+        var raised = original
+        raised.zIndex = 42
+        let data = try JSONEncoder().encode(raised.clamped())
+        #expect(try decoder.decode(MealWallPlacement.self, from: data) == raised)
+        var base = MealConflictFixture.meal()
+        base.wallPlacement = original
+        var local = MealConflictFixture.payload(base)
+        local.wallPlacement = raised
+        let merged = SyncMergeBlocks.mergeMeal(base: .init(base), local: local, server: base)
+        #expect(merged.payload.wallPlacement == raised)
+    }
+
+    @Test("洞洞墙位置块与标题、营养块独立无损合并，同块冲突保留本机")
+    func mealWallPlacementMergesIndependently() throws {
+        let base = MealConflictFixture.meal()
+        let localPlacement = MealWallPlacement(x: 0.25, y: 0.45, angle: 8.5, zIndex: 42)
+        let serverPlacement = MealWallPlacement(x: 0.72, y: 0.62, angle: -4.0)
+
+        var local = MealConflictFixture.payload(base)
+        local.wallPlacement = localPlacement
+        var server = base
+        server.title = "服务端新标题"
+
+        let merged = SyncMergeBlocks.mergeMeal(base: .init(base), local: local, server: server)
+        #expect(merged.localConflictBlocks.isEmpty)
+        #expect(merged.payload.title == "服务端新标题")
+        #expect(merged.payload.wallPlacement == localPlacement)
+
+        server.wallPlacement = serverPlacement
+        let conflict = SyncMergeBlocks.mergeMeal(base: .init(base), local: local, server: server)
+        #expect(conflict.localConflictBlocks == ["wallPlacement"])
+        #expect(conflict.payload.wallPlacement == localPlacement)
+    }
 }
 
 enum MealConflictFixture {

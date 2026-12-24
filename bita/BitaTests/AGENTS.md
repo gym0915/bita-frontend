@@ -12,6 +12,7 @@
 - MealJobAPIContractTests.swift 验证食记任务请求编码、响应解码、错误码与活跃任务文件账号隔离。
 - SyncRecoveryAPIContractTests.swift 验证引导与回填的 HTTP 契约、回填游标精度和账号状态文件。
 - MediaPipelineTests.swift 验证图片预处理、上传断点、下载校验、不可用资产记忆和会话失效。
+- MealBalanceAggregatorTests.swift 验证食材与营养聚合、贴纸排布和堆叠顺序。
 - MealArchivePerformanceTests.swift 验证食记贴纸渲染、图像缓存、分页投影和取消刷新。
 - MealDetailUIStateTests.swift 验证营养展示状态、远端失败重试、估算说明和未食用重量展示。
 - MealTimezoneAndMetadataTests.swift 验证日期归属、日周统计、详情时分和裁剪后的拍摄时刻。

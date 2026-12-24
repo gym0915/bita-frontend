@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖摆盘值、食记营养快照和对话变更。
- * [OUTPUT]: 提供共用摆盘和媒体契约、食记同步正文与食谱冻结输入。
+ * [OUTPUT]: 提供共用摆盘、洞洞墙摆放参数和媒体契约、食记同步正文与食谱冻结输入。
  * [POS]: 任务提交和食记推送共用冻结输入。拉取和冲突共用服务端食记正文。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -110,6 +110,7 @@ struct MealSyncPayloadDTO: Codable, Equatable, Sendable {
     var images: [MealSyncImageBinding]
     var plating: MealSyncPlating?
     var pendingStickerBounds: MealSyncRect?
+    var wallPlacement: MealWallPlacement? = nil
     var initialInput: MealInitialInputDTO? = nil
 
     func encode(to encoder: Encoder) throws {
@@ -124,6 +125,7 @@ struct MealSyncPayloadDTO: Codable, Equatable, Sendable {
         try fields.encode(images, forKey: .images)
         try fields.encodeIfPresent(plating, forKey: .plating)
         try fields.encodeIfPresent(pendingStickerBounds, forKey: .pendingStickerBounds)
+        try fields.encodeIfPresent(wallPlacement, forKey: .wallPlacement)
         try fields.encodeIfPresent(initialInput, forKey: .initialInput)
     }
 }
@@ -139,6 +141,7 @@ struct MealSyncServerDataDTO: Codable, Equatable, Sendable {
     var images: [MealSyncImage]
     var plating: MealSyncPlating?
     var pendingStickerBounds: MealSyncRect?
+    var wallPlacement: MealWallPlacement? = nil
     var edible: Bool?
     var imageRecognitionStatus: String?
     var currentSnapshotId: UUID?

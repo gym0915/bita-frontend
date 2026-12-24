@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 MealPhotoStoring 及修订/贴纸/摆盘存储协议、食记任务协调器、对话模型与 MobileSAM 分割。
- * [OUTPUT]: 提供 MealArchiveViewModel，管理食记分页、按日 LRU 快照缓存、AI 识别、营养修订、贴纸与摆盘状态。
+ * [OUTPUT]: 提供 MealArchiveViewModel，管理食记分页、按日 LRU 快照缓存、AI 识别、营养修订、贴纸、摆盘与洞洞墙位置状态。
  * [POS]: 持有食记页面与分页状态。媒体和分析操作复用账号仓储。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -199,6 +199,16 @@ final class MealArchiveViewModel {
                   let index = entry.photos.firstIndex(where: { $0.id == id }) else { continue }
             transform(&entry.photos[index])
             dayCache[key] = entry
+        }
+    }
+
+    func updateWallPlacement(_ placement: MealWallPlacement, for id: UUID) {
+        let clamped = placement.clamped()
+        updateCachedPhoto(id: id) { $0.wallPlacement = clamped }
+        do {
+            try (store as? any MealWallPlacementStoring)?.updateWallPlacement(clamped, for: id)
+        } catch {
+            QiShiLogger.warning(.mealArchive, "wallPlacement.saveFailed mealID=\(id) error=\(QiShiLogger.describe(error))")
         }
     }
 
@@ -609,7 +619,8 @@ final class MealArchiveViewModel {
                 old.originalStickerRequest?.key != new.originalStickerRequest?.key ||
                 old.isDisplayLocalReady != new.isDisplayLocalReady ||
                 old.isSyncedFromRemote != new.isSyncedFromRemote ||
-                old.displayImageURL != new.displayImageURL {
+                old.displayImageURL != new.displayImageURL ||
+                old.wallPlacement != new.wallPlacement {
                 return true
             }
         }

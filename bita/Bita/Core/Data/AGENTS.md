@@ -7,7 +7,7 @@
 - ActiveRecipeJobStore.swift 原子保存账号分诊、候选确认、食谱任务、菜名和进度。提供内存替身。
 - ActiveMealJobStore.swift 原子保存食记和食谱摆盘任务，持久化服务端任务、对话标识及重试来源。
 - CookingListRepository.swift 读写灶单。同步删除与食谱共用写入上下文。
-- MealPersistenceModels.swift 定义食记日期、营养、图片角色、原图贴纸标记和原图、盘图请求。
+- MealPersistenceModels.swift 定义食记日期、营养、贴纸位置与层级、图片角色、原图贴纸标记和原图、盘图请求。
 - MealPhotoStore.swift 保存和分页读取食记。按展示角色提供原图或盘图请求。原图模式只写 original。
 - MealPhotoStore+Sync.swift 按展示形态导出图片绑定。原图模式只导出 original。同步页写入营养、摆盘和编辑记录。构建原图和盘图的媒体下载描述。
 - MealPhotoStore+RevisionsAndPlating.swift 保存营养、对话与摆盘。更换原图时移除前景引用。选盘参数更新时复用食物资产。

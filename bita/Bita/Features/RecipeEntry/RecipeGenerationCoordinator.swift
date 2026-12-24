@@ -21,6 +21,8 @@ struct ActiveRecipeGenerationItem: Identifiable, Equatable, Sendable {
     let attemptCount: Int
     var recipeID: UUID? = nil
     var resolvedName: String? = nil
+    var inkStartedAt: Date?
+    var colorStartedAt: Date?
     var progressStage: String? = nil
 
     init(
@@ -413,9 +415,12 @@ final class RecipeGenerationCoordinator {
     }
 
     private static func activeItem(_ record: ActiveRecipeJobRecord) -> ActiveRecipeGenerationItem {
-        .init(id: record.localID, plateSeedID: record.plateSeedID, stage: record.status,
+        var item = ActiveRecipeGenerationItem(id: record.localID, plateSeedID: record.plateSeedID, stage: record.status,
               startedAt: record.startedAt, processingStartedAt: record.processingStartedAt,
               attemptCount: record.attemptCount, resolvedName: record.displayTitle, progressStage: record.progressStage)
+        item.inkStartedAt = record.inkStartedAt
+        item.colorStartedAt = record.colorStartedAt
+        return item
     }
 
     private func startSubmit(_ record: ActiveRecipeJobRecord) {
@@ -483,7 +488,24 @@ final class RecipeGenerationCoordinator {
         updated.updatedAt = job.updatedAt
         updated.attemptCount = max(1, job.attemptCount)
         if let title = job.displayTitle { updated.displayTitle = title }
+        if updated.attemptCount != record.attemptCount || job.id != record.serverJobId {
+            updated.inkStartedAt = nil
+            updated.colorStartedAt = nil
+            updated.processingStartedAt = nil
+        }
         updated.progressStage = job.progressStage
+        if !updated.isTriage {
+            switch job.progressStage {
+            case "thinking":
+                updated.inkStartedAt = updated.inkStartedAt ?? now()
+            case "awaiting_output":
+                updated.inkStartedAt = nil
+                updated.colorStartedAt = nil
+            case "generating", "structuring_prep", "structuring_steps", "extracting_ingredients", "polishing", "saving":
+                updated.colorStartedAt = updated.colorStartedAt ?? now()
+            default: break
+            }
+        }
         switch job.status {
         case .failed:
             fail(updated, kind: .serverFailed, code: job.errorCode, message: job.errorMessage)
@@ -492,7 +514,7 @@ final class RecipeGenerationCoordinator {
             if updated != record { replace(updated) }
         case .processing, .succeeded:
             updated.status = .processing
-            updated.processingStartedAt = record.processingStartedAt ?? job.startedAt ?? now()
+            updated.processingStartedAt = updated.processingStartedAt ?? job.startedAt ?? now()
             if updated != record { replace(updated) }
         }
     }
@@ -549,6 +571,8 @@ final class RecipeGenerationCoordinator {
                 case "auto_dispatched":
                     guard let childID = result.autoDispatchedJobId else { throw BackendAPIError.invalidResponse }
                     updated.displayTitle = result.candidates.first?.title
+                    updated.inkStartedAt = nil
+                    updated.colorStartedAt = nil
                     updated.progressStage = nil
                     updated.serverJobId = childID
                     updated.isTriage = false

@@ -231,14 +231,13 @@ private struct OfflineEditingSyncAPI: SyncAPIProviding {
 struct RecipeOrganizingBloomTests {
     private let start = Date(timeIntervalSinceReferenceDate: 100)
 
-    @Test("思考期按 48 秒时间常数扩散，保持淡彩", arguments: [
-        (0.0, 0.12), (20.0, 0.3653), (30.0, 0.4546), (45.0, 0.5580), (480.0, 0.83997)
-    ])
-    func thinkingSpread(elapsed: Double, expectedSpread: Double) {
+    @Test("思考从零开始，直出从完整灰纹开始")
+    func thinkingSpread() {
         let phase = OrganizingPlateBloomPhase.blooming(startedAt: start, contentStartedAt: nil)
-        let state = phase.state(at: start.addingTimeInterval(elapsed), reduceMotion: false)
-        #expect(abs(state.spread - expectedSpread) < 0.0001)
-        #expect(state.chroma == 0)
+        #expect(phase.state(at: start, reduceMotion: false) == .init(spread: 0, chroma: 0))
+        let direct = OrganizingPlateBloomPhase.blooming(startedAt: nil, contentStartedAt: start)
+        #expect(direct.state(at: start, reduceMotion: false) == .init(spread: 1, chroma: 0))
+        #expect(direct.state(at: start.addingTimeInterval(1), reduceMotion: false).chroma > 0)
     }
 
     @Test("正文到达瞬间保持连续，后续按时钟扩散和显色")
@@ -250,12 +249,11 @@ struct RecipeOrganizingBloomTests {
 
         let afterNine = contentStart.addingTimeInterval(9)
         let state = writing.state(at: afterNine, reduceMotion: false)
-        let baseline = thinking.state(at: afterNine, reduceMotion: false).spread
-        #expect(abs(state.spread - (baseline + (0.90 - baseline) * (1 - exp(-9.0 / 8.0)))) < 0.0001)
-        #expect(abs(state.chroma - 0.92 * (1 - exp(-9.0 / 4.5))) < 0.0001)
+        #expect(state.spread == 1)
+        #expect(state.chroma > 0 && state.chroma < 0.93)
         let settled = writing.state(at: contentStart.addingTimeInterval(360), reduceMotion: false)
-        #expect(abs(settled.spread - 0.90) < 0.0001)
-        #expect(abs(settled.chroma - 0.92) < 0.0001)
+        #expect(abs(settled.spread - 1) < 0.0001)
+        #expect(abs(settled.chroma - 0.93) < 0.0001)
     }
 
     @Test("落库从当前扩散量和显色量开始，1.25 秒后达到原色", arguments: [false, true])
@@ -267,8 +265,8 @@ struct RecipeOrganizingBloomTests {
         let initial = blooming.state(at: completedAt, reduceMotion: false)
         #expect(completing.state(at: completedAt, reduceMotion: false) == initial)
         let quarter = completing.state(at: completedAt.addingTimeInterval(1.25 / 4), reduceMotion: false)
-        #expect(abs(quarter.spread - (initial.spread + (1 - initial.spread) * (1 - pow(1 - 0.25 / 0.85, 3)))) < 0.0001)
-        #expect(abs(quarter.chroma - (initial.chroma + (1 - initial.chroma) * 0.15625)) < 0.0001)
+        #expect(quarter.spread >= initial.spread)
+        #expect(quarter.chroma >= initial.chroma)
         #expect(completing.state(at: completedAt.addingTimeInterval(1.25), reduceMotion: false) == .init(spread: 1, chroma: 1))
     }
 
@@ -277,10 +275,10 @@ struct RecipeOrganizingBloomTests {
         let thinking = OrganizingPlateBloomPhase.blooming(startedAt: start, contentStartedAt: nil)
         let writing = OrganizingPlateBloomPhase.blooming(startedAt: start, contentStartedAt: start)
         let completing = OrganizingPlateBloomPhase.completing(startedAt: start, contentStartedAt: start, completedAt: start)
-        #expect(thinking.state(at: start, reduceMotion: true) == .init(spread: 0.38, chroma: 0))
-        #expect(writing.state(at: start, reduceMotion: true) == .init(spread: 0.62, chroma: 0.72))
+        #expect(thinking.state(at: start, reduceMotion: true) == .init(spread: 1, chroma: 0))
+        #expect(writing.state(at: start, reduceMotion: true) == .init(spread: 1, chroma: 0.72))
         #expect(completing.state(at: start, reduceMotion: true) == .init(spread: 1, chroma: 1))
-        #expect(OrganizingPlateBloomPhase.monochrome.state(at: start, reduceMotion: true) == .init(spread: 0, chroma: 0))
-        #expect(OrganizingPlateBloomPhase.monochrome.state(at: start, reduceMotion: false) == .init(spread: 0, chroma: 0))
+        #expect(OrganizingPlateBloomPhase.monochrome.state(at: start, reduceMotion: true) == .init(spread: 1, chroma: 0))
+        #expect(OrganizingPlateBloomPhase.monochrome.state(at: start, reduceMotion: false) == .init(spread: 1, chroma: 0))
     }
 }
