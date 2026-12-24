@@ -115,6 +115,9 @@ struct AppSectionView: View {
                                   },
                                   onRetry: { id in
                                       Task { await mealArchive.retryAnalysis(id: id) }
+                                  },
+                                  onUpdateWallPlacement: { id, placement in
+                                      mealArchive.updateWallPlacement(placement, for: id)
                                   })
                     .toolbar(.hidden, for: .navigationBar)
                     .transition(.identity)

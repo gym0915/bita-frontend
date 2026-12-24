@@ -32,10 +32,19 @@ struct MealMediaPlatingBlock: Codable, Equatable, Sendable {
     }
 }
 
+struct MealWallPlacementBlock: Codable, Equatable, Sendable {
+    let wallPlacement: MealWallPlacement?
+}
+
 struct MealMergeSnapshot: Codable, Equatable, Sendable {
     let dateBlock: MealDateBlock
     let titleBlock: MealTitleBlock
     let mediaPlatingBlock: MealMediaPlatingBlock
+    let wallPlacementBlock: MealWallPlacementBlock
+
+    enum CodingKeys: String, CodingKey {
+        case dateBlock, titleBlock, mediaPlatingBlock, wallPlacementBlock
+    }
 
     init(_ payload: MealSyncPayloadDTO) {
         dateBlock = .init(mealDate: payload.mealDate, mealLocalDate: payload.mealLocalDate,
@@ -44,6 +53,7 @@ struct MealMergeSnapshot: Codable, Equatable, Sendable {
         mediaPlatingBlock = .init(images: payload.images, plating: payload.plating,
                                   recognitionInputRole: payload.recognitionInputRole,
                                   pendingStickerBounds: payload.pendingStickerBounds)
+        wallPlacementBlock = .init(wallPlacement: payload.wallPlacement)
     }
 
     init(_ server: MealSyncServerDataDTO) {
@@ -52,7 +62,17 @@ struct MealMergeSnapshot: Codable, Equatable, Sendable {
                         sourceKind: server.sourceKind, title: server.title,
                         recognitionInputRole: server.recognitionInputRole,
                         images: server.images.map(\.binding), plating: server.plating,
-                        pendingStickerBounds: server.pendingStickerBounds))
+                        pendingStickerBounds: server.pendingStickerBounds,
+                        wallPlacement: server.wallPlacement))
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        dateBlock = try container.decode(MealDateBlock.self, forKey: .dateBlock)
+        titleBlock = try container.decode(MealTitleBlock.self, forKey: .titleBlock)
+        mediaPlatingBlock = try container.decode(MealMediaPlatingBlock.self, forKey: .mediaPlatingBlock)
+        wallPlacementBlock = try container.decodeIfPresent(MealWallPlacementBlock.self, forKey: .wallPlacementBlock)
+            ?? .init(wallPlacement: nil)
     }
 }
 
@@ -91,6 +111,7 @@ struct MealMergeResult {
         result.plating = payload.plating
         result.recognitionInputRole = payload.recognitionInputRole
         result.pendingStickerBounds = payload.pendingStickerBounds
+        result.wallPlacement = payload.wallPlacement
         let available = server.images + localImages
         result.images = try payload.images.map { binding in
             guard let image = available.first(where: { $0.binding == binding }) else {
@@ -122,6 +143,8 @@ enum SyncMergeBlocks {
         let title = merge(base?.titleBlock, current.titleBlock, server.titleBlock, block: "title", into: &conflicts)
         let media = merge(base?.mediaPlatingBlock, current.mediaPlatingBlock, server.mediaPlatingBlock,
                           block: "mediaPlating", into: &conflicts)
+        let wallPlacement = merge(base?.wallPlacementBlock, current.wallPlacementBlock, server.wallPlacementBlock,
+                                  block: "wallPlacement", into: &conflicts)
         var payload = local
         payload.mealDate = date.mealDate
         payload.mealLocalDate = date.mealLocalDate
@@ -132,6 +155,7 @@ enum SyncMergeBlocks {
         payload.plating = media.plating
         payload.recognitionInputRole = media.recognitionInputRole
         payload.pendingStickerBounds = media.pendingStickerBounds
+        payload.wallPlacement = wallPlacement.wallPlacement
         return .init(payload: payload, localConflictBlocks: conflicts)
     }
 

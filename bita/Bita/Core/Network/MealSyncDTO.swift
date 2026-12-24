@@ -110,6 +110,7 @@ struct MealSyncPayloadDTO: Codable, Equatable, Sendable {
     var images: [MealSyncImageBinding]
     var plating: MealSyncPlating?
     var pendingStickerBounds: MealSyncRect?
+    var wallPlacement: MealWallPlacement? = nil
     var initialInput: MealInitialInputDTO? = nil
 
     func encode(to encoder: Encoder) throws {
@@ -124,6 +125,7 @@ struct MealSyncPayloadDTO: Codable, Equatable, Sendable {
         try fields.encode(images, forKey: .images)
         try fields.encodeIfPresent(plating, forKey: .plating)
         try fields.encodeIfPresent(pendingStickerBounds, forKey: .pendingStickerBounds)
+        try fields.encodeIfPresent(wallPlacement, forKey: .wallPlacement)
         try fields.encodeIfPresent(initialInput, forKey: .initialInput)
     }
 }
@@ -139,6 +141,7 @@ struct MealSyncServerDataDTO: Codable, Equatable, Sendable {
     var images: [MealSyncImage]
     var plating: MealSyncPlating?
     var pendingStickerBounds: MealSyncRect?
+    var wallPlacement: MealWallPlacement? = nil
     var edible: Bool?
     var imageRecognitionStatus: String?
     var currentSnapshotId: UUID?

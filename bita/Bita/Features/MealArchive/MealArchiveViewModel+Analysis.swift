@@ -257,7 +257,7 @@ extension MealArchiveViewModel {
             let localDate = photo.mealLocalDate.isEmpty
                 ? MealLocalDateFormatter.localDateString(from: day, in: calendar) : photo.mealLocalDate
             guard localDate >= range.startLocalDate && localDate < range.endExclusiveLocalDate else { return nil }
-            return MealBalanceSource(mealID: photo.id, mealDate: photo.savedAt, snapshot: snapshot)
+            return MealBalanceSource(mealID: photo.id, mealDate: photo.savedAt, mealLocalDate: localDate, snapshot: snapshot)
         }
         return MealBalanceAggregator.summarize(memorySources)
     }

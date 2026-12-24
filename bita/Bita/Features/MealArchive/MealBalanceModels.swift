@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 MealNutritionSnapshot、MealIngredientCategory 与 Foundation/SwiftUI 基础类型。
- * [OUTPUT]: 提供 7 大类与 18 细分饮食均衡模型、盆栽花朵映射及纯函数聚合器 MealBalanceAggregator。
- * [POS]: 食记页餐桌盆栽与详情 Sheet 的领域数据层，不持有任何视图状态或存储实现。
+ * [OUTPUT]: 提供 7 大类与 18 细分饮食均衡模型、彩虹排序、四大营养素汇总、7 日节奏点与纯函数聚合器 MealBalanceAggregator。
+ * [POS]: 食记页角落彩虹贴纸与现代营养统计 Sheet 的领域数据层，不持有任何视图状态或存储实现。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -21,13 +21,13 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .grainsTubers: "谷薯主食"
+        case .grainsTubers: "谷物薯类"
         case .vegetablesMushrooms: "蔬菜菌菇"
         case .fruits: "水果"
         case .meatPoultrySeafood: "肉禽水产"
-        case .eggs: "蛋"
-        case .legumesSoy: "豆制品"
-        case .dairy: "奶制品"
+        case .eggs: "蛋类"
+        case .legumesSoy: "豆类及豆制品"
+        case .dairy: "乳制品"
         }
     }
 
@@ -39,8 +39,25 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .meatPoultrySeafood: "肉水产"
         case .eggs: "蛋"
         case .legumesSoy: "豆制品"
-        case .dairy: "奶制品"
+        case .dairy: "乳制品"
         }
+    }
+
+    /// 彩虹从外到内排序：1 水果 → 2 肉禽水产 → 3 蛋类 → 4 豆类及豆制品 → 5 蔬菜菌菇 → 6 乳制品 → 7 谷物薯类。
+    var rainbowOrder: Int {
+        switch self {
+        case .fruits: 1
+        case .meatPoultrySeafood: 2
+        case .eggs: 3
+        case .legumesSoy: 4
+        case .vegetablesMushrooms: 5
+        case .dairy: 6
+        case .grainsTubers: 7
+        }
+    }
+
+    static var rainbowOrderedCases: [MealBalanceGroup] {
+        allCases.sorted { $0.rainbowOrder < $1.rainbowOrder }
     }
 
     var emoji: String {
@@ -211,11 +228,62 @@ enum MealPlantBloomKind: String, CaseIterable, Identifiable, Hashable, Sendable 
     }
 }
 
-/// 单条食记用于饮食均衡统计的轻量输入。
+/// 单条食记用于饮食均衡与宏量营养统计的轻量输入。
 struct MealBalanceSource: Equatable, Sendable {
     let mealID: UUID
     let mealDate: Date
+    var mealLocalDate: String = ""
     let snapshot: MealNutritionSnapshot
+}
+
+/// 能量与四大营养素汇总（单位：kcal / g；与服务端 computeMealNutritionTotals 同口径）。
+struct MealMacroSummary: Equatable, Sendable {
+    let energyKcal: Double
+    let proteinG: Double
+    let fatG: Double
+    let carbsG: Double
+    let fiberG: Double
+    let hasNutritionData: Bool
+    let recordedDayCount: Int
+
+    var macroEnergySum: Double {
+        proteinG * 4 + carbsG * 4 + fatG * 9
+    }
+
+    var proteinEnergyRatio: Double {
+        guard macroEnergySum > 0 else { return 0 }
+        return (proteinG * 4) / macroEnergySum
+    }
+
+    var carbsEnergyRatio: Double {
+        guard macroEnergySum > 0 else { return 0 }
+        return (carbsG * 4) / macroEnergySum
+    }
+
+    var fatEnergyRatio: Double {
+        guard macroEnergySum > 0 else { return 0 }
+        return (fatG * 9) / macroEnergySum
+    }
+
+    static let empty = MealMacroSummary(
+        energyKcal: 0,
+        proteinG: 0,
+        fatG: 0,
+        carbsG: 0,
+        fiberG: 0,
+        hasNutritionData: false,
+        recordedDayCount: 0
+    )
+}
+
+/// 本周单日食材丰富度与能量节奏点。
+struct MealDailyDiversityPoint: Identifiable, Equatable, Sendable {
+    let localDate: String
+    let uniqueIngredientCount: Int
+    let coveredGroupCount: Int
+    let energyKcal: Double
+
+    var id: String { localDate }
 }
 
 /// 某食材在某道菜中的贡献溯源。
@@ -258,7 +326,7 @@ struct MealBalanceBonusStat: Identifiable, Equatable, Sendable {
     var id: MealBonusGroup { bonus }
 }
 
-/// 单日或单周的完整饮食均衡聚合摘要。
+/// 单日或单周的完整饮食均衡与营养聚合摘要。
 struct MealBalanceSummary: Equatable, Sendable {
     let groupStats: [MealBalanceGroupStat]
     let bonusStats: [MealBalanceBonusStat]
@@ -266,9 +334,16 @@ struct MealBalanceSummary: Equatable, Sendable {
     let coveredGroupCount: Int
     let uniqueIngredientCount: Int
     let mealCount: Int
+    var macros: MealMacroSummary = .empty
+    var dailyPoints: [MealDailyDiversityPoint] = []
 
     var coveredGroups: [MealBalanceGroupStat] {
         groupStats.filter(\.isCovered)
+    }
+
+    /// 按彩虹从外到内顺序排列的已覆盖分类。
+    var rainbowCoveredGroups: [MealBalanceGroupStat] {
+        coveredGroups.sorted { $0.group.rainbowOrder < $1.group.rainbowOrder }
     }
 
     var missingGroups: [MealBalanceGroup] {
@@ -276,7 +351,7 @@ struct MealBalanceSummary: Equatable, Sendable {
     }
 
     var isEmpty: Bool {
-        blooms.isEmpty
+        blooms.isEmpty && !macros.hasNutritionData
     }
 
     static let empty = MealBalanceSummary(
@@ -287,7 +362,9 @@ struct MealBalanceSummary: Equatable, Sendable {
         blooms: [],
         coveredGroupCount: 0,
         uniqueIngredientCount: 0,
-        mealCount: 0
+        mealCount: 0,
+        macros: .empty,
+        dailyPoints: []
     )
 }
 
@@ -328,10 +405,61 @@ enum MealBalanceAggregator {
         var bonusEntries: [MealBonusGroup: [MealBalanceIngredientEntry]] = [:]
         var allUniqueIngredients: Set<String> = []
         var activeMealIDs: Set<UUID> = []
+        var totalEnergy: Double = 0
+        var totalProtein: Double = 0
+        var totalFat: Double = 0
+        var totalCarbs: Double = 0
+        var totalFiber: Double = 0
+        var hasNutritionData = false
+        var recordedDays: Set<String> = []
+        var dayIngredients: [String: Set<String>] = [:]
+        var dayGroups: [String: Set<MealBalanceGroup>] = [:]
+        var dayEnergy: [String: Double] = [:]
+
+        func resolveMacro(
+            food: MealNutritionSnapshot.Food,
+            keyPath: KeyPath<MealNutritionSnapshot.Nutrition, Double?>
+        ) -> Double? {
+            if let direct = food.nutrition[keyPath: keyPath] {
+                return direct
+            }
+            var sum: Double?
+            for ingredient in food.ingredients where !ingredient.isDeleted && ingredient.eaten {
+                if let val = ingredient.nutrition[keyPath: keyPath] {
+                    sum = (sum ?? 0) + val
+                }
+            }
+            return sum
+        }
 
         for source in sources {
+            let dayKey = source.mealLocalDate.isEmpty
+                ? MealLocalDateFormatter.localDateString(for: source.mealDate, timeZone: .autoupdatingCurrent)
+                : source.mealLocalDate
+
             for food in source.snapshot.foods {
                 guard !food.isDeleted, food.eaten else { continue }
+
+                // 汇总宏量营养（与服务端 computeMealNutritionTotals 一致：所有未删除已吃食物计入）。
+                let energy = resolveMacro(food: food, keyPath: \.energyKcal)
+                let protein = resolveMacro(food: food, keyPath: \.proteinG)
+                let fat = resolveMacro(food: food, keyPath: \.fatG)
+                let carbs = resolveMacro(food: food, keyPath: \.carbsG)
+                let fiber = resolveMacro(food: food, keyPath: \.fiberG)
+                if energy != nil || protein != nil || fat != nil || carbs != nil || fiber != nil {
+                    hasNutritionData = true
+                    recordedDays.insert(dayKey)
+                    activeMealIDs.insert(source.mealID)
+                }
+                if let energy {
+                    totalEnergy += energy
+                    dayEnergy[dayKey, default: 0] += energy
+                }
+                if let protein { totalProtein += protein }
+                if let fat { totalFat += fat }
+                if let carbs { totalCarbs += carbs }
+                if let fiber { totalFiber += fiber }
+
                 if let foodCategory = food.category, excludedFoodCategories.contains(foodCategory) {
                     continue
                 }
@@ -359,16 +487,21 @@ enum MealBalanceAggregator {
 
                     if let group = MealBalanceGroup.group(forIngredientCategory: code) {
                         activeMealIDs.insert(source.mealID)
+                        recordedDays.insert(dayKey)
                         groupDishKeys[group, default: []].insert(dishKey)
                         groupIngredientNames[group, default: []].insert(normalizedName.lowercased())
                         subcategoryDishKeys[code, default: []].insert(dishKey)
                         subcategoryEntries[code, default: []].append(entry)
                         allUniqueIngredients.insert(normalizedName.lowercased())
+                        dayIngredients[dayKey, default: []].insert(normalizedName.lowercased())
+                        dayGroups[dayKey, default: []].insert(group)
                     } else if let bonus = MealBonusGroup.bonus(forIngredientCategory: code) {
                         activeMealIDs.insert(source.mealID)
+                        recordedDays.insert(dayKey)
                         bonusDishKeys[bonus, default: []].insert(dishKey)
                         bonusEntries[bonus, default: []].append(entry)
                         allUniqueIngredients.insert(normalizedName.lowercased())
+                        dayIngredients[dayKey, default: []].insert(normalizedName.lowercased())
                     }
                 }
             }
@@ -418,13 +551,39 @@ enum MealBalanceAggregator {
         if (bonusDishKeys[.nutsSeeds]?.count ?? 0) > 0 { blooms.append(.nuts) }
         if (bonusDishKeys[.teaCoffee]?.count ?? 0) > 0 { blooms.append(.teaCoffee) }
 
+        let macros = MealMacroSummary(
+            energyKcal: roundTwoDecimals(totalEnergy),
+            proteinG: roundTwoDecimals(totalProtein),
+            fatG: roundTwoDecimals(totalFat),
+            carbsG: roundTwoDecimals(totalCarbs),
+            fiberG: roundTwoDecimals(totalFiber),
+            hasNutritionData: hasNutritionData,
+            recordedDayCount: recordedDays.count
+        )
+
+        let dailyPoints = recordedDays.sorted().map { key in
+            MealDailyDiversityPoint(
+                localDate: key,
+                uniqueIngredientCount: dayIngredients[key]?.count ?? 0,
+                coveredGroupCount: dayGroups[key]?.count ?? 0,
+                energyKcal: roundTwoDecimals(dayEnergy[key] ?? 0)
+            )
+        }
+
         return MealBalanceSummary(
             groupStats: groupStats,
             bonusStats: bonusStats,
             blooms: blooms,
             coveredGroupCount: groupStats.filter(\.isCovered).count,
             uniqueIngredientCount: allUniqueIngredients.count,
-            mealCount: activeMealIDs.count
+            mealCount: activeMealIDs.count,
+            macros: macros,
+            dailyPoints: dailyPoints
         )
+    }
+
+    private static func roundTwoDecimals(_ value: Double) -> Double {
+        guard value.isFinite else { return 0 }
+        return (value * 100).rounded() / 100
     }
 }

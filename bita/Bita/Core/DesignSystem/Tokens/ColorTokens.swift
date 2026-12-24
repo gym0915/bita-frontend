@@ -110,23 +110,23 @@ enum QiShiColor {
     static let coordinateValidationLLM = lightSystemColor(.systemCyan)
 
     // =========================================================================
-    // 饮食色谱 7 大类色盘（食记叠色珠与连续横条共用）
+    // 饮食色谱 7 大类色盘（从外到内彩虹釉彩：食记彩虹贴纸与营养色谱共用）
     // =========================================================================
 
-    /// 谷薯主食（紫薯灰紫 #8F6B8F）。
-    static let mealBalanceGrains = Color(.sRGB, red: 0.56, green: 0.42, blue: 0.56)
-    /// 蔬菜菌菇（苔藓绿 #59874F）。
-    static let mealBalanceVegetables = Color(.sRGB, red: 0.35, green: 0.53, blue: 0.31)
-    /// 水果（樱果粉 #E88AA4，与陶土橘肉类明显拉开色相）。
-    static let mealBalanceFruits = Color(.sRGB, red: 0.91, green: 0.54, blue: 0.64)
-    /// 肉禽水产（陶土橘 #C76E40）。
-    static let mealBalanceMeat = Color(.sRGB, red: 0.78, green: 0.43, blue: 0.25)
-    /// 蛋（暖姜蛋黄 #E3B84D）。
-    static let mealBalanceEggs = Color(.sRGB, red: 0.89, green: 0.72, blue: 0.30)
-    /// 豆制品（嫩豆绿 #8CAB61）。
-    static let mealBalanceLegumes = Color(.sRGB, red: 0.55, green: 0.67, blue: 0.38)
-    /// 奶制品（复古牛仔蓝 #5C87AD）。
-    static let mealBalanceDairy = Color(.sRGB, red: 0.36, green: 0.53, blue: 0.68)
+    /// 1 · 水果（莓果粉 #D68FA6）。
+    static let mealBalanceFruits = Color(.sRGB, red: 214 / 255, green: 143 / 255, blue: 166 / 255)
+    /// 2 · 肉禽水产（陶釉橘红 #D88973）。
+    static let mealBalanceMeat = Color(.sRGB, red: 216 / 255, green: 137 / 255, blue: 115 / 255)
+    /// 3 · 蛋类（蜜釉暖黄 #D8AF62）。
+    static let mealBalanceEggs = Color(.sRGB, red: 216 / 255, green: 175 / 255, blue: 98 / 255)
+    /// 4 · 豆类及豆制品（嫩豆绿 #A5B878）。
+    static let mealBalanceLegumes = Color(.sRGB, red: 165 / 255, green: 184 / 255, blue: 120 / 255)
+    /// 5 · 蔬菜菌菇（鼠尾草绿 #79A58A）。
+    static let mealBalanceVegetables = Color(.sRGB, red: 121 / 255, green: 165 / 255, blue: 138 / 255)
+    /// 6 · 乳制品（晴空蓝 #80ACCA）。
+    static let mealBalanceDairy = Color(.sRGB, red: 128 / 255, green: 172 / 255, blue: 202 / 255)
+    /// 7 · 谷物薯类（紫薯釉紫 #A28DBA）。
+    static let mealBalanceGrains = Color(.sRGB, red: 162 / 255, green: 141 / 255, blue: 186 / 255)
 
     private static func lightSystemColor(_ color: UIColor) -> Color {
         Color(uiColor: UIColor { traits in

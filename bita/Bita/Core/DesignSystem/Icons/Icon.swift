@@ -65,6 +65,7 @@ enum QiShiIcon: String, CaseIterable, Identifiable {
     case timerStart
     case timerPause
     case timerReset
+    case stickerRotate
     case recipeTime
     case recipeServings
     case recipeMouthfeel
@@ -168,6 +169,7 @@ enum QiShiIcon: String, CaseIterable, Identifiable {
         case .timerStart: "play-small-stroke-1-5"
         case .timerPause: "pause-small-stroke-1-5"
         case .timerReset: "rotate-left-stroke-1-5"
+        case .stickerRotate: "rotate-left-stroke-1-5"
         case .recipeTime: "timer-default-stroke-1-5"
         case .recipeServings: "user-three-stroke-1-5"
         case .recipeMouthfeel: "face-smile-stroke-1-5"

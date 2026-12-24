@@ -9,7 +9,7 @@ import SwiftData
 import UIKit
 
 @MainActor
-final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, MealStickerStoring, MealRecipeStoring, MealRecipeNutritionStoring, MealProcessLogging, MealRevisionStoring, MealDisplayPhotoStoring, MealPlatingStoring, MealBalanceStoring, MealSyncStoring {
+final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, MealStickerStoring, MealRecipeStoring, MealRecipeNutritionStoring, MealProcessLogging, MealRevisionStoring, MealDisplayPhotoStoring, MealPlatingStoring, MealBalanceStoring, MealWallPlacementStoring, MealSyncStoring {
     static let modelTypes: [any PersistentModel.Type] = [
         MealRecord.self, MealInitialInputRecord.self, MealImageRecord.self,
         MealRecognitionRecord.self, MealNutritionAnalysisRecord.self, MealEditRecord.self
@@ -504,7 +504,8 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                                   mealTimezone: meal.mealTimezone, photoTakenAt: meal.photoTakenAt, edible: meal.edible,
                                   imageRecognitionStatus: status, platedArtwork: plated,
                                   showsOriginalSticker: display?.role == "original",
-                                  originalStickerRequest: display.flatMap { originalStickerRequest(for: $0) })
+                                  originalStickerRequest: display.flatMap { originalStickerRequest(for: $0) },
+                                  wallPlacement: meal.wallPlacementData.flatMap { try? JSONDecoder().decode(MealWallPlacement.self, from: $0) })
             return (photo, isRecipe)
         }
 
@@ -572,7 +573,22 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                   let snapshot = try? decoder.decode(MealNutritionSnapshot.self, from: revision.payload) else {
                 return nil
             }
-            return MealBalanceSource(mealID: meal.id, mealDate: meal.mealDate, snapshot: snapshot)
+            return MealBalanceSource(mealID: meal.id, mealDate: meal.mealDate, mealLocalDate: meal.mealLocalDate, snapshot: snapshot)
+        }
+    }
+
+    func updateWallPlacement(_ placement: MealWallPlacement, for id: UUID) throws {
+        guard let meal = try record(for: id) else { return }
+        let clamped = placement.clamped()
+        let base = try mealSyncPayload(for: id).map(MealMergeSnapshot.init)
+        do {
+            meal.wallPlacementData = try JSONEncoder().encode(clamped)
+            meal.updatedAt = .now
+            try saveContext(context)
+            onMealChanged?(id, base)
+        } catch {
+            rollbackChanges()
+            throw error
         }
     }
 }

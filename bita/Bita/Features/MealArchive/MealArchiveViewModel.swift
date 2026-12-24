@@ -202,6 +202,16 @@ final class MealArchiveViewModel {
         }
     }
 
+    func updateWallPlacement(_ placement: MealWallPlacement, for id: UUID) {
+        let clamped = placement.clamped()
+        updateCachedPhoto(id: id) { $0.wallPlacement = clamped }
+        do {
+            try (store as? any MealWallPlacementStoring)?.updateWallPlacement(clamped, for: id)
+        } catch {
+            QiShiLogger.warning(.mealArchive, "wallPlacement.saveFailed mealID=\(id) error=\(QiShiLogger.describe(error))")
+        }
+    }
+
     private func removeCachedPhoto(id: UUID) {
         for key in Array(dayCache.keys) {
             guard var entry = dayCache[key] else { continue }
@@ -609,7 +619,8 @@ final class MealArchiveViewModel {
                 old.originalStickerRequest?.key != new.originalStickerRequest?.key ||
                 old.isDisplayLocalReady != new.isDisplayLocalReady ||
                 old.isSyncedFromRemote != new.isSyncedFromRemote ||
-                old.displayImageURL != new.displayImageURL {
+                old.displayImageURL != new.displayImageURL ||
+                old.wallPlacement != new.wallPlacement {
                 return true
             }
         }
