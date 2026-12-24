@@ -1014,6 +1014,23 @@ final class YouPuUITests: XCTestCase {
     }
 
     @MainActor
+    func testMealReplacementCameraShowsNameBesideCloseButton() {
+        let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
+        let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 10))
+        meal.tap()
+        let camera = app.buttons["meal-edit-camera"]
+        XCTAssertTrue(camera.waitForExistence(timeout: 5))
+        camera.tap()
+        let close = app.buttons["photo-capture-close"]
+        let name = app.staticTexts["photo-capture-dish-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.label, "米饭")
+        XCTAssertGreaterThan(name.frame.minX, close.frame.maxX)
+        XCTAssertEqual(name.frame.midY, close.frame.midY, accuracy: 2)
+    }
+
+    @MainActor
     func testMealDetailCanOpenReplacementCamera() {
         let app = launchUITestApp(initialSection: "calendar", mealFoodLayoutFixture: true)
         let capture = app.buttons["context-action-meal-capture"]

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖食记分析状态、记录时区、图片交接、选盘视图和派生成品缓存。
- * [OUTPUT]: 提供营养卡、语音调整、失败重试与摆盘入口。
+ * [OUTPUT]: 提供营养卡、语音调整、失败重试与摆盘入口。换图时传入当前食记名。
  * [POS]: 原图和盘图使用同一个成品显示门控。图片与分析各用独立骨架。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -330,6 +330,7 @@ struct MealDetailView: View {
                 GeometryReader { geometry in
                         PhotoCaptureView(
                             selectionLimit: 1,
+                            dishName: viewModel.nutritionSnapshots[id]?.name ?? photo?.name,
                             selectsPlate: false,
                             reviewColorScheme: .light,
                             onImageHandoff: { image, frame in imageHandoff.begin(image: image, frame: frame) },
