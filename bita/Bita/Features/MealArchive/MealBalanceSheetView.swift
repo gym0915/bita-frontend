@@ -250,7 +250,7 @@ struct MealBalanceSheetView: View {
     }
 
     // =========================================================================
-    // 能量、供能比例与四大营养素。周均值按记录天数计算。
+    // 能量、供能比例与三大营养素。周均值按记录天数计算。
     // =========================================================================
 
     private var macroSpotlightSection: some View {
@@ -296,16 +296,6 @@ struct MealBalanceSheetView: View {
                         }
 
                         Spacer(minLength: 0)
-
-                        if macros.hasNutritionData {
-                            HStack(spacing: 4) {
-                                Circle().fill(QiShiColor.mealBalanceVegetables).frame(width: 7, height: 7)
-                                Text("膳食纤维")
-                                Text("\(formattedGrams(macros.fiberG / divisor)) g").fontWeight(.medium)
-                            }
-                            .font(.caption2)
-                            .foregroundStyle(QiShiColor.textSecondary)
-                        }
                     }
 
                     MacroEnergyRatioBar(macros: macros)
@@ -328,12 +318,11 @@ struct MealBalanceSheetView: View {
                 }
             }
 
-            let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 2)
+            let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
             LazyVGrid(columns: columns, spacing: 10) {
                 nutrient(.protein, total: macros.proteinG)
                 nutrient(.carbs, total: macros.carbsG)
                 nutrient(.fat, total: macros.fatG)
-                nutrient(.fiber, total: macros.fiberG)
             }
             if isWeek, let metric {
                 VStack(alignment: .leading, spacing: 8) {
@@ -592,7 +581,7 @@ struct MealBalanceSheetView: View {
             Text(scope == .day ? "这一天还没有营养记录" : "这一周还没有营养记录")
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(QiShiColor.textPrimary)
-            Text("拍下一餐并完成识别后，这里会呈现四大营养素与彩虹饮食色谱。")
+            Text("拍下一餐并完成识别后，这里会呈现三大营养素与彩虹饮食色谱。")
                 .font(.caption)
                 .foregroundStyle(QiShiColor.textMuted)
                 .multilineTextAlignment(.center)
@@ -718,19 +707,19 @@ private struct MacroBentoCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
+            HStack(spacing: 4) {
                 Circle()
                     .fill(accentColor)
                     .frame(width: 8, height: 8)
                 Text(title)
                     .font(.footnote.weight(.medium))
                     .foregroundStyle(QiShiColor.textSecondary)
-                Spacer(minLength: 4)
+                Spacer(minLength: 0)
                 if weeklyTotal != nil {
                     Text("日均")
                         .font(.caption2.weight(.medium))
                         .foregroundStyle(accentColor)
-                        .padding(.horizontal, 6)
+                        .padding(.horizontal, 4)
                         .padding(.vertical, 2)
                         .background(accentColor.opacity(0.13), in: Capsule())
                 }
@@ -738,7 +727,7 @@ private struct MacroBentoCard: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value)
-                    .font(QiShiTypography.font(.titleEditorial, locale: Locale(identifier: "zh-Hans"), scaledSize: 25).weight(.semibold))
+                    .font(QiShiTypography.font(.titleEditorial, locale: Locale(identifier: "zh-Hans"), scaledSize: 22).weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(QiShiColor.textPrimary)
                     .contentTransition(.numericText())
@@ -748,7 +737,7 @@ private struct MacroBentoCard: View {
             }
 
             if let weeklyTotal {
-                Text("本周累计 \(weeklyTotal) g")
+                Text("累计 \(weeklyTotal) g")
                     .font(.caption2)
                     .monospacedDigit()
                     .foregroundStyle(QiShiColor.textMuted)
@@ -756,7 +745,10 @@ private struct MacroBentoCard: View {
                     .minimumScaleFactor(0.85)
             }
         }
-        .padding(14)
+        .lineLimit(1)
+        .minimumScaleFactor(0.75)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 13)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(QiShiColor.surfaceRaised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay {
@@ -812,7 +804,6 @@ private extension MealNutritionMetric {
         case .protein: QiShiColor.mealBalanceMeat
         case .carbs: QiShiColor.mealBalanceGrains
         case .fat: QiShiColor.mealBalanceEggs
-        case .fiber: QiShiColor.mealBalanceVegetables
         }
     }
 }

@@ -1356,12 +1356,13 @@ final class YouPuUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["每日食材种数"].exists)
         energy.tap()
         XCTAssertTrue(app.staticTexts["每日能量（kcal）"].waitForExistence(timeout: 3))
-        let fiber = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "膳食纤维")).firstMatch
-        fiber.tap()
-        XCTAssertTrue(app.staticTexts["每日膳食纤维（g）"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "膳食纤维")).firstMatch.exists)
+        let protein = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "蛋白质")).firstMatch
+        protein.tap()
+        XCTAssertTrue(app.staticTexts["每日蛋白质（g）"].waitForExistence(timeout: 3))
         attachScreenshot("balance-week", from: app)
-        fiber.tap()
-        XCTAssertTrue(app.staticTexts["每日膳食纤维（g）"].waitForNonExistence(timeout: 3))
+        protein.tap()
+        XCTAssertTrue(app.staticTexts["每日蛋白质（g）"].waitForNonExistence(timeout: 3))
     }
 
     @MainActor

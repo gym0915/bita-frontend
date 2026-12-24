@@ -241,6 +241,8 @@ struct MealBalanceAggregatorTests {
         #expect(summary.macros.fiberG == 10)
         #expect(summary.macros.recordedDayCount == 2)
         #expect(summary.dailyPoints.map(\.localDate) == [day1, day2])
+        #expect(summary.dailyPoints[0].nutrients == [.energy: 240, .protein: 14, .fat: 16, .carbs: 10])
+        #expect(summary.dailyPoints[1].nutrients == [.energy: 360, .protein: 12, .fat: 8, .carbs: 60])
         // 彩虹顺序：水果(1) -> 蛋类(3) -> 蔬菜菌菇(5) -> 谷物薯类(7)
         #expect(summary.rainbowCoveredGroups.map(\.group) == [.fruits, .eggs, .vegetablesMushrooms, .grainsTubers])
     }
@@ -262,8 +264,6 @@ struct MealBalanceAggregatorTests {
         )
         #expect(assigned[existingID] == nil)
         let p1 = assigned[firstNewID]!
-        #expect(summary.dailyPoints[0].nutrients == [.energy: 240, .protein: 14, .fat: 16, .carbs: 10, .fiber: 2.5])
-        #expect(summary.dailyPoints[1].nutrients == [.energy: 360, .protein: 12, .fat: 8, .carbs: 60, .fiber: 7.5])
         let p2 = assigned[secondNewID]!
         #expect(p1.zIndex == 42)
         #expect(p2.zIndex == 43)

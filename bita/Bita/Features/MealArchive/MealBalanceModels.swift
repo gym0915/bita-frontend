@@ -296,7 +296,6 @@ enum MealNutritionMetric: String {
     case protein = "蛋白质"
     case carbs = "碳水"
     case fat = "脂肪"
-    case fiber = "膳食纤维"
 }
 
 struct MealDailyDiversityPoint: Identifiable, Equatable, Sendable {
@@ -487,7 +486,7 @@ enum MealBalanceAggregator {
                 let fat = resolveMacro(food: food, keyPath: \.fatG)
                 let carbs = resolveMacro(food: food, keyPath: \.carbsG)
                 let fiber = resolveMacro(food: food, keyPath: \.fiberG)
-                if energy != nil || protein != nil || fat != nil || carbs != nil || fiber != nil {
+                if energy != nil || protein != nil || fat != nil || carbs != nil {
                     hasNutritionData = true
                     recordedDays.insert(dayKey)
                     activeMealIDs.insert(source.mealID)
@@ -510,7 +509,6 @@ enum MealBalanceAggregator {
                 }
                 if let fiber {
                     totalFiber += fiber
-                    dayNutrients[dayKey, default: [:]][.fiber, default: 0] += fiber
                 }
 
                 if let foodCategory = food.category, excludedFoodCategories.contains(foodCategory) {
