@@ -151,6 +151,8 @@ struct MealArchiveCanvas: View {
             .frame(height: QiShiSectionHeaderLayout.height)
     }
 
+    private let calendarInset = QiShiSpacing.large
+
     private var calendarStrip: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let dates = WeeklyCalendarDates()
@@ -158,7 +160,7 @@ struct MealArchiveCanvas: View {
                 selection: $selection,
                 showsTodayButton: false,
                 compact: true,
-                horizontalInset: QiShiSpacing.large,
+                horizontalInset: calendarInset,
                 upperBound: dates.day(context.date),
                 hasRecord: { date in
                     let key = MealLocalDateFormatter.localDateString(for: date, timeZone: dates.calendar.timeZone)
@@ -187,13 +189,9 @@ struct MealArchiveCanvas: View {
             viewportHeight: max(520, viewportHeight - QiShiSpacing.xSmall)
         )
         let plateSide = MealWallLayoutEngine.plateSide(for: safeWidth)
-        let clipShape = UnevenRoundedRectangle(
-            topLeadingRadius: QiShiRadius.sheet,
-            bottomLeadingRadius: 0,
-            bottomTrailingRadius: 0,
-            topTrailingRadius: QiShiRadius.sheet,
-            style: .continuous
-        )
+        let clipShape = RoundedRectangle(cornerRadius: QiShiRadius.sheet, style: .continuous)
+        let dayWidth = (safeWidth - 2 * calendarInset) / 7
+        let mondayCenter = calendarInset + dayWidth / 2
 
         return ZStack(alignment: .topLeading) {
             MealPegboardBackground()
@@ -201,7 +199,7 @@ struct MealArchiveCanvas: View {
                 .onTapGesture { landActiveSticker(animated: true) }
 
             MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
-                .padding(.leading, 14)
+                .padding(.leading, mondayCenter - QiShiSpacing.xSmall)
                 .padding(.top, 14)
                 .zIndex(top + 3)
 

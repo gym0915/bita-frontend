@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 MealBalanceSummary、QiShiColor 与 SwiftUI 动画能力。
- * [OUTPUT]: 提供 MealRainbowCornerSticker（洞洞墙右上角模切彩虹贴纸，色带厚度随食材种数动态加权，切换日期时绽放）。
+ * [OUTPUT]: 提供 MealRainbowCornerSticker（洞洞墙右上角模切彩虹贴纸，色带由内向外按食材种数递减，切换日期时绽放）。
  * [POS]: 贴合洞洞墙右上角作为营养统计 Sheet 的入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -28,7 +28,10 @@ struct MealRainbowCornerSticker: View {
     private let outerRadius: CGFloat = 95
 
     private var bands: [RainbowBand] {
-        let ordered = summary.rainbowCoveredGroups
+        // 从外圈向圆心绘制，种数相同的分类保留原彩虹顺序。
+        let ordered = summary.rainbowCoveredGroups.sorted {
+            $0.uniqueIngredientCount < $1.uniqueIngredientCount
+        }
         guard !ordered.isEmpty else { return [] }
 
         let maxCount = max(ordered.map(\.uniqueIngredientCount).max() ?? 1, 1)
