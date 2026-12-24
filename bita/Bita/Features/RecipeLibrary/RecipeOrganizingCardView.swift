@@ -450,7 +450,7 @@ struct RecipeOrganizingDeckCardView: View {
             .overlay {
                 shape.strokeBorder(QiShiColor.borderSubtle.opacity(0.55), lineWidth: QiShiBorder.hairline)
             }
-            .qiShiShadow(.surfaceFloating)
+            .qiShiShadow(.recipeListCard)
     }
 
     private func caption(_ value: String) -> some View {
