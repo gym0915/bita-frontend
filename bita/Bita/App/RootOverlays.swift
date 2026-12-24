@@ -7,7 +7,7 @@
 import SwiftUI
 import UIKit
 
-/// 独立托管底部所有悬浮层（羽化遮罩、首页空态引导箭头、倒计时胶囊、返回今天按钮、上下文主操作按钮），
+/// 独立托管底部所有悬浮层（羽化遮罩、首页空态引导箭头、倒计时胶囊、上下文主操作按钮），
 /// 将 1s 倒计时刷新、60s 跨天刷新与底栏显隐状态完全隔离在此子容器内，不触发 RootView 重绘。
 struct RootBottomOverlayContainer: View {
     let router: AppRouter
@@ -15,7 +15,7 @@ struct RootBottomOverlayContainer: View {
     let recipeLibrary: RecipeLibraryViewModel
     let recipeGeneration: RecipeGenerationCoordinator
     let countdownStore: CookingCountdownStore
-    @Binding var calendarSelection: Date
+    let calendarSelection: Date
     let containerSize: CGSize
     let cameraPresentationNamespace: Namespace.ID
     let onTimerTapped: (CookingCountdownStore.Destination) -> Void
@@ -77,11 +77,6 @@ struct RootBottomOverlayContainer: View {
                 onCookingNutritionTapped: onCookingNutritionTapped,
                 isAddingCookingMeals: isAddingCookingMeals
             )
-            .overlay(alignment: .bottomTrailing) {
-                if router.selectedSection == .calendar && router.path(for: .calendar).isEmpty {
-                    CalendarReturnTodayButton(calendarSelection: $calendarSelection)
-                }
-            }
             .padding(.horizontal, QiShiSpacing.large)
             .padding(.top, QiShiSpacing.xSmall)
             .padding(.bottom, QiShiSpacing.xSmall)
@@ -91,38 +86,6 @@ struct RootBottomOverlayContainer: View {
             .transaction(value: showsBottomNavigation) { transaction in
                 transaction.animation = nil
                 transaction.disablesAnimations = true
-            }
-        }
-    }
-}
-
-private struct CalendarReturnTodayButton: View {
-    @Binding var calendarSelection: Date
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            let dates = WeeklyCalendarDates()
-            if dates.week(calendarSelection) < dates.week(context.date) {
-                Button {
-                    let today = Calendar.autoupdatingCurrent.startOfDay(for: Date())
-                    if !Calendar.autoupdatingCurrent.isDate(calendarSelection, inSameDayAs: today) {
-                        withAnimation(QiShiMotion.navigationSelection(reduceMotion: reduceMotion)) {
-                            calendarSelection = today
-                        }
-                        UISelectionFeedbackGenerator().selectionChanged()
-                    }
-                } label: {
-                    QiShiIconView(icon: .returnToday, size: QiShiIconSize.medium, isDecorative: true)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Capsule())
-                }
-                .foregroundStyle(QiShiColor.textPrimary)
-                .qiShiNavigationCapsuleSurface(interactive: true)
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("calendar.today"))
-                .accessibilityIdentifier("calendar-return-today")
-                .offset(y: -(56 + QiShiSpacing.small))
             }
         }
     }

@@ -198,10 +198,14 @@ struct MealArchiveCanvas: View {
                 .contentShape(Rectangle())
                 .onTapGesture { landActiveSticker(animated: true) }
 
-            MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
-                .padding(.leading, mondayCenter - QiShiSpacing.xSmall)
-                .padding(.top, 14)
-                .zIndex(top + 3)
+            HStack(spacing: QiShiSpacing.regular) {
+                MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
+                CalendarReturnTodayButton(calendarSelection: $selection)
+            }
+            .frame(height: 48)
+            .padding(.leading, mondayCenter - QiShiSpacing.xSmall)
+            .padding(.trailing, hasRainbow ? 98 : calendarInset)
+            .zIndex(top + 3)
 
             if hasRainbow {
                 MealRainbowCornerSticker(

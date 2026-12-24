@@ -714,6 +714,23 @@
         }
       }
     },
+    "calendar.returnToday" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到今日"
+          }
+        }
+      }
+    },
     "calendar.today" : {
       "extractionState" : "manual",
       "localizations" : {
