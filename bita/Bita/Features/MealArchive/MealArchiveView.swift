@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 UIKit 长按识别器、共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
+ * [INPUT]: 依赖 mealStickerContour 图文模切、UIKit 长按识别器、共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas（交错竖孔洞洞墙、一行 3 盘图防重叠摆放、拆解式 Peel-Off 长按揭起/拖放/旋转/点击落地交互与切换日期动效）和 MealMicrophoneTip。
  * [POS]: 食记主页洞洞墙画布。原图和盘图就绪后依次落下，空间位置与角度实时持久化同步。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -290,6 +290,36 @@ struct MealArchiveCanvas: View {
     // 盘图与名称共用纸面形变，编辑控件独立接收手势。
     // =========================================================================
 
+    private func stickerPaper(photo: MealPhoto, placement: MealWallPlacement, plateSide: CGFloat) -> some View {
+        // 图文在同一纸面上模切，编辑手柄位于纸面之外。
+        VStack(spacing: -13) {
+            FoodImageView(
+                size: .small,
+                available: CGSize(width: plateSide, height: 0),
+                aspectRatio: photoAspectRatio(photo)
+            ) {
+                photoImage(photo)
+            }
+            .contentShape(Rectangle())
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: Text("icon.remove.label")) {
+                liftSticker(photo.id, placement: placement)
+            }
+            .accessibilityIdentifier(
+                landing?.id == photo.id
+                    ? (landing?.styled == true ? "meal-photo-sticker-styled" : "meal-photo-subject-landing")
+                    : "meal-photo-\(photo.id.uuidString)"
+            )
+
+            stickerNameBadge(for: photo)
+        }
+        .padding(3)
+        .drawingGroup()
+        .layerEffect(ShaderLibrary.mealStickerContour(), maxSampleOffset: CGSize(width: 2, height: 2))
+        .padding(-3)
+        .contentShape(Rectangle())
+    }
+
     private func pegboardStickerItem(
         photo: MealPhoto,
         placement: MealWallPlacement,
@@ -323,30 +353,7 @@ struct MealArchiveCanvas: View {
         }
 
         return ZStack {
-            // 本体层：盘图贴纸 + 底部模切菜名贴纸（保持前端原有贴纸渲染风格）
-            VStack(spacing: -14) {
-                FoodImageView(
-                    size: .small,
-                    available: CGSize(width: plateSide, height: 0),
-                    aspectRatio: photoAspectRatio(photo)
-                ) {
-                    photoImage(photo)
-                }
-                .contentShape(Rectangle())
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(named: Text("icon.remove.label")) {
-                    liftSticker(photo.id, placement: placement)
-                }
-                .accessibilityIdentifier(
-                    landing?.id == photo.id
-                        ? (landing?.styled == true ? "meal-photo-sticker-styled" : "meal-photo-subject-landing")
-                        : "meal-photo-\(photo.id.uuidString)"
-                )
-
-                stickerNameBadge(for: photo)
-                    .zIndex(1)
-            }
-            .contentShape(Rectangle())
+            stickerPaper(photo: photo, placement: placement, plateSide: plateSide)
             // 长按成功前，洞洞墙仍可接收从贴纸开始的滑动。
             .gesture(longPressAndDrag)
             .simultaneousGesture(tap)
@@ -506,19 +513,19 @@ struct MealArchiveCanvas: View {
     private func stickerNameBadge(for photo: MealPhoto) -> some View {
         switch MealCardLabel(photo: photo, analysis: analyses[photo.id]) {
         case .analyzing:
-            MealNameSticker(name: Text("mealArchive.card.analyzing"), cacheKey: "analyzing", id: photo.id)
+            MealNameSticker(name: Text("mealArchive.card.analyzing"), cacheKey: "analyzing")
                 .accessibilityIdentifier("meal-photo-analyzing")
         case .retry:
             Button {
                 session.emitFeedback(.selection)
                 onRetry(photo.id)
             } label: {
-                MealNameSticker(name: Text("mealArchive.card.retry"), cacheKey: "retry", id: photo.id)
+                MealNameSticker(name: Text("mealArchive.card.retry"), cacheKey: "retry")
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("meal-photo-retry-\(photo.id.uuidString)")
         case .name(let name):
-            MealNameSticker(name: Text(verbatim: name), cacheKey: name, id: photo.id)
+            MealNameSticker(name: Text(verbatim: name), cacheKey: name)
         case .none:
             EmptyView()
         }
@@ -744,40 +751,39 @@ struct MealArchiveCanvas: View {
 private struct MealNameSticker: View {
     let name: Text
     let cacheKey: String
-    let id: UUID
     @State private var textSize: CGSize = .zero
+
+    // 只沿字形生成白底，图文合并后再描外沿。
+    private static let paper: StickerAppearance = {
+        var style = StickerAppearance.labelDieCut
+        style.paper.rimOpacity = 0
+        return style
+    }()
 
     private var label: some View {
         name
-            .font(QiShiTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 12.5).weight(.medium))
+            .font(QiShiTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 13).weight(.medium))
             .foregroundStyle(QiShiColor.textPrimary)
             .multilineTextAlignment(.center)
             .lineLimit(2)
-            .frame(maxWidth: 96)
-            .fixedSize(horizontal: true, vertical: true)
+            .frame(width: 92)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {
-        label
-            .hidden()
-            .accessibilityHidden(true)
+        label.hidden()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { textSize = $0 }
             .overlay {
-                if textSize.width > 0, textSize.height > 0 {
-                    let padX: CGFloat = 13
-                    let padY: CGFloat = 11
+                if textSize.height > 0 {
                     StickerView(
-                        size: CGSize(width: textSize.width + padX * 2, height: textSize.height + padY * 2),
-                        appearance: .labelDieCut,
+                        size: CGSize(width: textSize.width + 16, height: textSize.height + 16),
+                        ringWidth: 4.5,
+                        appearance: Self.paper,
                         cacheKey: "meal-peg-label-\(cacheKey)"
-                    ) {
-                        label.frame(width: textSize.width, height: textSize.height)
-                    }
-                    .accessibilityElement(children: .combine)
+                    ) { label }
                 }
             }
-            .padding(.top, 6)
-            .padding(.bottom, 8)
+            .padding(.vertical, 5)
     }
 }
 
