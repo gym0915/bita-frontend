@@ -345,9 +345,9 @@ struct MealArchiveCanvas: View {
             .contentShape(Rectangle())
             .gesture(longPressAndDrag)
             .simultaneousGesture(tap)
-            .rotationEffect(.degrees(angle))
             .stickerPeelEffect(
                 isLifted: isLifted,
+                rotation: .degrees(angle),
                 direction: peelDirections[photo.id] ?? CGVector(dx: 0, dy: -1)
             )
             .overlay {
