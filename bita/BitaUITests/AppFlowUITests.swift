@@ -1341,6 +1341,22 @@ final class YouPuUITests: XCTestCase {
     }
 
     @MainActor
+    func testMealBalanceDayAndWeek() {
+        let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
+        let rainbow = app.buttons["meal-archive-rainbow-sticker"]
+        XCTAssertTrue(rainbow.waitForExistence(timeout: 10))
+        rainbow.tap()
+        XCTAssertTrue(app.staticTexts["今日记录 1 道"].waitForExistence(timeout: 5))
+        app.staticTexts["今日摄入能量"].swipeUp()
+        attachScreenshot("balance-day", from: app)
+        app.buttons["本周"].tap()
+        XCTAssertTrue(app.staticTexts["本周日均能量"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["累计 1 天 · 1 道"].exists)
+        XCTAssertTrue(app.staticTexts["每日食材种数"].exists)
+        attachScreenshot("balance-week", from: app)
+    }
+
+    @MainActor
     func testMealStickerReturnsAfterSwitchingWeeks() {
         let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
         let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]

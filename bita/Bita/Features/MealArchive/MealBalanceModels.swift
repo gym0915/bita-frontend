@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 MealNutritionSnapshot、MealIngredientCategory 与 Foundation/SwiftUI 基础类型。
- * [OUTPUT]: 提供 7 大类与 18 细分饮食均衡模型、彩虹排序、四大营养素汇总、7 日节奏点与纯函数聚合器 MealBalanceAggregator。
+ * [OUTPUT]: 提供 7 大类与 18 细分饮食均衡模型、彩虹排序、营养素汇总、整数供能占比和食材来源合并、7 日节奏点与纯函数聚合器 MealBalanceAggregator。
  * [POS]: 食记页角落彩虹贴纸与现代营养统计 Sheet 的领域数据层，不持有任何视图状态或存储实现。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -265,6 +265,20 @@ struct MealMacroSummary: Equatable, Sendable {
         return (fatG * 9) / macroEnergySum
     }
 
+    /// 按蛋白质、碳水、脂肪排列。最大余数相同时按此顺序补足。
+    var energyPercentages: [Int] {
+        guard macroEnergySum.isFinite, macroEnergySum > 0,
+              proteinG >= 0, carbsG >= 0, fatG >= 0 else { return [] }
+        let shares = [proteinEnergyRatio, carbsEnergyRatio, fatEnergyRatio].map { $0 * 100 }
+        var result = shares.map { Int($0) }
+        let remainders = shares.indices.map { shares[$0] - Double(result[$0]) }
+        let order = shares.indices.sorted { remainders[$0] > remainders[$1] }
+        for index in order.prefix(100 - result.reduce(0, +)) {
+            result[index] += 1
+        }
+        return result
+    }
+
     static let empty = MealMacroSummary(
         energyKcal: 0,
         proteinG: 0,
@@ -291,8 +305,26 @@ struct MealBalanceIngredientEntry: Identifiable, Equatable, Hashable, Sendable {
     let id: String
     let ingredientName: String
     let emoji: String
-    let dishName: String
-    let role: String
+    var dishNames: [String]
+    var occurrences: Int = 1
+
+    static func grouped(_ entries: [Self]) -> [Self] {
+        var result: [Self] = []
+        var indices: [String: Int] = [:]
+        for entry in entries {
+            let key = entry.ingredientName.lowercased()
+            if let index = indices[key] {
+                result[index].occurrences += 1
+                for dish in entry.dishNames where !result[index].dishNames.contains(dish) {
+                    result[index].dishNames.append(dish)
+                }
+            } else {
+                indices[key] = result.count
+                result.append(entry)
+            }
+        }
+        return result
+    }
 }
 
 /// 18 细分食材分类统计项。
@@ -392,6 +424,7 @@ enum MealIngredientCategoryTitle {
 /// 纯函数饮食均衡聚合器：仅计入未删除、已吃、且角色为 main/supporting 的食材，并按菜去重。
 enum MealBalanceAggregator {
     private static let excludedFoodCategories: Set<String> = ["sauces_seasonings", "basics"]
+    private static let coatings: Set<String> = ["面包糠", "面包屑", "裹粉", "炸粉", "裹炸粉", "脆炸粉"]
     private static let countedRoles: Set<String> = ["main", "supporting"]
 
     static func summarize(_ sources: [MealBalanceSource]) -> MealBalanceSummary {
@@ -466,13 +499,18 @@ enum MealBalanceAggregator {
                 let dishKey = "\(source.mealID.uuidString)#\(food.id.uuidString)"
                 let dishName = food.name.trimmingCharacters(in: .whitespacesAndNewlines)
 
+                var seenIngredients: Set<String> = []
                 for ingredient in food.ingredients {
                     guard !ingredient.isDeleted, ingredient.eaten else { continue }
                     guard countedRoles.contains(ingredient.role) else { continue }
                     guard let code = ingredient.category, !code.isEmpty else { continue }
 
                     let normalizedName = ingredient.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    guard !normalizedName.isEmpty else { continue }
+                    if ingredient.role == "supporting", code == "grains_tubers", coatings.contains(normalizedName) {
+                        continue
+                    }
+                    guard !normalizedName.isEmpty,
+                          seenIngredients.insert(code + "|" + normalizedName.lowercased()).inserted else { continue }
                     let emoji = ingredient.emoji?.isEmpty == false
                         ? (ingredient.emoji ?? "🍽️")
                         : (MealIngredientCategory.emoji(for: code) ?? "🍽️")
@@ -481,8 +519,7 @@ enum MealBalanceAggregator {
                         id: "\(dishKey)#\(ingredient.id.uuidString)",
                         ingredientName: normalizedName,
                         emoji: emoji,
-                        dishName: dishName.isEmpty ? source.snapshot.name : dishName,
-                        role: ingredient.role
+                        dishNames: [dishName.isEmpty ? source.snapshot.name : dishName]
                     )
 
                     if let group = MealBalanceGroup.group(forIngredientCategory: code) {
@@ -516,7 +553,7 @@ enum MealBalanceAggregator {
                     title: MealIngredientCategoryTitle.title(for: code),
                     emoji: MealIngredientCategory.emoji(for: code) ?? group.emoji,
                     dishCount: dishCount,
-                    ingredients: subcategoryEntries[code] ?? []
+                    ingredients: MealBalanceIngredientEntry.grouped(subcategoryEntries[code] ?? [])
                 )
             }
             return MealBalanceGroupStat(

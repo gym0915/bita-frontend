@@ -54,6 +54,36 @@ struct MealBalanceAggregatorTests {
         )
     }
 
+    @Test func energyPercentagesUseLargestRemainders() {
+        func shares(_ protein: Double, _ carbs: Double, _ fat: Double) -> [Int] {
+            MealMacroSummary(energyKcal: 0, proteinG: protein, fatG: fat, carbsG: carbs, fiberG: 0,
+                             hasNutritionData: true, recordedDayCount: 1).energyPercentages
+        }
+        #expect(shares(323, 933, 191) == [19, 55, 26])
+        #expect(shares(9, 9, 4) == [34, 33, 33])
+        #expect(shares(0, 0, 4) == [0, 0, 100])
+        #expect(MealMacroSummary.empty.energyPercentages.isEmpty)
+    }
+
+    @Test func groupsRepeatedIngredientsByDishAndExcludesCoatings() throws {
+        let chicken = makeIngredient(name: "鸡肉", category: "poultry")
+        let crumbs = makeIngredient(name: "面包糠", category: "grains_tubers", role: "supporting")
+        let fried = makeFood(name: "炸鸡柳", category: "poultry", ingredients: [chicken, chicken, crumbs])
+        let soup = makeFood(name: "鸡汤", category: "soups", ingredients: [chicken])
+        let sources = [fried, soup, soup].enumerated().map { index, food in
+            MealBalanceSource(mealID: UUID(), mealDate: .now, mealLocalDate: "2026-12-2\(index)",
+                              snapshot: .init(name: food.name, foods: [food]))
+        }
+        let summary = MealBalanceAggregator.summarize(sources)
+        #expect(summary.uniqueIngredientCount == 1)
+        #expect(summary.dailyPoints.map(\.uniqueIngredientCount) == [1, 1, 1])
+        #expect(summary.missingGroups.contains(.grainsTubers))
+        let entries = try #require(summary.coveredGroups.first?.subcategories.first?.ingredients)
+        #expect(entries.count == 1)
+        #expect(entries.first?.occurrences == 3)
+        #expect(entries.first?.dishNames == ["炸鸡柳", "鸡汤"])
+    }
+
     @Test func emptySourcesReturnEmptySummary() {
         let summary = MealBalanceAggregator.summarize([])
         #expect(summary.isEmpty)
