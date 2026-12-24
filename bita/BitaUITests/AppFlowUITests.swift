@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 XCTest 和 YouPu 调试启动配置。
- * [OUTPUT]: 验证应用导航、食记菜单、设置页、注销确认和入谱状态卡。
+ * [OUTPUT]: 验证应用导航、食记盘图手势与菜单、设置页、注销确认和入谱状态卡。
  * [POS]: YouPuUITests 的端到端界面测试入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -1321,6 +1321,33 @@ final class YouPuUITests: XCTestCase {
         XCTAssertTrue(savedFeedback.label.contains("番茄"))
         XCTAssertTrue(savedFeedback.label.contains("未食用"))
         XCTAssertTrue(reopened.staticTexts["番茄没吃"].exists)
+    }
+
+    @MainActor
+    func testMealStickerGestures() {
+        let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
+        let id = "92000000-0000-0000-0000-000000000001"
+        let meal = app.buttons["meal-photo-\(id)"]
+        let handle = element("meal-photo-rotate-\(id)", in: app)
+        let detail = app.buttons["meal-detail-more"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 10))
+        meal.press(forDuration: 0.6)
+        XCTAssertTrue(handle.waitForExistence(timeout: 3))
+        XCTAssertFalse(detail.exists)
+        let before = handle.frame
+        let angle = handle.value as? String
+        let start = handle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 65, dy: -20)))
+        XCTAssertNotEqual(handle.value as? String, angle)
+        XCTAssertEqual(handle.frame.midX, before.midX, accuracy: 2)
+        XCTAssertEqual(handle.frame.midY, before.midY, accuracy: 2)
+        let plate = meal.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        plate.press(forDuration: 0.2, thenDragTo: plate.withOffset(CGVector(dx: 60, dy: 80)))
+        XCTAssertGreaterThan(handle.frame.midY, before.midY + 40)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.75)).tap()
+        XCTAssertTrue(handle.waitForNonExistence(timeout: 3))
+        meal.tap()
+        XCTAssertTrue(detail.waitForExistence(timeout: 5))
     }
 
     @MainActor

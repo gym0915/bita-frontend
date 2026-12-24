@@ -298,6 +298,8 @@ struct MealArchiveCanvas: View {
     // 单个盘图贴纸（三层分离变换：墙面坐标 -> Peel-Off 揭起高度与双层阴影 -> 旋转）
     // =========================================================================
 
+    private static let liftOffset: CGFloat = 8
+
     private func pegboardStickerItem(
         photo: MealPhoto,
         index: Int,
@@ -310,7 +312,7 @@ struct MealArchiveCanvas: View {
         isSettled: Bool
     ) -> some View {
         let liftAmount: CGFloat = isLifted ? 1 : (isSettled ? 0 : 0.42)
-        let longPressAndDrag = LongPressGesture(minimumDuration: 0.22, maximumDistance: 10)
+        let longPressAndDrag = LongPressGesture(minimumDuration: isLifted ? 0 : 0.3, maximumDistance: 10)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("pegboard")))
             .onChanged { value in
                 switch value {
@@ -334,24 +336,15 @@ struct MealArchiveCanvas: View {
                 }
             }
             .onEnded { value in
-                if case .second(true, _) = value {
-                    commitStickerDragEnded(photoID: photo.id, fallbackCenter: center, angle: angle, boardWidth: boardWidth)
-                }
-            }
-
-        let immediateLiftedDrag = DragGesture(minimumDistance: 2, coordinateSpace: .named("pegboard"))
-            .onChanged { drag in
-                handleStickerDragChanged(
-                    photo: photo,
-                    currentCenter: center,
-                    angle: angle,
-                    translation: drag.translation,
-                    boardWidth: boardWidth
-                )
-            }
-            .onEnded { _ in
+                guard case .second(true, _) = value, dragStartCenter[photo.id] != nil else { return }
                 commitStickerDragEnded(photoID: photo.id, fallbackCenter: center, angle: angle, boardWidth: boardWidth)
             }
+
+        let tap = TapGesture().onEnded {
+            guard liftedMealID == nil else { return }
+            isThemePickerExpanded = false
+            onSelect(photo.id)
+        }
 
         return ZStack {
             // 本体层：盘图贴纸 + 底部模切菜名贴纸（保持前端原有贴纸渲染风格）
@@ -364,23 +357,6 @@ struct MealArchiveCanvas: View {
                     photoImage(photo)
                 }
                 .contentShape(Rectangle())
-                .onTapGesture {
-                    if isThemePickerExpanded {
-                        withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.82)) {
-                            isThemePickerExpanded = false
-                        }
-                    }
-                    if let active = liftedMealID {
-                        if active == photo.id {
-                            landActiveSticker(animated: false)
-                            onSelect(photo.id)
-                        } else {
-                            landActiveSticker(animated: true)
-                        }
-                    } else {
-                        onSelect(photo.id)
-                    }
-                }
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(named: Text("icon.remove.label")) {
                     liftSticker(photo.id)
@@ -394,6 +370,9 @@ struct MealArchiveCanvas: View {
                 stickerNameBadge(for: photo)
                     .zIndex(1)
             }
+            .contentShape(Rectangle())
+            .gesture(longPressAndDrag)
+            .simultaneousGesture(tap)
             .rotationEffect(.degrees(angle))
             .rotation3DEffect(
                 .degrees(isPeeling ? -9 : 0),
@@ -422,7 +401,7 @@ struct MealArchiveCanvas: View {
         }
         // 拆解式 Peel-Off 离墙高度与双层物理阴影过渡
         .scaleEffect(1 + 0.055 * liftAmount)
-        .offset(y: -8 * liftAmount)
+        .offset(y: -Self.liftOffset * liftAmount)
         .opacity(isSettled ? 1 : 0)
         .shadow(
             color: QiShiColor.shadowPrimary.opacity(Double(0.08 * (1 - liftAmount))),
@@ -442,8 +421,6 @@ struct MealArchiveCanvas: View {
             reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.22),
             value: isSettled
         )
-        .gesture(isLifted ? nil : longPressAndDrag)
-        .simultaneousGesture(isLifted ? immediateLiftedDrag : nil)
     }
 
     // =========================================================================
@@ -459,19 +436,18 @@ struct MealArchiveCanvas: View {
         let rotateGesture = DragGesture(minimumDistance: 0, coordinateSpace: .named("pegboard"))
             .onChanged { value in
                 let dx = Double(value.location.x - center.x)
-                let dy = Double(value.location.y - center.y)
+                let dy = Double(value.location.y - (center.y - Self.liftOffset))
                 guard hypot(dx, dy) >= 8 else {
                     rotateLastRadians[photo.id] = nil
                     return
                 }
                 let radians = atan2(dy, dx)
-                if let last = rotateLastRadians[photo.id] {
-                    let deltaDeg = MealWallLayoutEngine.shortestAngleDeltaDegrees(from: last, to: radians)
-                    let baseDeg = rotateLiveDegrees[photo.id] ?? currentAngle
-                    rotateLiveDegrees[photo.id] = baseDeg + deltaDeg
-                } else {
-                    rotateLiveDegrees[photo.id] = rotateLiveDegrees[photo.id] ?? currentAngle
-                }
+                let start = value.startLocation
+                let last = rotateLastRadians[photo.id] ?? atan2(
+                    Double(start.y - (center.y - Self.liftOffset)), Double(start.x - center.x)
+                )
+                let delta = MealWallLayoutEngine.shortestAngleDeltaDegrees(from: last, to: radians)
+                rotateLiveDegrees[photo.id] = (rotateLiveDegrees[photo.id] ?? currentAngle) + delta
                 rotateLastRadians[photo.id] = radians
             }
             .onEnded { _ in
@@ -505,6 +481,7 @@ struct MealArchiveCanvas: View {
         .highPriorityGesture(rotateGesture)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("icon.stickerRotate.label"))
+        .accessibilityValue(Text(verbatim: "\(Int(currentAngle.rounded()))°"))
         .accessibilityIdentifier("meal-photo-rotate-\(photo.id.uuidString)")
     }
 
