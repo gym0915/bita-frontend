@@ -300,6 +300,7 @@ struct MealArchiveCanvas: View {
             ) {
                 photoImage(photo)
             }
+            .scaleEffect(1.05, anchor: .bottom)
             .contentShape(Rectangle())
             .accessibilityAddTraits(.isButton)
             .accessibilityAction(named: Text("icon.remove.label")) {
