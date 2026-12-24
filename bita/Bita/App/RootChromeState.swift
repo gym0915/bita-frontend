@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、共用导航图标和账号同步状态。
  * [OUTPUT]: 提供 RootChromeState 和根导航视图。
- * [POS]: 根导航视图读取外壳状态。首页设置按钮汇总记录与图片的未同步状态。
+ * [POS]: 顶部选中项与页面位置共用路由栏目。首页设置按钮汇总记录与图片的未同步状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -199,22 +199,8 @@ struct AppSectionNavigation: View {
     let cookingListAdditionCount: Int
     let onSelect: (AppSection) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var visualSection: AppSection
     @State private var buttonFrames: [AppSection: CGRect] = [:]
     @State private var badgeBounceStart: Date?
-
-    init(
-        selectedSection: AppSection,
-        cookingListCount: Int,
-        cookingListAdditionCount: Int,
-        onSelect: @escaping (AppSection) -> Void
-    ) {
-        self.selectedSection = selectedSection
-        self.cookingListCount = cookingListCount
-        self.cookingListAdditionCount = cookingListAdditionCount
-        self.onSelect = onSelect
-        _visualSection = State(initialValue: selectedSection)
-    }
 
     var body: some View {
         HStack(spacing: 4) {
@@ -223,7 +209,7 @@ struct AppSectionNavigation: View {
             }
         }
         .background(alignment: .topLeading) {
-            if let frame = buttonFrames[visualSection], frame.width > 0 {
+            if let frame = buttonFrames[selectedSection], frame.width > 0 {
                 Color.clear
                     .qiShiGlassSurface(in: Capsule(), interactive: true, showsFallbackBorder: true)
                     .frame(width: frame.width, height: frame.height)
@@ -235,15 +221,7 @@ struct AppSectionNavigation: View {
         .padding(4)
         .background { recessedCapsuleTrack }
         .fixedSize(horizontal: true, vertical: false)
-        .onChange(of: selectedSection) { _, newValue in
-            if reduceMotion {
-                visualSection = newValue
-            } else {
-                withAnimation(Self.selectionSpring) {
-                    visualSection = newValue
-                }
-            }
-        }
+        .animation(reduceMotion ? nil : Self.selectionSpring, value: selectedSection)
         .onChange(of: cookingListAdditionCount) { _, _ in
             if !reduceMotion { badgeBounceStart = .now }
         }
@@ -322,15 +300,8 @@ struct AppSectionNavigation: View {
     }
 
     private func sectionButton(_ section: AppSection) -> some View {
-        let isSelected = visualSection == section
+        let isSelected = selectedSection == section
         return Button {
-            if reduceMotion {
-                visualSection = section
-            } else {
-                withAnimation(Self.selectionSpring) {
-                    visualSection = section
-                }
-            }
             onSelect(section)
         } label: {
             HStack(spacing: isSelected ? 6 : 0) {
@@ -386,22 +357,20 @@ struct AppSectionPageSwitcher<Content: View>: View {
     let section: AppSection
     @ViewBuilder let content: (AppSection) -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var displayedSection: AppSection
     @State private var mountedSections: Set<AppSection>
 
     init(section: AppSection, @ViewBuilder content: @escaping (AppSection) -> Content) {
         self.section = section
         self.content = content
-        _displayedSection = State(initialValue: section)
         _mountedSections = State(initialValue: [section])
     }
 
     var body: some View {
         GeometryReader { geometry in
             let sections = AppSectionNavigation.sections
-            let index = sections.firstIndex(of: displayedSection) ?? 0
-            HStack(spacing: 0) {
-                ForEach(sections) { page in
+            let index = sections.firstIndex(of: section) ?? 0
+            ZStack {
+                ForEach(Array(sections.enumerated()), id: \.element) { position, page in
                     Group {
                         if mountedSections.contains(page) || page == section {
                             content(page)
@@ -411,25 +380,23 @@ struct AppSectionPageSwitcher<Content: View>: View {
                     }
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
+                    .offset(x: CGFloat(position - index) * geometry.size.width)
+                    .animation(QiShiMotion.sectionPageSwitch(reduceMotion: reduceMotion), value: index)
                     .allowsHitTesting(page == section)
                     .accessibilityHidden(page != section)
                 }
             }
-            .offset(x: -CGFloat(index) * geometry.size.width)
         }
         .clipped()
-        .onChange(of: section) { _, next in
+        .onChange(of: section) { previous, next in
             let sections = AppSectionNavigation.sections
-            if let fromIndex = sections.firstIndex(of: displayedSection),
+            if let fromIndex = sections.firstIndex(of: previous),
                let toIndex = sections.firstIndex(of: next) {
                 for idx in min(fromIndex, toIndex)...max(fromIndex, toIndex) {
                     mountedSections.insert(sections[idx])
                 }
             } else {
                 mountedSections.insert(next)
-            }
-            withAnimation(QiShiMotion.sectionPageSwitch(reduceMotion: reduceMotion)) {
-                displayedSection = next
             }
         }
     }

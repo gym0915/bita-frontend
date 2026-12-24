@@ -43,7 +43,7 @@ final class YouPuUITests: XCTestCase {
         XCTAssertTrue(app.buttons["app-section-cookingList"].isSelected)
         XCTAssertTrue(app.staticTexts["锅还是空的"].waitForExistence(timeout: 2))
         XCTAssertFalse(app.buttons["cooking-list-tab-preparation"].exists)
-        XCTAssertTrue(app.buttons["context-action-recipe-entry"].exists)
+        XCTAssertFalse(app.buttons["context-action-recipe-entry"].exists)
 
         calendarButton.tap()
         XCTAssertTrue(element("section-calendar", in: app).waitForExistence(timeout: 2))
@@ -1321,6 +1321,26 @@ final class YouPuUITests: XCTestCase {
         XCTAssertTrue(savedFeedback.label.contains("番茄"))
         XCTAssertTrue(savedFeedback.label.contains("未食用"))
         XCTAssertTrue(reopened.staticTexts["番茄没吃"].exists)
+    }
+
+    @MainActor
+    func testSwipeUpFromMealSticker() {
+        let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
+        let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 10))
+        // 单张贴纸默认占不满一屏。先将它移到底部，让洞洞墙可以滚动。
+        let handle = element("meal-photo-rotate-92000000-0000-0000-0000-000000000001", in: app)
+        let destination = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.90))
+        meal.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.6, thenDragTo: destination)
+        XCTAssertTrue(handle.waitForExistence(timeout: 3))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.55)).tap()
+        XCTAssertTrue(handle.waitForNonExistence(timeout: 3))
+        let initialY = meal.frame.midY
+        XCTAssertGreaterThan(initialY, app.frame.height * 0.75)
+        meal.swipeUp()
+        XCTAssertLessThan(meal.frame.midY, initialY - 10)
+        XCTAssertFalse(app.buttons["meal-detail-more"].exists)
     }
 
     @MainActor

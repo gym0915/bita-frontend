@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
+ * [INPUT]: 依赖 UIKit 长按识别器、共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas（交错竖孔洞洞墙、一行 3 盘图防重叠摆放、拆解式 Peel-Off 长按揭起/拖放/旋转/点击落地交互与切换日期动效）和 MealMicrophoneTip。
  * [POS]: 食记主页洞洞墙画布。原图和盘图等待完整成品，空间位置与角度实时持久化同步。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -283,38 +283,19 @@ struct MealArchiveCanvas: View {
         isLifted: Bool,
         isSettled: Bool
     ) -> some View {
-        let longPressAndDrag = LongPressGesture(minimumDuration: isLifted ? 0 : 0.3, maximumDistance: 10)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("pegboard")))
-            .onChanged { value in
-                switch value {
-                case .first(true):
-                    break
-                case .second(true, let drag):
-                    if liftedMealID != photo.id {
-                        liftSticker(photo.id, placement: placement)
-                    }
-                    if let drag {
-                        if peelDirections[photo.id] == nil {
-                            peelDirections[photo.id] = CGVector(
-                                dx: drag.startLocation.x - center.x, dy: drag.startLocation.y - center.y
-                            )
-                        }
-                        handleStickerDragChanged(
-                            photo: photo,
-                            currentCenter: center,
-                            angle: angle,
-                            translation: drag.translation,
-                            boardWidth: boardWidth
-                        )
-                    }
-                default:
-                    break
-                }
+        let longPressAndDrag = MealStickerPress(isLifted: isLifted) { point in
+            if liftedMealID != photo.id {
+                liftSticker(photo.id, placement: placement)
             }
-            .onEnded { value in
-                guard case .second(true, _) = value, dragStartCenter[photo.id] != nil else { return }
-                commitStickerDragEnded(photoID: photo.id)
-            }
+            peelDirections[photo.id] = CGVector(dx: point.x - center.x, dy: point.y - center.y)
+        } move: { translation in
+            handleStickerDragChanged(
+                photo: photo, currentCenter: center, angle: angle,
+                translation: translation, boardWidth: boardWidth
+            )
+        } finish: {
+            if dragStartCenter[photo.id] != nil { commitStickerDragEnded(photoID: photo.id) }
+        }
 
         let tap = TapGesture().onEnded {
             if let liftedMealID {
@@ -349,6 +330,7 @@ struct MealArchiveCanvas: View {
                     .zIndex(1)
             }
             .contentShape(Rectangle())
+            // 长按成功前，洞洞墙仍可接收从贴纸开始的滑动。
             .gesture(longPressAndDrag)
             .simultaneousGesture(tap)
             .stickerPeelEffect(
@@ -820,6 +802,45 @@ struct MealMicrophoneTip: View {
             .qiShiShadow(.imageSoft)
             .frame(width: 280)
             .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct MealStickerPress: UIGestureRecognizerRepresentable {
+    let isLifted: Bool
+    let begin: (CGPoint) -> Void
+    let move: (CGSize) -> Void
+    let finish: () -> Void
+
+    final class Coordinator {
+        var origin: CGPoint = .zero
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = isLifted ? 0 : 0.3
+        return press
+    }
+
+    func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context: Context) {
+        if press.state == .possible { press.minimumPressDuration = isLifted ? 0 : 0.3 }
+    }
+
+    func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+        let point = context.converter.location(in: .named("pegboard"))
+        switch press.state {
+        case .began:
+            context.coordinator.origin = point
+            begin(point)
+        case .changed:
+            let origin = context.coordinator.origin
+            move(CGSize(width: point.x - origin.x, height: point.y - origin.y))
+        case .ended, .cancelled, .failed:
+            finish()
+        default:
+            break
         }
     }
 }
