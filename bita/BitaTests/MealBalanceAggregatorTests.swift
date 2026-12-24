@@ -262,6 +262,8 @@ struct MealBalanceAggregatorTests {
         )
         #expect(assigned[existingID] == nil)
         let p1 = assigned[firstNewID]!
+        #expect(summary.dailyPoints[0].nutrients == [.energy: 240, .protein: 14, .fat: 16, .carbs: 10, .fiber: 2.5])
+        #expect(summary.dailyPoints[1].nutrients == [.energy: 360, .protein: 12, .fat: 8, .carbs: 60, .fiber: 7.5])
         let p2 = assigned[secondNewID]!
         #expect(p1.zIndex == 42)
         #expect(p2.zIndex == 43)

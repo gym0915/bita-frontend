@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 MealNutritionSnapshot、MealIngredientCategory 与 Foundation/SwiftUI 基础类型。
- * [OUTPUT]: 提供 7 大类与 18 细分饮食均衡模型、彩虹排序、营养素汇总、整数供能占比和食材来源合并、7 日节奏点与纯函数聚合器 MealBalanceAggregator。
+ * [OUTPUT]: 提供 7 大类与 18 细分饮食均衡模型、彩虹排序、营养素汇总、整数供能占比、来源合并、七日营养数据与纯函数聚合器 MealBalanceAggregator。
  * [POS]: 食记页角落彩虹贴纸与现代营养统计 Sheet 的领域数据层，不持有任何视图状态或存储实现。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -290,12 +290,20 @@ struct MealMacroSummary: Equatable, Sendable {
     )
 }
 
-/// 本周单日食材丰富度与能量节奏点。
+/// 本周可选的每日营养指标。
+enum MealNutritionMetric: String {
+    case energy = "能量"
+    case protein = "蛋白质"
+    case carbs = "碳水"
+    case fat = "脂肪"
+    case fiber = "膳食纤维"
+}
+
 struct MealDailyDiversityPoint: Identifiable, Equatable, Sendable {
     let localDate: String
     let uniqueIngredientCount: Int
     let coveredGroupCount: Int
-    let energyKcal: Double
+    let nutrients: [MealNutritionMetric: Double]
 
     var id: String { localDate }
 }
@@ -447,7 +455,7 @@ enum MealBalanceAggregator {
         var recordedDays: Set<String> = []
         var dayIngredients: [String: Set<String>] = [:]
         var dayGroups: [String: Set<MealBalanceGroup>] = [:]
-        var dayEnergy: [String: Double] = [:]
+        var dayNutrients: [String: [MealNutritionMetric: Double]] = [:]
 
         func resolveMacro(
             food: MealNutritionSnapshot.Food,
@@ -486,12 +494,24 @@ enum MealBalanceAggregator {
                 }
                 if let energy {
                     totalEnergy += energy
-                    dayEnergy[dayKey, default: 0] += energy
+                    dayNutrients[dayKey, default: [:]][.energy, default: 0] += energy
                 }
-                if let protein { totalProtein += protein }
-                if let fat { totalFat += fat }
-                if let carbs { totalCarbs += carbs }
-                if let fiber { totalFiber += fiber }
+                if let protein {
+                    totalProtein += protein
+                    dayNutrients[dayKey, default: [:]][.protein, default: 0] += protein
+                }
+                if let fat {
+                    totalFat += fat
+                    dayNutrients[dayKey, default: [:]][.fat, default: 0] += fat
+                }
+                if let carbs {
+                    totalCarbs += carbs
+                    dayNutrients[dayKey, default: [:]][.carbs, default: 0] += carbs
+                }
+                if let fiber {
+                    totalFiber += fiber
+                    dayNutrients[dayKey, default: [:]][.fiber, default: 0] += fiber
+                }
 
                 if let foodCategory = food.category, excludedFoodCategories.contains(foodCategory) {
                     continue
@@ -603,7 +623,7 @@ enum MealBalanceAggregator {
                 localDate: key,
                 uniqueIngredientCount: dayIngredients[key]?.count ?? 0,
                 coveredGroupCount: dayGroups[key]?.count ?? 0,
-                energyKcal: roundTwoDecimals(dayEnergy[key] ?? 0)
+                nutrients: (dayNutrients[key] ?? [:]).mapValues(roundTwoDecimals)
             )
         }
 

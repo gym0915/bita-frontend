@@ -143,7 +143,6 @@ struct MealArchiveCanvas: View {
                 dailySummary: dailyBalance,
                 loadWeeklySummary: onLoadWeeklyBalance
             )
-            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
     }
