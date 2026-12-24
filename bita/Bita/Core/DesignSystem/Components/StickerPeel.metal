@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 读取 SwiftUI 图层、边界、揭起进度和触点方向。
- * [OUTPUT]: mealStickerContour 合并图文纸边。stickerPeel 让纸面沿触点方向弯曲并产生高光。
- * [POS]: 洞洞墙贴纸外轮廓与揭起过渡帧着色器。
+ * [OUTPUT]: combinedStickerContour 合并图文纸边。stickerPeel 让纸面沿触点方向弯曲并产生高光。
+ * [POS]: 图文贴纸共用外轮廓与揭起过渡帧着色器。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 #include <metal_stdlib>
@@ -29,7 +29,7 @@ using namespace metal;
 }
 
 // 图文共用外沿。已有纸边在连接处并入白底，完整轮廓只描一次。
-[[ stitchable ]] half4 mealStickerContour(float2 position, SwiftUI::Layer layer) {
+[[ stitchable ]] half4 combinedStickerContour(float2 position, SwiftUI::Layer layer) {
     half4 pixel = layer.sample(position);
     if (pixel.a > 0.99h && min(pixel.r, min(pixel.g, pixel.b)) < 0.65h) return pixel;
     half outer = 0, paper = 0, inside = 1;

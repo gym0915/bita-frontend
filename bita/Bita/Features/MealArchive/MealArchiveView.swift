@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 mealStickerContour 图文模切、UIKit 长按识别器、共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
+ * [INPUT]: 依赖 combinedStickerContour 图文模切、UIKit 长按识别器、共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas（交错竖孔洞洞墙、一行 3 盘图防重叠摆放、拆解式 Peel-Off 长按揭起/拖放/旋转/点击落地交互与切换日期动效）和 MealMicrophoneTip。
  * [POS]: 食记主页洞洞墙画布。原图和盘图就绪后依次落下，空间位置与角度实时持久化同步。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -314,10 +314,7 @@ struct MealArchiveCanvas: View {
 
             stickerNameBadge(for: photo)
         }
-        .padding(3)
-        .drawingGroup()
-        .layerEffect(ShaderLibrary.mealStickerContour(), maxSampleOffset: CGSize(width: 2, height: 2))
-        .padding(-3)
+        .combinedStickerContour()
         .contentShape(Rectangle())
     }
 
@@ -754,13 +751,6 @@ private struct MealNameSticker: View {
     let cacheKey: String
     @State private var textSize: CGSize = .zero
 
-    // 只沿字形生成白底，图文合并后再描外沿。
-    private static let paper: StickerAppearance = {
-        var style = StickerAppearance.labelDieCut
-        style.paper.rimOpacity = 0
-        return style
-    }()
-
     private var label: some View {
         name
             .font(QiShiTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 13).weight(.medium))
@@ -779,7 +769,7 @@ private struct MealNameSticker: View {
                     StickerView(
                         size: CGSize(width: textSize.width + 16, height: textSize.height + 16),
                         ringWidth: 4.5,
-                        appearance: Self.paper,
+                        appearance: .labelDieCut.withoutRim,
                         cacheKey: "meal-peg-label-\(cacheKey)"
                     ) { label }
                 }

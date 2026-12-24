@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SwiftUI、盘面目录、墨晕 Shader 和状态卡文案。
+ * [INPUT]: 依赖 SwiftUI、图文整体模切、盘面目录、墨晕 Shader 和状态卡文案。
  * [OUTPUT]: 提供待掌勺盘面与任务卡。
  * [POS]: 整理卡用完整文本宽度显示阶段文案，右下角显示任务序号。失败卡底部为两行原因和重试按钮预留宽度。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -13,12 +13,14 @@ struct RecipeEmptyPlateArtworkView: View {
     var showsAwaitingTag = true
 
     var body: some View {
-        RecipeOrganizingPlateArtwork(assetName: RecipeOrganizingPlateCatalog.plate(for: recipeID).compositeAssetName)
-            .overlay {
-                if showsAwaitingTag {
-                    RecipeAwaitingCookingTag()
-                }
-            }
+        let asset = RecipeOrganizingPlateCatalog.plate(for: recipeID).compositeAssetName
+        if showsAwaitingTag {
+            RecipeOrganizingPlateArtwork(assetName: asset, appearance: .foodDieCut.withoutRim)
+                .overlay { RecipeAwaitingCookingTag() }
+                .combinedStickerContour()
+        } else {
+            RecipeOrganizingPlateArtwork(assetName: asset)
+        }
     }
 }
 
@@ -145,6 +147,7 @@ struct RecipeInkBloomPlateView: View {
 
 private struct RecipeOrganizingPlateArtwork: View {
     let assetName: String
+    var appearance: StickerAppearance = .foodDieCut
 
     var body: some View {
         GeometryReader { proxy in
@@ -152,7 +155,7 @@ private struct RecipeOrganizingPlateArtwork: View {
             let subjectSide = side / (1 + 2 * StickerStyle.paddingFraction)
             StickerView(
                 size: CGSize(width: side, height: side),
-                appearance: .foodDieCut,
+                appearance: appearance,
                 cacheKey: "recipe-organizing-plate-\(assetName)"
             ) {
                 Image(assetName)
@@ -186,7 +189,7 @@ private struct RecipeAwaitingCookingTag: View {
             StickerView(
                 size: CGSize(width: side, height: side),
                 ringWidth: 4.0 * scale,
-                appearance: .labelDieCut,
+                appearance: .labelDieCut.withoutRim,
                 cacheKey: "recipe-awaiting-cooking-arc-\(label)"
             ) {
                 ZStack {
