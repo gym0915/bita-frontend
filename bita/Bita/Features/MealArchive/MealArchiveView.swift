@@ -363,7 +363,7 @@ struct MealArchiveCanvas: View {
             .overlay {
                 if isLifted {
                     GeometryReader { proxy in
-                        let radius = proxy.size.height / 2 + 12
+                        let radius = proxy.size.height / 2 + 24
                         let radians = angle * .pi / 180
                         let resting = CGPoint(
                             x: center.x - radius * sin(radians),
