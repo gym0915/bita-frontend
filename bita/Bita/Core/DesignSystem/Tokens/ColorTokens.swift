@@ -1,6 +1,6 @@
 /**
  * [INPUT]: depends on SwiftUI and UIKit dynamic trait resolution
- * [OUTPUT]: exports QiShiColor semantic color tokens backed by PrimitiveColor grayscale and walnut brand palette
+ * [OUTPUT]: exports QiShiColor semantic color tokens backed by PrimitiveColor grayscale, walnut brand palette, and 7-color glazed rainbow balance palette
  * [POS]: single source of truth for colors in Core/DesignSystem/Tokens; consumed by all Components and Features
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */

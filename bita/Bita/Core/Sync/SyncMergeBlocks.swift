@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖同步载荷、服务端食记与食谱正文合并器。
- * [OUTPUT]: 提供可持久化的合并块，以及本机和服务端的三路合并结果。
+ * [OUTPUT]: 提供可持久化的合并块（含独立的洞洞墙位置块），以及本机和服务端的三路合并结果。
  * [POS]: 待推队列保存基准块。同步协调器在版本冲突时合并并重推。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */

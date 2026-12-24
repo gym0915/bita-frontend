@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 MealPhotoStoring 及修订/贴纸/摆盘存储协议、食记任务协调器、对话模型与 MobileSAM 分割。
- * [OUTPUT]: 提供 MealArchiveViewModel，管理食记分页、按日 LRU 快照缓存、AI 识别、营养修订、贴纸与摆盘状态。
+ * [OUTPUT]: 提供 MealArchiveViewModel，管理食记分页、按日 LRU 快照缓存、AI 识别、营养修订、贴纸、摆盘与洞洞墙位置状态。
  * [POS]: 持有食记页面与分页状态。媒体和分析操作复用账号仓储。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */

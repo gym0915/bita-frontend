@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖摆盘值、食记营养快照和对话变更。
- * [OUTPUT]: 提供共用摆盘和媒体契约、食记同步正文与食谱冻结输入。
+ * [OUTPUT]: 提供共用摆盘、洞洞墙摆放参数和媒体契约、食记同步正文与食谱冻结输入。
  * [POS]: 任务提交和食记推送共用冻结输入。拉取和冲突共用服务端食记正文。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
