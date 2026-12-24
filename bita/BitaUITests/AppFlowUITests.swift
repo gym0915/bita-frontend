@@ -1341,6 +1341,21 @@ final class YouPuUITests: XCTestCase {
     }
 
     @MainActor
+    func testMealStickerReturnsAfterSwitchingWeeks() {
+        let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
+        let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 10))
+        app.otherElements["weekly-calendar-strip"].swipeRight()
+        XCTAssertTrue(meal.waitForNonExistence(timeout: 5))
+        let today = app.buttons["calendar-return-today"]
+        XCTAssertTrue(today.waitForExistence(timeout: 5))
+        today.tap()
+        XCTAssertTrue(meal.waitForExistence(timeout: 5))
+        meal.tap()
+        XCTAssertTrue(app.buttons["meal-detail-more"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testSwipeUpFromMealSticker() {
         let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
         let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]

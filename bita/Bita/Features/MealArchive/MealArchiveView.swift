@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 UIKit 长按识别器、共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas（交错竖孔洞洞墙、一行 3 盘图防重叠摆放、拆解式 Peel-Off 长按揭起/拖放/旋转/点击落地交互与切换日期动效）和 MealMicrophoneTip。
- * [POS]: 食记主页洞洞墙画布。原图和盘图等待完整成品，空间位置与角度实时持久化同步。
+ * [POS]: 食记主页洞洞墙画布。原图和盘图就绪后依次落下，空间位置与角度实时持久化同步。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -39,6 +39,7 @@ struct MealArchiveCanvas: View {
     @GestureState private var rotationTouch: CGPoint?
     @State private var rotateLastRadians: [UUID: Double] = [:]
     @State private var rotateLiveDegrees: [UUID: Double] = [:]
+    @State private var entranceQueue: [UUID] = []
     @State private var entranceSettledIDs: Set<UUID> = []
     @State private var showDeleteError = false
     @State private var isBalanceSheetPresented = false
@@ -97,6 +98,7 @@ struct MealArchiveCanvas: View {
                     landActiveSticker(animated: false)
                     livePlacements.removeAll()
                     peelDirections.removeAll()
+                    entranceQueue.removeAll()
                     entranceSettledIDs.removeAll()
                     Task { @MainActor in
                         await Task.yield()
@@ -222,11 +224,13 @@ struct MealArchiveCanvas: View {
             }
 
             // 洞洞墙盘图贴纸层（按摆放顺序堆叠，支持长按揭起、拖放、旋转、点击详情）
+            let dayKey = selectedDateKey
             ForEach(photos, id: \.id) { photo in
-                if let placement = resolvedPlacements[photo.id] {
+                if (photo.mealLocalDate.isEmpty || photo.mealLocalDate == dayKey),
+                   let placement = resolvedPlacements[photo.id] {
                     let center = MealWallLayoutEngine.point(for: placement, boardWidth: safeWidth)
                     let isLifted = liftedMealID == photo.id
-                    let isSettled = reduceMotion || entranceSettledIDs.contains(photo.id)
+                    let isSettled = reduceMotion || landing?.id == photo.id || entranceSettledIDs.contains(photo.id)
 
                     pegboardStickerItem(
                         photo: photo,
@@ -255,6 +259,18 @@ struct MealArchiveCanvas: View {
                 .allowsHitTesting(false)
         }
         .padding(.top, QiShiSpacing.xSmall)
+        .task(id: entranceQueue.first) {
+            guard let id = entranceQueue.first else { return }
+            if reduceMotion {
+                entranceSettledIDs.formUnion(entranceQueue)
+                entranceQueue.removeAll()
+                return
+            }
+            try? await Task.sleep(for: .seconds(QiShiMotion.feedbackDuration))
+            guard !Task.isCancelled, entranceQueue.first == id else { return }
+            entranceQueue.removeFirst()
+            entranceSettledIDs.insert(id)
+        }
         .task {
             if !reduceMotion { await StickerPeelEffect.prepare() }
         }
@@ -264,7 +280,6 @@ struct MealArchiveCanvas: View {
                     onUpdateWallPlacement(photo.id, initial)
                 }
             }
-            scheduleStickerEntranceAnimations()
             if !photos.isEmpty && !isLoading {
                 onLoadMore(photos.last?.id)
             }
@@ -336,7 +351,7 @@ struct MealArchiveCanvas: View {
             .gesture(longPressAndDrag)
             .simultaneousGesture(tap)
             .stickerPeelEffect(
-                isLifted: isLifted,
+                isLifted: isLifted || !isSettled,
                 rotation: .degrees(angle),
                 direction: peelDirections[photo.id] ?? CGVector(dx: 0, dy: -1)
             )
@@ -374,8 +389,8 @@ struct MealArchiveCanvas: View {
             }
         }
         .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: isLifted)
-        .scaleEffect(isSettled ? 1 : 1.023)
-        .offset(y: isSettled ? 0 : -3.36)
+        .allowsHitTesting(isSettled)
+        .accessibilityHidden(!isSettled)
         .opacity(isSettled ? 1 : 0)
         .animation(
             reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.22),
@@ -581,22 +596,9 @@ struct MealArchiveCanvas: View {
         return merged
     }
 
-    private func scheduleStickerEntranceAnimations() {
-        let ids = photos.map(\.id)
-        if reduceMotion {
-            entranceSettledIDs.formUnion(ids)
-            return
-        }
-        for (index, id) in ids.enumerated() where !entranceSettledIDs.contains(id) {
-            let delay = min(Double(index) * 0.024, 0.084)
-            Task { @MainActor in
-                if delay > 0 {
-                    try? await Task.sleep(for: .seconds(delay))
-                }
-                guard !Task.isCancelled else { return }
-                entranceSettledIDs.insert(id)
-            }
-        }
+    private func enqueueSticker(_ id: UUID) {
+        guard !entranceSettledIDs.contains(id), !entranceQueue.contains(id) else { return }
+        entranceQueue.append(id)
     }
 
     private func liftSticker(_ id: UUID, placement: MealWallPlacement) {
@@ -691,6 +693,7 @@ struct MealArchiveCanvas: View {
                 }
             }
             .aspectRatio(photoAspectRatio(photo), contentMode: .fit)
+            .onAppear { entranceSettledIDs.insert(photo.id) }
             .frame(maxWidth: .infinity)
             if let landingNamespace {
                 image.matchedGeometryEffect(
@@ -704,7 +707,9 @@ struct MealArchiveCanvas: View {
                 image
             }
         } else if let request = photo.derivedArtworkRequest {
-            DerivedArtworkImage(request: request, retry: platedRetry)
+            DerivedArtworkImage(request: request, retry: platedRetry,
+                                onReady: { enqueueSticker(photo.id) },
+                                onLoadFailure: { enqueueSticker(photo.id) })
                 .aspectRatio(photo.platedArtwork == nil ? photoAspectRatio(photo) : 1, contentMode: .fit)
         } else {
             Group {
@@ -712,6 +717,7 @@ struct MealArchiveCanvas: View {
                    let asset = photo.displayAssetID,
                    mediaDownload?.downloadState(for: asset) == .unavailable {
                     RecipeEmptyPlateArtworkView(recipeID: photo.id, showsAwaitingTag: false)
+                        .onAppear { enqueueSticker(photo.id) }
                 } else if photo.image.size == .zero, let asset = photo.displayAssetID,
                           let state = mediaDownload?.downloadState(for: asset),
                           state == .loading || (state == .idle && !photo.isDisplayLocalReady) {
@@ -719,10 +725,12 @@ struct MealArchiveCanvas: View {
                 } else if photo.image.size == .zero {
                     QiShiIconView(icon: .photo, size: QiShiIconSize.large, isDecorative: false, tint: QiShiColor.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 88)
+                        .onAppear { enqueueSticker(photo.id) }
                 } else {
                     Image(uiImage: photo.image)
                         .resizable()
                         .scaledToFit()
+                        .onAppear { enqueueSticker(photo.id) }
                         .frame(maxWidth: .infinity)
                 }
             }
