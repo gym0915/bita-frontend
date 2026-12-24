@@ -28,6 +28,8 @@ struct RecipeLibraryGenerationCardPresentation {
 
     static func progressCopy(stage: String?, elapsed: TimeInterval) -> String? {
         switch stage {
+        case "awaiting_output": return "正在准备整理食谱…"
+        case "generating": return "正在整理食谱内容…"
         case "queued": return "灶台热身中，马上轮到这道菜啦"
         case "thinking":
             let messages = ["正在细读做法，帮你记下每个小细节…", "琢磨火候和步骤顺序中，好菜不怕等…",
@@ -80,13 +82,22 @@ struct RecipeLibraryGenerationCardPresentation {
             subtitle: nil,
             status: status,
             pulses: !isOffline && finishing == nil,
-            bloom: finishing == nil
-                ? .blooming(startedAt: item.startedAt, contentStartedAt: item.processingStartedAt)
-                : .completing(startedAt: item.startedAt, contentStartedAt: item.processingStartedAt, completedAt: completedAt),
+            bloom: bloom(for: item),
             recipeID: item.plateSeedID,
             stackIndex: index,
             stackTotal: total
         )
+    }
+
+    private func bloom(for item: ActiveRecipeGenerationItem) -> OrganizingPlateBloomPhase {
+        let retryWaiting = item.attemptCount > 1 && item.progressStage == "queued"
+        let direct = item.inkStartedAt == nil && (retryWaiting || item.colorStartedAt != nil || item.progressStage == "awaiting_output")
+        if finishing != nil {
+            return .completing(startedAt: direct ? nil : item.inkStartedAt ?? completedAt,
+                               contentStartedAt: item.colorStartedAt, completedAt: completedAt)
+        }
+        if !direct && item.inkStartedAt == nil { return .blank }
+        return .blooming(startedAt: item.inkStartedAt, contentStartedAt: item.colorStartedAt)
     }
 
     private func failure(_ task: FailedRecipeGenerationItem) -> RecipeOrganizingDeckCardView.Mode {

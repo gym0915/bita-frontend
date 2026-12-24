@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、盘面目录、墨晕 Shader 和状态卡文案。
  * [OUTPUT]: 提供待掌勺盘面与任务卡。
- * [POS]: 整理卡显示阶段文案并淡入切换。失败卡底部为两行原因和重试按钮预留宽度。
+ * [POS]: 整理卡用完整文本宽度显示阶段文案，右下角显示任务序号。失败卡底部为两行原因和重试按钮预留宽度。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -28,48 +28,37 @@ struct OrganizingPlateBloomState: Equatable {
 }
 
 enum OrganizingPlateBloomPhase {
-    case blooming(startedAt: Date, contentStartedAt: Date?)
-    case completing(startedAt: Date, contentStartedAt: Date?, completedAt: Date)
-    case monochrome
+    case blank, monochrome
+    // 直出任务没有灰纹起始时间。
+    case blooming(startedAt: Date?, contentStartedAt: Date?)
+    case completing(startedAt: Date?, contentStartedAt: Date?, completedAt: Date)
 
     static let completionDuration: TimeInterval = 1.25
 
     func state(at date: Date, reduceMotion: Bool) -> OrganizingPlateBloomState {
         switch self {
-        case let .blooming(startedAt, contentStartedAt):
-            return Self.bloomState(at: date, startedAt: startedAt, contentStartedAt: contentStartedAt, reduceMotion: reduceMotion)
-        case let .completing(startedAt, contentStartedAt, completedAt):
-            if reduceMotion || date >= completedAt.addingTimeInterval(Self.completionDuration) {
-                return .init(spread: 1, chroma: 1)
-            }
-            let initial = Self.bloomState(at: completedAt, startedAt: startedAt, contentStartedAt: contentStartedAt, reduceMotion: false)
-            let fraction = min(max(date.timeIntervalSince(completedAt) / Self.completionDuration, 0), 1)
-            let spreadT = min(fraction / 0.85, 1)
-            let spreadEased = 1 - pow(1 - spreadT, 3)
-            let chromaEased = fraction * fraction * (3 - 2 * fraction)
-            return .init(
-                spread: initial.spread + (1 - initial.spread) * spreadEased,
-                chroma: initial.chroma + (1 - initial.chroma) * chromaEased
-            )
-        case .monochrome:
-            return .init(spread: 0, chroma: 0)
+        case .blank: return .init(spread: 0, chroma: 0)
+        case .monochrome: return .init(spread: 1, chroma: 0)
+        case let .blooming(start, output):
+            if reduceMotion { return .init(spread: 1, chroma: output == nil ? 0 : 0.72) }
+            let gray = start.map { 0.93 * (1 - exp(-max(0, (output ?? date).timeIntervalSince($0)) / 8)) } ?? 1
+            guard let output else { return .init(spread: gray, chroma: 0) }
+            let elapsed = max(0, date.timeIntervalSince(output))
+            let delay = start == nil ? 0 : 0.25 + 0.55 * (1 - gray)
+            if elapsed == 0 { return .init(spread: gray, chroma: 0) }
+            let remaining = delay == 0 ? 0 : pow(max(0, 1 - elapsed / delay), 2)
+            return .init(spread: 1 - (1 - gray) * remaining,
+                         chroma: 0.93 * (1 - exp(-max(0, elapsed - delay) / 12)))
+        case let .completing(start, output, end):
+            if reduceMotion { return .init(spread: 1, chroma: 1) }
+            let initial = Self.blooming(startedAt: start, contentStartedAt: output).state(at: end, reduceMotion: false)
+            let elapsed = max(0, date.timeIntervalSince(end))
+            if elapsed == 0 { return initial }
+            let delay = 0.4 * (1 - initial.spread)
+            let gray = delay == 0 ? 1 : 1 - (1 - initial.spread) * pow(max(0, 1 - elapsed / delay), 2)
+            let t = min(1, max(0, (elapsed - delay) / (1.05 - delay)))
+            return .init(spread: gray, chroma: initial.chroma + (1 - initial.chroma) * t * t * (3 - 2 * t))
         }
-    }
-
-    private static func bloomState(
-        at date: Date, startedAt: Date, contentStartedAt: Date?, reduceMotion: Bool
-    ) -> OrganizingPlateBloomState {
-        if reduceMotion {
-            return contentStartedAt == nil ? .init(spread: 0.38, chroma: 0) : .init(spread: 0.62, chroma: 0.72)
-        }
-        let elapsed = max(0, date.timeIntervalSince(startedAt))
-        let baseSpread = 0.12 + 0.72 * (1 - exp(-elapsed / 48))
-        guard let contentStartedAt else { return .init(spread: baseSpread, chroma: 0) }
-        let contentElapsed = max(0, date.timeIntervalSince(contentStartedAt))
-        return .init(
-            spread: baseSpread + (0.90 - baseSpread) * (1 - exp(-contentElapsed / 8)),
-            chroma: 0.92 * (1 - exp(-contentElapsed / 4.5))
-        )
     }
 }
 
@@ -80,7 +69,21 @@ struct RecipeInkBloomPlateView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var pausesClock: Bool { !isActive || reduceMotion }
+    @State private var compositeVisible = false
+
+    private var startsWithGray: Bool {
+        switch phase {
+        case .blooming(nil, _), .completing(nil, _, _), .monochrome: return true
+        default: return false
+        }
+    }
+
+    private var finishDate: Date? {
+        if case let .completing(_, _, date) = phase { return date }
+        return nil
+    }
+
+    private var pausesClock: Bool { !isActive || reduceMotion || compositeVisible }
 
     var body: some View {
         GeometryReader { proxy in
@@ -88,10 +91,26 @@ struct RecipeInkBloomPlateView: View {
             RecipeOrganizingPlateArtwork(assetName: plate.vesselAssetName)
                 .frame(width: side, height: side)
                 .overlay {
-                    if case .monochrome = phase {
+                    if case .blank = phase {
                         EmptyView()
                     } else {
                         pattern(subjectSide: side / (1 + 2 * StickerStyle.paddingFraction))
+                            .id(startsWithGray)
+                            .transition(.opacity)
+                    }
+                }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.32), value: startsWithGray)
+                .overlay {
+                    if let finishDate {
+                        RecipeOrganizingPlateArtwork(assetName: plate.compositeAssetName)
+                            .opacity(compositeVisible ? 1 : 0)
+                            .task(id: finishDate) {
+                                let delay = reduceMotion ? 0 : max(0, finishDate.addingTimeInterval(1.05).timeIntervalSinceNow)
+                                try? await Task.sleep(for: .seconds(delay))
+                                guard !Task.isCancelled else { return }
+                                withAnimation(reduceMotion ? nil : .linear(duration: 0.18)) { compositeVisible = true }
+                            }
+                            .onDisappear { compositeVisible = false }
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -115,7 +134,7 @@ struct RecipeInkBloomPlateView: View {
                         .float(time),
                         .float(state.spread),
                         .float(state.chroma),
-                        .float(0.18),
+                        .float(0.22),
                         .float(pausesClock ? 1 : 0)
                     ),
                     isEnabled: state.spread < 0.995 || state.chroma < 0.995
@@ -266,21 +285,28 @@ struct RecipeOrganizingDeckCardView: View {
 
                     if let subtitle { caption(subtitle) }
 
-                    HStack(spacing: QiShiSpacing.xxSmall) {
-                        status(statusText, pulses: pulses, maxLines: 2)
-                        Spacer(minLength: 0)
-                        if total > 1 {
-                            Text("\(max(1, min(index, total))) / \(total)")
-                                .qiShiTypography(.metadata, lineSpacing: 0)
-                                .foregroundStyle(QiShiColor.textSecondary)
-                                .lineLimit(1)
-                                .fixedSize()
-                                .padding(.horizontal, QiShiSpacing.xSmall)
-                                .padding(.vertical, QiShiSpacing.xxSmall)
-                                .background(QiShiColor.surfaceSubtle, in: Capsule())
-                        }
-                    }
+                    status(statusText, pulses: pulses, maxLines: 2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 0)
+                    if total > 1 {
+                        HStack(spacing: 4) {
+                            if total <= 7 {
+                                ForEach(1...total, id: \.self) { position in
+                                    Capsule()
+                                        .fill(QiShiColor.brandPrimary)
+                                        .opacity(position == index ? 0.85 : 0.2)
+                                        .frame(width: position == index ? 12 : 4, height: 4)
+                                }
+                            } else {
+                                Text(verbatim: "第 \(index) 道，共 \(total) 道")
+                                    .qiShiTypography(.caption, lineSpacing: 0)
+                                    .foregroundStyle(QiShiColor.textSecondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 12, alignment: .trailing)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text(verbatim: "第 \(index) 道，共 \(total) 道"))
+                    }
                 }
                 .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
             }

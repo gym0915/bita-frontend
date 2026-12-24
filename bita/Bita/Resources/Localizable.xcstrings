@@ -13,12 +13,6 @@
     " → " : {
 
     },
-    " 种食材" : {
-
-    },
-    " 类 · " : {
-
-    },
     "—" : {
 
     },
@@ -57,26 +51,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ %2$@ %3$@"
-          }
-        }
-      }
-    },
-    "%@ %lld 类 · %lld 种食材" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$lld 类 · %3$lld 种食材"
-          }
-        }
-      }
-    },
-    "%@ %lld 类，%lld 种食材，点击查看详情" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ %2$lld 类，%3$lld 种食材，点击查看详情"
           }
         }
       }
@@ -120,33 +94,22 @@
     "%@×" : {
 
     },
-    "%@还没遇到：%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@还没遇到：%2$@"
-          }
-        }
-      }
+    "%@摄入能量" : {
+
+    },
+    "%@还没遇到：" : {
+
     },
     "%lld" : {
 
-    },
-    "%lld / %lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld / %2$lld"
-          }
-        }
-      }
     },
     "%lld 种" : {
 
     },
     "%lld 道" : {
+
+    },
+    "%lld%%" : {
 
     },
     "×%lld" : {
@@ -2363,6 +2326,9 @@
         }
       }
     },
+    "g" : {
+
+    },
     "gallery.appearance.dark" : {
       "localizations" : {
         "en" : {
@@ -4000,6 +3966,23 @@
         }
       }
     },
+    "icon.stickerRotate.label" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rotate sticker"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旋转贴纸"
+          }
+        }
+      }
+    },
     "icon.storage.label" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4135,6 +4118,9 @@
           }
         }
       }
+    },
+    "kcal" : {
+
     },
     "loupe.dismiss" : {
       "extractionState" : "manual",
@@ -5800,6 +5786,54 @@
         }
       }
     },
+    "mealDetail.ingredientRole.main" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Main"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主料"
+          }
+        }
+      }
+    },
+    "mealDetail.ingredientRole.seasoning" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seasoning"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "调味"
+          }
+        }
+      }
+    },
+    "mealDetail.ingredientRole.supporting" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supporting"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "辅料"
+          }
+        }
+      }
+    },
     "mealDetail.ingredients" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5893,54 +5927,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "营养数据为系统估算，仅供参考"
-          }
-        }
-      }
-    },
-    "mealDetail.ingredientRole.main" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Main"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主料"
-          }
-        }
-      }
-    },
-    "mealDetail.ingredientRole.seasoning" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seasoning"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "调味"
-          }
-        }
-      }
-    },
-    "mealDetail.ingredientRole.supporting" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Supporting"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "辅料"
           }
         }
       }
@@ -12712,6 +12698,9 @@
         }
       }
     },
+    "下一餐随手搭一点，彩虹色带会自然亮起新的一层。" : {
+
+    },
     "主料与辅料去重统计，不含调味料" : {
 
     },
@@ -12847,6 +12836,9 @@
         }
       }
     },
+    "完成" : {
+
+    },
     "家常菜" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12918,6 +12910,9 @@
         }
       }
     },
+    "已勾选" : {
+
+    },
     "已开启" : {
 
     },
@@ -12939,6 +12934,9 @@
     "打开相册" : {
 
     },
+    "拍下一餐并完成识别后，这里会呈现四大营养素与彩虹饮食色谱。" : {
+
+    },
     "拍摄食物照片" : {
 
     },
@@ -12957,6 +12955,9 @@
     "暂不需要" : {
 
     },
+    "未勾选" : {
+
+    },
     "未开启" : {
 
     },
@@ -12964,6 +12965,9 @@
 
     },
     "松手更新分量 · 上滑取消" : {
+
+    },
+    "查看营养统计" : {
 
     },
     "正在准备语音模型..." : {
@@ -13009,6 +13013,12 @@
         }
       }
     },
+    "永久注销" : {
+
+    },
+    "永久注销这个测试账号？" : {
+
+    },
     "汤羹" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13042,6 +13052,12 @@
           }
         }
       }
+    },
+    "注销提示" : {
+
+    },
+    "注销账号" : {
+
     },
     "海鲜" : {
       "extractionState" : "stale",
@@ -13134,6 +13150,9 @@
     "登录即表示你同意《用户协议》和《隐私政策》" : {
 
     },
+    "知道了" : {
+
+    },
     "禽类" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13151,7 +13170,13 @@
         }
       }
     },
+    "种食材" : {
+
+    },
     "移除这张照片" : {
+
+    },
+    "管理 Apple 订阅" : {
 
     },
     "米饭与谷薯物" : {
@@ -13170,6 +13195,9 @@
           }
         }
       }
+    },
+    "类 ·" : {
+
     },
     "编辑这张照片" : {
 
@@ -13262,6 +13290,9 @@
         }
       }
     },
+    "记录日均" : {
+
+    },
     "调味品" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13305,13 +13336,22 @@
     "还可说 %lld 秒" : {
 
     },
-    "这一周还没有识别到食材分类。" : {
+    "还有 %lld 项改动尚未同步。退出后会保留在本机，重新登录同一账号后继续同步。" : {
 
     },
-    "这一天还没有识别到食材分类。" : {
+    "还有 %lld 项改动未同步，注销后也会删除。" : {
+
+    },
+    "这一周还没有营养记录" : {
+
+    },
+    "这一天还没有营养记录" : {
 
     },
     "连拍多道菜品，自动抠出食物贴纸" : {
+
+    },
+    "退出后将停止同步和烹饪计时。本机和云端数据都会保留。" : {
 
     },
     "酱料与调味" : {
@@ -13330,6 +13370,9 @@
           }
         }
       }
+    },
+    "重新清理" : {
+
     },
     "重置游标并重新全量拉取" : {
 
@@ -13377,6 +13420,9 @@
     "食不食" : {
 
     },
+    "食材色谱明细" : {
+
+    },
     "食谱整理或食记分析完成后推送提醒，点击可前往系统设置管理" : {
 
     },
@@ -13401,6 +13447,9 @@
       }
     },
     "餐桌小点缀" : {
+
+    },
+    "验证身份并永久注销" : {
 
     }
   },

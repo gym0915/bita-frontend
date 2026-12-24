@@ -37,6 +37,8 @@ struct ActiveRecipeJobRecord: Codable, Equatable, Sendable {
     var confirmation: ConfirmRecipeTriageRequest? = nil
     var requiresTriageRetry: Bool = false
     var displayTitle: String? = nil
+    var inkStartedAt: Date? = nil
+    var colorStartedAt: Date? = nil
     var progressStage: String? = nil
 }
 
@@ -63,6 +65,8 @@ extension ActiveRecipeJobRecord {
         confirmation = try fields.decodeIfPresent(ConfirmRecipeTriageRequest.self, forKey: .confirmation)
         requiresTriageRetry = try fields.decodeIfPresent(Bool.self, forKey: .requiresTriageRetry) ?? false
         displayTitle = try fields.decodeIfPresent(String.self, forKey: .displayTitle)
+        inkStartedAt = try fields.decodeIfPresent(Date.self, forKey: .inkStartedAt)
+        colorStartedAt = try fields.decodeIfPresent(Date.self, forKey: .colorStartedAt)
         progressStage = try fields.decodeIfPresent(String.self, forKey: .progressStage)
     }
 }

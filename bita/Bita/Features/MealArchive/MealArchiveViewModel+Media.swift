@@ -189,7 +189,8 @@ extension MealArchiveViewModel {
         return (photo, display, savedPlatingSelection(state))
     }
 
-    func savePlating(id: UUID, result: PhotoCaptureResult, expectedDisplay: String) async throws {
+    func savePlating(id: UUID, result: PhotoCaptureResult, expectedDisplay: String,
+                     derivedCache: DerivedDisplayCache? = nil) async throws {
         guard let store = store as? any MealPlatingStoring else { throw CocoaError(.fileWriteUnknown) }
         try await store.savePlating(result, expectedDisplay: expectedDisplay, for: id)
         stickerTasks[id]?.cancel(); stickerTasks[id] = nil
@@ -198,6 +199,9 @@ extension MealArchiveViewModel {
         if let index = photos.firstIndex(where: { $0.id == id }),
            let local = store as? SwiftDataMealPhotoStore, let meal = try local.record(for: id) {
             let artwork = try local.platedArtwork(for: meal)
+            if let artwork, let composite = result.compositedImage {
+                await derivedCache?.seed(composite, for: artwork)
+            }
             photos[index].platedArtwork = artwork
             updateCachedPhoto(id: id) { $0.platedArtwork = artwork }
         }

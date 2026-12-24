@@ -21,6 +21,7 @@ struct MealDetailView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(AppSession.self) private var session: AppSession?
     @Environment(MediaDownloadCoordinator.self) private var mediaDownload: MediaDownloadCoordinator?
+    @Environment(DerivedDisplayCache.self) private var derivedDisplayCache: DerivedDisplayCache?
     var generatesPendingSticker = true
     var mealSyncRevision: Int? = nil
     var onDisplayDownloadFailure: () -> Void = {}
@@ -123,7 +124,7 @@ struct MealDetailView: View {
                                 RecipeEmptyPlateArtworkView(recipeID: photo.id, showsAwaitingTag: false)
                             } else if photo.image.size == .zero, let asset = photo.displayAssetID,
                                       mediaDownload?.downloadState(for: asset) == .loading {
-                                QiShiImageLoadingSkeleton(isRound: true)
+                                Color.clear
                             } else if photo.image.size == .zero {
                                 Image(systemName: "photo")
                                     .font(.largeTitle)
@@ -245,7 +246,8 @@ struct MealDetailView: View {
                                     foodIsInFlight: false, onFoodFrameChange: { _ in },
                                     onBack: { self.platingPhoto = nil }, initialSelection: platingSelection,
                                     isEditingSavedPlate: true, onConfirm: { result in
-                        try await viewModel.savePlating(id: id, result: result, expectedDisplay: platingDisplay)
+                        try await viewModel.savePlating(id: id, result: result, expectedDisplay: platingDisplay,
+                                                        derivedCache: derivedDisplayCache)
                     }, onSaved: { self.platingPhoto = nil })
                 } else if let preview = platingPreview {
                     let coordinates = preview.recognition.foregroundCoordinates
