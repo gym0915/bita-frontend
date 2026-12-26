@@ -33,6 +33,9 @@ struct CookingListView: View {
     let onPinnedTabTopChange: (CGFloat?) -> Void
     let onBottomNavigationVisibilityChange: (Bool) -> Void
     var onNutritionActionVisibilityChange: (Bool) -> Void = { _ in }
+    var hasRecipes: Bool = true
+    var onBrowseRecipes: (() -> Void)? = nil
+    var onAddRecipe: (() -> Void)? = nil
 
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -295,11 +298,22 @@ struct CookingListView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("cooking-list-loading")
         case .empty:
+            let action = hasRecipes ? onBrowseRecipes : onAddRecipe
             QiShiStateView(
                 kind: .empty,
                 illustration: .emptyCookingList,
                 title: "cookingList.empty.title",
-                message: "cookingList.empty.message"
+                message: hasRecipes ? "cookingList.empty.message" : "cookingList.empty.noRecipesMessage",
+                actionTitle: action == nil
+                    ? nil
+                    : (hasRecipes ? "cookingList.empty.browseAction" : "cookingList.empty.addRecipeAction"),
+                actionAccessibilityIdentifier: "cooking-list-empty-action",
+                action: action.map { perform in
+                    {
+                        session.emitFeedback(.selection)
+                        perform()
+                    }
+                }
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("cooking-list-empty")

@@ -158,7 +158,6 @@ struct RootView: View {
                     recipeLibrary: recipeLibrary,
                     recipeGeneration: recipeGeneration,
                     countdownStore: cookingCountdownStore,
-                    calendarSelection: calendarSelection,
                     containerSize: geometry.size,
                     cameraPresentationNamespace: cameraPresentationNamespace,
                     onTimerTapped: { destination in

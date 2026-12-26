@@ -8,14 +8,13 @@ import SwiftUI
 import UIKit
 
 /// 独立托管底部所有悬浮层（羽化遮罩、首页空态引导箭头、倒计时胶囊、上下文主操作按钮），
-/// 将 1s 倒计时刷新、60s 跨天刷新与底栏显隐状态完全隔离在此子容器内，不触发 RootView 重绘。
+/// 将 1s 倒计时刷新与底栏显隐状态完全隔离在此子容器内，不触发 RootView 重绘。
 struct RootBottomOverlayContainer: View {
     let router: AppRouter
     let chromeState: RootChromeState
     let recipeLibrary: RecipeLibraryViewModel
     let recipeGeneration: RecipeGenerationCoordinator
     let countdownStore: CookingCountdownStore
-    let calendarSelection: Date
     let containerSize: CGSize
     let cameraPresentationNamespace: Namespace.ID
     let onTimerTapped: (CookingCountdownStore.Destination) -> Void
@@ -69,7 +68,6 @@ struct RootBottomOverlayContainer: View {
 
             AppBottomNavigation(
                 router: router,
-                calendarSelection: calendarSelection,
                 countdownStore: countdownStore,
                 showsCookingListNutritionAction: chromeState.showsCookingListNutritionAction,
                 cameraPresentationNamespace: cameraPresentationNamespace,
@@ -93,7 +91,6 @@ struct RootBottomOverlayContainer: View {
 
 private struct AppBottomNavigation: View {
     let router: AppRouter
-    let calendarSelection: Date
     let countdownStore: CookingCountdownStore
     let showsCookingListNutritionAction: Bool
     let cameraPresentationNamespace: Namespace.ID
@@ -141,29 +138,22 @@ private struct AppBottomNavigation: View {
                             .disabled(isAddingCookingMeals)
                         }
                     } else if router.selectedSection == .calendar || router.selectedSection == .mealArchive {
-                        TimelineView(.periodic(from: .now, by: 60)) { context in
-                            let dates = WeeklyCalendarDates()
-                            let isEnabled = router.selectedSection != .calendar
-                                || dates.week(calendarSelection) == dates.week(context.date)
-                            QiShiSectionNavigationActions(
-                                large: true,
-                                tint: isEnabled ? QiShiColor.brandPrimary : nil,
-                                interactive: isEnabled
-                            ) {
-                                Button {
-                                    router.presentContextualAction()
-                                } label: {
-                                    QiShiIconView(
-                                        icon: isEnabled ? .capture : .captureDisabled,
-                                        size: 24,
-                                        isDecorative: true,
-                                        tint: isEnabled ? QiShiColor.textInverse : QiShiColor.iconSecondary
-                                    )
-                                }
-                                .disabled(!isEnabled)
+                        QiShiSectionNavigationActions(
+                            large: true,
+                            tint: QiShiColor.brandPrimary
+                        ) {
+                            Button {
+                                router.presentContextualAction()
+                            } label: {
+                                QiShiIconView(
+                                    icon: .capture,
+                                    size: 24,
+                                    isDecorative: true,
+                                    tint: QiShiColor.textInverse
+                                )
                             }
-                            .qiShiCameraTransitionSource(id: "meal-camera", in: cameraPresentationNamespace)
                         }
+                        .qiShiCameraTransitionSource(id: "meal-camera", in: cameraPresentationNamespace)
                     } else {
                         QiShiSectionNavigationActions(
                             large: true,

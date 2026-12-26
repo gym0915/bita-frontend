@@ -24,6 +24,7 @@ struct RecipeLibraryView: View {
     var onLoadMore: () async -> Void = {}
     var hasMoreRecipes = false
     var isBootstrapping = false
+    var onAddRecipe: (() -> Void)? = nil
     let onOpenRecipe: (UUID) -> Void
     let onSearchButtonVisibilityChanged: (Bool) -> Void
 
@@ -485,7 +486,15 @@ struct RecipeLibraryView: View {
                 kind: .empty,
                 illustration: .emptyRecipes,
                 title: "recipeLibrary.empty.title",
-                message: "recipeLibrary.empty.message"
+                message: "recipeLibrary.empty.message",
+                actionTitle: onAddRecipe == nil ? nil : "recipeLibrary.empty.action",
+                actionAccessibilityIdentifier: "recipe-library-empty-action",
+                action: onAddRecipe.map { add in
+                    {
+                        session.emitFeedback(.selection)
+                        add()
+                    }
+                }
             )
             .frame(minHeight: viewportHeight, alignment: .center)
             .accessibilityIdentifier("recipe-library-empty")

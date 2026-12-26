@@ -1081,18 +1081,69 @@
         }
       }
     },
-    "cookingList.empty.message" : {
+    "cookingList.empty.addRecipeAction" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap “Cook” on a recipe to add it here"
+            "value" : "Add Recipe"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在菜谱详情页点击「烹饪」把菜品放进来"
+            "value" : "录入食谱"
+          }
+        }
+      }
+    },
+    "cookingList.empty.browseAction" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browse Recipes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去挑菜"
+          }
+        }
+      }
+    },
+    "cookingList.empty.message" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick dishes from your recipes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从食谱挑几道菜放进来"
+          }
+        }
+      }
+    },
+    "cookingList.empty.noRecipesMessage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a recipe to start cooking"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先录入一道食谱就能开灶"
           }
         }
       }
@@ -5186,6 +5237,108 @@
         }
       }
     },
+    "mealArchive.empty.action" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snap a Meal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍一餐"
+          }
+        }
+      }
+    },
+    "mealArchive.empty.backfillAction" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log a Meal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "补记一餐"
+          }
+        }
+      }
+    },
+    "mealArchive.empty.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a photo or pick from Photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍一张或从相册补记"
+          }
+        }
+      }
+    },
+    "mealArchive.empty.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No meals on this day"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一天还没有食记"
+          }
+        }
+      }
+    },
+    "mealArchive.empty.today.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snap a photo to pin it here"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拍张照，贴上你的美食墙"
+          }
+        }
+      }
+    },
+    "mealArchive.empty.today.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No meals logged today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天还没记一餐"
+          }
+        }
+      }
+    },
     "mealArchive.loadError" : {
       "localizations" : {
         "en" : {
@@ -5198,6 +5351,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "照片加载失败"
+          }
+        }
+      }
+    },
+    "mealArchive.loadError.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try reloading later"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请稍后重试"
           }
         }
       }
@@ -11629,18 +11799,35 @@
         }
       }
     },
-    "recipeLibrary.empty.message" : {
+    "recipeLibrary.empty.action" : {
+      "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add and confirm a recipe to keep it here."
+            "value" : "Add Recipe"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "从「食谱」整理并确认一份菜谱，它会保存在这里。"
+            "value" : "录入食谱"
+          }
+        }
+      }
+    },
+    "recipeLibrary.empty.message" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste any recipe text to organize it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴做法，自动整理成食谱"
           }
         }
       }
@@ -11656,7 +11843,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "还没有菜谱"
+            "value" : "还没有食谱"
           }
         }
       }

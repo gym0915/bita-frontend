@@ -26,6 +26,7 @@ struct MealArchiveCanvas: View {
     var onLoadWeeklyBalance: () -> MealBalanceSummary = { .empty }
     var onBottomNavigationVisibilityChange: (Bool) -> Void = { _ in }
     var onRefresh: () async -> Void = {}
+    var onCaptureMeal: (() -> Void)? = nil
     let onLoadMore: (UUID?) -> Void
     let onSelect: (UUID) -> Void
     let onDelete: (UUID) throws -> Void
@@ -532,44 +533,50 @@ struct MealArchiveCanvas: View {
     @ViewBuilder
     private func emptyOrErrorOverlay(boardWidth: CGFloat, viewportHeight: CGFloat) -> some View {
         if photos.isEmpty {
-            VStack(spacing: QiShiSpacing.small) {
+            let isInteractive = hasLoadError || (!isLoading && !isRestoringDate)
+            let isToday = Calendar.autoupdatingCurrent.isDateInToday(selection)
+            Group {
                 if hasLoadError {
-                    Text("mealArchive.loadError")
-                        .qiShiTypography(.detailStepNumber)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                    QiShiStateView(
+                        kind: .error,
+                        title: "mealArchive.loadError",
+                        message: "mealArchive.loadError.message",
+                        actionTitle: "mealDetail.retry",
+                        actionAccessibilityIdentifier: "meal-archive-error-retry",
+                        action: {
+                            session.emitFeedback(.selection)
+                            Task { await onRefresh() }
+                        }
+                    )
+                    .accessibilityIdentifier("meal-archive-error")
                 } else if isLoading || isRestoringDate {
                     if isRestoringDate || (showsEmptyLoading ?? true) {
                         Color.clear
                             .frame(width: 112, height: 112)
                     }
                 } else {
-                    if let uiImage = UIImage(named: QiShiStateIllustration.emptyMeals.assetName) {
-                        Image(uiImage: uiImage)
-                            .renderingMode(.original)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 108, height: 108)
-                            .accessibilityHidden(true)
-                    } else {
-                        ZStack {
-                            Circle()
-                                .fill(QiShiColor.surfaceRaised)
-                                .frame(width: 56, height: 56)
-                                .overlay {
-                                    Circle().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
-                                }
-                                .qiShiShadow(.surfaceFloating)
-                            QiShiIconView(icon: .capture, size: 24, isDecorative: true, tint: QiShiColor.brandPrimary)
+                    QiShiStateView(
+                        kind: .empty,
+                        illustration: .emptyMeals,
+                        title: isToday ? "mealArchive.empty.today.title" : "mealArchive.empty.title",
+                        message: isToday ? "mealArchive.empty.today.message" : "mealArchive.empty.message",
+                        actionTitle: onCaptureMeal == nil
+                            ? nil
+                            : (isToday ? "mealArchive.empty.action" : "mealArchive.empty.backfillAction"),
+                        actionAccessibilityIdentifier: "meal-archive-empty-action",
+                        action: onCaptureMeal.map { capture in
+                            {
+                                session.emitFeedback(.selection)
+                                capture()
+                            }
                         }
-                    }
-                    Text("mealArchive.empty")
-                        .qiShiTypography(.detailStepNumber)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                    )
+                    .accessibilityIdentifier("meal-archive-empty")
                 }
             }
             .frame(maxWidth: .infinity)
             .position(x: boardWidth / 2, y: max(220, viewportHeight * 0.44))
-            .allowsHitTesting(false)
+            .allowsHitTesting(isInteractive)
         }
     }
 
