@@ -96,6 +96,6 @@ enum QiShiPlatePickerLayout {
     static let preparationProgressWidth: CGFloat = 72
     static let preparationProgressSegment: CGFloat = 24
     static let preparationProgressHeight: CGFloat = 2
-    static let preparationMaxSampleOffset = CGSize(width: 14, height: 14)
+    static let preparationMaxSampleOffset = CGSize(width: 18, height: 18)
     static let preparationFrameInterval: Double = 1.0 / 60
 }
