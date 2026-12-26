@@ -741,7 +741,7 @@ struct RootView: View {
             transparentRootBackground: section == .cookingList || section == .home || section == .calendar
         ) {
             NavigationStack {
-                AppSectionPageSwitcher(section: section) { page in
+                AppSectionPageSwitcher(router: router) { page in
                     ZStack {
                         AppSectionView(
                             section: page,

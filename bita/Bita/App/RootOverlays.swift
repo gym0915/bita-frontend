@@ -502,7 +502,10 @@ struct RecipeLibraryEmptyGuide: View {
 
 private struct RecipeLibraryEmptyArrow: Shape {
     func path(in rect: CGRect) -> Path {
-        let start = CGPoint(x: rect.midX + QiShiSpacing.xLarge, y: rect.midY + QiShiSpacing.screen + QiShiSpacing.xLarge)
+        let start = CGPoint(
+            x: rect.midX + QiShiSpacing.xLarge,
+            y: rect.midY + QiShiSpacing.screen + QiShiSpacing.xLarge + 56
+        )
         let buttonCenter = CGPoint(
             x: rect.maxX - QiShiSpacing.regular - 28,
             y: rect.maxY - QiShiSpacing.xSmall - 28
@@ -518,28 +521,28 @@ private struct RecipeLibraryEmptyArrow: Shape {
         var path = Path()
         path.move(to: start)
         path.addCurve(
-            to: CGPoint(x: start.x - 8, y: start.y + 103),
-            control1: CGPoint(x: start.x - 12, y: start.y + 25),
-            control2: CGPoint(x: start.x - 14, y: start.y + 75)
+            to: CGPoint(x: start.x - 8, y: start.y + 84),
+            control1: CGPoint(x: start.x - 12, y: start.y + 20),
+            control2: CGPoint(x: start.x - 14, y: start.y + 62)
         )
         path.addCurve(
-            to: CGPoint(x: start.x + 76, y: start.y + 139),
-            control1: CGPoint(x: start.x - 6, y: start.y + 133),
-            control2: CGPoint(x: start.x + 66, y: start.y + 151)
+            to: CGPoint(x: start.x + 76, y: start.y + 114),
+            control1: CGPoint(x: start.x - 6, y: start.y + 109),
+            control2: CGPoint(x: start.x + 66, y: start.y + 124)
         )
         path.addCurve(
-            to: CGPoint(x: start.x + 63, y: start.y + 97),
-            control1: CGPoint(x: start.x + 96, y: start.y + 136),
-            control2: CGPoint(x: start.x + 84, y: start.y + 96)
+            to: CGPoint(x: start.x + 63, y: start.y + 79),
+            control1: CGPoint(x: start.x + 96, y: start.y + 111),
+            control2: CGPoint(x: start.x + 84, y: start.y + 78)
         )
         path.addCurve(
-            to: CGPoint(x: start.x + 31, y: start.y + 148),
-            control1: CGPoint(x: start.x + 44, y: start.y + 91),
-            control2: CGPoint(x: start.x + 19, y: start.y + 125)
+            to: CGPoint(x: start.x + 31, y: start.y + 121),
+            control1: CGPoint(x: start.x + 44, y: start.y + 74),
+            control2: CGPoint(x: start.x + 19, y: start.y + 102)
         )
         path.addCurve(
             to: tip,
-            control1: CGPoint(x: start.x + 37, y: start.y + 190),
+            control1: CGPoint(x: start.x + 37, y: start.y + 156),
             control2: lastControl
         )
         path.move(to: CGPoint(x: arrowBase.x + perpendicular.dx, y: arrowBase.y + perpendicular.dy))
@@ -583,7 +586,8 @@ struct AppSheetView: View {
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .progressiveSheet()
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("sheet-" + sheet.rawValue)
         }
     }

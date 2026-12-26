@@ -352,43 +352,49 @@ struct AppSectionNavigation: View {
 }
 
 /// 懒挂载 + 保活的一级页面水平切换器：
-/// 启动时仅实例化当前可见栏目，避免一次性构建全部 3 套页面视图树；切过的栏目保持挂载以保留滚动位置与状态。
+/// 直接观察 AppRouter.selectedSection，在单条水平轨道（HStack）上通过显式 withAnimation 驱动唯一位移，
+/// 避免外层 UIHostingController.rootView 同步覆写吞掉隐式位移动画。
 struct AppSectionPageSwitcher<Content: View>: View {
-    let section: AppSection
+    let router: AppRouter
     @ViewBuilder let content: (AppSection) -> Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var mountedSections: Set<AppSection>
+    @State private var animatedIndex: Int
 
-    init(section: AppSection, @ViewBuilder content: @escaping (AppSection) -> Content) {
-        self.section = section
+    init(router: AppRouter, @ViewBuilder content: @escaping (AppSection) -> Content) {
+        self.router = router
         self.content = content
-        _mountedSections = State(initialValue: [section])
+        let initial = router.selectedSection
+        _mountedSections = State(initialValue: [initial])
+        _animatedIndex = State(initialValue: AppSectionNavigation.sections.firstIndex(of: initial) ?? 0)
     }
 
     var body: some View {
         GeometryReader { geometry in
             let sections = AppSectionNavigation.sections
-            let index = sections.firstIndex(of: section) ?? 0
-            ZStack {
-                ForEach(Array(sections.enumerated()), id: \.element) { position, page in
-                    // 使用具名容器承载懒挂载内容，保证首次切入时容器身份连续并沿既有 offset 平滑滑入。
+            let currentSection = router.selectedSection
+            HStack(spacing: 0) {
+                ForEach(sections, id: \.self) { page in
                     ZStack {
-                        if mountedSections.contains(page) || page == section {
+                        if mountedSections.contains(page) || page == currentSection {
                             content(page)
+                                .transition(.identity)
                         }
                     }
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
-                    .offset(x: CGFloat(position - index) * geometry.size.width)
-                    .animation(QiShiMotion.sectionPageSwitch(reduceMotion: reduceMotion), value: index)
-                    .allowsHitTesting(page == section)
-                    .accessibilityHidden(page != section)
+                    .allowsHitTesting(page == currentSection)
+                    .accessibilityHidden(page != currentSection)
                 }
             }
+            .frame(width: geometry.size.width * CGFloat(sections.count), height: geometry.size.height, alignment: .leading)
+            .offset(x: -CGFloat(animatedIndex) * geometry.size.width)
+            .frame(width: geometry.size.width, height: geometry.size.height, alignment: .leading)
         }
         .clipped()
-        .onChange(of: section) { previous, next in
+        .onChange(of: router.selectedSection) { previous, next in
             let sections = AppSectionNavigation.sections
+            let targetIndex = sections.firstIndex(of: next) ?? 0
             if let fromIndex = sections.firstIndex(of: previous),
                let toIndex = sections.firstIndex(of: next) {
                 for idx in min(fromIndex, toIndex)...max(fromIndex, toIndex) {
@@ -396,6 +402,10 @@ struct AppSectionPageSwitcher<Content: View>: View {
                 }
             } else {
                 mountedSections.insert(next)
+            }
+            guard animatedIndex != targetIndex else { return }
+            withAnimation(QiShiMotion.sectionPageSwitch(reduceMotion: reduceMotion)) {
+                animatedIndex = targetIndex
             }
         }
     }
