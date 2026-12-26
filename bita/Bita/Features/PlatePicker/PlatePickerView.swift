@@ -526,43 +526,26 @@ struct PlatingPreparationView: View {
     }
 
     // --------------------------------------------------
-    // 舞台：主体与状态文案作为一组在可用区域内光学居中
+    // 舞台：前景完整图（含器皿边沿）与状态文案纵向排布并整体居中，结构上不重叠
     // --------------------------------------------------
     @ViewBuilder
     private func stage(in size: CGSize) -> some View {
-        let statusBlock = Layout.preparationStatusGap + Layout.preparationStatusHeight
-        if imageWidth > 0, imageHeight > 0 {
-            let imageSize = CGSize(width: imageWidth, height: imageHeight)
-            let fitted = PhotoCaptureImageLayout.aspectFitRect(
-                imageSize: imageSize,
-                in: CGSize(width: size.width, height: max(1, size.height - statusBlock))
-            )
-            let box = subjectBox ?? CGRect(x: 0, y: 0, width: 1, height: 1)
-            let subjectRect = CGRect(x: fitted.minX + box.minX * fitted.width,
-                                     y: fitted.minY + box.minY * fitted.height,
-                                     width: box.width * fitted.width,
-                                     height: box.height * fitted.height)
-            // 主体 + 文案整组居中；仅平移透明留白，不让主体越出顶部
-            let targetMidY = (size.height - statusBlock) * 0.5
-            let shiftY = max(-subjectRect.minY, targetMidY - subjectRect.midY)
-            let imageRect = fitted.offsetBy(dx: 0, dy: shiftY)
-            let statusY = subjectRect.maxY + shiftY + statusBlock - Layout.preparationStatusHeight * 0.5
+        let reservedHeight = Layout.preparationStatusGap + Layout.preparationStatusHeight + Layout.preparationRestOffsetY
+        let maxImageBounds = CGSize(width: size.width, height: max(1, size.height - reservedHeight))
+        let fittedSize: CGSize? = imageWidth > 0 && imageHeight > 0
+            ? PhotoCaptureImageLayout.aspectFitRect(
+                imageSize: CGSize(width: imageWidth, height: imageHeight),
+                in: maxImageBounds
+            ).size
+            : nil
 
-            ZStack(alignment: .topLeading) {
-                liftedSubject(size: imageRect.size)
-                    .position(x: imageRect.midX, y: imageRect.midY)
-                statusView
-                    .frame(width: size.width, height: Layout.preparationStatusHeight)
-                    .position(x: size.width * 0.5, y: min(statusY, size.height - Layout.preparationStatusHeight * 0.5))
-            }
-            .frame(width: size.width, height: size.height)
-        } else {
-            VStack(spacing: Layout.preparationStatusGap) {
-                liftedSubject(size: nil)
-                statusView.frame(height: Layout.preparationStatusHeight)
-            }
-            .frame(width: size.width, height: size.height)
+        VStack(spacing: Layout.preparationStatusGap) {
+            liftedSubject(size: fittedSize)
+                .frame(maxWidth: maxImageBounds.width, maxHeight: maxImageBounds.height)
+            statusView
+                .frame(height: Layout.preparationStatusHeight)
         }
+        .frame(width: size.width, height: size.height)
     }
 
     // --------------------------------------------------
