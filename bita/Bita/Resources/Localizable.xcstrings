@@ -10120,6 +10120,86 @@
         }
       }
     },
+    "recipeEntry.samples.label" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try an example"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "试试示例"
+          }
+        }
+      }
+    },
+    "recipeEntry.samples.scallionBeef.text" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scallion beef: Slice 300g beef tenderloin thinly against the grain and marinate 10 minutes with 1 tbsp soy sauce, 1/2 tbsp cooking wine, a pinch of cornstarch, and black pepper. Cut 1 large scallion diagonally and smash a few garlic cloves. Stir-fry the beef over high heat in plenty of oil until just browned and set aside. Saute the scallion and garlic in the remaining oil, return the beef with a splash of soy sauce around the pan edge, toss for 15 seconds, and serve."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "葱爆牛肉：牛里脊300克逆纹切薄片，加一勺生抽、半勺料酒、一小撮淀粉和少许黑胡椒抓匀腌10分钟。大葱一根斜切成段，蒜拍几瓣。热锅多放点油，大火快炒牛肉变色就盛出，底油爆香大葱和蒜，倒回牛肉沿着锅边淋一圈生抽，翻炒十几秒出锅。"
+          }
+        }
+      }
+    },
+    "recipeEntry.samples.scallionBeef.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scallion Beef"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "葱爆牛肉"
+          }
+        }
+      }
+    },
+    "recipeEntry.samples.tomatoEgg.text" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomato and egg stir-fry: Chop 2 ripe tomatoes into wedges and beat 3 eggs with a pinch of salt and a few drops of cooking wine. Scramble the eggs in oil until just set and transfer out. Cook the tomatoes over medium-low heat until juicy and saucy, season with half a spoon of sugar and a little salt, return the eggs, toss to coat in the sauce, and serve."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "番茄炒蛋：两个熟透的番茄切块，三个鸡蛋打散加一点点盐和几滴料酒。热锅冷油把蛋液炒到刚刚凝固盛出，底油中小火把番茄炒出沙，加半勺白糖和少许盐提味，倒回鸡蛋翻炒均匀裹上茄汁就能出锅。"
+          }
+        }
+      }
+    },
+    "recipeEntry.samples.tomatoEgg.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomato & Egg"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "番茄炒蛋"
+          }
+        }
+      }
+    },
     "recipeEntry.save.error" : {
       "extractionState" : "stale",
       "localizations" : {
