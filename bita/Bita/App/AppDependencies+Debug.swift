@@ -269,26 +269,16 @@ extension AppDependencies {
         generationTasks: any RecipeGenerationTaskStoring
     ) {
         do {
-            let upgradeMode = environment == .uiTest
-                ? ProcessInfo.processInfo.environment["YOUPU_V16_UPGRADE_MODE"] : nil
-            let preparesLegacy = upgradeMode == "prepare"
-            let schema = Schema(versionedSchema: preparesLegacy ? RecipeSchemaV5.self : RecipeSchemaV6.self)
-            // 分支 App 即使被误配到相同容器，也不得打开正式有谱的数据库文件。
-            let fileName = upgradeMode != nil ? "YouPuV16UpgradeUITests.store" : (environment == .uiTest
+            let schema = Schema(versionedSchema: RecipeSchemaV6.self)
+            let fileName = environment == .uiTest
                 ? "YouPuMobileSAMUITests.store"
-                : "YouPuMobileSAM.store")
+                : "YouPuMobileSAM.store"
             let baseURL = try FileManager.default.url(
                 for: .applicationSupportDirectory,
                 in: .userDomainMask,
                 appropriateFor: nil,
                 create: true
             )
-            if preparesLegacy {
-                for suffix in ["", "-wal", "-shm"] {
-                    let url = baseURL.appending(path: fileName + suffix)
-                    if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
-                }
-            }
             let configuration = ModelConfiguration(
                 "RecipeStore",
                 schema: schema,
@@ -298,40 +288,8 @@ extension AppDependencies {
             )
             let container = try ModelContainer(
                 for: schema,
-                migrationPlan: preparesLegacy ? nil : RecipeMigrationPlan.self,
                 configurations: [configuration]
             )
-            if preparesLegacy {
-                // 准备真正的 V14 字段形状；升级阶段只按记录删除，不需要旧解码器。
-                let context = ModelContext(container)
-                var recipe = Recipe.fixtureLibrary[0]
-                recipe.name = "升级前旧菜谱"
-                context.insert(RecipePersistentModel(recipe: recipe))
-                guard var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(RecipePersistencePayload(recipe: recipe))) as? [String: Any] else {
-                    throw CocoaError(.coderReadCorrupt)
-                }
-                legacy["ingredients"] = try legacyIngredients(recipe.ingredients)
-                legacy.removeValue(forKey: "flavor")
-                legacy["flavorProfile"] = ["tasteScores": ["salty": 3, "oily": 2, "spicy": 1, "sweet": 1, "umami": 4], "mouthfeelTags": ["嫩滑"], "description": "旧版风味"]
-                context.insert(RecipeV2PersistentModel(recipeID: recipe.id, payload: try JSONSerialization.data(withJSONObject: legacy)))
-                context.insert(RecipeDataUpgradePersistentModel(key: "recipe-payload-v14-reset"))
-                var list = CookingList()
-                _ = list.add(recipe: recipe)
-                guard var legacyList = try JSONSerialization.jsonObject(with: JSONEncoder().encode(list)) as? [String: Any],
-                      var dishes = legacyList["dishes"] as? [[String: Any]], !dishes.isEmpty else {
-                    throw CocoaError(.coderReadCorrupt)
-                }
-                dishes[0]["ingredients"] = try legacyIngredients(recipe.ingredients)
-                legacyList["dishes"] = dishes
-                context.insert(CookingListPersistentModel(id: UUID(uuidString: "20000000-0000-0000-0000-000000000001")!, payload: try JSONSerialization.data(withJSONObject: legacyList)))
-                let task = RecipeGenerationTaskRecord(request: .init(sourceText: "保留升级原文", provider: "DeepSeek", modelName: "deepseek-flash", promptVersion: "recipe-draft-v14", temperature: 1, maximumOutputTokens: 32768), status: .running)
-                context.insert(RecipeGenerationTaskPersistentModel(taskID: task.id, payload: try JSONEncoder().encode(task)))
-                try context.save()
-                // 新代码不读取旧 payload；只有准备页使用内存展示，下一次启动打开同一磁盘验证清空。
-                return (InMemoryRecipeRepository(recipes: [recipe]), InMemoryCookingListRepository(cookingList: list), SwiftDataRecipeGenerationTaskStore(container: container))
-            } else {
-                try RecipeV16DataUpgrade.performIfNeeded(container: container)
-            }
             let storeURL = baseURL.appending(path: fileName)
             let repository = try SwiftDataRecipeRepository(
                 container: container,
@@ -353,22 +311,6 @@ extension AppDependencies {
                 InMemoryCookingListRepository(saveError: .saveFailed),
                 InMemoryRecipeGenerationTaskStore(saveError: .unavailable)
             )
-        }
-    }
-
-    /// 仅用于隔离 UI 升级样例，不为生产增加旧版兼容读取。
-    private static func legacyIngredients(_ ingredients: [Recipe.Ingredient]) throws -> [[String: Any]] {
-        try ingredients.map { ingredient in
-            guard var value = try JSONSerialization.jsonObject(with: JSONEncoder().encode(ingredient)) as? [String: Any] else {
-                throw CocoaError(.coderReadCorrupt)
-            }
-            value["quantityUnit"] = ingredient.uses.first?.unit ?? "g"
-            value["uses"] = ingredient.uses.map { use -> [String: Any] in
-                var result: [String: Any] = ["at": use.at, "quantityValue": use.quantityValue]
-                result["anchor"] = use.anchor.map { $0 as Any } ?? NSNull()
-                return result
-            }
-            return value
         }
     }
 }

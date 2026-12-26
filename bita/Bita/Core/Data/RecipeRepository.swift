@@ -347,7 +347,6 @@ final class SwiftDataRecipeRepository: RecipeRepository {
         let schema = Schema(versionedSchema: RecipeSchemaV6.self)
         let container = try ModelContainer(
             for: schema,
-            migrationPlan: RecipeMigrationPlan.self,
             configurations: [configuration]
         )
         try self.init(container: container, storeURL: storeURL, prefersAsyncQueries: prefersAsyncQueries)

@@ -315,35 +315,19 @@ struct RecipeV16ModelTests {
 
 @MainActor
 struct RecipeV16PersistenceTests {
-    private enum SimulatedInterruption: Error { case beforeCommit }
-
-    private func container(at url: URL? = nil, version: Int = 5) throws -> ModelContainer {
-        let type: any VersionedSchema.Type = switch version {
-        case 1: RecipeSchemaV1.self
-        case 2: RecipeSchemaV2.self
-        case 3: RecipeSchemaV3.self
-        case 4: RecipeSchemaV4.self
-        default: RecipeSchemaV5.self
-        }
-        let schema = Schema(versionedSchema: type)
+    private func container(at url: URL? = nil) throws -> ModelContainer {
+        let schema = Schema(versionedSchema: RecipeSchemaV6.self)
         let configuration: ModelConfiguration
         if let url {
             configuration = ModelConfiguration("V16Persistence", schema: schema, url: url, cloudKitDatabase: .none)
         } else {
             configuration = ModelConfiguration("V16Persistence", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
         }
-        return try ModelContainer(for: schema, migrationPlan: RecipeMigrationPlan.self, configurations: [configuration])
+        return try ModelContainer(for: schema, configurations: [configuration])
     }
 
     private func recipe(timestamp: Date = .now) throws -> Recipe {
         try Recipe(confirmedDraft: JSONDecoder().decode(RecipeDraft.self, from: CurrentRecipeFixture.data()), timestamp: timestamp)
-    }
-
-    private func task(status: RecipeGenerationTaskStatus, version: String = "recipe-draft-v3") -> RecipeGenerationTaskRecord {
-        RecipeGenerationTaskRecord(request: .init(
-            sourceText: "保留用户原文", provider: "deepseek", modelName: "fixture",
-            promptVersion: version, temperature: 0, maximumOutputTokens: 100
-        ), status: status, attemptCount: 2, lastErrorKey: "fixture.error")
     }
 
     private func temporaryDirectory() throws -> URL {
@@ -355,7 +339,6 @@ struct RecipeV16PersistenceTests {
     @Test("菜谱仓储完整往返、更新、分类、排序和删除")
     func crud() throws {
         let container = try container()
-        try RecipeV16DataUpgrade.performIfNeeded(container: container)
         let repositories: [any RecipeRepository] = [try SwiftDataRecipeRepository(container: container), InMemoryRecipeRepository()]
         var first = try recipe(timestamp: Date(timeIntervalSince1970: 100))
         first.category = "red_meat"
@@ -406,112 +389,6 @@ struct RecipeV16PersistenceTests {
         #expect(try repository.recipes() == [original])
     }
 
-    @Test("V1 至 V5 旧磁盘库即使有 V14 标记也先清空记录再读 payload", arguments: [1, 2, 3, 4, 5])
-    func oldDiskUpgrade(version: Int) throws {
-        let directory = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appending(path: "recipes.store")
-        do {
-            let old = try container(at: url, version: version)
-            let context = ModelContext(old)
-            context.insert(RecipePersistentModel(recipe: try recipe()))
-            if version >= 2 {
-                context.insert(RecipeV2PersistentModel(recipeID: UUID(), payload: Data("invalid recipe".utf8)))
-            }
-            if version >= 3 {
-                context.insert(CookingListPersistentModel(id: UUID(), payload: Data("invalid cooking list".utf8)))
-            }
-            if version >= 4 {
-                let task = task(status: .running)
-                context.insert(RecipeGenerationTaskPersistentModel(taskID: task.id, payload: try JSONEncoder().encode(task)))
-            }
-            if version == 5 {
-                context.insert(RecipeDataUpgradePersistentModel(key: "recipe-payload-v14-reset"))
-            }
-            try context.save()
-        }
-        let current = try container(at: url)
-        try RecipeV16DataUpgrade.performIfNeeded(container: current)
-        let context = ModelContext(current)
-        #expect(try context.fetchCount(FetchDescriptor<RecipePersistentModel>()) == 0)
-        #expect(try context.fetchCount(FetchDescriptor<RecipeItemPersistentModel>()) == 0)
-        #expect(try context.fetchCount(FetchDescriptor<RecipeTextPersistentModel>()) == 0)
-        #expect(try context.fetchCount(FetchDescriptor<RecipeV2PersistentModel>()) == 0)
-        #expect(try context.fetchCount(FetchDescriptor<CookingListPersistentModel>()) == 0)
-        #expect(try SwiftDataRecipeRepository(container: current).recipes().isEmpty)
-        #expect(try SwiftDataCookingListRepository(container: current).load() == CookingList())
-        let markerKeys = try context.fetch(FetchDescriptor<RecipeDataUpgradePersistentModel>()).map(\.key)
-        #expect(markerKeys.contains("recipe-payload-v16-reset"))
-        if version == 5 { #expect(markerKeys.contains("recipe-payload-v14-reset")) }
-        if version >= 4 {
-            let stored = try #require(context.fetch(FetchDescriptor<RecipeGenerationTaskPersistentModel>()).first)
-            let cancelled = try JSONDecoder().decode(RecipeGenerationTaskRecord.self, from: stored.payload)
-            #expect(cancelled.status == .cancelled)
-            #expect(cancelled.request.sourceText == "保留用户原文")
-        }
-    }
-
-    @Test("升级取消所有非 V16 可恢复任务，保留原文及终态")
-    func taskCancellation() throws {
-        let container = try container()
-        let store = SwiftDataRecipeGenerationTaskStore(container: container)
-        let old = ["recipe-draft-v3", "recipe-draft-v14"].flatMap { version in
-            RecipeGenerationTaskStatus.allCases.map { task(status: $0, version: version) }
-        }
-        let current = RecipeGenerationTaskStatus.allCases.map { task(status: $0, version: "recipe-draft-v16") }
-        for task in old + current { try store.save(task) }
-        try RecipeV16DataUpgrade.performIfNeeded(container: container)
-        let reader = SwiftDataRecipeGenerationTaskStore(container: container)
-        for original in old + current {
-            let loaded = try reader.task(id: original.id)
-            let saved = try #require(loaded)
-            var expected = original
-            if original.request.promptVersion != "recipe-draft-v16", original.status.isRecoverable {
-                expected.status = .cancelled
-                expected.updatedAt = saved.updatedAt
-            }
-            #expect(saved == expected)
-        }
-        #expect(try reader.recoverableTasks().allSatisfy { $0.request.promptVersion == "recipe-draft-v16" })
-    }
-
-    @Test("事务中断后不写标记、不部分删除，下次启动可重试")
-    func interruptedUpgrade() throws {
-        let directory = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let url = directory.appending(path: "recipes.store")
-        let original = try recipe()
-        let oldTask = task(status: .running)
-        do {
-            let container = try container(at: url)
-            let context = ModelContext(container)
-            context.insert(RecipePersistentModel(recipe: original))
-            context.insert(RecipeItemPersistentModel(id: UUID(), kind: "ingredient", position: 0, name: "孤立食材", amount: nil))
-            context.insert(RecipeTextPersistentModel(id: UUID(), kind: "tip", position: 0, text: "孤立提醒"))
-            context.insert(RecipeV2PersistentModel(recipeID: original.id, payload: Data("old".utf8)))
-            context.insert(CookingListPersistentModel(id: UUID(), payload: Data("old".utf8)))
-            try context.save()
-            try SwiftDataRecipeGenerationTaskStore(container: container).save(oldTask)
-            #expect(throws: SimulatedInterruption.self) {
-                try RecipeV16DataUpgrade.performIfNeeded(container: container) { throw SimulatedInterruption.beforeCommit }
-            }
-            let reader = ModelContext(container)
-            #expect(try reader.fetchCount(FetchDescriptor<RecipeDataUpgradePersistentModel>()) == 0)
-            #expect(try reader.fetchCount(FetchDescriptor<RecipePersistentModel>()) == 1)
-            #expect(try reader.fetchCount(FetchDescriptor<RecipeItemPersistentModel>()) == original.ingredients.count + 1)
-            #expect(try reader.fetchCount(FetchDescriptor<RecipeV2PersistentModel>()) == 1)
-            #expect(try reader.fetchCount(FetchDescriptor<CookingListPersistentModel>()) == 1)
-            #expect(try SwiftDataRecipeGenerationTaskStore(container: container).task(id: oldTask.id) == oldTask)
-        }
-        let reopened = try container(at: url)
-        try RecipeV16DataUpgrade.performIfNeeded(container: reopened)
-        #expect(try SwiftDataRecipeRepository(container: reopened).recipes().isEmpty)
-        #expect(try ModelContext(reopened).fetchCount(FetchDescriptor<RecipeItemPersistentModel>()) == 0)
-        #expect(try ModelContext(reopened).fetchCount(FetchDescriptor<RecipeTextPersistentModel>()) == 0)
-        #expect(try SwiftDataRecipeGenerationTaskStore(container: reopened).task(id: oldTask.id)?.status == .cancelled)
-        #expect(try ModelContext(reopened).fetchCount(FetchDescriptor<RecipeDataUpgradePersistentModel>()) == 1)
-    }
-
     @Test("二次启动保留菜谱和灶单快照")
     func diskReopen() throws {
         let directory = try temporaryDirectory()
@@ -527,20 +404,17 @@ struct RecipeV16PersistenceTests {
         list.toggleShoppingItem(itemID)
         do {
             let container = try container(at: url)
-            try RecipeV16DataUpgrade.performIfNeeded(container: container)
             try SwiftDataRecipeRepository(container: container).save(original)
             try SwiftDataCookingListRepository(container: container).save(list)
         }
         do {
             let container = try container(at: url)
-            try RecipeV16DataUpgrade.performIfNeeded(container: container) { Issue.record("不应再次重置") }
             let repository = try SwiftDataRecipeRepository(container: container)
             #expect(try repository.recipe(id: original.id) == original)
             #expect(try SwiftDataCookingListRepository(container: container).load() == list)
             try repository.delete(id: original.id)
         }
         let container = try container(at: url)
-        try RecipeV16DataUpgrade.performIfNeeded(container: container)
         let lists = SwiftDataCookingListRepository(container: container)
         var restored = try lists.load()
         #expect(restored == list)
@@ -553,36 +427,5 @@ struct RecipeV16PersistenceTests {
         #expect(restored.completedShoppingItemIDs.isEmpty)
         try lists.save(restored)
         #expect(try lists.load().dishes.isEmpty)
-    }
-
-    @Test("清空不修改偏好、外部文件；损坏任务阻止完成标记")
-    func boundedResetAndDamagedTask() throws {
-        let directory = try temporaryDirectory()
-        let suite = "V16-\(UUID())"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer {
-            try? FileManager.default.removeItem(at: directory)
-            defaults.removePersistentDomain(forName: suite)
-        }
-        defaults.set("dark", forKey: "appearance")
-        let image = directory.appending(path: "existing-photo.png")
-        let bytes = Data([1, 2, 3])
-        try bytes.write(to: image)
-        let container = try container(at: directory.appending(path: "recipes.store"))
-        let context = ModelContext(container)
-        let damaged = RecipeGenerationTaskPersistentModel(taskID: UUID(), payload: Data("invalid task".utf8))
-        context.insert(damaged)
-        context.insert(RecipeV2PersistentModel(recipeID: UUID(), payload: Data("old".utf8)))
-        try context.save()
-        #expect(throws: (any Error).self) { try RecipeV16DataUpgrade.performIfNeeded(container: container) }
-        #expect(try ModelContext(container).fetchCount(FetchDescriptor<RecipeDataUpgradePersistentModel>()) == 0)
-        #expect(try ModelContext(container).fetchCount(FetchDescriptor<RecipeV2PersistentModel>()) == 1)
-        let originalTask = task(status: .failed)
-        damaged.payload = try JSONEncoder().encode(originalTask)
-        try context.save()
-        try RecipeV16DataUpgrade.performIfNeeded(container: container)
-        #expect(defaults.string(forKey: "appearance") == "dark")
-        #expect(try Data(contentsOf: image) == bytes)
-        #expect(FileManager.default.fileExists(atPath: directory.appending(path: "recipes.store").path))
     }
 }

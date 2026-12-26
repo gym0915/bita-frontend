@@ -307,12 +307,12 @@ struct RecipeV18ContractTests {
         #expect(restored.tips == draft.tips)
         #expect(restored.preparation.flatMap(\.tips) == draft.preparation.flatMap(\.tips))
         #expect(restored.steps.flatMap(\.tips) == draft.steps.flatMap(\.tips))
-        let schema = Schema(versionedSchema: RecipeSchemaV5.self)
+        let schema = Schema(versionedSchema: RecipeSchemaV6.self)
         let configuration = ModelConfiguration(
             "V24Tips", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none
         )
         let container = try ModelContainer(
-            for: schema, migrationPlan: RecipeMigrationPlan.self, configurations: [configuration]
+            for: schema, configurations: [configuration]
         )
         let repository = try SwiftDataRecipeRepository(container: container)
         try repository.save(recipe)
