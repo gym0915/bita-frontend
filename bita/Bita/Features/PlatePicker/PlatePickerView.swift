@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、QiShiStageTrayScaffold、QiShiAssetTrayPicker、QiShiMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
- * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（液态流动提取过渡页，保留贴纸描光与液态涟漪回滚）。
+ * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（液态折射与色散提取过渡页，保留液态流动与贴纸描光备选）。
  * [POS]: 食谱详情与食记详情共用的纯器皿选盘与食物提取界面。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -446,13 +446,13 @@ struct PlatePickerView: View {
     }
 }
 
-/// 提取过渡页的主体特效。默认低频液态流动，保留旧版液态涟漪与贴纸描光，修改 `current` 即可随时切换回滚。
+/// 提取过渡页的主体特效。默认最初的液态折射与色散，保留低频液态流动与贴纸描光，修改 `current` 即可随时切换。
 enum PlatingPreparationEffect {
-    case liquidFlow
     case liquidRipple
+    case liquidFlow
     case stickerLift
 
-    static let current: PlatingPreparationEffect = .liquidFlow
+    static let current: PlatingPreparationEffect = .liquidRipple
 }
 
 /// 食谱和食记共用的可食部分提取过渡界面：返回按钮、浮起的抠图主体与贴主体下沿的状态文案。
