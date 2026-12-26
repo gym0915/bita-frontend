@@ -13,6 +13,7 @@ struct RecipeEmptyPlateArtworkView: View {
     var showsAwaitingTag = true
     var tagLocalizationKey: StaticString = "recipeLibrary.plate.awaitingCooking"
     var tagDefaultValue: String.LocalizationValue = "待掌勺"
+    var tagScaleMultiplier: CGFloat = 1
 
     var body: some View {
         let asset = RecipeOrganizingPlateCatalog.plate(for: recipeID).compositeAssetName
@@ -21,7 +22,8 @@ struct RecipeEmptyPlateArtworkView: View {
                 .overlay {
                     RecipeAwaitingCookingTag(
                         localizationKey: tagLocalizationKey,
-                        defaultValue: tagDefaultValue
+                        defaultValue: tagDefaultValue,
+                        scaleMultiplier: tagScaleMultiplier
                     )
                 }
                 .combinedStickerContour()
@@ -181,6 +183,7 @@ private struct RecipeAwaitingCookingTag: View {
     @Environment(\.locale) private var locale
     var localizationKey: StaticString = "recipeLibrary.plate.awaitingCooking"
     var defaultValue: String.LocalizationValue = "待掌勺"
+    var scaleMultiplier: CGFloat = 1
 
     var body: some View {
         let label = String(localized: localizationKey, defaultValue: defaultValue, locale: locale)
@@ -188,18 +191,20 @@ private struct RecipeAwaitingCookingTag: View {
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)
             let scale = side / 136
+            let textScale = scale * scaleMultiplier
             let plateRadius = (side / (1 + 2 * StickerStyle.paddingFraction)) / 2
-            let radius = plateRadius - 1 * scale
-            let step = min(12.5 / 54, (.pi / 3.2) / Double(max(glyphs.count - 1, 1)))
+            let radius = plateRadius - 1 * textScale
+            let baseStep = min(12.5 / 54, (.pi / 3.2) / Double(max(glyphs.count - 1, 1)))
+            let step = baseStep * Double(scaleMultiplier)
             let centerAngle = Double.pi / 4
             let startAngle = centerAngle + step * Double(max(glyphs.count - 1, 0)) / 2
-            let fontSize = min(11, CGFloat(step) * 54 * 0.90) * scale
+            let fontSize = min(11, CGFloat(baseStep) * 54 * 0.90) * textScale
 
             StickerView(
                 size: CGSize(width: side, height: side),
-                ringWidth: 4.0 * scale,
+                ringWidth: 4.0 * textScale,
                 appearance: .labelDieCut.withoutRim,
-                cacheKey: "recipe-awaiting-cooking-arc-\(label)"
+                cacheKey: "recipe-awaiting-cooking-arc-\(label)-\(Int((scaleMultiplier * 100).rounded()))"
             ) {
                 ZStack {
                     ForEach(Array(glyphs.enumerated()), id: \.offset) { index, glyph in

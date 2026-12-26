@@ -360,7 +360,8 @@ struct RecipeDetailHeroStage: View {
                             recipeID: recipe.effectivePlateID,
                             showsAwaitingTag: true,
                             tagLocalizationKey: "recipeDetail.plate.tapToPlate",
-                            tagDefaultValue: "点击装盘"
+                            tagDefaultValue: "点击装盘",
+                            tagScaleMultiplier: 0.52
                         )
                     }
                     .buttonStyle(.plain)
