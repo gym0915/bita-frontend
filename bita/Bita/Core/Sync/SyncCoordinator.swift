@@ -647,16 +647,19 @@ final class SyncCoordinator {
             try checkActive()
             QiShiLogger.warning(.recipeSync, "push.validationError count=\(batch.count) message=\(message ?? "")")
             try setAwaitingAcknowledgment(false, for: newlySentIDs)
-            if stateStore != nil {
-                if batch.count == 1 { try markFailed(batch[0], code: "VALIDATION_ERROR", message: message) }
-                throw BackendAPIError.validationError(message: message)
-            }
+            // =========================================================================
+            // 400 毒丸隔离：单条直接标失败，小批量逐条拆推，大批量二分拆推以放行正常记录
+            // =========================================================================
             if batch.count == 1 {
                 try markFailed(batch[0], code: "VALIDATION_ERROR", message: message)
-            } else {
+            } else if batch.count <= 3 {
                 for mutation in batch {
                     try await push([mutation])
                 }
+            } else {
+                let midpoint = batch.count / 2
+                try await push(Array(batch[..<midpoint]))
+                try await push(Array(batch[midpoint...]))
             }
             return
         } catch let error as BackendAPIError where error == .networkUnavailable || error.invalidatesSession {

@@ -7,6 +7,6 @@
 - xcshareddata/ 保存供成员共同使用的 YouPu 构建和测试方案。
 - xcuserdata/ 保存本机 Xcode 状态。
 
-- Debug 的 YouPu 目标使用 `Info-Debug.plist`。设置 `YOUPU_DEV_BACKEND_HOST` 为后端 IP，并按需调整 `YOUPU_DEV_BACKEND_PORT`。也可用运行环境变量 `YOUPU_DEV_BACKEND_URL` 覆盖地址。Debug 清单启用 NSAllowsLocalNetworking。Release 使用公共 `Info.plist`。
+- Debug 的 Bita 目标使用 `Info-Debug.plist`。默认 `YOUPU_DEV_BACKEND_HOST` 为 `127.0.0.1`、`YOUPU_DEV_BACKEND_PORT` 为 `8000`，也可用运行环境变量 `YOUPU_DEV_BACKEND_URL` 覆盖地址。Debug 清单启用 NSAllowsLocalNetworking。Release 使用公共 `Info.plist` 并显式配置 `BACKEND_URL = https://api.bita.net.cn`。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md
