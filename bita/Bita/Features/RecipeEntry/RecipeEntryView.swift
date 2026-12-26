@@ -169,10 +169,18 @@ struct RecipeEntryView: View {
             .buttonStyle(.plain)
         case .paste:
             Button(action: paste) {
-                Text("recipeEntry.footer.paste")
-                    .padding(.horizontal, QiShiSpacing.regular)
-                    .padding(.vertical, QiShiSpacing.xSmall)
-                    .background(QiShiColor.surfaceSubtle, in: Capsule())
+                HStack(spacing: QiShiSpacing.xxSmall) {
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.system(size: 12, weight: .semibold))
+                        .accessibilityHidden(true)
+                    Text("recipeEntry.footer.paste")
+                        .fontWeight(.medium)
+                }
+                .foregroundStyle(QiShiColor.textInverse)
+                .padding(.horizontal, QiShiSpacing.regular)
+                .padding(.vertical, QiShiSpacing.xSmall)
+                .background(QiShiColor.brandPrimary, in: Capsule())
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
         case .clear:
