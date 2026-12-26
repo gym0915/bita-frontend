@@ -222,7 +222,24 @@ final class ActiveAccountScope {
 private struct AppStartupView: View {
     let dependencies: AppDependencies
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scope: ActiveAccountScope?
+    @State private var hasCompletedOnboarding: Bool
+
+    init(dependencies: AppDependencies) {
+        self.dependencies = dependencies
+#if DEBUG
+        if dependencies.launchConfiguration.forcesOnboarding {
+            _hasCompletedOnboarding = State(initialValue: false)
+        } else if dependencies.launchConfiguration.skipsOnboarding {
+            _hasCompletedOnboarding = State(initialValue: true)
+        } else {
+            _hasCompletedOnboarding = State(initialValue: OnboardingStore().hasCompleted)
+        }
+#else
+        _hasCompletedOnboarding = State(initialValue: OnboardingStore().hasCompleted)
+#endif
+    }
 
     private var session: SessionCoordinator { dependencies.authSession }
 
@@ -264,10 +281,25 @@ private struct AppStartupView: View {
                     BootCheckingView(phase: .booting)
                 }
             default:
-                LoginView(session: session)
+                if !hasCompletedOnboarding, session.state == .unauthenticated {
+                    OnboardingView {
+                        OnboardingStore().markCompleted()
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                            hasCompletedOnboarding = true
+                        }
+                    }
+                    .transition(.opacity)
+                } else {
+                    LoginView(session: session)
+                        .transition(.opacity)
+                }
             }
         }
         .onChange(of: activeUserId, initial: true) { _, userId in
+            if userId != nil, !hasCompletedOnboarding {
+                OnboardingStore().markCompleted()
+                hasCompletedOnboarding = true
+            }
             guard scope?.userId != userId else { return }
             scope?.close()
             scope = nil

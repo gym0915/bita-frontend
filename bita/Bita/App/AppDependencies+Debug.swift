@@ -29,6 +29,8 @@ struct AppLaunchConfiguration: Equatable {
     let initialSection: AppSection
     var testsAuthentication = false
     let showsDesignSystemGallery: Bool
+    var forcesOnboarding = false
+    var skipsOnboarding = false
 
     static func parse(arguments: [String]) -> AppLaunchConfiguration {
         AppLaunchConfiguration(
@@ -37,7 +39,9 @@ struct AppLaunchConfiguration: Equatable {
             resetsPreferences: arguments.contains("--reset-preferences"),
             initialSection: sectionValue(in: arguments) ?? .calendar,
             testsAuthentication: arguments.contains("--auth-testing"),
-            showsDesignSystemGallery: arguments.contains("--design-system-gallery")
+            showsDesignSystemGallery: arguments.contains("--design-system-gallery"),
+            forcesOnboarding: arguments.contains("--show-onboarding"),
+            skipsOnboarding: arguments.contains("--ui-testing") || arguments.contains("--auth-testing")
         )
     }
 

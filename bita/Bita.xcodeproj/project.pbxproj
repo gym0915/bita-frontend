@@ -44,6 +44,11 @@
 		AE140000000000000000000D /* DevLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000C /* DevLoginView.swift */; };
 		AE140000000000000000000F /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000E /* LoginView.swift */; };
 		AE1400000000000000000011 /* AuthAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000010 /* AuthAlerts.swift */; };
+		AE8800000000000000000101 /* OnboardingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000001 /* OnboardingStore.swift */; };
+		AE8800000000000000000102 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000002 /* OnboardingView.swift */; };
+		AE8800000000000000000103 /* OnboardingMicroDemos.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000003 /* OnboardingMicroDemos.swift */; };
+		AE8800000000000000000105 /* OnboardingFlowDemos.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000005 /* OnboardingFlowDemos.swift */; };
+		AE8800000000000000000104 /* OnboardingStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000004 /* OnboardingStoreTests.swift */; };
 		AE1400000000000000000015 /* AuthSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000014 /* AuthSessionTests.swift */; };
 		DE8400000000000000000009 /* DeletionCleanupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000008 /* DeletionCleanupTests.swift */; };
 		DE8400000000000000000007 /* DeletionNetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000006 /* DeletionNetworkTests.swift */; };
@@ -324,6 +329,11 @@
 		AE140000000000000000000C /* DevLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevLoginView.swift; sourceTree = "<group>"; };
 		AE140000000000000000000E /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		AE1400000000000000000010 /* AuthAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthAlerts.swift; sourceTree = "<group>"; };
+		AE8800000000000000000001 /* OnboardingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingStore.swift; sourceTree = "<group>"; };
+		AE8800000000000000000002 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		AE8800000000000000000003 /* OnboardingMicroDemos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingMicroDemos.swift; sourceTree = "<group>"; };
+		AE8800000000000000000005 /* OnboardingFlowDemos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlowDemos.swift; sourceTree = "<group>"; };
+		AE8800000000000000000004 /* OnboardingStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingStoreTests.swift; sourceTree = "<group>"; };
 		AE1400000000000000000012 /* Info-Debug.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Debug.plist"; sourceTree = "<group>"; };
 		AE1400000000000000000014 /* AuthSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSessionTests.swift; sourceTree = "<group>"; };
 		DE8400000000000000000008 /* DeletionCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletionCleanupTests.swift; sourceTree = "<group>"; };
@@ -669,6 +679,7 @@
 				AE6600000000000000000006 /* MediaPipelineTestFixtures.swift */,
 				AE2400000000000000000041 /* ServerRecipeJobTests.swift */,
 				C62600000000000000000003 /* WeeklyCalendarDatesTests.swift */,
+				AE8800000000000000000004 /* OnboardingStoreTests.swift */,
 				C7040000000000000000009B /* ProgressiveSheetTests.swift */,
 				C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */,
 				C92A00000000000000000003 /* MasonryLayoutTests.swift */,
@@ -862,6 +873,7 @@
 			isa = PBXGroup;
 			children = (
 				AE1400000000000000000034 /* Auth */,
+				AE8800000000000000000034 /* Onboarding */,
 				C70100000000000000000001 /* Bita/Features/MealArchive/MealArchiveView.swift */,
 				C8A11C09AD324504A1234203 /* Bita/Features/MealArchive/MealDetailView.swift */,
 				A72000000000000000000002 /* Bita/Core/Speech/MealVoiceInputController.swift */,
@@ -1132,6 +1144,17 @@
 			path = Auth;
 			sourceTree = "<group>";
 		};
+		AE8800000000000000000034 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				AE8800000000000000000001 /* OnboardingStore.swift */,
+				AE8800000000000000000002 /* OnboardingView.swift */,
+				AE8800000000000000000003 /* OnboardingMicroDemos.swift */,
+				AE8800000000000000000005 /* OnboardingFlowDemos.swift */,
+			);
+			path = Onboarding;
+			sourceTree = "<group>";
+		};
 		AE4400000000000000000200 /* Media */ = {
 			isa = PBXGroup;
 			children = (
@@ -1319,6 +1342,10 @@
 				AE9900000000000000000004 /* PendingSyncChangesBanner.swift in Sources */,
 				AE140000000000000000000F /* LoginView.swift in Sources */,
 				AE1400000000000000000011 /* AuthAlerts.swift in Sources */,
+				AE8800000000000000000101 /* OnboardingStore.swift in Sources */,
+				AE8800000000000000000102 /* OnboardingView.swift in Sources */,
+				AE8800000000000000000103 /* OnboardingMicroDemos.swift in Sources */,
+				AE8800000000000000000105 /* OnboardingFlowDemos.swift in Sources */,
 				B00000000000000000000001 /* App.swift in Sources */,
 				B00000000000000000000027 /* AppDependencies.swift in Sources */,
 				B8A11C09AD324504A1234209 /* AppDependencies+Debug.swift in Sources */,
@@ -1537,6 +1564,7 @@
 				AE6600000000000000000106 /* MediaPipelineTestFixtures.swift in Sources */,
 				AE2400000000000000000042 /* ServerRecipeJobTests.swift in Sources */,
 				B62600000000000000000003 /* WeeklyCalendarDatesTests.swift in Sources */,
+				AE8800000000000000000104 /* OnboardingStoreTests.swift in Sources */,
 				B7040000000000000000009B /* ProgressiveSheetTests.swift in Sources */,
 				B8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift in Sources */,
 				B92A00000000000000000003 /* MasonryLayoutTests.swift in Sources */,
