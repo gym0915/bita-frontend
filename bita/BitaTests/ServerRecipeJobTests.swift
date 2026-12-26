@@ -11,6 +11,35 @@ import Testing
 
 @MainActor
 struct ServerRecipeJobTests {
+    private func checkActiveDots(_ coordinator: RecipeGenerationCoordinator, expected: Int) {
+        let card = RecipeLibraryGenerationCardPresentation(generation: coordinator, finishing: nil,
+            completedAt: .distantPast, locale: Locale(identifier: "zh-Hans"), onEdit: { _ in })
+        guard case let .organizing(_, _, _, _, _, _, _, activeCount) = card.mode() else {
+            Issue.record("缺少整理卡片")
+            return
+        }
+        #expect(activeCount == expected)
+    }
+
+
+    @Test func cancelPendingSelectionRemovesBannerWithoutSubmitting() async throws {
+        var record = savedRecord(status: .queued)
+        record.isTriage = true
+        let api = TriageRecipeJobAPI(id: try #require(record.serverJobId), outcome: "needs_selection")
+        let store = InMemoryActiveRecipeJobStore(records: [record])
+        let coordinator = RecipeGenerationCoordinator(api: api, store: store, recipeRepository: InMemoryRecipeRepository(),
+            isAppActive: { true }, pollInterval: .milliseconds(20))
+        defer { coordinator.closeAccount() }
+        coordinator.restoreOnLaunch()
+        try await waitUntil { coordinator.pendingSelection != nil }
+        #expect(coordinator.cancelSelection(id: record.localID))
+        #expect(coordinator.pendingSelection == nil)
+        #expect(try store.loadAll().isEmpty)
+        #expect(coordinator.activeTasks.isEmpty)
+        let confirmation = await api.lastConfirmation
+        #expect(confirmation == nil)
+    }
+
     @Test(arguments: ["auto_dispatched", "needs_selection", "rejected"])
     func triageTransitionsPersistWithoutPlaceholder(outcome: String) async throws {
         var record = savedRecord(status: .queued)
@@ -34,6 +63,7 @@ struct ServerRecipeJobTests {
             #expect(confirmed)
             #expect(coordinator.pendingSelection == nil)
             #expect(coordinator.activeTasks.count == 2)
+            checkActiveDots(coordinator, expected: 2)
             #expect(Set(coordinator.activeTasks.compactMap(\.resolvedName)) == Set(["cand_1", "cand_2"]))
             let request = try #require(await api.lastConfirmation)
             #expect(Set(request.selections.map(\.plateSeedId)).count == 2)
@@ -420,6 +450,10 @@ struct ServerRecipeJobTests {
         #expect(replay.imagePath == edited.imagePath)
         #expect(replay.effectivePlateID == serverSeed)
         #expect(try repository.recipes().count == 1)
+
+        #expect(coordinator.submit(sourceText: "黄瓜加醋拌匀") == .submitted)
+        try await waitUntil { coordinator.activeTasks.first?.stage == .queued }
+        checkActiveDots(coordinator, expected: 1)
     }
 
     @Test(arguments: [BackendAPIError.networkUnavailable, .timeout, .serverError(503)])

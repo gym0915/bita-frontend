@@ -301,6 +301,11 @@ struct RecipeDetailView: View {
                         mediaRetry: mediaRetry,
                         onDisplayLoadFailure: onDisplayLoadFailure,
                         onStartPlating: { startPlating(recipe) },
+                        onOpenCamera: {
+                            photoLanding = nil
+                            session.isDetailCameraPresented = true
+                            isPhotoCapturePresented = true
+                        },
                         artworkCache: viewModel.artworkCache
                     )
                     .offset(y: -pageTopInset + heroPullFollowOffset)

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 使用 BrandNavigationBadge、SwiftUI、QiShiColor、QiShiSpacing、QiShiMotion、QiShiButtonStyle、QiShiSurface 和 QiShiPaperTexture
  * [OUTPUT]: 提供共用导航栏、折叠滚动和原生下拉刷新。
- * [POS]: 折叠容器测量顶栏。原生刷新页滚回顶端时展开顶栏。
+ * [POS]: 折叠容器测量顶栏。原生刷新页滚回顶端时展开顶栏。根导航栏支持自定义品牌入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -171,8 +171,22 @@ enum QiShiSectionNavigationBackgroundStyle: Equatable {
     case paper
 }
 
+struct QiShiSectionBrandBadge: View {
+    var body: some View {
+        Image("BrandNavigationBadge")
+            .resizable()
+            .scaledToFit()
+            .frame(
+                width: QiShiSectionHeaderLayout.brandBadgeSize,
+                height: QiShiSectionHeaderLayout.brandBadgeSize
+            )
+            .accessibilityHidden(true)
+    }
+}
+
 /// 根页面共用的顶部坐标。中央内容按屏幕中线对齐。
-struct QiShiSectionNavigationBar<Center: View, Trailing: View>: View {
+struct QiShiSectionNavigationBar<Brand: View, Center: View, Trailing: View>: View {
+    @ViewBuilder let brand: Brand
     @ViewBuilder let center: Center
     let backgroundStyle: QiShiSectionNavigationBackgroundStyle
     @ViewBuilder let trailing: Trailing
@@ -181,9 +195,11 @@ struct QiShiSectionNavigationBar<Center: View, Trailing: View>: View {
 
     init(
         backgroundStyle: QiShiSectionNavigationBackgroundStyle,
+        @ViewBuilder brand: () -> Brand,
         @ViewBuilder center: () -> Center,
         @ViewBuilder trailing: () -> Trailing
     ) {
+        self.brand = brand()
         self.center = center()
         self.backgroundStyle = backgroundStyle
         self.trailing = trailing()
@@ -191,20 +207,13 @@ struct QiShiSectionNavigationBar<Center: View, Trailing: View>: View {
 
     var body: some View {
         HStack {
-            Image("BrandNavigationBadge")
-                .resizable()
-                .scaledToFit()
-                .frame(
-                    width: QiShiSectionHeaderLayout.brandBadgeSize,
-                    height: QiShiSectionHeaderLayout.brandBadgeSize
-                )
-                .accessibilityHidden(true)
+            brand
                 .frame(
                     maxWidth: max(QiShiSectionHeaderLayout.brandBadgeSize, (barWidth - centerWidth) / 2),
                     alignment: .leading
                 )
-                Spacer(minLength: 0)
-                trailing
+            Spacer(minLength: 0)
+            trailing
         }
         .frame(height: QiShiSectionHeaderLayout.rowHeight)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
@@ -222,6 +231,17 @@ struct QiShiSectionNavigationBar<Center: View, Trailing: View>: View {
         }
     }
 
+}
+
+extension QiShiSectionNavigationBar where Brand == QiShiSectionBrandBadge {
+    init(
+        backgroundStyle: QiShiSectionNavigationBackgroundStyle,
+        @ViewBuilder center: () -> Center,
+        @ViewBuilder trailing: () -> Trailing
+    ) {
+        self.init(backgroundStyle: backgroundStyle, brand: { QiShiSectionBrandBadge() },
+                  center: center, trailing: trailing)
+    }
 }
 
 /// 顶部右侧或底部悬浮的一到两个操作按钮，共用玻璃外形（支持可选品牌染色）和按压反馈。

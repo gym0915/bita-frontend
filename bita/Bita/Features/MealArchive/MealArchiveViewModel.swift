@@ -550,17 +550,21 @@ final class MealArchiveViewModel {
         hasMoreError = false
 
         let targetKey = dayCacheKey(for: date, calendar: calendar)
-        if !sameDay, var cached = dayCache[targetKey] {
+        if var cached = dayCache[targetKey] {
             cached.lastAccessedTick = nextCacheAccessTick()
             dayCache[targetKey] = cached
-            photos = cached.photos
-            nextOffset = cached.nextOffset
+            if !sameDay {
+                photos = cached.photos
+                nextOffset = cached.nextOffset
+                applyLightweightCardStates(for: cached.photos)
+                refreshDailyBalance(for: date, calendar: calendar)
+            }
             isLoading = false
             stopLoadingIndicator()
-            applyLightweightCardStates(for: cached.photos)
-            refreshDailyBalance(for: date, calendar: calendar)
-            let limit = max(pageSize, cached.photos.count)
-            await fetchPage(date: date, calendar: calendar, offset: 0, limit: limit, generation: generation, silent: true, sameDay: false)
+            let limit = sameDay
+                ? max(pageSize, max(photos.count + 1, cached.photos.count))
+                : max(pageSize, cached.photos.count)
+            await fetchPage(date: date, calendar: calendar, offset: 0, limit: limit, generation: generation, silent: true, sameDay: sameDay)
             return
         }
 

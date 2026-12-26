@@ -158,7 +158,6 @@ struct RootView: View {
                     recipeLibrary: recipeLibrary,
                     recipeGeneration: recipeGeneration,
                     countdownStore: cookingCountdownStore,
-                    calendarSelection: $calendarSelection,
                     containerSize: geometry.size,
                     cameraPresentationNamespace: cameraPresentationNamespace,
                     onTimerTapped: { destination in
@@ -406,6 +405,10 @@ struct RootView: View {
                 sheet: sheet,
                 failedRecipe: failedRecipeToEdit,
                 accountStorageKey: dependencies.accountLayout?.directory.lastPathComponent,
+                allowsRecipeSamples: recipeLibrary.totalRecipeCount == 0
+                    && !recipeGeneration.isActive
+                    && recipeGeneration.failedTasks.isEmpty
+                    && recipeLibrary.finishingGeneration == nil,
                 onRecipeSubmitted: submitRecipeEntry
             )
             .overlay(alignment: .top) {
@@ -742,7 +745,7 @@ struct RootView: View {
             transparentRootBackground: section == .cookingList || section == .home || section == .calendar
         ) {
             NavigationStack {
-                AppSectionPageSwitcher(section: section) { page in
+                AppSectionPageSwitcher(router: router) { page in
                     ZStack {
                         AppSectionView(
                             section: page,

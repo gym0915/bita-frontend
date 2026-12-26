@@ -9,6 +9,20 @@ import Testing
 @testable import Bita
 
 struct MealJobAPIContractTests {
+    @Test func skippedPhotoCanBeCorrected() throws {
+        let snapshot = try JSONDecoder().decode(MealNutritionSnapshot.self, from: Data("""
+            {"name":"包装盒","foods":[],"exclusionReason":"uncertain","imageSummary":"我看到一个黄色盒子。"}
+            """.utf8))
+        #expect(snapshot.isValid)
+        #expect(snapshot.imageSummary == "我看到一个黄色盒子。")
+        #expect(snapshot.exclusionReason == "uncertain")
+        let base = UUID()
+        let request = CreateMealImageAnalysisJobRequest(mealId: UUID(), imageAssetId: UUID(),
+            clientRequestId: UUID(), retryOfJobId: nil, replaceSnapshotId: base)
+        let values = try JSONDecoder().decode([String: String].self, from: JSONEncoder().encode(request))
+        #expect(values["replaceSnapshotId"] == base.uuidString.lowercased())
+    }
+
     @Test func submissionRoutesEncodeExactFieldsAndLowercaseIds() async throws {
         let mealId = UUID()
         let recipeId = UUID()

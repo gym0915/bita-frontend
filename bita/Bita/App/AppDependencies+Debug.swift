@@ -241,9 +241,17 @@ extension AppDependencies {
         let date = Date()
         let calendar = Calendar.autoupdatingCurrent
         let totals = MealNutritionSnapshot.Nutrition(energyKcal: 100, proteinG: 3, fatG: 1, carbsG: 20, fiberG: 1)
-        let food = MealNutritionSnapshot.Food(id: UUID(), name: "米饭", category: "grains_tubers",
+        var food = MealNutritionSnapshot.Food(id: UUID(), name: "米饭", category: "grains_tubers",
             emoji: nil, quantityText: "一碗", estimatedGrams: 100, estimatedEatenGrams: 100,
             eaten: true, isDeleted: false, ingredients: [], nutrition: totals, assumption: nil)
+        if ProcessInfo.processInfo.arguments.contains("--balance-ingredients") {
+            let items = [("米饭","grains_tubers"), ("番茄","vegetables"), ("苹果","fruits"),
+                         ("鱼肉","seafood"), ("蛋","eggs"), ("核桃","nuts_seeds"), ("牛奶","dairy")]
+            food.ingredients = items.map { name, code in
+                .init(id: UUID(), name: name, category: code, emoji: nil, estimatedRetainedGrams: 10,
+                      estimatedEatenGrams: 10, eaten: true, isDeleted: false, nutrition: .unknown, assumption: nil)
+            }
+        }
         let snapshot = MealNutritionSnapshot(name: "米饭", foods: [food])
         let analysis = MealSyncedNutritionAnalysisDTO(id: UUID(), version: 1, previousSnapshotId: nil,
             formatVersion: 1, snapshot: snapshot, totals: totals, provider: nil, modelName: nil,

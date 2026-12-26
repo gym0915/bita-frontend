@@ -141,7 +141,7 @@ struct RecipeLibraryRowCard: View {
                 .overlay {
                     cardShape.strokeBorder(QiShiColor.borderSubtle.opacity(0.55), lineWidth: QiShiBorder.hairline)
                 }
-                .qiShiShadow(.surfaceFloating)
+                .qiShiShadow(.recipeListCard)
         }
         .padding(.top, 24)
         .onScrollVisibilityChange(threshold: 0.01) { isVisible = $0 }

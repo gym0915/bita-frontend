@@ -7,15 +7,14 @@
 import SwiftUI
 import UIKit
 
-/// 独立托管底部所有悬浮层（羽化遮罩、首页空态引导箭头、倒计时胶囊、返回今天按钮、上下文主操作按钮），
-/// 将 1s 倒计时刷新、60s 跨天刷新与底栏显隐状态完全隔离在此子容器内，不触发 RootView 重绘。
+/// 独立托管底部所有悬浮层（羽化遮罩、首页空态引导箭头、倒计时胶囊、上下文主操作按钮），
+/// 将 1s 倒计时刷新与底栏显隐状态完全隔离在此子容器内，不触发 RootView 重绘。
 struct RootBottomOverlayContainer: View {
     let router: AppRouter
     let chromeState: RootChromeState
     let recipeLibrary: RecipeLibraryViewModel
     let recipeGeneration: RecipeGenerationCoordinator
     let countdownStore: CookingCountdownStore
-    @Binding var calendarSelection: Date
     let containerSize: CGSize
     let cameraPresentationNamespace: Namespace.ID
     let onTimerTapped: (CookingCountdownStore.Destination) -> Void
@@ -69,7 +68,6 @@ struct RootBottomOverlayContainer: View {
 
             AppBottomNavigation(
                 router: router,
-                calendarSelection: calendarSelection,
                 countdownStore: countdownStore,
                 showsCookingListNutritionAction: chromeState.showsCookingListNutritionAction,
                 cameraPresentationNamespace: cameraPresentationNamespace,
@@ -77,11 +75,6 @@ struct RootBottomOverlayContainer: View {
                 onCookingNutritionTapped: onCookingNutritionTapped,
                 isAddingCookingMeals: isAddingCookingMeals
             )
-            .overlay(alignment: .bottomTrailing) {
-                if router.selectedSection == .calendar && router.path(for: .calendar).isEmpty {
-                    CalendarReturnTodayButton(calendarSelection: $calendarSelection)
-                }
-            }
             .padding(.horizontal, QiShiSpacing.large)
             .padding(.top, QiShiSpacing.xSmall)
             .padding(.bottom, QiShiSpacing.xSmall)
@@ -96,41 +89,8 @@ struct RootBottomOverlayContainer: View {
     }
 }
 
-private struct CalendarReturnTodayButton: View {
-    @Binding var calendarSelection: Date
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            let dates = WeeklyCalendarDates()
-            if dates.week(calendarSelection) < dates.week(context.date) {
-                Button {
-                    let today = Calendar.autoupdatingCurrent.startOfDay(for: Date())
-                    if !Calendar.autoupdatingCurrent.isDate(calendarSelection, inSameDayAs: today) {
-                        withAnimation(QiShiMotion.navigationSelection(reduceMotion: reduceMotion)) {
-                            calendarSelection = today
-                        }
-                        UISelectionFeedbackGenerator().selectionChanged()
-                    }
-                } label: {
-                    QiShiIconView(icon: .returnToday, size: QiShiIconSize.medium, isDecorative: true)
-                        .frame(width: 44, height: 44)
-                        .contentShape(Capsule())
-                }
-                .foregroundStyle(QiShiColor.textPrimary)
-                .qiShiNavigationCapsuleSurface(interactive: true)
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("calendar.today"))
-                .accessibilityIdentifier("calendar-return-today")
-                .offset(y: -(56 + QiShiSpacing.small))
-            }
-        }
-    }
-}
-
 private struct AppBottomNavigation: View {
     let router: AppRouter
-    let calendarSelection: Date
     let countdownStore: CookingCountdownStore
     let showsCookingListNutritionAction: Bool
     let cameraPresentationNamespace: Namespace.ID
@@ -178,29 +138,22 @@ private struct AppBottomNavigation: View {
                             .disabled(isAddingCookingMeals)
                         }
                     } else if router.selectedSection == .calendar || router.selectedSection == .mealArchive {
-                        TimelineView(.periodic(from: .now, by: 60)) { context in
-                            let dates = WeeklyCalendarDates()
-                            let isEnabled = router.selectedSection != .calendar
-                                || dates.week(calendarSelection) == dates.week(context.date)
-                            QiShiSectionNavigationActions(
-                                large: true,
-                                tint: isEnabled ? QiShiColor.brandPrimary : nil,
-                                interactive: isEnabled
-                            ) {
-                                Button {
-                                    router.presentContextualAction()
-                                } label: {
-                                    QiShiIconView(
-                                        icon: isEnabled ? .capture : .captureDisabled,
-                                        size: 24,
-                                        isDecorative: true,
-                                        tint: isEnabled ? QiShiColor.textInverse : QiShiColor.iconSecondary
-                                    )
-                                }
-                                .disabled(!isEnabled)
+                        QiShiSectionNavigationActions(
+                            large: true,
+                            tint: QiShiColor.brandPrimary
+                        ) {
+                            Button {
+                                router.presentContextualAction()
+                            } label: {
+                                QiShiIconView(
+                                    icon: .capture,
+                                    size: 24,
+                                    isDecorative: true,
+                                    tint: QiShiColor.textInverse
+                                )
                             }
-                            .qiShiCameraTransitionSource(id: "meal-camera", in: cameraPresentationNamespace)
                         }
+                        .qiShiCameraTransitionSource(id: "meal-camera", in: cameraPresentationNamespace)
                     } else {
                         QiShiSectionNavigationActions(
                             large: true,
@@ -549,7 +502,10 @@ struct RecipeLibraryEmptyGuide: View {
 
 private struct RecipeLibraryEmptyArrow: Shape {
     func path(in rect: CGRect) -> Path {
-        let start = CGPoint(x: rect.midX + QiShiSpacing.xLarge, y: rect.midY + QiShiSpacing.screen + QiShiSpacing.xLarge)
+        let start = CGPoint(
+            x: rect.midX + QiShiSpacing.xLarge,
+            y: rect.midY + QiShiSpacing.screen + QiShiSpacing.xLarge + 56
+        )
         let buttonCenter = CGPoint(
             x: rect.maxX - QiShiSpacing.regular - 28,
             y: rect.maxY - QiShiSpacing.xSmall - 28
@@ -565,28 +521,28 @@ private struct RecipeLibraryEmptyArrow: Shape {
         var path = Path()
         path.move(to: start)
         path.addCurve(
-            to: CGPoint(x: start.x - 8, y: start.y + 103),
-            control1: CGPoint(x: start.x - 12, y: start.y + 25),
-            control2: CGPoint(x: start.x - 14, y: start.y + 75)
+            to: CGPoint(x: start.x - 8, y: start.y + 84),
+            control1: CGPoint(x: start.x - 12, y: start.y + 20),
+            control2: CGPoint(x: start.x - 14, y: start.y + 62)
         )
         path.addCurve(
-            to: CGPoint(x: start.x + 76, y: start.y + 139),
-            control1: CGPoint(x: start.x - 6, y: start.y + 133),
-            control2: CGPoint(x: start.x + 66, y: start.y + 151)
+            to: CGPoint(x: start.x + 76, y: start.y + 114),
+            control1: CGPoint(x: start.x - 6, y: start.y + 109),
+            control2: CGPoint(x: start.x + 66, y: start.y + 124)
         )
         path.addCurve(
-            to: CGPoint(x: start.x + 63, y: start.y + 97),
-            control1: CGPoint(x: start.x + 96, y: start.y + 136),
-            control2: CGPoint(x: start.x + 84, y: start.y + 96)
+            to: CGPoint(x: start.x + 63, y: start.y + 79),
+            control1: CGPoint(x: start.x + 96, y: start.y + 111),
+            control2: CGPoint(x: start.x + 84, y: start.y + 78)
         )
         path.addCurve(
-            to: CGPoint(x: start.x + 31, y: start.y + 148),
-            control1: CGPoint(x: start.x + 44, y: start.y + 91),
-            control2: CGPoint(x: start.x + 19, y: start.y + 125)
+            to: CGPoint(x: start.x + 31, y: start.y + 121),
+            control1: CGPoint(x: start.x + 44, y: start.y + 74),
+            control2: CGPoint(x: start.x + 19, y: start.y + 102)
         )
         path.addCurve(
             to: tip,
-            control1: CGPoint(x: start.x + 37, y: start.y + 190),
+            control1: CGPoint(x: start.x + 37, y: start.y + 156),
             control2: lastControl
         )
         path.move(to: CGPoint(x: arrowBase.x + perpendicular.dx, y: arrowBase.y + perpendicular.dy))
@@ -601,6 +557,7 @@ struct AppSheetView: View {
     let sheet: AppSheet
     let failedRecipe: FailedRecipeGenerationItem?
     let accountStorageKey: String?
+    let allowsRecipeSamples: Bool
     let onRecipeSubmitted: (String, UUID?) -> RecipeGenerationSubmitResult
 
     @ViewBuilder
@@ -610,6 +567,7 @@ struct AppSheetView: View {
                 initialSourceText: failedRecipe?.sourceText ?? "",
                 replacingFailedTaskID: failedRecipe?.id,
                 accountStorageKey: accountStorageKey,
+                allowsSampleSuggestions: allowsRecipeSamples,
                 onConfirm: onRecipeSubmitted
             )
             .presentationDetents([.large])
@@ -630,7 +588,8 @@ struct AppSheetView: View {
                     }
                 }
             }
-            .presentationDetents([.medium, .large])
+            .progressiveSheet()
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("sheet-" + sheet.rawValue)
         }
     }

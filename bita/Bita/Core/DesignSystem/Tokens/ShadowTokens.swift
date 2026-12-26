@@ -10,6 +10,7 @@ enum QiShiShadow: CaseIterable {
     case imageSoft
     case imageContact
     case surfaceFloating
+    case recipeListCard
     case navigationFloating
     case searchFloating
 
@@ -27,6 +28,8 @@ enum QiShiShadow: CaseIterable {
             QiShiShadowParameters(opacity: 0.05, radius: 2.5, x: 0, y: 2)
         case (.imageContact, .dark):
             QiShiShadowParameters(opacity: 0.14, radius: 3, x: 0, y: 3)
+        case (.recipeListCard, _):
+            QiShiShadowParameters(opacity: colorScheme == .dark ? 0.18 : 0.045, radius: 6, x: 0, y: 2)
         case (.surfaceFloating, .light):
             QiShiShadowParameters(opacity: 0.045, radius: 10, x: 0, y: 4)
         case (.surfaceFloating, .dark):

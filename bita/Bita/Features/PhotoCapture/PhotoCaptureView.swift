@@ -541,20 +541,83 @@ struct PhotoCaptureView: View {
     }
 
     private var cameraStatus: some View {
-        VStack(spacing: QiShiSpacing.small) {
-            Text(LocalizedStringKey(viewModel.phase == .denied ? "photoCapture.denied" : "photoCapture.unavailable"))
-                .qiShiTypography(.body)
-            if viewModel.phase == .denied {
-                Button("photoCapture.settings") {
-                    if let url = URL(string: UIApplication.openSettingsURLString) {
-                        UIApplication.shared.open(url)
+        let isDenied = viewModel.phase == .denied
+        return VStack(spacing: QiShiSpacing.regular) {
+            Image(systemName: isDenied ? "camera.fill" : "video.slash.fill")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(QiShiColor.cameraOverlay)
+                .frame(width: 48, height: 48)
+                .background(QiShiColor.cameraOverlay.opacity(0.14), in: Circle())
+                .accessibilityHidden(true)
+
+            VStack(spacing: QiShiSpacing.xxSmall) {
+                Text(LocalizedStringKey(isDenied ? "photoCapture.denied.title" : "photoCapture.unavailable.title"))
+                    .qiShiTypography(.body)
+                    .fontWeight(.semibold)
+                Text(LocalizedStringKey(isDenied ? "photoCapture.denied" : "photoCapture.unavailable"))
+                    .qiShiTypography(.caption)
+                    .foregroundStyle(QiShiColor.cameraOverlay.opacity(0.82))
+                    .multilineTextAlignment(.center)
+            }
+
+            VStack(spacing: QiShiSpacing.xSmall) {
+                if isDenied {
+                    Button {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
+                        }
+                    } label: {
+                        Text("photoCapture.settings")
+                            .qiShiTypography(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(QiShiColor.textPrimary)
+                            .padding(.horizontal, QiShiSpacing.large)
+                            .padding(.vertical, QiShiSpacing.small)
+                            .background(QiShiColor.cameraOverlay, in: Capsule())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("photo-capture-open-settings")
+
+                    if viewModel.canSelectPhoto {
+                        Button {
+                            session?.emitFeedback(.impactLight)
+                            isPhotoPickerPresented = true
+                        } label: {
+                            Text("photoCapture.chooseFromAlbum")
+                                .qiShiTypography(.caption)
+                                .foregroundStyle(QiShiColor.cameraOverlay.opacity(0.88))
+                                .padding(.horizontal, QiShiSpacing.regular)
+                                .padding(.vertical, QiShiSpacing.xSmall)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("photo-capture-fallback-album")
+                    }
+                } else if viewModel.canSelectPhoto {
+                    Button {
+                        session?.emitFeedback(.impactLight)
+                        isPhotoPickerPresented = true
+                    } label: {
+                        Text("photoCapture.chooseFromAlbum")
+                            .qiShiTypography(.caption)
+                            .fontWeight(.semibold)
+                            .foregroundStyle(QiShiColor.textPrimary)
+                            .padding(.horizontal, QiShiSpacing.large)
+                            .padding(.vertical, QiShiSpacing.small)
+                            .background(QiShiColor.cameraOverlay, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("photo-capture-fallback-album")
                 }
             }
         }
         .foregroundStyle(QiShiColor.cameraOverlay)
+        .frame(maxWidth: 280)
         .padding(QiShiSpacing.large)
-        .background(QiShiColor.cameraPreview.opacity(0.65), in: RoundedRectangle(cornerRadius: QiShiRadius.controlRegular))
+        .background(QiShiColor.cameraPreview.opacity(0.76), in: RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
+                .stroke(QiShiColor.cameraOverlay.opacity(0.14), lineWidth: QiShiBorder.hairline)
+        }
         .padding(.horizontal, QiShiSpacing.large)
     }
 

@@ -48,11 +48,13 @@ struct CreateMealImageAnalysisJobRequest: Encodable, Equatable, Sendable {
     let clientRequestId: UUID
     let retryOfJobId: UUID?
 
-    private enum CodingKeys: String, CodingKey { case mealId, imageAssetId, clientRequestId, retryOfJobId }
+    var replaceSnapshotId: UUID? = nil
+    private enum CodingKeys: String, CodingKey { case mealId, imageAssetId, clientRequestId, retryOfJobId, replaceSnapshotId }
 
     func encode(to encoder: Encoder) throws {
         var fields = encoder.container(keyedBy: CodingKeys.self)
         try fields.encode(mealId.uuidString.lowercased(), forKey: .mealId)
+        try fields.encodeIfPresent(replaceSnapshotId?.uuidString.lowercased(), forKey: .replaceSnapshotId)
         try fields.encode(imageAssetId.uuidString.lowercased(), forKey: .imageAssetId)
         try fields.encode(clientRequestId.uuidString.lowercased(), forKey: .clientRequestId)
         try fields.encodeIfPresent(retryOfJobId?.uuidString.lowercased(), forKey: .retryOfJobId)

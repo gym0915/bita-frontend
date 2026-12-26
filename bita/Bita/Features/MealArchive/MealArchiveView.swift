@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
+ * [INPUT]: 依赖 combinedStickerContour 图文模切、UIKit 长按识别器、共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas（交错竖孔洞洞墙、一行 3 盘图防重叠摆放、拆解式 Peel-Off 长按揭起/拖放/旋转/点击落地交互与切换日期动效）和 MealMicrophoneTip。
- * [POS]: 食记主页洞洞墙画布。原图和盘图等待完整成品，空间位置与角度实时持久化同步。
+ * [POS]: 食记主页洞洞墙画布。原图和盘图就绪后依次落下，空间位置与角度实时持久化同步。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -26,6 +26,7 @@ struct MealArchiveCanvas: View {
     var onLoadWeeklyBalance: () -> MealBalanceSummary = { .empty }
     var onBottomNavigationVisibilityChange: (Bool) -> Void = { _ in }
     var onRefresh: () async -> Void = {}
+    var onCaptureMeal: (() -> Void)? = nil
     let onLoadMore: (UUID?) -> Void
     let onSelect: (UUID) -> Void
     let onDelete: (UUID) throws -> Void
@@ -39,6 +40,7 @@ struct MealArchiveCanvas: View {
     @GestureState private var rotationTouch: CGPoint?
     @State private var rotateLastRadians: [UUID: Double] = [:]
     @State private var rotateLiveDegrees: [UUID: Double] = [:]
+    @State private var entranceQueue: [UUID] = []
     @State private var entranceSettledIDs: Set<UUID> = []
     @State private var showDeleteError = false
     @State private var isBalanceSheetPresented = false
@@ -97,6 +99,7 @@ struct MealArchiveCanvas: View {
                     landActiveSticker(animated: false)
                     livePlacements.removeAll()
                     peelDirections.removeAll()
+                    entranceQueue.removeAll()
                     entranceSettledIDs.removeAll()
                     Task { @MainActor in
                         await Task.yield()
@@ -141,8 +144,6 @@ struct MealArchiveCanvas: View {
                 dailySummary: dailyBalance,
                 loadWeeklySummary: onLoadWeeklyBalance
             )
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
         }
     }
 
@@ -151,6 +152,8 @@ struct MealArchiveCanvas: View {
             .frame(height: QiShiSectionHeaderLayout.height)
     }
 
+    private let calendarInset = QiShiSpacing.large
+
     private var calendarStrip: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let dates = WeeklyCalendarDates()
@@ -158,7 +161,7 @@ struct MealArchiveCanvas: View {
                 selection: $selection,
                 showsTodayButton: false,
                 compact: true,
-                horizontalInset: QiShiSpacing.large,
+                horizontalInset: calendarInset,
                 upperBound: dates.day(context.date),
                 hasRecord: { date in
                     let key = MealLocalDateFormatter.localDateString(for: date, timeZone: dates.calendar.timeZone)
@@ -187,28 +190,29 @@ struct MealArchiveCanvas: View {
             viewportHeight: max(520, viewportHeight - QiShiSpacing.xSmall)
         )
         let plateSide = MealWallLayoutEngine.plateSide(for: safeWidth)
-        let clipShape = UnevenRoundedRectangle(
-            topLeadingRadius: QiShiRadius.sheet,
-            bottomLeadingRadius: 0,
-            bottomTrailingRadius: 0,
-            topTrailingRadius: QiShiRadius.sheet,
-            style: .continuous
-        )
+        let clipShape = RoundedRectangle(cornerRadius: QiShiRadius.sheet, style: .continuous)
+        let dayWidth = (safeWidth - 2 * calendarInset) / 7
+        let mondayCenter = calendarInset + dayWidth / 2
 
         return ZStack(alignment: .topLeading) {
             MealPegboardBackground()
                 .contentShape(Rectangle())
                 .onTapGesture { landActiveSticker(animated: true) }
 
-            MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
-                .padding(.leading, 14)
-                .padding(.top, 14)
-                .zIndex(top + 3)
+            HStack(spacing: QiShiSpacing.regular) {
+                MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
+                CalendarReturnTodayButton(calendarSelection: $selection)
+            }
+            .frame(height: 48)
+            .padding(.leading, mondayCenter - QiShiSpacing.xSmall)
+            .padding(.trailing, hasRainbow ? 176 : calendarInset)
+            .zIndex(top + 3)
 
             if hasRainbow {
-                MealRainbowCornerSticker(
+                MealIndexTabsView(
                     summary: dailyBalance,
-                    dateKey: selectedDateKey
+                    dateKey: selectedDateKey,
+                    isReceding: liftedMealID != nil
                 ) {
                     landActiveSticker(animated: true)
                     session.emitFeedback(.selection)
@@ -216,15 +220,17 @@ struct MealArchiveCanvas: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .topTrailing)
                 .zIndex(top + 4)
-                .transition(.scale(scale: 0.82, anchor: .topTrailing).combined(with: .opacity))
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
 
             // 洞洞墙盘图贴纸层（按摆放顺序堆叠，支持长按揭起、拖放、旋转、点击详情）
+            let dayKey = selectedDateKey
             ForEach(photos, id: \.id) { photo in
-                if let placement = resolvedPlacements[photo.id] {
+                if (photo.mealLocalDate.isEmpty || photo.mealLocalDate == dayKey),
+                   let placement = resolvedPlacements[photo.id] {
                     let center = MealWallLayoutEngine.point(for: placement, boardWidth: safeWidth)
                     let isLifted = liftedMealID == photo.id
-                    let isSettled = reduceMotion || entranceSettledIDs.contains(photo.id)
+                    let isSettled = reduceMotion || landing?.id == photo.id || entranceSettledIDs.contains(photo.id)
 
                     pegboardStickerItem(
                         photo: photo,
@@ -253,6 +259,18 @@ struct MealArchiveCanvas: View {
                 .allowsHitTesting(false)
         }
         .padding(.top, QiShiSpacing.xSmall)
+        .task(id: entranceQueue.first) {
+            guard let id = entranceQueue.first else { return }
+            if reduceMotion {
+                entranceSettledIDs.formUnion(entranceQueue)
+                entranceQueue.removeAll()
+                return
+            }
+            try? await Task.sleep(for: .seconds(QiShiMotion.feedbackDuration))
+            guard !Task.isCancelled, entranceQueue.first == id else { return }
+            entranceQueue.removeFirst()
+            entranceSettledIDs.insert(id)
+        }
         .task {
             if !reduceMotion { await StickerPeelEffect.prepare() }
         }
@@ -262,7 +280,6 @@ struct MealArchiveCanvas: View {
                     onUpdateWallPlacement(photo.id, initial)
                 }
             }
-            scheduleStickerEntranceAnimations()
             if !photos.isEmpty && !isLoading {
                 onLoadMore(photos.last?.id)
             }
@@ -272,6 +289,34 @@ struct MealArchiveCanvas: View {
     // =========================================================================
     // 盘图与名称共用纸面形变，编辑控件独立接收手势。
     // =========================================================================
+
+    private func stickerPaper(photo: MealPhoto, placement: MealWallPlacement, plateSide: CGFloat) -> some View {
+        // 图文在同一纸面上模切，编辑手柄位于纸面之外。
+        VStack(spacing: -13) {
+            FoodImageView(
+                size: .small,
+                available: CGSize(width: plateSide, height: 0),
+                aspectRatio: photoAspectRatio(photo)
+            ) {
+                photoImage(photo)
+            }
+            .scaleEffect(1.05, anchor: .bottom)
+            .contentShape(Rectangle())
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(named: Text("icon.remove.label")) {
+                liftSticker(photo.id, placement: placement)
+            }
+            .accessibilityIdentifier(
+                landing?.id == photo.id
+                    ? (landing?.styled == true ? "meal-photo-sticker-styled" : "meal-photo-subject-landing")
+                    : "meal-photo-\(photo.id.uuidString)"
+            )
+
+            stickerNameBadge(for: photo)
+        }
+        .combinedStickerContour()
+        .contentShape(Rectangle())
+    }
 
     private func pegboardStickerItem(
         photo: MealPhoto,
@@ -283,38 +328,19 @@ struct MealArchiveCanvas: View {
         isLifted: Bool,
         isSettled: Bool
     ) -> some View {
-        let longPressAndDrag = LongPressGesture(minimumDuration: isLifted ? 0 : 0.3, maximumDistance: 10)
-            .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named("pegboard")))
-            .onChanged { value in
-                switch value {
-                case .first(true):
-                    break
-                case .second(true, let drag):
-                    if liftedMealID != photo.id {
-                        liftSticker(photo.id, placement: placement)
-                    }
-                    if let drag {
-                        if peelDirections[photo.id] == nil {
-                            peelDirections[photo.id] = CGVector(
-                                dx: drag.startLocation.x - center.x, dy: drag.startLocation.y - center.y
-                            )
-                        }
-                        handleStickerDragChanged(
-                            photo: photo,
-                            currentCenter: center,
-                            angle: angle,
-                            translation: drag.translation,
-                            boardWidth: boardWidth
-                        )
-                    }
-                default:
-                    break
-                }
+        let longPressAndDrag = MealStickerPress(isLifted: isLifted) { point in
+            if liftedMealID != photo.id {
+                liftSticker(photo.id, placement: placement)
             }
-            .onEnded { value in
-                guard case .second(true, _) = value, dragStartCenter[photo.id] != nil else { return }
-                commitStickerDragEnded(photoID: photo.id)
-            }
+            peelDirections[photo.id] = CGVector(dx: point.x - center.x, dy: point.y - center.y)
+        } move: { translation in
+            handleStickerDragChanged(
+                photo: photo, currentCenter: center, angle: angle,
+                translation: translation, boardWidth: boardWidth
+            )
+        } finish: {
+            if dragStartCenter[photo.id] != nil { commitStickerDragEnded(photoID: photo.id) }
+        }
 
         let tap = TapGesture().onEnded {
             if let liftedMealID {
@@ -325,41 +351,19 @@ struct MealArchiveCanvas: View {
         }
 
         return ZStack {
-            // 本体层：盘图贴纸 + 底部模切菜名贴纸（保持前端原有贴纸渲染风格）
-            VStack(spacing: -14) {
-                FoodImageView(
-                    size: .small,
-                    available: CGSize(width: plateSide, height: 0),
-                    aspectRatio: photoAspectRatio(photo)
-                ) {
-                    photoImage(photo)
-                }
-                .contentShape(Rectangle())
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction(named: Text("icon.remove.label")) {
-                    liftSticker(photo.id, placement: placement)
-                }
-                .accessibilityIdentifier(
-                    landing?.id == photo.id
-                        ? (landing?.styled == true ? "meal-photo-sticker-styled" : "meal-photo-subject-landing")
-                        : "meal-photo-\(photo.id.uuidString)"
-                )
-
-                stickerNameBadge(for: photo)
-                    .zIndex(1)
-            }
-            .contentShape(Rectangle())
+            stickerPaper(photo: photo, placement: placement, plateSide: plateSide)
+            // 长按成功前，洞洞墙仍可接收从贴纸开始的滑动。
             .gesture(longPressAndDrag)
             .simultaneousGesture(tap)
             .stickerPeelEffect(
-                isLifted: isLifted,
+                isLifted: isLifted || !isSettled,
                 rotation: .degrees(angle),
                 direction: peelDirections[photo.id] ?? CGVector(dx: 0, dy: -1)
             )
             .overlay {
                 if isLifted {
                     GeometryReader { proxy in
-                        let radius = proxy.size.height / 2 + 12
+                        let radius = proxy.size.height / 2 + 24
                         let radians = angle * .pi / 180
                         let resting = CGPoint(
                             x: center.x - radius * sin(radians),
@@ -390,8 +394,8 @@ struct MealArchiveCanvas: View {
             }
         }
         .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: isLifted)
-        .scaleEffect(isSettled ? 1 : 1.023)
-        .offset(y: isSettled ? 0 : -3.36)
+        .allowsHitTesting(isSettled)
+        .accessibilityHidden(!isSettled)
         .opacity(isSettled ? 1 : 0)
         .animation(
             reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: 0.22),
@@ -507,19 +511,19 @@ struct MealArchiveCanvas: View {
     private func stickerNameBadge(for photo: MealPhoto) -> some View {
         switch MealCardLabel(photo: photo, analysis: analyses[photo.id]) {
         case .analyzing:
-            MealNameSticker(name: Text("mealArchive.card.analyzing"), cacheKey: "analyzing", id: photo.id)
+            MealNameSticker(name: Text("mealArchive.card.analyzing"), cacheKey: "analyzing")
                 .accessibilityIdentifier("meal-photo-analyzing")
         case .retry:
             Button {
                 session.emitFeedback(.selection)
                 onRetry(photo.id)
             } label: {
-                MealNameSticker(name: Text("mealArchive.card.retry"), cacheKey: "retry", id: photo.id)
+                MealNameSticker(name: Text("mealArchive.card.retry"), cacheKey: "retry")
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("meal-photo-retry-\(photo.id.uuidString)")
         case .name(let name):
-            MealNameSticker(name: Text(verbatim: name), cacheKey: name, id: photo.id)
+            MealNameSticker(name: Text(verbatim: name), cacheKey: name)
         case .none:
             EmptyView()
         }
@@ -528,44 +532,50 @@ struct MealArchiveCanvas: View {
     @ViewBuilder
     private func emptyOrErrorOverlay(boardWidth: CGFloat, viewportHeight: CGFloat) -> some View {
         if photos.isEmpty {
-            VStack(spacing: QiShiSpacing.small) {
+            let isInteractive = hasLoadError || (!isLoading && !isRestoringDate)
+            let isToday = Calendar.autoupdatingCurrent.isDateInToday(selection)
+            Group {
                 if hasLoadError {
-                    Text("mealArchive.loadError")
-                        .qiShiTypography(.detailStepNumber)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                    QiShiStateView(
+                        kind: .error,
+                        title: "mealArchive.loadError",
+                        message: "mealArchive.loadError.message",
+                        actionTitle: "mealDetail.retry",
+                        actionAccessibilityIdentifier: "meal-archive-error-retry",
+                        action: {
+                            session.emitFeedback(.selection)
+                            Task { await onRefresh() }
+                        }
+                    )
+                    .accessibilityIdentifier("meal-archive-error")
                 } else if isLoading || isRestoringDate {
                     if isRestoringDate || (showsEmptyLoading ?? true) {
                         Color.clear
                             .frame(width: 112, height: 112)
                     }
                 } else {
-                    if let uiImage = UIImage(named: QiShiStateIllustration.emptyMeals.assetName) {
-                        Image(uiImage: uiImage)
-                            .renderingMode(.original)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 108, height: 108)
-                            .accessibilityHidden(true)
-                    } else {
-                        ZStack {
-                            Circle()
-                                .fill(QiShiColor.surfaceRaised)
-                                .frame(width: 56, height: 56)
-                                .overlay {
-                                    Circle().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
-                                }
-                                .qiShiShadow(.surfaceFloating)
-                            QiShiIconView(icon: .capture, size: 24, isDecorative: true, tint: QiShiColor.brandPrimary)
+                    QiShiStateView(
+                        kind: .empty,
+                        illustration: .emptyMeals,
+                        title: isToday ? "mealArchive.empty.today.title" : "mealArchive.empty.title",
+                        message: isToday ? "mealArchive.empty.today.message" : "mealArchive.empty.message",
+                        actionTitle: onCaptureMeal == nil
+                            ? nil
+                            : (isToday ? "mealArchive.empty.action" : "mealArchive.empty.backfillAction"),
+                        actionAccessibilityIdentifier: "meal-archive-empty-action",
+                        action: onCaptureMeal.map { capture in
+                            {
+                                session.emitFeedback(.selection)
+                                capture()
+                            }
                         }
-                    }
-                    Text("mealArchive.empty")
-                        .qiShiTypography(.detailStepNumber)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                    )
+                    .accessibilityIdentifier("meal-archive-empty")
                 }
             }
             .frame(maxWidth: .infinity)
             .position(x: boardWidth / 2, y: max(220, viewportHeight * 0.44))
-            .allowsHitTesting(false)
+            .allowsHitTesting(isInteractive)
         }
     }
 
@@ -597,22 +607,9 @@ struct MealArchiveCanvas: View {
         return merged
     }
 
-    private func scheduleStickerEntranceAnimations() {
-        let ids = photos.map(\.id)
-        if reduceMotion {
-            entranceSettledIDs.formUnion(ids)
-            return
-        }
-        for (index, id) in ids.enumerated() where !entranceSettledIDs.contains(id) {
-            let delay = min(Double(index) * 0.024, 0.084)
-            Task { @MainActor in
-                if delay > 0 {
-                    try? await Task.sleep(for: .seconds(delay))
-                }
-                guard !Task.isCancelled else { return }
-                entranceSettledIDs.insert(id)
-            }
-        }
+    private func enqueueSticker(_ id: UUID) {
+        guard !entranceSettledIDs.contains(id), !entranceQueue.contains(id) else { return }
+        entranceQueue.append(id)
     }
 
     private func liftSticker(_ id: UUID, placement: MealWallPlacement) {
@@ -707,6 +704,7 @@ struct MealArchiveCanvas: View {
                 }
             }
             .aspectRatio(photoAspectRatio(photo), contentMode: .fit)
+            .onAppear { entranceSettledIDs.insert(photo.id) }
             .frame(maxWidth: .infinity)
             if let landingNamespace {
                 image.matchedGeometryEffect(
@@ -720,7 +718,9 @@ struct MealArchiveCanvas: View {
                 image
             }
         } else if let request = photo.derivedArtworkRequest {
-            DerivedArtworkImage(request: request, retry: platedRetry)
+            DerivedArtworkImage(request: request, retry: platedRetry,
+                                onReady: { enqueueSticker(photo.id) },
+                                onLoadFailure: { enqueueSticker(photo.id) })
                 .aspectRatio(photo.platedArtwork == nil ? photoAspectRatio(photo) : 1, contentMode: .fit)
         } else {
             Group {
@@ -728,6 +728,7 @@ struct MealArchiveCanvas: View {
                    let asset = photo.displayAssetID,
                    mediaDownload?.downloadState(for: asset) == .unavailable {
                     RecipeEmptyPlateArtworkView(recipeID: photo.id, showsAwaitingTag: false)
+                        .onAppear { enqueueSticker(photo.id) }
                 } else if photo.image.size == .zero, let asset = photo.displayAssetID,
                           let state = mediaDownload?.downloadState(for: asset),
                           state == .loading || (state == .idle && !photo.isDisplayLocalReady) {
@@ -735,10 +736,12 @@ struct MealArchiveCanvas: View {
                 } else if photo.image.size == .zero {
                     QiShiIconView(icon: .photo, size: QiShiIconSize.large, isDecorative: false, tint: QiShiColor.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 88)
+                        .onAppear { enqueueSticker(photo.id) }
                 } else {
                     Image(uiImage: photo.image)
                         .resizable()
                         .scaledToFit()
+                        .onAppear { enqueueSticker(photo.id) }
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -752,39 +755,105 @@ struct MealArchiveCanvas: View {
 private struct MealNameSticker: View {
     let name: Text
     let cacheKey: String
-    let id: UUID
     @State private var textSize: CGSize = .zero
 
     private var label: some View {
         name
-            .font(QiShiTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 12.5).weight(.medium))
+            .font(QiShiTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 13).weight(.medium))
             .foregroundStyle(QiShiColor.textPrimary)
             .multilineTextAlignment(.center)
             .lineLimit(2)
-            .frame(maxWidth: 96)
-            .fixedSize(horizontal: true, vertical: true)
+            .frame(width: 92)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     var body: some View {
-        label
-            .hidden()
-            .accessibilityHidden(true)
+        label.hidden()
             .onGeometryChange(for: CGSize.self) { $0.size } action: { textSize = $0 }
             .overlay {
-                if textSize.width > 0, textSize.height > 0 {
-                    let padX: CGFloat = 13
-                    let padY: CGFloat = 11
+                if textSize.height > 0 {
                     StickerView(
-                        size: CGSize(width: textSize.width + padX * 2, height: textSize.height + padY * 2),
-                        appearance: .labelDieCut,
+                        size: CGSize(width: textSize.width + 16, height: textSize.height + 16),
+                        ringWidth: 4.5,
+                        appearance: .labelDieCut.withoutRim,
                         cacheKey: "meal-peg-label-\(cacheKey)"
-                    ) {
-                        label.frame(width: textSize.width, height: textSize.height)
-                    }
-                    .accessibilityElement(children: .combine)
+                    ) { label }
                 }
             }
-            .padding(.top, 6)
-            .padding(.bottom, 8)
+            .padding(.vertical, 5)
+    }
+}
+
+struct MealMicrophoneTip: View {
+    @AppStorage("meal.microphoneTipDismissed") private var isDismissed = false
+
+    var body: some View {
+        if !isDismissed {
+            HStack(spacing: QiShiSpacing.xSmall) {
+                Text("mealDetail.microphoneTip")
+                    .accessibilityIdentifier("meal-microphone-tip")
+                    .qiShiTypography(.detailStepNumber)
+                    .foregroundStyle(QiShiColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button { isDismissed = true } label: {
+                    QiShiIconView(icon: .close, size: QiShiIconSize.small, isDecorative: true)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("icon.close.label"))
+                .accessibilityIdentifier("meal-microphone-tip-close")
+            }
+            .padding(.leading, QiShiSpacing.regular)
+            .background(QiShiColor.surfaceRaised, in: RoundedRectangle(cornerRadius: QiShiRadius.controlRegular))
+            .overlay {
+                RoundedRectangle(cornerRadius: QiShiRadius.controlRegular)
+                    .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                    .allowsHitTesting(false)
+            }
+            .qiShiShadow(.imageSoft)
+            .frame(width: 280)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+private struct MealStickerPress: UIGestureRecognizerRepresentable {
+    let isLifted: Bool
+    let begin: (CGPoint) -> Void
+    let move: (CGSize) -> Void
+    let finish: () -> Void
+
+    final class Coordinator {
+        var origin: CGPoint = .zero
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+        let press = UILongPressGestureRecognizer()
+        press.minimumPressDuration = isLifted ? 0 : 0.3
+        return press
+    }
+
+    func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context: Context) {
+        if press.state == .possible { press.minimumPressDuration = isLifted ? 0 : 0.3 }
+    }
+
+    func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+        let point = context.converter.location(in: .named("pegboard"))
+        switch press.state {
+        case .began:
+            context.coordinator.origin = point
+            begin(point)
+        case .changed:
+            let origin = context.coordinator.origin
+            move(CGSize(width: point.x - origin.x, height: point.y - origin.y))
+        case .ended, .cancelled, .failed:
+            finish()
+        default:
+            break
+        }
     }
 }

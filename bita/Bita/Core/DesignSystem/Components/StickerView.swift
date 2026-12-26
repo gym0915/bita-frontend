@@ -1,12 +1,30 @@
 /**
- * [INPUT]: 依赖 SwiftUI、贴纸渲染器、前景边界和圆角令牌。
- * [OUTPUT]: 提供实时贴纸视图、底纸缓存和主体裁切几何。
+ * [INPUT]: 依赖 SwiftUI、combinedStickerContour 着色器、贴纸渲染器、前景边界和圆角令牌。
+ * [OUTPUT]: 提供实时贴纸视图、图文整体模切、底纸缓存和主体裁切几何。
  * [POS]: 实时预览调用模切渲染器。缓存按调用方提供的键合并在途底纸。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import CoreGraphics
 import SwiftUI
 import UIKit
+
+extension StickerAppearance {
+    // 各层保留模切白底，组合后统一描边。
+    var withoutRim: Self {
+        var style = self
+        style.paper.rimOpacity = 0
+        return style
+    }
+}
+
+extension View {
+    func combinedStickerContour() -> some View {
+        padding(3)
+            .drawingGroup()
+            .layerEffect(ShaderLibrary.combinedStickerContour(), maxSampleOffset: CGSize(width: 2, height: 2))
+            .padding(-3)
+    }
+}
 
 // MARK: - SwiftUI 贴纸底纸缓存与视图
 

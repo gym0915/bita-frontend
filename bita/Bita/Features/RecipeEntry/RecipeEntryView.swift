@@ -9,6 +9,7 @@ import UIKit
 
 struct RecipeEntryView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppSession.self) private var session: AppSession?
     @Environment(\.scenePhase) private var scenePhase
@@ -36,13 +37,24 @@ struct RecipeEntryView: View {
         case clear
     }
 
+    private enum SampleRecipe: String, CaseIterable, Identifiable {
+        case scallionBeef
+        case tomatoEgg
+
+        var id: String { rawValue }
+        var titleKey: String { "recipeEntry.samples.\(rawValue).title" }
+        var textKey: String { "recipeEntry.samples.\(rawValue).text" }
+    }
+
     let replacingFailedTaskID: UUID?
+    let allowsSampleSuggestions: Bool
     let onConfirm: (String, UUID?) -> RecipeGenerationSubmitResult
 
     init(
         initialSourceText: String = "",
         replacingFailedTaskID: UUID? = nil,
         accountStorageKey: String? = nil,
+        allowsSampleSuggestions: Bool = true,
         onConfirm: @escaping (String, UUID?) -> RecipeGenerationSubmitResult
     ) {
         _draftStore = State(initialValue: RecipeEntryDraftStore(
@@ -50,6 +62,7 @@ struct RecipeEntryView: View {
         ))
         _sourceText = State(initialValue: initialSourceText)
         self.replacingFailedTaskID = replacingFailedTaskID
+        self.allowsSampleSuggestions = allowsSampleSuggestions
         self.onConfirm = onConfirm
     }
 
@@ -58,8 +71,13 @@ struct RecipeEntryView: View {
             header
             RecipePaperEditor(text: Binding(get: { sourceText }, set: { replaceSource($0) }))
                 .padding(.horizontal, QiShiSpacing.regular)
+            if showsSampleSuggestions {
+                sampleSuggestions
+                    .transition(.opacity)
+            }
             footer
         }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: showsSampleSuggestions)
         .background(QiShiPaperTextureBackground())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recipe-entry-screen")
@@ -97,6 +115,45 @@ struct RecipeEntryView: View {
                 if !Task.isCancelled { notice = nil }
             } catch { }
         }
+    }
+
+    private var showsSampleSuggestions: Bool {
+        allowsSampleSuggestions
+            && replacingFailedTaskID == nil
+            && trimmedSourceLength == 0
+            && clearedSource == nil
+    }
+
+    private var sampleSuggestions: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: QiShiSpacing.xSmall) {
+                Text("recipeEntry.samples.label")
+                    .foregroundStyle(QiShiColor.textMuted)
+                ForEach(SampleRecipe.allCases) { sample in
+                    Button {
+                        applySample(sample)
+                    } label: {
+                        Text(LocalizedStringKey(sample.titleKey))
+                            .foregroundStyle(QiShiColor.textSecondary)
+                            .padding(.horizontal, QiShiSpacing.small)
+                            .padding(.vertical, QiShiSpacing.xxSmall + 2)
+                            .background(QiShiColor.surfaceSubtle, in: Capsule())
+                            .overlay {
+                                Capsule()
+                                    .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                            }
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("recipe-entry-sample-\(sample.rawValue)")
+                }
+            }
+            .padding(.leading, QiShiRecipePaperLayout.textInset + QiShiSpacing.regular)
+            .padding(.trailing, QiShiSpacing.large)
+            .padding(.vertical, QiShiSpacing.xSmall)
+        }
+        .qiShiTypography(.metadata, lineSpacing: 0)
+        .accessibilityIdentifier("recipe-entry-samples")
     }
 
     private var footer: some View {
@@ -169,10 +226,18 @@ struct RecipeEntryView: View {
             .buttonStyle(.plain)
         case .paste:
             Button(action: paste) {
-                Text("recipeEntry.footer.paste")
-                    .padding(.horizontal, QiShiSpacing.regular)
-                    .padding(.vertical, QiShiSpacing.xSmall)
-                    .background(QiShiColor.surfaceSubtle, in: Capsule())
+                HStack(spacing: QiShiSpacing.xxSmall) {
+                    Image(systemName: "doc.on.clipboard")
+                        .font(.system(size: 12, weight: .semibold))
+                        .accessibilityHidden(true)
+                    Text("recipeEntry.footer.paste")
+                        .fontWeight(.medium)
+                }
+                .foregroundStyle(QiShiColor.textInverse)
+                .padding(.horizontal, QiShiSpacing.regular)
+                .padding(.vertical, QiShiSpacing.xSmall)
+                .background(QiShiColor.brandPrimary, in: Capsule())
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
         case .clear:
@@ -259,6 +324,12 @@ struct RecipeEntryView: View {
             notice = .clipboardEmpty
             return
         }
+        replaceSource(text)
+        session?.emitFeedback(.selection)
+    }
+
+    private func applySample(_ sample: SampleRecipe) {
+        let text = String(localized: String.LocalizationValue(sample.textKey), locale: locale)
         replaceSource(text)
         session?.emitFeedback(.selection)
     }

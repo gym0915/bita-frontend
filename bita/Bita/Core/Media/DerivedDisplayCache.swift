@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖账号目录、媒体下载、原图贴纸渲染器和盘图合成器。
- * [OUTPUT]: 提供原图和盘图请求、完整成品缓存和共用显示门控。
+ * [OUTPUT]: 提供原图和盘图请求、完整成品缓存、共用显示门控和成品就绪回调。
  * [POS]: 合并同键合成请求。成品落盘并完成解码后才更新界面。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -251,6 +251,7 @@ final class DerivedDisplayCache {
 struct DerivedArtworkImage: View {
     let request: any DerivedArtworkRequest
     var retry = 0
+    var onReady: (() -> Void)?
     var onLoadFailure: () -> Void = {}
     @Environment(DerivedDisplayCache.self) private var cache: DerivedDisplayCache?
     @Environment(MediaDownloadCoordinator.self) private var download: MediaDownloadCoordinator?
@@ -280,6 +281,7 @@ struct DerivedArtworkImage: View {
         ZStack {
             if let visible = Self.visibleArtwork(for: request, cache: cache, rendered: rendered) {
                 Image(uiImage: visible.image).resizable().scaledToFit()
+                    .onAppear { onReady?() }
                     .id(visible.key)
                     .transition(.opacity)
             } else {
