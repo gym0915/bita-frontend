@@ -557,6 +557,7 @@ struct AppSheetView: View {
     let sheet: AppSheet
     let failedRecipe: FailedRecipeGenerationItem?
     let accountStorageKey: String?
+    let allowsRecipeSamples: Bool
     let onRecipeSubmitted: (String, UUID?) -> RecipeGenerationSubmitResult
 
     @ViewBuilder
@@ -566,6 +567,7 @@ struct AppSheetView: View {
                 initialSourceText: failedRecipe?.sourceText ?? "",
                 replacingFailedTaskID: failedRecipe?.id,
                 accountStorageKey: accountStorageKey,
+                allowsSampleSuggestions: allowsRecipeSamples,
                 onConfirm: onRecipeSubmitted
             )
             .presentationDetents([.large])

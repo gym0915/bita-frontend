@@ -47,12 +47,14 @@ struct RecipeEntryView: View {
     }
 
     let replacingFailedTaskID: UUID?
+    let allowsSampleSuggestions: Bool
     let onConfirm: (String, UUID?) -> RecipeGenerationSubmitResult
 
     init(
         initialSourceText: String = "",
         replacingFailedTaskID: UUID? = nil,
         accountStorageKey: String? = nil,
+        allowsSampleSuggestions: Bool = true,
         onConfirm: @escaping (String, UUID?) -> RecipeGenerationSubmitResult
     ) {
         _draftStore = State(initialValue: RecipeEntryDraftStore(
@@ -60,6 +62,7 @@ struct RecipeEntryView: View {
         ))
         _sourceText = State(initialValue: initialSourceText)
         self.replacingFailedTaskID = replacingFailedTaskID
+        self.allowsSampleSuggestions = allowsSampleSuggestions
         self.onConfirm = onConfirm
     }
 
@@ -115,7 +118,10 @@ struct RecipeEntryView: View {
     }
 
     private var showsSampleSuggestions: Bool {
-        replacingFailedTaskID == nil && trimmedSourceLength == 0 && clearedSource == nil
+        allowsSampleSuggestions
+            && replacingFailedTaskID == nil
+            && trimmedSourceLength == 0
+            && clearedSource == nil
     }
 
     private var sampleSuggestions: some View {

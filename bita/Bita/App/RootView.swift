@@ -405,6 +405,10 @@ struct RootView: View {
                 sheet: sheet,
                 failedRecipe: failedRecipeToEdit,
                 accountStorageKey: dependencies.accountLayout?.directory.lastPathComponent,
+                allowsRecipeSamples: recipeLibrary.totalRecipeCount == 0
+                    && !recipeGeneration.isActive
+                    && recipeGeneration.failedTasks.isEmpty
+                    && recipeLibrary.finishingGeneration == nil,
                 onRecipeSubmitted: submitRecipeEntry
             )
             .overlay(alignment: .top) {
