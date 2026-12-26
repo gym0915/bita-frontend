@@ -80,9 +80,7 @@ struct RecipeDetailIngredientsCard: View {
     }
 
     private func ingredientRow(_ item: Recipe.Ingredient) -> some View {
-        let substitutes = item.substitutes
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
+        let substitutesText = RecipeDisplayFormat.ingredientSubstitutes(item.substitutes, locale: locale)
         let amount = RecipeDisplayFormat.ingredientAmount(item, locale: locale)
 
         return VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
@@ -111,9 +109,8 @@ struct RecipeDetailIngredientsCard: View {
                 }
             }
 
-            if !substitutes.isEmpty {
-                let prefix = RecipeDisplayFormat.localized("recipeDetail.ingredient.substitutePrefix", locale: locale)
-                Text(prefix + substitutes.joined(separator: locale.language.languageCode == .english ? ", " : "、"))
+            if let substitutesText {
+                Text(substitutesText)
                     .qiShiTypography(.caption, lineSpacing: 0)
                     .foregroundStyle(QiShiColor.textMuted)
                     .fixedSize(horizontal: false, vertical: true)

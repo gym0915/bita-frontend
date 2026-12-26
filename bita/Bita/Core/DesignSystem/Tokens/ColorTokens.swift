@@ -110,7 +110,7 @@ enum QiShiColor {
     static let coordinateValidationLLM = lightSystemColor(.systemCyan)
 
     // =========================================================================
-    // 饮食色谱 7 大类色盘（从外到内彩虹釉彩：食记彩虹贴纸与营养色谱共用）
+    // 饮食色谱 8 大类色盘（从外到内彩虹釉彩：食记彩虹贴纸与营养色谱共用）
     // =========================================================================
 
     /// 1 · 水果（莓果粉 #D68FA6）。
@@ -125,7 +125,9 @@ enum QiShiColor {
     static let mealBalanceVegetables = Color(.sRGB, red: 121 / 255, green: 165 / 255, blue: 138 / 255)
     /// 6 · 乳制品（晴空蓝 #80ACCA）。
     static let mealBalanceDairy = Color(.sRGB, red: 128 / 255, green: 172 / 255, blue: 202 / 255)
-    /// 7 · 谷物薯类（紫薯釉紫 #A28DBA）。
+    /// 7 · 坚果种子（榛果棕 #BA9068）。
+    static let mealBalanceNuts = Color(.sRGB, red: 186 / 255, green: 144 / 255, blue: 104 / 255)
+    /// 8 · 谷物薯类（紫薯釉紫 #A28DBA）。
     static let mealBalanceGrains = Color(.sRGB, red: 162 / 255, green: 141 / 255, blue: 186 / 255)
 
     private static func lightSystemColor(_ color: UIColor) -> Color {

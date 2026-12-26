@@ -188,6 +188,47 @@ struct SyncRecoveryTests {
         #expect(try stateA.loadState() == original)
     }
 
+    @Test func validationErrorWithStateStoreIsolatesBadRecordAndStillPulls() async {
+        let ids = (0..<3).map { _ in UUID() }
+        let badID = ids[1]
+        let pending = InMemoryAccountPendingSyncStore()
+        pending.save(ids.map { PendingSyncMutation(entityId: $0, operation: .delete, baseRevision: 1) }, for: "account")
+        let api = RecoveryAPI(invalidEntityIDs: [badID])
+        let sync = coordinator(api, state: InMemorySyncStateStore(state: .init(deltaCursor: 15)), pending: pending)
+        defer { sync.closeAccount() }
+
+        let outcome = await sync.syncManually()
+        #expect(outcome != .succeeded)
+        #expect(await api.batches.map(\.count) == [3, 1, 1, 1])
+        #expect(await api.pullCursors == [15])
+        #expect(sync.pendingCount == 0)
+        #expect(sync.failedCount == 1)
+        let remaining = pending.records(for: "account")
+        #expect(remaining.map(\.entityId) == [badID])
+        #expect(remaining.first?.state == .failed(code: "VALIDATION_ERROR", message: "字段不合规"))
+    }
+
+    @Test func largeBatchValidationErrorBinarySplitsWithStateStore() async {
+        let ids = (0..<10).map { _ in UUID() }
+        let badID = ids[6]
+        let pending = InMemoryAccountPendingSyncStore()
+        pending.save(ids.map { PendingSyncMutation(entityId: $0, operation: .delete, baseRevision: 1) }, for: "account")
+        let api = RecoveryAPI(invalidEntityIDs: [badID])
+        let sync = coordinator(api, state: InMemorySyncStateStore(state: .init(deltaCursor: 22)), pending: pending)
+        defer { sync.closeAccount() }
+
+        let outcome = await sync.syncManually()
+        let batchSizes = await api.batches.map(\.count)
+        #expect(outcome != .succeeded)
+        #expect(batchSizes == [10, 5, 5, 2, 1, 1, 3])
+        #expect(await api.pullCursors == [22])
+        #expect(sync.pendingCount == 0)
+        #expect(sync.failedCount == 1)
+        let remaining = pending.records(for: "account")
+        #expect(remaining.map(\.entityId) == [badID])
+        #expect(remaining.first?.state == .failed(code: "VALIDATION_ERROR", message: "字段不合规"))
+    }
+
     private func coordinator(_ api: RecoveryAPI, state: any SyncStateStoring,
                              pending: any AccountPendingSyncStoring = InMemoryAccountPendingSyncStore(),
                              recipes: any RecipeRepository = InMemoryRecipeRepository(),
@@ -217,21 +258,27 @@ private actor RecoveryAPI: SyncAPIProviding {
     let meals: MealBackfillResponse?
     let recipes: RecipeBackfillResponse?
     let failPush: Int?
+    let invalidEntityIDs: Set<UUID>
     private(set) var batches: [[SyncPushMutationDTO]] = []
     private(set) var pullCursors: [Int64] = []
 
     init(bootstrap: SyncBootstrapResponse? = nil, pull: SyncPullResponse? = nil,
-         meals: MealBackfillResponse? = nil, recipes: RecipeBackfillResponse? = nil, failPush: Int? = nil) {
+         meals: MealBackfillResponse? = nil, recipes: RecipeBackfillResponse? = nil,
+         failPush: Int? = nil, invalidEntityIDs: Set<UUID> = []) {
         boot = bootstrap
         page = pull
         self.meals = meals
         self.recipes = recipes
         self.failPush = failPush
+        self.invalidEntityIDs = invalidEntityIDs
     }
 
     func push(_ request: SyncPushRequest, deadline: ContinuousClock.Instant) async throws -> SyncPushResponse {
         batches.append(request.mutations)
         if batches.count == failPush { throw BackendAPIError.serverError(503) }
+        if request.mutations.contains(where: { invalidEntityIDs.contains($0.entityId) }) {
+            throw BackendAPIError.validationError(message: "字段不合规")
+        }
         return .init(results: request.mutations.map {
             .init(clientMutationId: $0.clientMutationId, entityType: $0.entityType, entityId: $0.entityId,
                   status: .applied(revision: $0.baseRevision + 1, syncSeq: 80))

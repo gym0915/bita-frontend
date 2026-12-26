@@ -1,10 +1,46 @@
 /**
- * [INPUT]: 依赖 SwiftUI、MealWallPlacement 与设计系统令牌。
- * [OUTPUT]: 提供交错竖孔背景、模切日期贴纸和盘图排布与堆叠顺序。
+ * [INPUT]: 依赖 SwiftUI、UIKit 触觉反馈、WeeklyCalendarDates、MealWallPlacement 与设计系统令牌。
+ * [OUTPUT]: 提供交错竖孔背景、模切日期贴纸、回到今日按钮和盘图排布与堆叠顺序。
  * [POS]: 为食记画布提供洞洞墙外观和摆放几何。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
+import UIKit
+
+struct CalendarReturnTodayButton: View {
+    @Binding var calendarSelection: Date
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            let dates = WeeklyCalendarDates()
+            if dates.week(calendarSelection) < dates.week(context.date) {
+                Button {
+                    let today = Calendar.autoupdatingCurrent.startOfDay(for: Date())
+                    if !Calendar.autoupdatingCurrent.isDate(calendarSelection, inSameDayAs: today) {
+                        withAnimation(QiShiMotion.navigationSelection(reduceMotion: reduceMotion)) {
+                            calendarSelection = today
+                        }
+                        UISelectionFeedbackGenerator().selectionChanged()
+                    }
+                } label: {
+                    Text("calendar.returnToday")
+                        .qiShiTypography(.controlLabel)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.horizontal, QiShiSpacing.small)
+                        .frame(minHeight: 32)
+                        .qiShiNavigationCapsuleSurface(interactive: true)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .foregroundStyle(QiShiColor.brandPrimary)
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("calendar-return-today")
+            }
+        }
+    }
+}
 
 struct MealPegboardBackground: View {
     var body: some View {
@@ -122,8 +158,8 @@ enum MealWallLayoutEngine {
 
     static let horizontalPadding: CGFloat = 14
     static let topDateKeepOutBottom: CGFloat = 68
-    static let topRainbowKeepOutWidth: CGFloat = 104
-    static let topRainbowKeepOutHeight: CGFloat = 102
+    static let topRainbowKeepOutWidth: CGFloat = 176
+    static let topRainbowKeepOutHeight: CGFloat = 48
     static let stickerExtraBottomHeight: CGFloat = 34
     static let bottomBoardPadding: CGFloat = 128
 

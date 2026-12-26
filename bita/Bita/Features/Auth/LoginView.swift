@@ -11,6 +11,7 @@ struct LoginView: View {
     let session: SessionCoordinator
     @Environment(\.colorScheme) private var scheme
     @State private var apple = AppleSignInCoordinator()
+    @State private var isRecheckingNetwork = false
 
     var body: some View {
         GeometryReader { geometry in
@@ -35,7 +36,9 @@ struct LoginView: View {
                     .disabled(session.state != .unauthenticated || !session.isNetworkAvailable)
                     if session.state == .authenticating || session.state == .confirmingTakeover {
                         ProgressView()
-                    } else if let message = session.loginMessage ?? (session.isNetworkAvailable ? nil : "auth.login.offline") {
+                    } else if !session.isNetworkAvailable {
+                        offlineCard
+                    } else if let message = session.loginMessage {
                         Text(LocalizedStringKey(message))
                             .qiShiTypography(.callout)
                             .foregroundStyle(QiShiColor.textSecondary)
@@ -58,5 +61,62 @@ struct LoginView: View {
         }
         .background(QiShiColor.surfaceCanvas.ignoresSafeArea())
         .authTakeoverAlert(session)
+    }
+
+    private var offlineCard: some View {
+        VStack(alignment: .leading, spacing: QiShiSpacing.small) {
+            HStack(spacing: QiShiSpacing.xSmall) {
+                Image(systemName: "wifi.slash")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(QiShiColor.statusWarning)
+                    .accessibilityHidden(true)
+                Text("auth.login.offline.title")
+                    .qiShiTypography(.callout)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(QiShiColor.textPrimary)
+                Spacer(minLength: 0)
+                Button {
+                    guard !isRecheckingNetwork else { return }
+                    isRecheckingNetwork = true
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(250))
+                        session.recheckNetwork()
+                        isRecheckingNetwork = false
+                    }
+                } label: {
+                    HStack(spacing: QiShiSpacing.xxSmall) {
+                        if isRecheckingNetwork {
+                            ProgressView().controlSize(.mini)
+                        }
+                        Text("auth.login.offline.recheck")
+                            .qiShiTypography(.caption)
+                            .fontWeight(.medium)
+                    }
+                    .foregroundStyle(QiShiColor.brandPrimary)
+                    .padding(.horizontal, QiShiSpacing.small)
+                    .padding(.vertical, QiShiSpacing.xxSmall + 2)
+                    .background(QiShiColor.surfaceCanvas, in: Capsule())
+                    .overlay {
+                        Capsule().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                    }
+                }
+                .buttonStyle(.plain)
+                .disabled(isRecheckingNetwork)
+                .accessibilityIdentifier("auth-login-offline-recheck")
+            }
+
+            Text("auth.login.offline")
+                .qiShiTypography(.caption)
+                .foregroundStyle(QiShiColor.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(QiShiSpacing.regular)
+        .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: QiShiRadius.controlRegular, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: QiShiRadius.controlRegular, style: .continuous)
+                .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("auth-login-error")
     }
 }

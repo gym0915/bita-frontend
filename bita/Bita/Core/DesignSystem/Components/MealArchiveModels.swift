@@ -241,3 +241,38 @@ enum MealAnalysisJSONPreview {
     }
 }
 
+
+struct MealMicrophoneTip: View {
+    @AppStorage("meal.microphoneTipDismissed") private var isDismissed = false
+
+    var body: some View {
+        if !isDismissed {
+            HStack(spacing: QiShiSpacing.xSmall) {
+                Text("mealDetail.microphoneTip")
+                    .accessibilityIdentifier("meal-microphone-tip")
+                    .qiShiTypography(.detailStepNumber)
+                    .foregroundStyle(QiShiColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button { isDismissed = true } label: {
+                    QiShiIconView(icon: .close, size: QiShiIconSize.small, isDecorative: true)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("icon.close.label"))
+                .accessibilityIdentifier("meal-microphone-tip-close")
+            }
+            .padding(.leading, QiShiSpacing.regular)
+            .background(QiShiColor.surfaceRaised, in: RoundedRectangle(cornerRadius: QiShiRadius.controlRegular))
+            .overlay {
+                RoundedRectangle(cornerRadius: QiShiRadius.controlRegular)
+                    .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                    .allowsHitTesting(false)
+            }
+            .qiShiShadow(.imageSoft)
+            .frame(width: 280)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}

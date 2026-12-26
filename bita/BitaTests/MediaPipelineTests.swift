@@ -1,12 +1,13 @@
 /**
- * [INPUT]: 依赖媒体管线、可控 API、对象传输和临时账号目录及 QiShiLogger。
- * [OUTPUT]: 验证预处理、上传断点、下载校验、不可用资产记忆和会话失效。
- * [POS]: 使用本地生成的图像和可控传输验证端侧管线。
+ * [INPUT]: 依赖媒体管线、可控 API、对象传输、临时账号目录、os 与 QiShiLogger。
+ * [OUTPUT]: 验证预处理、上传断点、下载校验、不可用资产记忆、会话失效、后台过期主线程桥接与单次续体并发守卫。
+ * [POS]: 使用本地生成的图像和可控传输验证端侧管线与并发安全边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import CryptoKit
 import Foundation
 import ImageIO
+import os
 import Testing
 import UIKit
 import UniformTypeIdentifiers
@@ -638,6 +639,43 @@ struct MediaPipelineTests {
         defer { coordinator.close() }
         let file = try await coordinator.ensureLocalFile(for: item, priority: .high)
         #expect(try Data(contentsOf: file) == content)
+    }
+
+    @Test func backgroundExpirationBridgeHopsSafelyFromBackgroundThreadToMainActor() async throws {
+        var executedOnMain = false
+        let bridge = SystemBackgroundTaskController.makeExpirationBridge {
+            executedOnMain = Thread.isMainThread
+        }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            DispatchQueue.global(qos: .userInitiated).async {
+                bridge()
+                done.resume()
+            }
+        }
+        try await waitUntil { executedOnMain }
+        #expect(executedOnMain)
+    }
+
+    @Test func oneShotContinuationIgnoresConcurrentDuplicateResumes() async {
+        let wins = OSAllocatedUnfairLock(initialState: 0)
+        var workerTask: Task<Void, Never>?
+        let delivered: Int = await withCheckedContinuation { continuation in
+            let gate = OneShotContinuation(continuation)
+            workerTask = Task.detached {
+                await withTaskGroup(of: Void.self) { group in
+                    for value in 1...16 {
+                        group.addTask {
+                            if gate.resume(returning: value) {
+                                wins.withLock { $0 += 1 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        await workerTask?.value
+        #expect((1...16).contains(delivered))
+        #expect(wins.withLock { $0 } == 1)
     }
 
     private func enqueue(_ file: URL, for id: UUID, using coordinator: MediaUploadCoordinator) throws {

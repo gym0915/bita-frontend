@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、设置行、认证和同步协调器。
  * [OUTPUT]: 提供 SettingsView 和 SettingsViewModel。
- * [POS]: 账号区提供退出与注销入口，汇总记录与图片的同步状态，并重试图片上传。Debug 开发区显示游标、队列、冲突和会话校验。
+ * [POS]: 会员卡显示账号和订阅状态。账号区提供退出与注销入口，汇总记录与图片的同步状态，并重试图片上传。Debug 开发区显示游标、队列、冲突和会话校验。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -71,7 +71,9 @@ private struct DevelopmentSyncSection: View {
                 Text(verbatim: verificationStatus(result))
             }
         } header: {
-            Text(verbatim: "开发同步验证")
+            Label("同步诊断 · DEBUG", systemImage: "ladybug")
+                .font(.caption.bold())
+                .foregroundStyle(QiShiColor.brandPrimary)
         }
     }
 
@@ -120,40 +122,10 @@ struct SettingsView: View {
 
         Form {
             Section {
-                SettingsPageTitle(title: "settings.title")
-                if let user = authSession.user {
-                    VStack(alignment: .leading, spacing: QiShiSpacing.small) {
-                        Text(user.displayName)
-                            .qiShiTypography(.controlLabel)
-                        Text(verbatim: user.accountSubtitle)
-                            .qiShiTypography(.caption)
-                            .foregroundStyle(QiShiColor.textSecondary)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("settings-auth-account")
-                    .listRowBackground(QiShiColor.surfaceCanvas)
-
-                    QiShiSettingsRow(icon: .settings, title: "auth.logout.action") {
-                        logoutCount = authSession.pendingChangesCounter(user.userId)
-                        confirmsLogout = true
-                    }
-                    .disabled(authSession.state == .loggingOut)
-                    .accessibilityIdentifier("settings-auth-logout")
-                    .listRowBackground(QiShiColor.surfaceCanvas)
-
-                    QiShiSettingsRow(icon: .deleteMenu, title: "注销账号") {
-                        showsDeletion = true
-                    }
-                    .accessibilityIdentifier("settings-delete-account")
-                    .listRowBackground(QiShiColor.surfaceCanvas)
-                }
-            }
-
-            Section {
-                dataSyncRow
-                    .listRowBackground(QiShiColor.surfaceCanvas)
-                notificationSettingsRow
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                MembershipCard(name: authSession.user?.displayName, subtitle: authSession.user?.accountSubtitle)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
 
             Section {
@@ -180,7 +152,16 @@ struct SettingsView: View {
                 storageSummary
                     .listRowBackground(QiShiColor.surfaceCanvas)
             } header: {
-                settingsSectionTitle("settings.preferences.title")
+                settingsSectionTitle("偏好")
+            }
+
+            Section {
+                dataSyncRow
+                    .listRowBackground(QiShiColor.surfaceCanvas)
+                notificationSettingsRow
+                    .listRowBackground(QiShiColor.surfaceCanvas)
+            } header: {
+                settingsSectionTitle("同步与提醒")
             }
 
             Section {
@@ -195,7 +176,26 @@ struct SettingsView: View {
                     .foregroundStyle(QiShiColor.textSecondary)
                     .listRowBackground(QiShiColor.surfaceCanvas)
             } header: {
-                settingsSectionTitle("settings.information.title")
+                settingsSectionTitle("关于")
+            }
+            if let user = authSession.user {
+                Section {
+                    QiShiSettingsRow(icon: .settings, title: "auth.logout.action") {
+                        logoutCount = authSession.pendingChangesCounter(user.userId)
+                        confirmsLogout = true
+                    }
+                    .disabled(authSession.state == .loggingOut)
+                    .accessibilityIdentifier("settings-auth-logout")
+                    .listRowBackground(QiShiColor.surfaceCanvas)
+
+                    QiShiSettingsRow(icon: .deleteMenu, title: "注销账号") {
+                        showsDeletion = true
+                    }
+                    .accessibilityIdentifier("settings-delete-account")
+                    .listRowBackground(QiShiColor.surfaceCanvas)
+                } header: {
+                    settingsSectionTitle("账号")
+                }
             }
 #if DEBUG
             if let user = authSession.user, let recipeSync {
@@ -211,10 +211,10 @@ struct SettingsView: View {
         .authLogoutAlert(authSession, isPresented: $confirmsLogout, count: logoutCount)
         .scrollContentBackground(.hidden)
         .contentMargins(.top, QiShiSpacing.regular, for: .scrollContent)
-        .listSectionSpacing(.custom(QiShiSpacing.large))
-        .background(QiShiColor.surfaceCanvas)
+        .listSectionSpacing(.custom(16))
+        .background(QiShiColor.surfaceSubtle)
         .tint(QiShiColor.textPrimary)
-        .navigationTitle("")
+        .navigationTitle("settings.title")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarRole(.editor)
@@ -400,16 +400,72 @@ struct SettingsView: View {
     }
 }
 
-private struct SettingsPageTitle: View {
-    let title: LocalizedStringKey
+private struct MembershipCard: View {
+    let name: String?
+    let subtitle: String?
+    private let gold = Color(red: 0.95, green: 0.84, blue: 0.65)
 
     var body: some View {
-        Text(title)
-            .qiShiTypography(.settingsTitle)
-            .foregroundStyle(QiShiColor.textPrimary)
-            .accessibilityAddTraits(.isHeader)
-            .listRowBackground(QiShiColor.surfaceCanvas)
-            .listRowSeparator(.hidden)
+        VStack(alignment: .leading, spacing: 30) {
+            HStack {
+                Text("食不食会员")
+                    .font(.system(.title3, design: .serif, weight: .semibold))
+                    .tracking(2)
+                Spacer()
+                Image("BrandNavigationBadge")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 40, height: 40)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(gold)
+
+            VStack(alignment: .leading, spacing: 5) {
+                if let name {
+                    Text(name)
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                    if let subtitle, !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(.white.opacity(0.8))
+                    }
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("settings-auth-account")
+
+            Text("订阅暂未开放")
+                .font(.caption.weight(.medium))
+                .foregroundStyle(gold)
+                .accessibilityIdentifier("settings-membership-status")
+        }
+        .padding(20)
+        .background {
+            ZStack {
+                LinearGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.10),
+                                        Color(red: 0.27, green: 0.19, blue: 0.14),
+                                        Color(red: 0.40, green: 0.29, blue: 0.19)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                Canvas { context, size in
+                    for index in 0..<24 {
+                        let step = CGFloat(index)
+                        let rect = CGRect(x: size.width * 0.54 + step * 4,
+                                          y: -size.height * 0.4 + step * 3,
+                                          width: size.width * 0.72, height: size.height * 1.65)
+                        context.stroke(Path(ellipseIn: rect), with: .color(gold.opacity(0.27)), lineWidth: 0.6)
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 19, style: .continuous)
+                .strokeBorder(gold.opacity(0.32), lineWidth: 0.7)
+                .padding(4)
+                .allowsHitTesting(false)
+        }
     }
 }
 

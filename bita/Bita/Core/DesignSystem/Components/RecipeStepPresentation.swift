@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Recipe 和设计系统的高亮颜色。
- * [OUTPUT]: 提供带用量目标的步骤展示片段与食谱数量格式。
+ * [OUTPUT]: 提供带用量目标的步骤展示片段、食谱数量与可替代食材格式。
  * [POS]: 详情页和灶单共用的展示层。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -129,6 +129,19 @@ enum RecipeDisplayFormat {
             locale: locale,
             amount
         )
+    }
+
+    static func ingredientSubstitutes(_ substitutes: [String], locale: Locale) -> String? {
+        var seen = Set<String>()
+        let normalized = substitutes.compactMap { raw -> String? in
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, seen.insert(trimmed.lowercased()).inserted else { return nil }
+            return trimmed
+        }
+        guard !normalized.isEmpty else { return nil }
+        let prefix = localized("recipeDetail.ingredient.substitutePrefix", locale: locale)
+        let separator = locale.language.languageCode == .english ? ", " : "、"
+        return prefix + normalized.joined(separator: separator)
     }
 
     static func localized(_ key: String, locale: Locale) -> String {

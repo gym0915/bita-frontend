@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SwiftUI、盘面目录、墨晕 Shader 和状态卡文案。
+ * [INPUT]: 依赖 SwiftUI、图文整体模切、盘面目录、墨晕 Shader 和状态卡文案。
  * [OUTPUT]: 提供待掌勺盘面与任务卡。
  * [POS]: 整理卡用完整文本宽度显示阶段文案，右下角显示任务序号。失败卡底部为两行原因和重试按钮预留宽度。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -7,20 +7,6 @@
 import SwiftUI
 
 // MARK: - 盘面
-
-struct RecipeEmptyPlateArtworkView: View {
-    let recipeID: UUID
-    var showsAwaitingTag = true
-
-    var body: some View {
-        RecipeOrganizingPlateArtwork(assetName: RecipeOrganizingPlateCatalog.plate(for: recipeID).compositeAssetName)
-            .overlay {
-                if showsAwaitingTag {
-                    RecipeAwaitingCookingTag()
-                }
-            }
-    }
-}
 
 struct OrganizingPlateBloomState: Equatable {
     let spread: Double
@@ -34,6 +20,19 @@ enum OrganizingPlateBloomPhase {
     case completing(startedAt: Date?, contentStartedAt: Date?, completedAt: Date)
 
     static let completionDuration: TimeInterval = 1.25
+    // 思考阶段灰纹的时间常数。低档思考约 40 秒，此时扩散量约 0.75。
+    static let thinkingTimeConstant: TimeInterval = 30
+    static let thinkingEaseIn: TimeInterval = 0.9
+
+    private static func smoothstep(_ x: Double) -> Double {
+        let t = min(1, max(0, x))
+        return t * t * (3 - 2 * t)
+    }
+
+    private static func thinkingSpread(elapsed: TimeInterval) -> Double {
+        let t = max(0, elapsed)
+        return 0.93 * (1 - exp(-t / thinkingTimeConstant)) * smoothstep(t / thinkingEaseIn)
+    }
 
     func state(at date: Date, reduceMotion: Bool) -> OrganizingPlateBloomState {
         switch self {
@@ -41,13 +40,14 @@ enum OrganizingPlateBloomPhase {
         case .monochrome: return .init(spread: 1, chroma: 0)
         case let .blooming(start, output):
             if reduceMotion { return .init(spread: 1, chroma: output == nil ? 0 : 0.72) }
-            let gray = start.map { 0.93 * (1 - exp(-max(0, (output ?? date).timeIntervalSince($0)) / 8)) } ?? 1
+            let gray = start.map { Self.thinkingSpread(elapsed: (output ?? date).timeIntervalSince($0)) } ?? 1
             guard let output else { return .init(spread: gray, chroma: 0) }
             let elapsed = max(0, date.timeIntervalSince(output))
-            let delay = start == nil ? 0 : 0.25 + 0.55 * (1 - gray)
+            // 剩余灰纹越多，正文到达后补满越从容。
+            let delay = start == nil ? 0 : 0.4 + 1.0 * (1 - gray)
             if elapsed == 0 { return .init(spread: gray, chroma: 0) }
-            let remaining = delay == 0 ? 0 : pow(max(0, 1 - elapsed / delay), 2)
-            return .init(spread: 1 - (1 - gray) * remaining,
+            let fill = delay == 0 ? 1 : Self.smoothstep(elapsed / delay)
+            return .init(spread: 1 - (1 - gray) * (1 - fill),
                          chroma: 0.93 * (1 - exp(-max(0, elapsed - delay) / 12)))
         case let .completing(start, output, end):
             if reduceMotion { return .init(spread: 1, chroma: 1) }
@@ -66,6 +66,16 @@ struct RecipeInkBloomPlateView: View {
     let plate: RecipeOrganizingPlateSpec
     let phase: OrganizingPlateBloomPhase
     let isActive: Bool
+    var recipeID: UUID?
+
+    // 墨源种子按食谱 UUID 稳定取值，同一任务重启后布局不变。
+    private var inkSeed: Float {
+        guard let recipeID else { return 3.7 }
+        let bytes = recipeID.uuid
+        let folded = [bytes.0, bytes.3, bytes.6, bytes.9, bytes.12, bytes.15]
+            .reduce(UInt32(17)) { $0 &* 31 &+ UInt32($1) }
+        return Float(folded % 9_973) / 97.0
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -120,7 +130,7 @@ struct RecipeInkBloomPlateView: View {
     }
 
     private func pattern(subjectSide: CGFloat) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: pausesClock)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: pausesClock)) { context in
             let state = phase.state(at: context.date, reduceMotion: reduceMotion)
             let time = pausesClock ? 0 : context.date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: 3_600)
@@ -134,8 +144,9 @@ struct RecipeInkBloomPlateView: View {
                         .float(time),
                         .float(state.spread),
                         .float(state.chroma),
-                        .float(0.22),
-                        .float(pausesClock ? 1 : 0)
+                        .float(1),
+                        .float(pausesClock ? 1 : 0),
+                        .float(inkSeed)
                     ),
                     isEnabled: state.spread < 0.995 || state.chroma < 0.995
                 )
@@ -143,85 +154,11 @@ struct RecipeInkBloomPlateView: View {
     }
 }
 
-private struct RecipeOrganizingPlateArtwork: View {
-    let assetName: String
-
-    var body: some View {
-        GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
-            let subjectSide = side / (1 + 2 * StickerStyle.paddingFraction)
-            StickerView(
-                size: CGSize(width: side, height: side),
-                appearance: .foodDieCut,
-                cacheKey: "recipe-organizing-plate-\(assetName)"
-            ) {
-                Image(assetName)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: subjectSide, height: subjectSide)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct RecipeAwaitingCookingTag: View {
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        let label = String(localized: "recipeLibrary.plate.awaitingCooking", defaultValue: "待掌勺", locale: locale)
-        let glyphs = Array(label)
-        GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
-            let scale = side / 136
-            let plateRadius = (side / (1 + 2 * StickerStyle.paddingFraction)) / 2
-            let radius = plateRadius - 1 * scale
-            let step = min(12.5 / 54, (.pi / 3.2) / Double(max(glyphs.count - 1, 1)))
-            let centerAngle = Double.pi / 4
-            let startAngle = centerAngle + step * Double(max(glyphs.count - 1, 0)) / 2
-            let fontSize = min(11, CGFloat(step) * 54 * 0.90) * scale
-
-            StickerView(
-                size: CGSize(width: side, height: side),
-                ringWidth: 4.0 * scale,
-                appearance: .labelDieCut,
-                cacheKey: "recipe-awaiting-cooking-arc-\(label)"
-            ) {
-                ZStack {
-                    ForEach(Array(glyphs.enumerated()), id: \.offset) { index, glyph in
-                        if glyph != " " {
-                            let angle = startAngle - step * Double(index)
-                            Text(verbatim: String(glyph))
-                                .font(QiShiTypography.font(.caption, locale: locale, scaledSize: fontSize))
-                                .fontWeight(.semibold)
-                                .foregroundStyle(QiShiColor.brandPrimary)
-                                .fixedSize()
-                                .rotationEffect(.radians(angle - .pi / 2))
-                                .position(
-                                    x: side / 2 + radius * CGFloat(cos(angle)),
-                                    y: side / 2 + radius * CGFloat(sin(angle))
-                                )
-                        }
-                    }
-                }
-                .frame(width: side, height: side)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .allowsHitTesting(false)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: label))
-    }
-}
-
 // MARK: - 状态卡
 
 struct RecipeOrganizingDeckCardView: View {
     enum Mode {
-        // stackIndex 使用界面序号，从 1 开始。
-        case organizing(title: String?, subtitle: String?, status: String, pulses: Bool, bloom: OrganizingPlateBloomPhase, recipeID: UUID, stackIndex: Int, stackTotal: Int)
+        case organizing(title: String?, subtitle: String?, status: String, pulses: Bool, bloom: OrganizingPlateBloomPhase, recipeID: UUID, backCount: Int, activeCount: Int)
         case failed(
             recipeID: UUID,
             sourceText: String,
@@ -269,12 +206,12 @@ struct RecipeOrganizingDeckCardView: View {
     @ViewBuilder
     private func card(for mode: Mode) -> some View {
         switch mode {
-        case let .organizing(title, subtitle, statusText, pulses, bloom, recipeID, index, total):
-            cardShell(recipeID: recipeID, bloom: bloom, backCount: total - index) {
+        case let .organizing(title, subtitle, statusText, pulses, bloom, recipeID, backCount, activeCount):
+            cardShell(recipeID: recipeID, bloom: bloom, backCount: backCount) {
                 VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
                     ZStack(alignment: .leading) {
                         Text(verbatim: title ?? String(
-                            localized: "recipeGeneration.card.organizingTitle", defaultValue: "新菜谱整理中", locale: locale
+                            localized: "recipeGeneration.card.organizingTitle", defaultValue: "新食谱整理中", locale: locale
                         ))
                         .qiShiTypography(.recipeCardTitle)
                         .lineLimit(1)
@@ -288,25 +225,15 @@ struct RecipeOrganizingDeckCardView: View {
                     status(statusText, pulses: pulses, maxLines: 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 0)
-                    if total > 1 {
-                        HStack(spacing: 4) {
-                            if total <= 7 {
-                                ForEach(1...total, id: \.self) { position in
-                                    Capsule()
-                                        .fill(QiShiColor.brandPrimary)
-                                        .opacity(position == index ? 0.85 : 0.2)
-                                        .frame(width: position == index ? 12 : 4, height: 4)
-                                }
-                            } else {
-                                Text(verbatim: "第 \(index) 道，共 \(total) 道")
-                                    .qiShiTypography(.caption, lineSpacing: 0)
-                                    .foregroundStyle(QiShiColor.textSecondary)
-                            }
+                    HStack(spacing: 4) {
+                        ForEach(0..<activeCount, id: \.self) { _ in
+                            Circle()
+                                .fill(QiShiColor.brandPrimary.opacity(0.72))
+                                .frame(width: 5, height: 5)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 12, alignment: .trailing)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(verbatim: "第 \(index) 道，共 \(total) 道"))
                     }
+                    .frame(maxWidth: .infinity, minHeight: 12, alignment: .trailing)
+                    .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
             }
@@ -414,7 +341,8 @@ struct RecipeOrganizingDeckCardView: View {
                 RecipeInkBloomPlateView(
                     plate: RecipeOrganizingPlateCatalog.plate(for: recipeID),
                     phase: bloom,
-                    isActive: isActive
+                    isActive: isActive,
+                    recipeID: recipeID
                 )
                 .id(recipeID)
                 .frame(width: plateSize, height: plateSize)
@@ -450,7 +378,7 @@ struct RecipeOrganizingDeckCardView: View {
             .overlay {
                 shape.strokeBorder(QiShiColor.borderSubtle.opacity(0.55), lineWidth: QiShiBorder.hairline)
             }
-            .qiShiShadow(.surfaceFloating)
+            .qiShiShadow(.recipeListCard)
     }
 
     private func caption(_ value: String) -> some View {
@@ -490,7 +418,7 @@ struct RecipeOrganizingDeckCardView: View {
         RecipeOrganizingDeckCardView(
             mode: .organizing(
                 title: "葱爆牛肉", subtitle: "离开或关闭 App 也会继续整理", status: "后台整理中", pulses: true,
-                bloom: .blooming(startedAt: .now, contentStartedAt: nil), recipeID: UUID(), stackIndex: 1, stackTotal: 3
+                bloom: .blooming(startedAt: .now, contentStartedAt: nil), recipeID: UUID(), backCount: 2, activeCount: 3
             ),
             isSectionActive: true
         )

@@ -57,7 +57,10 @@ struct AppSectionView: View {
                     onDisplayLoadFailure: onDisplayLoadFailure,
                     onLoadMore: onLoadMoreRecipes,
                     hasMoreRecipes: hasMoreRecipes,
-                    isBootstrapping: isBootstrapping
+                    isBootstrapping: isBootstrapping,
+                    onAddRecipe: {
+                        router.presentedSheet = .recipeEntry
+                    }
                 ) { id in
                     router.navigate(to: .detail(id: id), in: .home)
                 } onSearchButtonVisibilityChanged: { _ in }
@@ -80,6 +83,15 @@ struct AppSectionView: View {
                         if router.selectedSection == .cookingList {
                             chromeState.setCookingListNutritionActionVisible(visible)
                         }
+                    },
+                    hasRecipes: recipeLibrary.phase == .idle
+                        ? cookingList.hasAvailableRecipes
+                        : recipeLibrary.totalRecipeCount > 0,
+                    onBrowseRecipes: {
+                        router.selectedSection = .home
+                    },
+                    onAddRecipe: {
+                        router.presentedSheet = .recipeEntry
                     },
                     readingSize: chromeState.readingSize
                 )
@@ -104,6 +116,9 @@ struct AppSectionView: View {
                                       if router.selectedSection == .calendar { chromeState.setBottomNavigationVisible(visible) }
                                   },
                                   onRefresh: onRefresh,
+                                  onCaptureMeal: {
+                                      router.presentContextualAction()
+                                  },
                                   onLoadMore: onLoadMoreMeals,
                                   onSelect: { id in
                                       mealArchive.logPreparationAndCooking(for: id)

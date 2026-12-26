@@ -58,7 +58,6 @@ final class RecipeGenerationCoordinator {
     private(set) var lastCompletedItem: ActiveRecipeGenerationItem?
     var lastCompletedRecipeID: UUID? { lastCompletedItem?.recipeID }
     private(set) var completedInSessionCount = 0
-    var totalInSessionCount: Int { completedInSessionCount + activeTasks.count }
 
     var activeTasks: [ActiveRecipeGenerationItem] {
         records.filter { !$0.isTriage && $0.status != .failed }.map(Self.activeItem)
@@ -79,6 +78,16 @@ final class RecipeGenerationCoordinator {
 
     func dismissTriage(id: UUID) {
         _ = persist(records.filter { $0.localID != id })
+    }
+
+    func cancelSelection(id: UUID) -> Bool {
+        guard !isConfirming, pendingSelection?.localID == id else { return false }
+        guard persist(records.filter { $0.localID != id }) else {
+            confirmationError = "取消失败，请重试"
+            return false
+        }
+        confirmationError = nil
+        return true
     }
 
     func refreshSelection(id: UUID) async {

@@ -1,3 +1,9 @@
+/**
+ * [INPUT]: 依赖 RecipeRepository 与 CookingListRepository 读取食谱和灶单数据。
+ * [OUTPUT]: 提供 CookingListViewModel、CookingListPhase 与 CookingListChangeResult。
+ * [POS]: 灶单页状态模型，管理菜品增删、采购勾选、来源元信息回填与空态食谱存在性判断。
+ * [PROTOCOL]: Update this header on change, then check AGENTS.md
+ */
 import Foundation
 import Observation
 
@@ -25,6 +31,8 @@ final class CookingListViewModel {
     private(set) var cookingList = CookingList()
     private(set) var additionCount = 0
     private(set) var missingSourceRecipeIDs: Set<UUID> = []
+    private(set) var hasAvailableRecipes = false
+    private var recipeCountTask: Task<Void, Never>?
 
     init(
         recipeRepository: any RecipeRepository,
@@ -41,6 +49,7 @@ final class CookingListViewModel {
         } catch {
             phase = cookingList.dishes.isEmpty ? .empty : .failure
         }
+        refreshAvailableRecipePresence()
     }
 
     func removeDish(id: UUID) -> CookingListChangeResult {
@@ -129,5 +138,23 @@ final class CookingListViewModel {
         if imagePathsChanged {
             try? cookingListRepository.save(cookingList)
         }
+    }
+
+    private func refreshAvailableRecipePresence() {
+        if !cookingList.dishes.isEmpty {
+            hasAvailableRecipes = true
+            return
+        }
+        if recipeRepository.prefersAsyncQueries {
+            recipeCountTask?.cancel()
+            recipeCountTask = Task { [weak self] in
+                guard let self else { return }
+                let count = (try? await self.recipeRepository.storageSummaryAsync().recipeCount) ?? 0
+                guard !Task.isCancelled else { return }
+                self.hasAvailableRecipes = count > 0
+            }
+            return
+        }
+        hasAvailableRecipes = ((try? recipeRepository.storageSummary().recipeCount) ?? 0) > 0
     }
 }

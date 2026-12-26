@@ -48,6 +48,8 @@ struct MealNutritionSnapshot: Codable, Equatable, Sendable {
     }
     var name: String
     var foods: [Food]
+    var imageSummary: String?
+    var exclusionReason: String?
 
     var isValid: Bool {
         let ids = foods.map(\.id) + foods.flatMap { $0.ingredients.map(\.id) }

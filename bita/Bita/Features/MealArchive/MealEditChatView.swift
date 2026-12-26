@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftUI、食记营养快照、编辑结果和语音状态。
- * [OUTPUT]: 提供编辑状态模型、营养对比、语音输入按钮和无变更提示。
+ * [OUTPUT]: 提供编辑状态模型、营养对比、语音输入、实时转写和上滑取消反馈和无变更提示。
  * [POS]: 食记详情使用语音按钮提交分量调整。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -209,76 +209,125 @@ struct MealNutritionUpdate: Equatable {
 
 /// 食记修改输入与反馈。消息和保存由调用方负责。
 struct MealEditComposer: View {
+    let isCorrection: Bool
     let isProcessing: Bool
     let items: [MealEditChatItem]
     let onSubmit: (String) -> Bool
     let onCamera: () -> Void
     let cameraPresentationNamespace: Namespace.ID
+    @Binding var liveTranscript: MealRecordingFeedback?
     @StateObject private var voice = MealVoiceInputController()
     @State private var tracking = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
-    var body: some View {
-        HStack(spacing: QiShiSpacing.xxSmall) {
-            HStack {
-                Spacer()
-                if isProcessing || voice.state == .finishing {
-                    ProgressView().controlSize(.small)
-                    Text("正在更新数据...")
-                } else if voice.state == .preparing {
-                    ProgressView().controlSize(.small)
-                    Text("正在准备语音模型...")
-                } else {
-                    Text("按住语音调整分量")
-                }
-                Spacer()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @GestureState private var lift: CGFloat = 0
+
+    private var recording: Bool { voice.state == .recording }
+
+    private var waveform: some View {
+        HStack(spacing: 3) {
+            ForEach(0..<25, id: \.self) { index in
+                let envelope = 1 - CGFloat(abs(index - 12)) / 16
+                let peak = CGFloat(12 + (index * 7) % 17)
+                Capsule()
+                    .frame(width: 3, height: 4 + peak * envelope * CGFloat(voice.level))
             }
-            .qiShiTypography(.body)
-            .frame(height: 48)
-            .contentShape(Capsule())
-            .qiShiNavigationCapsuleSurface(interactive: true)
-            .scaleEffect(voice.state == .recording ? 0.97 : 1)
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { value in
-                    if !tracking {
-                        tracking = true
-                        if !isProcessing { voice.press() }
-                    }
-                    voice.drag(value.translation.height)
-                }
-                .onEnded { _ in tracking = false; voice.release() })
-            .overlay(alignment: .bottom) {
-                if voice.state == .recording {
-                    VStack(spacing: 6) {
-                        HStack(spacing: 3) {
-                            ForEach(0..<7) { index in
-                                Capsule().frame(width: 3, height: 5 + CGFloat(voice.level) * CGFloat(14 + index % 3 * 5))
-                            }
-                            Text(voice.text.isEmpty ? "正在聆听..." : voice.text)
-                                .lineLimit(2).truncationMode(.head).font(.caption)
-                        }
-                        Text(voice.cancelling ? "松手取消调整" : (voice.secondsRemaining <= 5 ? "还可说 \(voice.secondsRemaining) 秒" : "松手更新分量 · 上滑取消"))
-                            .font(.caption2)
-                    }
-                    .padding(12)
-                    .background(voice.cancelling ? Color.orange.opacity(0.3) : Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
-                    .offset(y: -58)
-                }
-            }
-            QiShiCircularNavigationControl {
-                Button(action: onCamera) {
-                    QiShiIconView(icon: .capture, size: QiShiIconSize.medium, isDecorative: true)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("action.mealCapture"))
-                .accessibilityIdentifier("meal-edit-camera")
-            }
-            .qiShiCameraTransitionSource(id: "meal-replacement-camera", in: cameraPresentationNamespace)
         }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: voice.level)
+        .scaleEffect(reduceMotion ? 1 : 1 - lift * 0.4)
+        .accessibilityHidden(true)
+    }
+
+    private var recordingFeedback: MealRecordingFeedback? {
+        guard recording else { return nil }
+        return MealRecordingFeedback(text: voice.text, cancelling: voice.cancelling,
+                                     secondsRemaining: voice.secondsRemaining)
+    }
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 8) {
+                ZStack {
+                    if recording {
+                        Capsule().fill(QiShiColor.brandPrimary)
+                            .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1))
+                        Group {
+                            if voice.cancelling {
+                                Image(systemName: "xmark").font(.title2.weight(.medium))
+                            } else {
+                                waveform
+                            }
+                        }
+                        .foregroundStyle(.white)
+                    } else {
+                        HStack(spacing: 8) {
+                            if isProcessing || voice.state == .finishing {
+                                ProgressView().controlSize(.small)
+                                Text("正在更新数据…")
+                            } else if voice.state == .preparing {
+                                ProgressView().controlSize(.small)
+                                Text("正在准备语音模型…")
+                            } else {
+                                QiShiIconView(icon: .microphone, size: QiShiIconSize.medium, isDecorative: true)
+                                    .foregroundStyle(QiShiColor.brandPrimary)
+                                Text(isCorrection ? "按住说这是什么" : "按住说分量")
+                            }
+                        }
+                        .qiShiTypography(.body)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .qiShiNavigationCapsuleSurface(interactive: true)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: recording ? 60 : 56)
+                .contentShape(Capsule())
+                .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .updating($lift) { value, progress, _ in
+                        progress = min(1, max(0, -value.translation.height / 60))
+                    }
+                    .onChanged { value in
+                        if !tracking {
+                            tracking = true
+                            if !isProcessing {
+                                voice.toast = nil
+                                voice.press()
+                            }
+                        }
+                        voice.drag(value.translation.height)
+                    }
+                    .onEnded { value in
+                        tracking = false
+                        voice.drag(value.translation.height)
+                        voice.release()
+                    })
+                if !recording {
+                    QiShiCircularNavigationControl {
+                        Button(action: onCamera) {
+                            QiShiIconView(icon: .capture, size: QiShiIconSize.medium, isDecorative: true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("action.mealCapture"))
+                        .accessibilityIdentifier("meal-edit-camera")
+                    }
+                    .qiShiCameraTransitionSource(id: "meal-replacement-camera", in: cameraPresentationNamespace)
+                    .transition(.opacity)
+                }
+            }
+        }
+        .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0.08), value: recording)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: voice.cancelling)
         .padding(.horizontal, QiShiSpacing.regular)
         .padding(.vertical, QiShiSpacing.xSmall)
-        .qiShiBottomBarBackdrop()
+        .background {
+            if !recording {
+                Color.clear.qiShiBottomBarBackdrop()
+            }
+        }
+        .onChange(of: recordingFeedback) { _, feedback in
+            liveTranscript = feedback
+        }
         .overlay(alignment: .top) {
             if let toast = voice.toast {
                 Text(toast).font(.caption)
@@ -305,7 +354,7 @@ struct MealEditComposer: View {
             }
         }
         .onAppear { voice.onSubmit = { [weak voice] text in if !onSubmit(text) { voice?.toast = "服务繁忙，请稍后重试" } } }
-        .onDisappear { voice.cancel() }
+        .onDisappear { liveTranscript = nil; voice.cancel() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { voice.cancel() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in voice.cancel() }
         .alert("需要麦克风权限才能通过语音调整分量", isPresented: $voice.showSettings) {

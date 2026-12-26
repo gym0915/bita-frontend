@@ -53,6 +53,7 @@ struct QiShiStateView: View {
     let title: LocalizedStringKey
     let message: LocalizedStringKey
     let actionTitle: LocalizedStringKey?
+    let actionAccessibilityIdentifier: String?
     let action: (() -> Void)?
 
     init(
@@ -61,6 +62,7 @@ struct QiShiStateView: View {
         title: LocalizedStringKey,
         message: LocalizedStringKey,
         actionTitle: LocalizedStringKey? = nil,
+        actionAccessibilityIdentifier: String? = nil,
         action: (() -> Void)? = nil
     ) {
         self.kind = kind
@@ -68,6 +70,7 @@ struct QiShiStateView: View {
         self.title = title
         self.message = message
         self.actionTitle = actionTitle
+        self.actionAccessibilityIdentifier = actionAccessibilityIdentifier
         self.action = action
     }
 
@@ -95,6 +98,7 @@ struct QiShiStateView: View {
                 QiShiButton(role: .primary, background: .filled, fillsWidth: false, action: action) {
                     Text(actionTitle)
                 }
+                .accessibilityIdentifier(actionAccessibilityIdentifier ?? "")
                 .padding(.top, QiShiSpacing.xxSmall)
             }
         }
@@ -117,11 +121,14 @@ struct QiShiStateView: View {
                 icon: illustration?.fallbackIcon ?? kind.icon,
                 size: 26,
                 isDecorative: true,
-                tint: QiShiColor.iconSecondary,
+                tint: kind == .error ? QiShiColor.statusError : QiShiColor.iconSecondary,
                 usesExpressiveAsset: false
             )
             .frame(width: 56, height: 56)
-            .background(QiShiColor.surfaceSubtle, in: Circle())
+            .background(
+                kind == .error ? QiShiColor.statusError.opacity(0.08) : QiShiColor.surfaceSubtle,
+                in: Circle()
+            )
         }
     }
 }

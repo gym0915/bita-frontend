@@ -140,6 +140,7 @@ struct RecipeDetailHeroStage: View {
     let mediaRetry: Int
     let onDisplayLoadFailure: () -> Void
     let onStartPlating: () -> Void
+    let onOpenCamera: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(MediaDownloadCoordinator.self) private var mediaDownload: MediaDownloadCoordinator?
@@ -354,7 +355,18 @@ struct RecipeDetailHeroStage: View {
                     QiShiImageLoadingSkeleton(isRound: true)
                         .accessibilityIdentifier("recipe-detail-media-loading")
                 } else {
-                    RecipeEmptyPlateArtworkView(recipeID: recipe.effectivePlateID, showsAwaitingTag: false)
+                    Button(action: onOpenCamera) {
+                        RecipeEmptyPlateArtworkView(
+                            recipeID: recipe.effectivePlateID,
+                            showsAwaitingTag: true,
+                            tagLocalizationKey: "recipeDetail.plate.tapToPlate",
+                            tagDefaultValue: "点击装盘",
+                            tagScaleMultiplier: 0.52
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("recipeDetail.plate.tapToPlate")
+                    .accessibilityIdentifier("recipe-detail-empty-plate-capture")
                 }
             }
             .frame(width: imageSize, height: imageSize)

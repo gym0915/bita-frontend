@@ -81,7 +81,7 @@
 		AE6100000000000000000105 /* RecipeMealRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6100000000000000000005 /* RecipeMealRecorder.swift */; };
 		AE6600000000000000000101 /* AlphaTightCropper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000001 /* AlphaTightCropper.swift */; };
 		AE6600000000000000000102 /* DerivedDisplayCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000002 /* DerivedDisplayCache.swift */; };
-		AE6600000000000000000103 /* Bita/Features/MealArchive/MealDetailNutritionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000003 /* Bita/Features/MealArchive/MealDetailNutritionViews.swift */; };
+		AE6600000000000000000103 /* Bita/Core/DesignSystem/Components/MealDetailNutritionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000003 /* Bita/Core/DesignSystem/Components/MealDetailNutritionViews.swift */; };
 		AE6600000000000000000104 /* Bita/Features/MealArchive/MealArchiveViewModel+Media.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+Media.swift */; };
 		AE6600000000000000000105 /* Bita/Features/MealArchive/MealArchiveViewModel+Analysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000005 /* Bita/Features/MealArchive/MealArchiveViewModel+Analysis.swift */; };
 		AE6600000000000000000106 /* MediaPipelineTestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000006 /* MediaPipelineTestFixtures.swift */; };
@@ -164,20 +164,20 @@
 		B10000000000000000000002 /* Bita/Features/PhotoCapture/PhotoCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000002 /* Bita/Features/PhotoCapture/PhotoCaptureService.swift */; };
 		B10000000000000000000003 /* Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000003 /* Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift */; };
 		B10000000000000000000004 /* Bita/Features/PhotoCapture/CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000004 /* Bita/Features/PhotoCapture/CameraPreview.swift */; };
-		B10000000000000000000005 /* Bita/Features/PhotoCapture/PhotoCaptureResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000005 /* Bita/Features/PhotoCapture/PhotoCaptureResult.swift */; };
-		B10000000000000000000006 /* Bita/Features/PhotoCapture/PhotoSubjectExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000006 /* Bita/Features/PhotoCapture/PhotoSubjectExtractor.swift */; };
+		B10000000000000000000005 /* Bita/Core/Domain/PhotoCaptureResult.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000005 /* Bita/Core/Domain/PhotoCaptureResult.swift */; };
+		B10000000000000000000006 /* Bita/Core/Imaging/PhotoSubjectExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000006 /* Bita/Core/Imaging/PhotoSubjectExtractor.swift */; };
 		B10000000000000000000007 /* Bita/Features/PhotoCapture/BackgroundDissolveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000007 /* Bita/Features/PhotoCapture/BackgroundDissolveView.swift */; };
 		B10000000000000000000008 /* Bita/Features/PhotoCapture/BackgroundDissolveRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000008 /* Bita/Features/PhotoCapture/BackgroundDissolveRenderer.swift */; };
 		B10000000000000000000009 /* Bita/Features/PhotoCapture/BackgroundDissolve.metal in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000009 /* Bita/Features/PhotoCapture/BackgroundDissolve.metal */; };
 		B10000000000000000000010 /* Bita/Core/Data/RecipeImageStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000010 /* Bita/Core/Data/RecipeImageStore.swift */; };
-		B10000000000000000000011 /* Bita/Features/PhotoCapture/StickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000011 /* Bita/Features/PhotoCapture/StickerView.swift */; };
-		B1000000000000000000A653 /* Bita/Features/PhotoCapture/StickerImageRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1000000000000000000A653 /* Bita/Features/PhotoCapture/StickerImageRenderer.swift */; };
+		B10000000000000000000011 /* Bita/Core/DesignSystem/Components/StickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000011 /* Bita/Core/DesignSystem/Components/StickerView.swift */; };
+		B1000000000000000000A653 /* Bita/Core/Imaging/StickerImageRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1000000000000000000A653 /* Bita/Core/Imaging/StickerImageRenderer.swift */; };
 		B20000000000000000000001 /* RecipeCookingFlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20000000000000000000001 /* RecipeCookingFlight.swift */; };
-		B30000000000000000000001 /* Bita/Features/PlatePicker/PlateSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000001 /* Bita/Features/PlatePicker/PlateSelection.swift */; };
-		B30000000000000000000002 /* Bita/Features/PlatePicker/PlateImageComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000002 /* Bita/Features/PlatePicker/PlateImageComposer.swift */; };
+		B30000000000000000000001 /* Bita/Core/Domain/PlateSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000001 /* Bita/Core/Domain/PlateSelection.swift */; };
+		B30000000000000000000002 /* Bita/Core/Imaging/PlateImageComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000002 /* Bita/Core/Imaging/PlateImageComposer.swift */; };
 		B30000000000000000000003 /* Bita/Features/PlatePicker/PlatePickerViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000003 /* Bita/Features/PlatePicker/PlatePickerViewModel.swift */; };
 		B30000000000000000000004 /* Bita/Features/PlatePicker/PlatePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C30000000000000000000004 /* Bita/Features/PlatePicker/PlatePickerView.swift */; };
-		B40000000000000000000001 /* Bita/Features/PhotoCapture/PreparedPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000001 /* Bita/Features/PhotoCapture/PreparedPhoto.swift */; };
+		B40000000000000000000001 /* Bita/Core/Imaging/PreparedPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000001 /* Bita/Core/Imaging/PreparedPhoto.swift */; };
 		B40000000000000000000002 /* DishRegionAnalysis.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000002 /* DishRegionAnalysis.swift */; };
 		B40000000000000000000003 /* MobileSAMCoordinateMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000003 /* MobileSAMCoordinateMapper.swift */; };
 		B40000000000000000000004 /* mobile_sam_encoder.mlpackage in Resources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000004 /* mobile_sam_encoder.mlpackage */; };
@@ -186,7 +186,7 @@
 		B40000000000000000000007 /* SAMKit in Frameworks */ = {isa = PBXBuildFile; productRef = 800000000000000000000002 /* SAMKit */; };
 		B40000000000000000000008 /* MobileSAMBoxSegmenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000007 /* MobileSAMBoxSegmenter.swift */; };
 		B40000000000000000000011 /* image.jpg in Resources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000009 /* image.jpg */; };
-		B40000000000000000000012 /* Bita/Features/PhotoCapture/FoodSubjectExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000010 /* Bita/Features/PhotoCapture/FoodSubjectExtractor.swift */; };
+		B40000000000000000000012 /* Bita/Core/Imaging/FoodSubjectExtractor.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000010 /* Bita/Core/Imaging/FoodSubjectExtractor.swift */; };
 		B40000000000000000000019 /* Logger.swift in Sources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000014 /* Logger.swift */; };
 		B40000000000000000000024 /* platable-pineapple.webp in Resources */ = {isa = PBXBuildFile; fileRef = C40000000000000000000017 /* platable-pineapple.webp */; };
 		B50000000000000000000001 /* PaperTextureBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = C50000000000000000000001 /* PaperTextureBackground.swift */; };
@@ -202,19 +202,25 @@
 		B70000000000000000000002 /* CookingTimerSentence.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000002 /* CookingTimerSentence.swift */; };
 		B70000000000000000000003 /* CookingStepTimerContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000003 /* CookingStepTimerContent.swift */; };
 		B70000000000000000000004 /* CookingTimerFlowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000004 /* CookingTimerFlowLayout.swift */; };
+		B70000000000000000000005 /* CookingShoppingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000005 /* CookingShoppingView.swift */; };
+		B70000000000000000000006 /* CookingPreparationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000006 /* CookingPreparationView.swift */; };
+		B70000000000000000000007 /* CookingStepsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000007 /* CookingStepsView.swift */; };
+		B70000000000000000000008 /* CookingDishSectionViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70000000000000000000008 /* CookingDishSectionViews.swift */; };
 		B70100000000000000000001 /* Bita/Features/MealArchive/MealArchiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70100000000000000000001 /* Bita/Features/MealArchive/MealArchiveView.swift */; };
 		B70100000000000000000002 /* Bita/Core/Data/MealPhotoStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70100000000000000000002 /* Bita/Core/Data/MealPhotoStore.swift */; };
 		B70100000000000000000003 /* Bita/Core/Domain/MealSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70100000000000000000003 /* Bita/Core/Domain/MealSnapshot.swift */; };
 		B70400000000000000000001 /* ShellCaptureButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70400000000000000000001 /* ShellCaptureButton.swift */; };
 		B70400000000000000000099 /* ConfirmSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70400000000000000000099 /* ConfirmSheet.swift */; };
+		B7040000000000000000009A /* ProgressiveSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7040000000000000000009A /* ProgressiveSheet.swift */; };
+		B7040000000000000000009B /* ProgressiveSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7040000000000000000009B /* ProgressiveSheetTests.swift */; };
 		B8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift */; };
 		B8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift */; };
 		B8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift */; };
-		B8A11C09AD324504A1234102 /* Bita/Features/PhotoCapture/FoodMaskCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234102 /* Bita/Features/PhotoCapture/FoodMaskCleanup.swift */; };
+		B8A11C09AD324504A1234102 /* Bita/Core/Imaging/FoodMaskCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234102 /* Bita/Core/Imaging/FoodMaskCleanup.swift */; };
 		B8A11C09AD324504A1234103 /* Bita/Core/Imaging/ImagePipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234103 /* Bita/Core/Imaging/ImagePipeline.swift */; };
 		B8A11C09AD324504A1234104 /* RootChromeState.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234104 /* RootChromeState.swift */; };
 		B8A11C09AD324504A1234105 /* RootOverlays.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234105 /* RootOverlays.swift */; };
-		B8A11C09AD324504A1234201 /* Bita/Features/MealArchive/MealArchiveModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234201 /* Bita/Features/MealArchive/MealArchiveModels.swift */; };
+		B8A11C09AD324504A1234201 /* Bita/Core/DesignSystem/Components/MealArchiveModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234201 /* Bita/Core/DesignSystem/Components/MealArchiveModels.swift */; };
 		B8A11C09AD324504A1234202 /* Bita/Features/MealArchive/MealArchiveViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234202 /* Bita/Features/MealArchive/MealArchiveViewModel.swift */; };
 		B8A11C09AD324504A1234203 /* Bita/Features/MealArchive/MealDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234203 /* Bita/Features/MealArchive/MealDetailView.swift */; };
 		B8A11C09AD324504A1234204 /* Bita/Features/PhotoCapture/PhotoCropView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234204 /* Bita/Features/PhotoCapture/PhotoCropView.swift */; };
@@ -227,7 +233,7 @@
 		B8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift */; };
 		B8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */; };
 		B8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */; };
-		B8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift */; };
+		B8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift */; };
 		B8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */; };
 		B92A00000000000000000001 /* MasonryGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92A00000000000000000001 /* MasonryGrid.swift */; };
 		B92A00000000000000000003 /* MasonryLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92A00000000000000000003 /* MasonryLayoutTests.swift */; };
@@ -356,7 +362,7 @@
 		AE6100000000000000000005 /* RecipeMealRecorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeMealRecorder.swift; sourceTree = "<group>"; };
 		AE6600000000000000000001 /* AlphaTightCropper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlphaTightCropper.swift; sourceTree = "<group>"; };
 		AE6600000000000000000002 /* DerivedDisplayCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DerivedDisplayCache.swift; sourceTree = "<group>"; };
-		AE6600000000000000000003 /* Bita/Features/MealArchive/MealDetailNutritionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealDetailNutritionViews.swift; sourceTree = SOURCE_ROOT; };
+		AE6600000000000000000003 /* Bita/Core/DesignSystem/Components/MealDetailNutritionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/MealDetailNutritionViews.swift; sourceTree = SOURCE_ROOT; };
 		AE6600000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+Media.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bita/Features/MealArchive/MealArchiveViewModel+Media.swift"; sourceTree = SOURCE_ROOT; };
 		AE6600000000000000000005 /* Bita/Features/MealArchive/MealArchiveViewModel+Analysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bita/Features/MealArchive/MealArchiveViewModel+Analysis.swift"; sourceTree = SOURCE_ROOT; };
 		AE6600000000000000000006 /* MediaPipelineTestFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaPipelineTestFixtures.swift; sourceTree = "<group>"; };
@@ -447,21 +453,21 @@
 		C10000000000000000000002 /* Bita/Features/PhotoCapture/PhotoCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureService.swift; sourceTree = SOURCE_ROOT; };
 		C10000000000000000000003 /* Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift; sourceTree = SOURCE_ROOT; };
 		C10000000000000000000004 /* Bita/Features/PhotoCapture/CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/CameraPreview.swift; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000005 /* Bita/Features/PhotoCapture/PhotoCaptureResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureResult.swift; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000006 /* Bita/Features/PhotoCapture/PhotoSubjectExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoSubjectExtractor.swift; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000005 /* Bita/Core/Domain/PhotoCaptureResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Domain/PhotoCaptureResult.swift; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000006 /* Bita/Core/Imaging/PhotoSubjectExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/PhotoSubjectExtractor.swift; sourceTree = SOURCE_ROOT; };
 		C10000000000000000000007 /* Bita/Features/PhotoCapture/BackgroundDissolveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/BackgroundDissolveView.swift; sourceTree = SOURCE_ROOT; };
 		C10000000000000000000008 /* Bita/Features/PhotoCapture/BackgroundDissolveRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/BackgroundDissolveRenderer.swift; sourceTree = SOURCE_ROOT; };
 		C10000000000000000000009 /* Bita/Features/PhotoCapture/BackgroundDissolve.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Bita/Features/PhotoCapture/BackgroundDissolve.metal; sourceTree = SOURCE_ROOT; };
 		C10000000000000000000010 /* Bita/Core/Data/RecipeImageStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/RecipeImageStore.swift; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000011 /* Bita/Features/PhotoCapture/StickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/StickerView.swift; sourceTree = SOURCE_ROOT; };
-		C1000000000000000000A653 /* Bita/Features/PhotoCapture/StickerImageRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/StickerImageRenderer.swift; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000011 /* Bita/Core/DesignSystem/Components/StickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/StickerView.swift; sourceTree = SOURCE_ROOT; };
+		C1000000000000000000A653 /* Bita/Core/Imaging/StickerImageRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/StickerImageRenderer.swift; sourceTree = SOURCE_ROOT; };
 		C20000000000000000000001 /* RecipeCookingFlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeCookingFlight.swift; sourceTree = "<group>"; };
 		C28CE52983714B669CCC3836 /* SyncRecoveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncRecoveryTests.swift; sourceTree = "<group>"; };
-		C30000000000000000000001 /* Bita/Features/PlatePicker/PlateSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PlatePicker/PlateSelection.swift; sourceTree = SOURCE_ROOT; };
-		C30000000000000000000002 /* Bita/Features/PlatePicker/PlateImageComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PlatePicker/PlateImageComposer.swift; sourceTree = SOURCE_ROOT; };
+		C30000000000000000000001 /* Bita/Core/Domain/PlateSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Domain/PlateSelection.swift; sourceTree = SOURCE_ROOT; };
+		C30000000000000000000002 /* Bita/Core/Imaging/PlateImageComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/PlateImageComposer.swift; sourceTree = SOURCE_ROOT; };
 		C30000000000000000000003 /* Bita/Features/PlatePicker/PlatePickerViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PlatePicker/PlatePickerViewModel.swift; sourceTree = SOURCE_ROOT; };
 		C30000000000000000000004 /* Bita/Features/PlatePicker/PlatePickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PlatePicker/PlatePickerView.swift; sourceTree = SOURCE_ROOT; };
-		C40000000000000000000001 /* Bita/Features/PhotoCapture/PreparedPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PreparedPhoto.swift; sourceTree = SOURCE_ROOT; };
+		C40000000000000000000001 /* Bita/Core/Imaging/PreparedPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/PreparedPhoto.swift; sourceTree = SOURCE_ROOT; };
 		C40000000000000000000002 /* DishRegionAnalysis.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DishRegionAnalysis.swift; sourceTree = "<group>"; };
 		C40000000000000000000003 /* MobileSAMCoordinateMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSAMCoordinateMapper.swift; sourceTree = "<group>"; };
 		C40000000000000000000004 /* mobile_sam_encoder.mlpackage */ = {isa = PBXFileReference; lastKnownFileType = folder.mlpackage; path = mobile_sam_encoder.mlpackage; sourceTree = "<group>"; };
@@ -469,14 +475,14 @@
 		C40000000000000000000006 /* mobile_sam_prompt_encoder_weights.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = mobile_sam_prompt_encoder_weights.json; sourceTree = "<group>"; };
 		C40000000000000000000007 /* MobileSAMBoxSegmenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileSAMBoxSegmenter.swift; sourceTree = "<group>"; };
 		C40000000000000000000009 /* image.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; name = image.jpg; path = ../image.jpg; sourceTree = SOURCE_ROOT; };
-		C40000000000000000000010 /* Bita/Features/PhotoCapture/FoodSubjectExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/FoodSubjectExtractor.swift; sourceTree = SOURCE_ROOT; };
+		C40000000000000000000010 /* Bita/Core/Imaging/FoodSubjectExtractor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/FoodSubjectExtractor.swift; sourceTree = SOURCE_ROOT; };
 		C40000000000000000000014 /* Logger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logger.swift; sourceTree = "<group>"; };
 		C40000000000000000000017 /* platable-pineapple.webp */ = {isa = PBXFileReference; lastKnownFileType = image.webp; name = "platable-pineapple.webp"; path = "Fixtures/platable-pineapple.webp"; sourceTree = "<group>"; };
 		C50000000000000000000001 /* PaperTextureBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperTextureBackground.swift; sourceTree = "<group>"; };
 		C61400000000000000000001 /* CurrentRecipeFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentRecipeFixtures.swift; sourceTree = "<group>"; };
 		C61400000000000000000004 /* CurrentRecipeModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentRecipeModelTests.swift; sourceTree = "<group>"; };
-		C61600000000000000000001 /* RecipeStepPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeStepPresentation.swift; sourceTree = "<group>"; };
-		C61600000000000000000002 /* RecipeStepContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeStepContent.swift; sourceTree = "<group>"; };
+		C61600000000000000000001 /* RecipeStepPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/RecipeStepPresentation.swift; sourceTree = SOURCE_ROOT; };
+		C61600000000000000000002 /* RecipeStepContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/RecipeStepContent.swift; sourceTree = SOURCE_ROOT; };
 		C61600000000000000000003 /* RecipeDetailOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeDetailOverview.swift; sourceTree = "<group>"; };
 		C62600000000000000000001 /* WeeklyCalendarDates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyCalendarDates.swift; sourceTree = "<group>"; };
 		C62600000000000000000002 /* WeeklyCalendarStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyCalendarStrip.swift; sourceTree = "<group>"; };
@@ -485,19 +491,25 @@
 		C70000000000000000000002 /* CookingTimerSentence.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingTimerSentence.swift; sourceTree = "<group>"; };
 		C70000000000000000000003 /* CookingStepTimerContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingStepTimerContent.swift; sourceTree = "<group>"; };
 		C70000000000000000000004 /* CookingTimerFlowLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingTimerFlowLayout.swift; sourceTree = "<group>"; };
+		C70000000000000000000005 /* CookingShoppingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingShoppingView.swift; sourceTree = "<group>"; };
+		C70000000000000000000006 /* CookingPreparationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingPreparationView.swift; sourceTree = "<group>"; };
+		C70000000000000000000007 /* CookingStepsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingStepsView.swift; sourceTree = "<group>"; };
+		C70000000000000000000008 /* CookingDishSectionViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingDishSectionViews.swift; sourceTree = "<group>"; };
 		C70100000000000000000001 /* Bita/Features/MealArchive/MealArchiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealArchiveView.swift; sourceTree = SOURCE_ROOT; };
 		C70100000000000000000002 /* Bita/Core/Data/MealPhotoStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/MealPhotoStore.swift; sourceTree = SOURCE_ROOT; };
 		C70100000000000000000003 /* Bita/Core/Domain/MealSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Domain/MealSnapshot.swift; sourceTree = SOURCE_ROOT; };
 		C70400000000000000000001 /* ShellCaptureButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellCaptureButton.swift; sourceTree = "<group>"; };
 		C70400000000000000000099 /* ConfirmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmSheet.swift; sourceTree = "<group>"; };
+		C7040000000000000000009A /* ProgressiveSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressiveSheet.swift; sourceTree = "<group>"; };
+		C7040000000000000000009B /* ProgressiveSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressiveSheetTests.swift; sourceTree = "<group>"; };
 		C8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/FoodMaskCleaner.swift; sourceTree = SOURCE_ROOT; };
-		C8A11C09AD324504A1234102 /* Bita/Features/PhotoCapture/FoodMaskCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/FoodMaskCleanup.swift; sourceTree = SOURCE_ROOT; };
+		C8A11C09AD324504A1234102 /* Bita/Core/Imaging/FoodMaskCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/FoodMaskCleanup.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234103 /* Bita/Core/Imaging/ImagePipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/ImagePipeline.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234104 /* RootChromeState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootChromeState.swift; sourceTree = "<group>"; };
 		C8A11C09AD324504A1234105 /* RootOverlays.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootOverlays.swift; sourceTree = "<group>"; };
-		C8A11C09AD324504A1234201 /* Bita/Features/MealArchive/MealArchiveModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealArchiveModels.swift; sourceTree = SOURCE_ROOT; };
+		C8A11C09AD324504A1234201 /* Bita/Core/DesignSystem/Components/MealArchiveModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/MealArchiveModels.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234202 /* Bita/Features/MealArchive/MealArchiveViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealArchiveViewModel.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234203 /* Bita/Features/MealArchive/MealDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealDetailView.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234204 /* Bita/Features/PhotoCapture/PhotoCropView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCropView.swift; sourceTree = SOURCE_ROOT; };
@@ -510,7 +522,7 @@
 		C8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealPlantCanvasView.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealBalanceSheetView.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealPegboardSupport.swift; sourceTree = SOURCE_ROOT; };
-		C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealRainbowStickerView.swift; sourceTree = SOURCE_ROOT; };
+		C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealIndexTabsView.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealBalanceAggregatorTests.swift; sourceTree = "<group>"; };
 		C92A00000000000000000001 /* MasonryGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasonryGrid.swift; sourceTree = "<group>"; };
 		C92A00000000000000000003 /* MasonryLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasonryLayoutTests.swift; sourceTree = "<group>"; };
@@ -527,11 +539,11 @@
 		CA1100000000000000000024 /* MealEditAITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealEditAITests.swift; sourceTree = "<group>"; };
 		CA7C00000000000000000001 /* RecipeStreamProgressParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeStreamProgressParser.swift; sourceTree = "<group>"; };
 		CA7C00000000000000000002 /* InkBloom.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = InkBloom.metal; sourceTree = "<group>"; };
-		CA7C00000000000000000003 /* RecipeOrganizingPlateCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeOrganizingPlateCatalog.swift; sourceTree = "<group>"; };
+		CA7C00000000000000000003 /* RecipeOrganizingPlateCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Domain/RecipeOrganizingPlateCatalog.swift; sourceTree = SOURCE_ROOT; };
 		CA7C00000000000000000004 /* RecipeOrganizingCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeOrganizingCardView.swift; sourceTree = "<group>"; };
-		CA7C00000000000000000005 /* RecipeArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeArtworkView.swift; sourceTree = "<group>"; };
+		CA7C00000000000000000005 /* RecipeArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/RecipeArtworkView.swift; sourceTree = SOURCE_ROOT; };
 		CA7C00000000000000000006 /* RecipeLibraryGenerationCardPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeLibraryGenerationCardPresentation.swift; sourceTree = "<group>"; };
-		CA7D00000000000000000001 /* RecipeEntryDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeEntryDraftStore.swift; sourceTree = "<group>"; };
+		CA7D00000000000000000001 /* RecipeEntryDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/RecipeEntryDraftStore.swift; sourceTree = SOURCE_ROOT; };
 		CA7D00000000000000000002 /* RecipeCompletionToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeCompletionToastView.swift; sourceTree = "<group>"; };
 		CA7D00000000000000000003 /* RecipeEntryPolishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeEntryPolishTests.swift; sourceTree = "<group>"; };
 		CA7D00000000000000000004 /* Bita/Features/MealArchive/MealDetailAnalysisCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealDetailAnalysisCards.swift; sourceTree = SOURCE_ROOT; };
@@ -657,6 +669,7 @@
 				AE6600000000000000000006 /* MediaPipelineTestFixtures.swift */,
 				AE2400000000000000000041 /* ServerRecipeJobTests.swift */,
 				C62600000000000000000003 /* WeeklyCalendarDatesTests.swift */,
+				C7040000000000000000009B /* ProgressiveSheetTests.swift */,
 				C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */,
 				C92A00000000000000000003 /* MasonryLayoutTests.swift */,
 				C93000000000000000000001 /* MealArchivePerformanceTests.swift */,
@@ -805,6 +818,7 @@
 				C00000000000000000000058 /* ToolbarIconButton.swift */,
 				C00000000000000000000028 /* Surface.swift */,
 				C70400000000000000000099 /* ConfirmSheet.swift */,
+				C7040000000000000000009A /* ProgressiveSheet.swift */,
 				C70400000000000000000001 /* ShellCaptureButton.swift */,
 				C00000000000000000000029 /* NavigationBar.swift */,
 				C00000000000000000000030 /* FilterTabs.swift */,
@@ -852,17 +866,17 @@
 				C8A11C09AD324504A1234203 /* Bita/Features/MealArchive/MealDetailView.swift */,
 				A72000000000000000000002 /* Bita/Core/Speech/MealVoiceInputController.swift */,
 				A72000000000000000000001 /* Bita/Core/Speech/MealVoiceTranscriber.swift */,
-				AE6600000000000000000003 /* Bita/Features/MealArchive/MealDetailNutritionViews.swift */,
+				AE6600000000000000000003 /* Bita/Core/DesignSystem/Components/MealDetailNutritionViews.swift */,
 				CA7D00000000000000000004 /* Bita/Features/MealArchive/MealDetailAnalysisCards.swift */,
 				C8A11C09AD324504A1234202 /* Bita/Features/MealArchive/MealArchiveViewModel.swift */,
 				AE6600000000000000000005 /* Bita/Features/MealArchive/MealArchiveViewModel+Analysis.swift */,
 				AE6600000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+Media.swift */,
-				C8A11C09AD324504A1234201 /* Bita/Features/MealArchive/MealArchiveModels.swift */,
+				C8A11C09AD324504A1234201 /* Bita/Core/DesignSystem/Components/MealArchiveModels.swift */,
 				C8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift */,
 				C8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift */,
 				C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */,
 				C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */,
-				C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift */,
+				C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift */,
 				C8A408000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift */,
 				C70100000000000000000002 /* Bita/Core/Data/MealPhotoStore.swift */,
 				ECE2B3218B674C28B41E2DF9 /* Bita/Core/Data/ActiveMealJobStore.swift */,
@@ -877,14 +891,14 @@
 				100000000000000000000025 /* RecipeLibrary */,
 				100000000000000000000026 /* RecipeDetail */,
 				100000000000000000000027 /* CookingList */,
-				C30000000000000000000001 /* Bita/Features/PlatePicker/PlateSelection.swift */,
-				C30000000000000000000002 /* Bita/Features/PlatePicker/PlateImageComposer.swift */,
+				C30000000000000000000001 /* Bita/Core/Domain/PlateSelection.swift */,
+				C30000000000000000000002 /* Bita/Core/Imaging/PlateImageComposer.swift */,
 				C30000000000000000000003 /* Bita/Features/PlatePicker/PlatePickerViewModel.swift */,
 				C30000000000000000000004 /* Bita/Features/PlatePicker/PlatePickerView.swift */,
 				C8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift */,
 				C8A11C09AD324504A1234103 /* Bita/Core/Imaging/ImagePipeline.swift */,
 				950C0D2C3431459B8BCDC165 /* Bita/Core/Imaging/PhotoMetadataExtractor.swift */,
-				C8A11C09AD324504A1234102 /* Bita/Features/PhotoCapture/FoodMaskCleanup.swift */,
+				C8A11C09AD324504A1234102 /* Bita/Core/Imaging/FoodMaskCleanup.swift */,
 				C8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift */,
 				C8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift */,
 				C10000000000000000000001 /* Bita/Features/PhotoCapture/PhotoCaptureView.swift */,
@@ -917,15 +931,15 @@
 				AE9900000000000000000001 /* Bita/Core/Data/AccountPendingChangesCounter.swift */,
 				AE3500000000000000000001 /* Bita/Core/Network/SyncAPI.swift */,
 				AE4500000000000000000007 /* Bita/Core/Network/MealSyncDTO.swift */,
-				C10000000000000000000011 /* Bita/Features/PhotoCapture/StickerView.swift */,
-				C1000000000000000000A653 /* Bita/Features/PhotoCapture/StickerImageRenderer.swift */,
+				C10000000000000000000011 /* Bita/Core/DesignSystem/Components/StickerView.swift */,
+				C1000000000000000000A653 /* Bita/Core/Imaging/StickerImageRenderer.swift */,
 				C10000000000000000000009 /* Bita/Features/PhotoCapture/BackgroundDissolve.metal */,
 				C10000000000000000000008 /* Bita/Features/PhotoCapture/BackgroundDissolveRenderer.swift */,
 				C10000000000000000000007 /* Bita/Features/PhotoCapture/BackgroundDissolveView.swift */,
-				C10000000000000000000006 /* Bita/Features/PhotoCapture/PhotoSubjectExtractor.swift */,
-				C40000000000000000000010 /* Bita/Features/PhotoCapture/FoodSubjectExtractor.swift */,
-				C10000000000000000000005 /* Bita/Features/PhotoCapture/PhotoCaptureResult.swift */,
-				C40000000000000000000001 /* Bita/Features/PhotoCapture/PreparedPhoto.swift */,
+				C10000000000000000000006 /* Bita/Core/Imaging/PhotoSubjectExtractor.swift */,
+				C40000000000000000000010 /* Bita/Core/Imaging/FoodSubjectExtractor.swift */,
+				C10000000000000000000005 /* Bita/Core/Domain/PhotoCaptureResult.swift */,
+				C40000000000000000000001 /* Bita/Core/Imaging/PreparedPhoto.swift */,
 				C10000000000000000000004 /* Bita/Features/PhotoCapture/CameraPreview.swift */,
 				C10000000000000000000003 /* Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift */,
 				C10000000000000000000002 /* Bita/Features/PhotoCapture/PhotoCaptureService.swift */,
@@ -1021,6 +1035,10 @@
 				C70000000000000000000002 /* CookingTimerSentence.swift */,
 				C70000000000000000000003 /* CookingStepTimerContent.swift */,
 				C70000000000000000000004 /* CookingTimerFlowLayout.swift */,
+				C70000000000000000000005 /* CookingShoppingView.swift */,
+				C70000000000000000000006 /* CookingPreparationView.swift */,
+				C70000000000000000000007 /* CookingStepsView.swift */,
+				C70000000000000000000008 /* CookingDishSectionViews.swift */,
 				C00000000000000000000057 /* CookingListView.swift */,
 			);
 			path = CookingList;
@@ -1315,17 +1333,17 @@
 				B8A11C09AD324504A1234203 /* Bita/Features/MealArchive/MealDetailView.swift in Sources */,
 				A71000000000000000000002 /* Bita/Core/Speech/MealVoiceInputController.swift in Sources */,
 				A71000000000000000000001 /* Bita/Core/Speech/MealVoiceTranscriber.swift in Sources */,
-				AE6600000000000000000103 /* Bita/Features/MealArchive/MealDetailNutritionViews.swift in Sources */,
+				AE6600000000000000000103 /* Bita/Core/DesignSystem/Components/MealDetailNutritionViews.swift in Sources */,
 				BA7D00000000000000000004 /* Bita/Features/MealArchive/MealDetailAnalysisCards.swift in Sources */,
 				B8A11C09AD324504A1234202 /* Bita/Features/MealArchive/MealArchiveViewModel.swift in Sources */,
 				AE6600000000000000000105 /* Bita/Features/MealArchive/MealArchiveViewModel+Analysis.swift in Sources */,
 				AE6600000000000000000104 /* Bita/Features/MealArchive/MealArchiveViewModel+Media.swift in Sources */,
-				B8A11C09AD324504A1234201 /* Bita/Features/MealArchive/MealArchiveModels.swift in Sources */,
+				B8A11C09AD324504A1234201 /* Bita/Core/DesignSystem/Components/MealArchiveModels.swift in Sources */,
 				B8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift in Sources */,
 				B8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift in Sources */,
 				B8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift in Sources */,
 				B8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift in Sources */,
-				B8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealRainbowStickerView.swift in Sources */,
+				B8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift in Sources */,
 				B70100000000000000000002 /* Bita/Core/Data/MealPhotoStore.swift in Sources */,
 				96F24DC7933D42DA946F09FC /* Bita/Core/Data/ActiveMealJobStore.swift in Sources */,
 				B8A11C09AD324504A1234208 /* Bita/Core/Data/MealPhotoStore+RevisionsAndPlating.swift in Sources */,
@@ -1378,14 +1396,14 @@
 				B61600000000000000000001 /* RecipeStepPresentation.swift in Sources */,
 				B00000000000000000000046 /* RecipeDetailView.swift in Sources */,
 				B20000000000000000000001 /* RecipeCookingFlight.swift in Sources */,
-				B30000000000000000000001 /* Bita/Features/PlatePicker/PlateSelection.swift in Sources */,
-				B30000000000000000000002 /* Bita/Features/PlatePicker/PlateImageComposer.swift in Sources */,
+				B30000000000000000000001 /* Bita/Core/Domain/PlateSelection.swift in Sources */,
+				B30000000000000000000002 /* Bita/Core/Imaging/PlateImageComposer.swift in Sources */,
 				B30000000000000000000003 /* Bita/Features/PlatePicker/PlatePickerViewModel.swift in Sources */,
 				B30000000000000000000004 /* Bita/Features/PlatePicker/PlatePickerView.swift in Sources */,
 				B8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift in Sources */,
 				B8A11C09AD324504A1234103 /* Bita/Core/Imaging/ImagePipeline.swift in Sources */,
 				63065C88970E48EDBBC771FA /* Bita/Core/Imaging/PhotoMetadataExtractor.swift in Sources */,
-				B8A11C09AD324504A1234102 /* Bita/Features/PhotoCapture/FoodMaskCleanup.swift in Sources */,
+				B8A11C09AD324504A1234102 /* Bita/Core/Imaging/FoodMaskCleanup.swift in Sources */,
 				B8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift in Sources */,
 				B8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift in Sources */,
 				B10000000000000000000001 /* Bita/Features/PhotoCapture/PhotoCaptureView.swift in Sources */,
@@ -1429,15 +1447,15 @@
 				AE4400000000000000000106 /* MediaUploadCoordinator.swift in Sources */,
 				AE4400000000000000000107 /* AccountMediaCacheIndex.swift in Sources */,
 				AE4400000000000000000108 /* MediaDownloadCoordinator.swift in Sources */,
-				B10000000000000000000011 /* Bita/Features/PhotoCapture/StickerView.swift in Sources */,
-				B1000000000000000000A653 /* Bita/Features/PhotoCapture/StickerImageRenderer.swift in Sources */,
+				B10000000000000000000011 /* Bita/Core/DesignSystem/Components/StickerView.swift in Sources */,
+				B1000000000000000000A653 /* Bita/Core/Imaging/StickerImageRenderer.swift in Sources */,
 				B10000000000000000000009 /* Bita/Features/PhotoCapture/BackgroundDissolve.metal in Sources */,
 				B10000000000000000000008 /* Bita/Features/PhotoCapture/BackgroundDissolveRenderer.swift in Sources */,
 				B10000000000000000000007 /* Bita/Features/PhotoCapture/BackgroundDissolveView.swift in Sources */,
-				B10000000000000000000006 /* Bita/Features/PhotoCapture/PhotoSubjectExtractor.swift in Sources */,
-				B40000000000000000000012 /* Bita/Features/PhotoCapture/FoodSubjectExtractor.swift in Sources */,
-				B10000000000000000000005 /* Bita/Features/PhotoCapture/PhotoCaptureResult.swift in Sources */,
-				B40000000000000000000001 /* Bita/Features/PhotoCapture/PreparedPhoto.swift in Sources */,
+				B10000000000000000000006 /* Bita/Core/Imaging/PhotoSubjectExtractor.swift in Sources */,
+				B40000000000000000000012 /* Bita/Core/Imaging/FoodSubjectExtractor.swift in Sources */,
+				B10000000000000000000005 /* Bita/Core/Domain/PhotoCaptureResult.swift in Sources */,
+				B40000000000000000000001 /* Bita/Core/Imaging/PreparedPhoto.swift in Sources */,
 				B10000000000000000000004 /* Bita/Features/PhotoCapture/CameraPreview.swift in Sources */,
 				B10000000000000000000003 /* Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift in Sources */,
 				B10000000000000000000002 /* Bita/Features/PhotoCapture/PhotoCaptureService.swift in Sources */,
@@ -1446,6 +1464,10 @@
 				B70000000000000000000002 /* CookingTimerSentence.swift in Sources */,
 				B70000000000000000000003 /* CookingStepTimerContent.swift in Sources */,
 				B70000000000000000000004 /* CookingTimerFlowLayout.swift in Sources */,
+				B70000000000000000000005 /* CookingShoppingView.swift in Sources */,
+				B70000000000000000000006 /* CookingPreparationView.swift in Sources */,
+				B70000000000000000000007 /* CookingStepsView.swift in Sources */,
+				B70000000000000000000008 /* CookingDishSectionViews.swift in Sources */,
 				B00000000000000000000052 /* CookingListView.swift in Sources */,
 				B00000000000000000000007 /* ColorTokens.swift in Sources */,
 				B00000000000000000000008 /* LayoutTokens.swift in Sources */,
@@ -1461,6 +1483,7 @@
 				B00000000000000000000053 /* ToolbarIconButton.swift in Sources */,
 				B00000000000000000000022 /* Surface.swift in Sources */,
 				B70400000000000000000099 /* ConfirmSheet.swift in Sources */,
+				B7040000000000000000009A /* ProgressiveSheet.swift in Sources */,
 				B70400000000000000000001 /* ShellCaptureButton.swift in Sources */,
 				B00000000000000000000023 /* NavigationBar.swift in Sources */,
 				B62600000000000000000001 /* WeeklyCalendarDates.swift in Sources */,
@@ -1514,6 +1537,7 @@
 				AE6600000000000000000106 /* MediaPipelineTestFixtures.swift in Sources */,
 				AE2400000000000000000042 /* ServerRecipeJobTests.swift in Sources */,
 				B62600000000000000000003 /* WeeklyCalendarDatesTests.swift in Sources */,
+				B7040000000000000000009B /* ProgressiveSheetTests.swift in Sources */,
 				B8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift in Sources */,
 				B92A00000000000000000003 /* MasonryLayoutTests.swift in Sources */,
 				B93000000000000000000001 /* MealArchivePerformanceTests.swift in Sources */,
@@ -1623,7 +1647,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
-				YOUPU_DEV_BACKEND_HOST = 192.168.1.148;
+				YOUPU_DEV_BACKEND_HOST = 127.0.0.1;
 				YOUPU_DEV_BACKEND_PORT = 8000;
 			};
 			name = Debug;
@@ -1632,6 +1656,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				BACKEND_URL = "https://api.bita.net.cn";
 				CODE_SIGN_ENTITLEMENTS = Bita/Bita.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;

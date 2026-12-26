@@ -51,10 +51,8 @@ struct RecipeLibraryGenerationCardPresentation {
 
     func mode(now: Date = .now) -> RecipeOrganizingDeckCardView.Mode? {
         if finishing == nil, let failed = generation.failedTasks.first { return failure(failed) }
-        guard let item = finishing ?? generation.activeTasks.first else { return nil }
-        let total = max(1, generation.totalInSessionCount)
-        let completed = generation.completedInSessionCount
-        let index = min(max(1, finishing == nil ? completed + 1 : completed), total)
+        let active = generation.activeTasks
+        guard let item = finishing ?? active.first else { return nil }
         let isOffline = finishing == nil && item.stage.isPollable && generation.isOfflineWaiting
         let status: String
         if finishing != nil {
@@ -84,8 +82,8 @@ struct RecipeLibraryGenerationCardPresentation {
             pulses: !isOffline && finishing == nil,
             bloom: bloom(for: item),
             recipeID: item.plateSeedID,
-            stackIndex: index,
-            stackTotal: total
+            backCount: finishing == nil ? max(0, active.count - 1) : active.count,
+            activeCount: active.count
         )
     }
 

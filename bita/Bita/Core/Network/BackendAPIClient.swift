@@ -11,20 +11,39 @@ struct BackendConfiguration {
 
     static var current: Self {
 #if DEBUG
-        let value = ProcessInfo.processInfo.environment["YOUPU_DEV_BACKEND_URL"]
+        let devURL = ProcessInfo.processInfo.environment["YOUPU_DEV_BACKEND_URL"]
             ?? Bundle.main.object(forInfoDictionaryKey: "YouPuDevBackendURL") as? String
-        if let value, let url = URL(string: value), url.host != nil,
-           ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
-           url.user == nil, url.password == nil, url.query == nil, url.fragment == nil {
+        let allowInsecureDevURL = true
+#else
+        let devURL: String? = nil
+        let allowInsecureDevURL = false
+#endif
+        let releaseURL = Bundle.main.object(forInfoDictionaryKey: "BackendURL") as? String
+        return resolve(devURL: devURL, releaseURL: releaseURL, allowInsecureDevURL: allowInsecureDevURL)
+    }
+
+    static func resolve(devURL: String?, releaseURL: String?, allowInsecureDevURL: Bool) -> Self {
+        if allowInsecureDevURL, let url = validatedURL(devURL, allowedSchemes: ["http", "https"]) {
             return Self(baseURL: url)
         }
-#endif
-        if let value = Bundle.main.object(forInfoDictionaryKey: "BackendURL") as? String,
-           let url = URL(string: value), url.scheme == "https", url.host != nil,
-           url.user == nil, url.password == nil, url.query == nil, url.fragment == nil {
+        if let url = validatedURL(releaseURL, allowedSchemes: ["https"]) {
             return Self(baseURL: url)
         }
         return Self(baseURL: nil)
+    }
+
+    private static func validatedURL(_ raw: String?, allowedSchemes: Set<String>) -> URL? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              allowedSchemes.contains(scheme),
+              let host = url.host, !host.isEmpty,
+              url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else {
+            return nil
+        }
+        return url
     }
 }
 
