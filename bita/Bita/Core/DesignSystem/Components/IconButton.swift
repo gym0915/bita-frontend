@@ -1,24 +1,24 @@
 /**
- * [INPUT]: 依赖 SwiftUI、QiShiIconView 和 QiShiIconSize。
- * [OUTPUT]: 提供 QiShiIconButton 和 QiShiIconButtonRole。
+ * [INPUT]: 依赖 SwiftUI、AppIconView 和 AppIconSize。
+ * [OUTPUT]: 提供 AppIconButton 和 AppIconButtonRole。
  * [POS]: 图标按钮按角色显示样式。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
-enum QiShiIconButtonRole: Equatable {
+enum AppIconButtonRole: Equatable {
     case plain, surface, navigation
 }
 
-struct QiShiIconButton: View {
-    let icon: QiShiIcon
-    let role: QiShiIconButtonRole
+struct AppIconButton: View {
+    let icon: AppIcon
+    let role: AppIconButtonRole
     let backgroundColor: Color?
     let iconTint: Color
     let action: () -> Void
 
-    init(icon: QiShiIcon, role: QiShiIconButtonRole = .plain, backgroundColor: Color? = nil,
-         iconTint: Color = QiShiColor.iconPrimary, action: @escaping () -> Void) {
+    init(icon: AppIcon, role: AppIconButtonRole = .plain, backgroundColor: Color? = nil,
+         iconTint: Color = AppColor.iconPrimary, action: @escaping () -> Void) {
         self.icon = icon
         self.role = role
         self.backgroundColor = backgroundColor
@@ -26,7 +26,7 @@ struct QiShiIconButton: View {
         self.action = action
     }
 
-    private var background: QiShiButtonBackground {
+    private var background: AppButtonBackground {
         if let backgroundColor { return .color(backgroundColor) }
         return switch role {
         case .plain: .clear
@@ -36,8 +36,8 @@ struct QiShiIconButton: View {
     }
 
     var body: some View {
-        QiShiButton(background: background, size: .icon, fillsWidth: false, action: action) {
-            QiShiIconView(icon: icon, size: QiShiIconSize.regular, isDecorative: true, tint: iconTint)
+        AppButton(background: background, size: .icon, fillsWidth: false, action: action) {
+            AppIconView(icon: icon, size: AppIconSize.regular, isDecorative: true, tint: iconTint)
         }
         .accessibilityLabel(icon.accessibilityLabel)
     }
@@ -45,7 +45,7 @@ struct QiShiIconButton: View {
 
 extension View {
     @ViewBuilder
-    func qiShiCircularNavigationSurface(interactive: Bool = false) -> some View {
-        qiShiGlassSurface(in: Circle(), interactive: interactive, showsFallbackBorder: true)
+    func appCircularNavigationSurface(interactive: Bool = false) -> some View {
+        appGlassSurface(in: Circle(), interactive: interactive, showsFallbackBorder: true)
     }
 }

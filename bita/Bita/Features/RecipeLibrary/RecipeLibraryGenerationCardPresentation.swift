@@ -155,7 +155,7 @@ struct RecipeLibraryGenerationCardPresentation {
 
     static func discardMessage(source: String, locale: Locale) -> String {
         let excerpt = sourceExcerpt(source, limit: 15)
-        let format = QiShiFormat.localizedString("recipeGeneration.card.discardConfirmMessageWithExcerpt", locale: locale)
+        let format = AppFormat.localizedString("recipeGeneration.card.discardConfirmMessageWithExcerpt", locale: locale)
         return String(format: format, locale: locale, excerpt)
     }
 }

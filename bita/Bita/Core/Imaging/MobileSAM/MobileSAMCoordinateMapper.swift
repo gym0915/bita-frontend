@@ -54,7 +54,7 @@ struct MobileSAMCoordinateMapper: Sendable {
             return [Int(index == 0 || index == 3 ? floor(x) : ceil(x)),
                     Int(index < 2 ? floor(y) : ceil(y))]
         }
-        QiShiLogger.info(.llm, "前景像素坐标：\(pixelPoints)，前景尺寸=\(size.width)x\(size.height)")
+        AppLogger.info(.llm, "前景像素坐标：\(pixelPoints)，前景尺寸=\(size.width)x\(size.height)")
         return .init(imageWidth: size.width, imageHeight: size.height, subjectPoints: pixelPoints)
     }
 

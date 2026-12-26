@@ -71,13 +71,13 @@ struct RecipeArtworkView: View {
                     preservesImageAspectRatio: variant == .card || variant == .hero,
                     layoutAspectRatio: layoutAspectRatio,
                     showsTransparentImageShadow: false,
-                    opaqueImageCornerRadius: variant == .thumbnail ? QiShiRadius.controlSmall : 0,
+                    opaqueImageCornerRadius: variant == .thumbnail ? AppRadius.controlSmall : 0,
                     maxPixelDimension: variant.maxPixelDimension,
                     showsLoadingSkeleton: displayAssetID != nil, retryLoad: retryLoad,
                     onLoadFailure: onDisplayLoadFailure
                 )
             } else if let displayAssetID, mediaDownload?.downloadState(for: displayAssetID) == .loading {
-                QiShiImageLoadingSkeleton(isRound: true)
+                AppImageLoadingSkeleton(isRound: true)
             } else {
                 RecipeEmptyPlateArtworkView(recipeID: recipeID, showsAwaitingTag: variant == .card && displayAssetID == nil)
             }
@@ -168,9 +168,9 @@ struct RecipeAwaitingCookingTag: View {
                         if glyph != " " {
                             let angle = startAngle - step * Double(index)
                             Text(verbatim: String(glyph))
-                                .font(QiShiTypography.font(.caption, locale: locale, scaledSize: fontSize))
+                                .font(AppTypography.font(.caption, locale: locale, scaledSize: fontSize))
                                 .fontWeight(.semibold)
-                                .foregroundStyle(QiShiColor.brandPrimary)
+                                .foregroundStyle(AppColor.brandPrimary)
                                 .fixedSize()
                                 .rotationEffect(.radians(angle - .pi / 2))
                                 .position(

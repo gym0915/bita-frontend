@@ -14,9 +14,9 @@ struct PendingSyncChangesBanner: View {
                 Image(systemName: "icloud.and.arrow.up")
                 Text(String(format: String(localized: "auth.login.pendingSyncNotice"), Int64(count)))
             }
-            .foregroundStyle(QiShiColor.textSecondary)
-            .padding(QiShiSpacing.regular)
-            .background(QiShiColor.surfaceCanvas, in: RoundedRectangle(cornerRadius: 12))
+            .foregroundStyle(AppColor.textSecondary)
+            .padding(AppSpacing.regular)
+            .background(AppColor.surfaceCanvas, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("auth-pending-sync-notice")
         }
     }

@@ -170,7 +170,7 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: $cookingMealError) {
-            QiShiConfirmSheet(
+            AppConfirmSheet(
                 title: "cookingList.mealError.title",
                 message: "cookingList.mealError.message",
                 icon: .warning,
@@ -368,8 +368,8 @@ struct RootView: View {
                     reduceMotion: reduceMotion,
                     onOpen: openCompletedRecipe
                 )
-                .padding(.horizontal, QiShiSpacing.regular)
-                .padding(.top, QiShiSpacing.small)
+                .padding(.horizontal, AppSpacing.regular)
+                .padding(.top, AppSpacing.small)
             }
         }
         .fullScreenCover(isPresented: mealCaptureBinding, onDismiss: {
@@ -403,9 +403,9 @@ struct RootView: View {
         .background {
             if AppSectionNavigation.sections.contains(router.selectedSection)
                 && router.path(for: router.selectedSection).isEmpty {
-                QiShiPaperTextureBackground()
+                AppPaperTextureBackground()
             } else {
-                QiShiColor.surfaceCanvas
+                AppColor.surfaceCanvas
             }
         }
         .environment(session)
@@ -458,7 +458,7 @@ struct RootView: View {
         mealStickerRevealTask = Task {
             if !reduceMotion { try? await Task.sleep(for: .milliseconds(500)) }
             guard !Task.isCancelled, mealLanding?.id == id else { return }
-            withAnimation(reduceMotion ? nil : .easeOut(duration: QiShiMotion.transitionDuration)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: AppMotion.transitionDuration)) {
                 mealLanding?.styled = true
             }
         }
@@ -689,7 +689,7 @@ struct RootView: View {
                         mediaUpload: mediaUpload
                     )
                 }
-                .background(QiShiPaperTextureBackground())
+                .background(AppPaperTextureBackground())
                 .containerBackground(.clear, for: .navigation)
             }
             .scrollEdgeEffectHidden(section == .home || section == .cookingList || section == .calendar, for: [.top, .bottom])

@@ -1,13 +1,13 @@
 /**
  * [INPUT]: 依赖 Foundation 和 os、对象存储与后端错误类型。
- * [OUTPUT]: 提供 QiShiLogLevel、QiShiLogCategory 和 QiShiLogger。
+ * [OUTPUT]: 提供 AppLogLevel、AppLogCategory 和 AppLogger。
  * [POS]: 应用日志的统一入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
 import os
 
-enum QiShiLogLevel: String, Sendable {
+enum AppLogLevel: String, Sendable {
     case debug = "DEBUG"
     case info = "INFO"
     case notice = "NOTICE"
@@ -16,7 +16,7 @@ enum QiShiLogLevel: String, Sendable {
     case critical = "CRITICAL"
 }
 
-enum QiShiLogCategory: String, Sendable {
+enum AppLogCategory: String, Sendable {
     case photoCapture = "PhotoCapture"
     case plating = "Plating"
     case mealArchive = "MealArchive"
@@ -32,10 +32,10 @@ enum QiShiLogCategory: String, Sendable {
 }
 
 /// 统一输出到 Xcode Console 的日志入口。
-/// Debug 构建默认开启；在 Scheme 环境变量中设置 `YOUPU_LOGGING_ENABLED=0` 可关闭。
-enum QiShiLogger {
+/// Debug 构建默认开启；在 Scheme 环境变量中设置 `APP_LOGGING_ENABLED=0` 可关闭。
+enum AppLogger {
     private static let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "com.guqinghua.youpu",
+        subsystem: Bundle.main.bundleIdentifier ?? "com.guqinghua.bita",
         category: "FoodSubjectPipeline"
     )
     private static let enabledState = OSAllocatedUnfairLock(initialState: defaultEnabled)
@@ -45,34 +45,34 @@ enum QiShiLogger {
         set { enabledState.withLock { $0 = newValue } }
     }
 
-    static func debug(_ category: QiShiLogCategory, _ message: String) {
+    static func debug(_ category: AppLogCategory, _ message: String) {
         log(.debug, category: category, message: message)
     }
 
-    static func info(_ category: QiShiLogCategory, _ message: String) {
+    static func info(_ category: AppLogCategory, _ message: String) {
         log(.info, category: category, message: message)
     }
 
-    static func notice(_ category: QiShiLogCategory, _ message: String) {
+    static func notice(_ category: AppLogCategory, _ message: String) {
         log(.notice, category: category, message: message)
     }
 
-    static func warning(_ category: QiShiLogCategory, _ message: String) {
+    static func warning(_ category: AppLogCategory, _ message: String) {
         log(.warning, category: category, message: message)
     }
 
-    static func error(_ category: QiShiLogCategory, _ message: String) {
+    static func error(_ category: AppLogCategory, _ message: String) {
         log(.error, category: category, message: message)
     }
 
-    static func critical(_ category: QiShiLogCategory, _ message: String) {
+    static func critical(_ category: AppLogCategory, _ message: String) {
         log(.critical, category: category, message: message)
     }
 
     /// 仅 Debug 构建生效的生命周期诊断日志；Release 构建编译为空操作，避免产生额外插值与日志开销。
     static func debugLifecycle(
-        _ category: QiShiLogCategory,
-        _ level: QiShiLogLevel = .info,
+        _ category: AppLogCategory,
+        _ level: AppLogLevel = .info,
         _ message: @autoclosure () -> String
     ) {
 #if DEBUG
@@ -120,7 +120,7 @@ enum QiShiLogger {
         return "\(type) errorCode=\(code)"
     }
 
-    static func errorData(_ category: QiShiLogCategory, label: String, data: Data) {
+    static func errorData(_ category: AppLogCategory, label: String, data: Data) {
         guard isEnabled else { return }
         let value = String(decoding: data, as: UTF8.self)
         let chunks = stride(from: 0, to: value.count, by: 1000).map { offset in
@@ -187,8 +187,8 @@ enum QiShiLogger {
     }
 
     static func formattedLine(
-        level: QiShiLogLevel,
-        category: QiShiLogCategory,
+        level: AppLogLevel,
+        category: AppLogCategory,
         message: String,
         date: Date = Date(),
         timeZone: TimeZone = .autoupdatingCurrent
@@ -207,15 +207,15 @@ enum QiShiLogger {
 
     private static var defaultEnabled: Bool {
         #if DEBUG
-        ProcessInfo.processInfo.environment["YOUPU_LOGGING_ENABLED"] != "0"
+        ProcessInfo.processInfo.environment["APP_LOGGING_ENABLED"] != "0"
         #else
-        ProcessInfo.processInfo.environment["YOUPU_LOGGING_ENABLED"] == "1"
+        ProcessInfo.processInfo.environment["APP_LOGGING_ENABLED"] == "1"
         #endif
     }
 
     private static func log(
-        _ level: QiShiLogLevel,
-        category: QiShiLogCategory,
+        _ level: AppLogLevel,
+        category: AppLogCategory,
         message: String
     ) {
         guard isEnabled else { return }
@@ -238,25 +238,25 @@ enum QiShiLogger {
 }
 
 /// 用单调时钟计算耗时，用墙上时间记录阶段起止。
-struct QiShiLogInterval {
-    private let category: QiShiLogCategory
+struct AppLogInterval {
+    private let category: AppLogCategory
     private let name: String
     private let id: String
     private let start = ProcessInfo.processInfo.systemUptime
 
-    init(_ category: QiShiLogCategory, _ name: String, id: String = UUID().uuidString) {
+    init(_ category: AppLogCategory, _ name: String, id: String = UUID().uuidString) {
         self.category = category
         self.name = name
         self.id = id
-        QiShiLogger.info(category, "耗时统计开始，阶段=\(name)，标识=\(id)，时间=\(Self.now())")
+        AppLogger.info(category, "耗时统计开始，阶段=\(name)，标识=\(id)，时间=\(Self.now())")
     }
 
     func end() {
         let milliseconds = (ProcessInfo.processInfo.systemUptime - start) * 1000
-        QiShiLogger.info(category, "耗时统计结束，阶段=\(name)，标识=\(id)，时间=\(Self.now())，耗时毫秒=\(String(format: "%.2f", milliseconds))")
+        AppLogger.info(category, "耗时统计结束，阶段=\(name)，标识=\(id)，时间=\(Self.now())，耗时毫秒=\(String(format: "%.2f", milliseconds))")
     }
 
     private static func now() -> String {
-        QiShiLogger.dateDescription(Date(), calendar: .current)
+        AppLogger.dateDescription(Date(), calendar: .current)
     }
 }

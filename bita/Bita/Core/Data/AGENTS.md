@@ -12,7 +12,7 @@
 - MealPhotoStore.swift 保存和分页读取食记，委托 MealMediaFileStore 管理物理图片文件。按展示角色提供原图或盘图请求。原图模式只写 original。
 - MealPhotoStore+Sync.swift 按展示形态导出图片绑定。原图模式只导出 original。同步页写入营养、摆盘和编辑记录。构建原图和盘图的媒体下载描述。
 - MealPhotoStore+RevisionsAndPlating.swift 保存营养、对话与摆盘。更换原图时移除前景引用。选盘参数更新时复用食物资产。
-- RecipeGenerationTaskStore.swift 持久化菜谱生成任务。
+- RecipeGenerationTaskStore.swift 持久化食谱生成任务。
 - RecipeImageStore.swift 读写账号食谱图。原图模式只保存原图。识别前景使用固定画布。
 - RecipePersistenceModels.swift 定义食谱持久化模型。食谱 JSON 载荷保存照片绑定、摆盘、服务端版本和原始内容元数据。
 - RecipeRepository.swift 读写食谱与分类。通过账号上下文逐页提交食谱、食记和灶单投影，并查询活跃图片引用。

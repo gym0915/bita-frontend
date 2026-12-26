@@ -30,7 +30,7 @@ struct StickerPeelEffect: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let duration = isLifted ? QiShiMotion.emphasisDuration : 0.38
+        let duration = isLifted ? AppMotion.emphasisDuration : 0.38
         content
             .modifier(PeelSurface(progress: isLifted ? 1 : 0, rotation: rotation, direction: direction))
             .animation(reduceMotion ? nil : .linear(duration: duration), value: isLifted)
@@ -69,7 +69,7 @@ private struct PeelSurface: @MainActor AnimatableModifier {
             .rotationEffect(rotation)
             .scaleEffect(1 + 0.06 * height)
             .offset(y: -StickerPeelEffect.liftOffset * height)
-            .shadow(color: QiShiColor.shadowPrimary.opacity(0.08 + 0.08 * Double(height)),
+            .shadow(color: AppColor.shadowPrimary.opacity(0.08 + 0.08 * Double(height)),
                     radius: 4 + 11 * height, x: 0, y: 2 + 11 * shadow)
     }
 }

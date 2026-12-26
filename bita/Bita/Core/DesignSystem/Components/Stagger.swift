@@ -1,12 +1,12 @@
 /**
- * [INPUT]: 依赖 SwiftUI 和 QiShiMotion。
+ * [INPUT]: 依赖 SwiftUI 和 AppMotion。
  * [OUTPUT]: 提供 交错入场配置和视图扩展。
  * [POS]: 协调列表元素的入场动画。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
-private struct QiShiStaggerEntranceTransition: Transition {
+private struct AppStaggerEntranceTransition: Transition {
     func body(content: Content, phase: TransitionPhase) -> some View {
         content.visualEffect { content, geometry in
             content
@@ -16,9 +16,9 @@ private struct QiShiStaggerEntranceTransition: Transition {
     }
 }
 
-struct QiShiStaggerConfiguration {
-    var interval = QiShiMotion.StaggerEntrance.interval
-    var animation = QiShiMotion.StaggerEntrance.animation(reduceMotion: false)
+struct AppStaggerConfiguration {
+    var interval = AppMotion.StaggerEntrance.interval
+    var animation = AppMotion.StaggerEntrance.animation(reduceMotion: false)
 }
 
 private struct StaggerItem: Equatable {
@@ -74,30 +74,30 @@ private extension EnvironmentValues {
 }
 
 extension View {
-    func qiShiStagger<ID: Hashable>(id: ID, order: Int) -> some View {
-        qiShiStagger(id: id, order: order, transition: QiShiStaggerEntranceTransition())
+    func appStagger<ID: Hashable>(id: ID, order: Int) -> some View {
+        appStagger(id: id, order: order, transition: AppStaggerEntranceTransition())
     }
 
-    func qiShiStagger<ID: Hashable, T: Transition>(id: ID, order: Int, transition: T) -> some View {
-        modifier(QiShiStaggerElement(id: AnyHashable(id), order: order, transition: transition))
+    func appStagger<ID: Hashable, T: Transition>(id: ID, order: Int, transition: T) -> some View {
+        modifier(AppStaggerElement(id: AnyHashable(id), order: order, transition: transition))
     }
 
     /// Apply to the viewport, not the full scroll content.
-    func qiShiStaggerContainer(
+    func appStaggerContainer(
         active: Bool,
         interrupted: Bool = false,
         replay: Int = 0,
-        configuration: QiShiStaggerConfiguration = .init()
+        configuration: AppStaggerConfiguration = .init()
     ) -> some View {
-        modifier(QiShiStaggerContainer(active: active, interrupted: interrupted, replay: replay, configuration: configuration))
+        modifier(AppStaggerContainer(active: active, interrupted: interrupted, replay: replay, configuration: configuration))
     }
 }
 
-private struct QiShiStaggerContainer: ViewModifier {
+private struct AppStaggerContainer: ViewModifier {
     let active: Bool
     let interrupted: Bool
     let replay: Int
-    let configuration: QiShiStaggerConfiguration
+    let configuration: AppStaggerConfiguration
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var playback = StaggerPlayback(waiting: true)
     @State private var items: [StaggerItem] = []
@@ -156,7 +156,7 @@ private struct QiShiStaggerContainer: ViewModifier {
     }
 }
 
-private struct QiShiStaggerElement<T: Transition>: ViewModifier {
+private struct AppStaggerElement<T: Transition>: ViewModifier {
     let id: AnyHashable
     let order: Int
     let transition: T

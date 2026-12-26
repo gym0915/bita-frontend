@@ -197,7 +197,7 @@ struct RecipeV16ModelTests {
         #expect(recipe.flavor.mouthfeel == draft.flavor.mouthfeel)
     }
 
-    @Test("V27 搜索标签由菜谱字段组装并去重")
+    @Test("V27 搜索标签由食谱字段组装并去重")
     func generatedSearchTags() throws {
         var draft = RecipeDraft(name: "测试菜", ingredients: [.init(name: "食材")], steps: [.init(details: "制作")])
         draft.cuisineTags = ["川菜", "炒"]
@@ -336,7 +336,7 @@ struct RecipeV16PersistenceTests {
         return url
     }
 
-    @Test("菜谱仓储完整往返、更新、分类、排序和删除")
+    @Test("食谱仓储完整往返、更新、分类、排序和删除")
     func crud() throws {
         let container = try container()
         let repositories: [any RecipeRepository] = [try SwiftDataRecipeRepository(container: container), InMemoryRecipeRepository()]
@@ -366,7 +366,7 @@ struct RecipeV16PersistenceTests {
         #expect(try context.fetchCount(FetchDescriptor<RecipeTextPersistentModel>()) == 0)
     }
 
-    @Test("编码失败保留已存菜谱与灶单，随后可以正常保存")
+    @Test("编码失败保留已存食谱与灶单，随后可以正常保存")
     func failedWrites() throws {
         let container = try container()
         let repository = try SwiftDataRecipeRepository(container: container)
@@ -389,7 +389,7 @@ struct RecipeV16PersistenceTests {
         #expect(try repository.recipes() == [original])
     }
 
-    @Test("二次启动保留菜谱和灶单快照")
+    @Test("二次启动保留食谱和灶单快照")
     func diskReopen() throws {
         let directory = try temporaryDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

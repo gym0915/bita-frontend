@@ -9,19 +9,19 @@ import SwiftData
 
 @Model
 final class RecipePersistentModel {
-    /// V1 菜谱的稳定 UUID。
+    /// V1 食谱的稳定 UUID。
     @Attribute(.unique) var id: UUID
-    /// V1 菜谱名称。
+    /// V1 食谱名称。
     var name: String
     /// V1 列表简介。
     var summary: String?
-    /// V1 单值菜谱分类。
+    /// V1 单值食谱分类。
     var category: String?
     /// V1 建议份数。
     var servings: Int?
-    /// 菜谱创建时间。
+    /// 食谱创建时间。
     var createdAt: Date
-    /// 菜谱最近更新时间。
+    /// 食谱最近更新时间。
     var updatedAt: Date
 
     /// 按 kind 与 position 保存的 V1 食材及调味料。
@@ -291,7 +291,7 @@ struct RecipePersistencePayload: Codable {
 
 @Model
 final class RecipeV2PersistentModel {
-    /// V2 快照对应的正式菜谱 UUID。
+    /// V2 快照对应的正式食谱 UUID。
     @Attribute(.unique) var recipeID: UUID
     /// 独立持久化 DTO 的 Codable 数据。
     var payload: Data
@@ -302,7 +302,7 @@ final class RecipeV2PersistentModel {
     }
 }
 
-/// 菜谱轻量级数据库索引表：
+/// 食谱轻量级数据库索引表：
 /// 将分类、名称、时间、搜索关键词与待处理贴纸状态提取为 SQLite 独立列，
 /// 使首页分类统计、分类筛选与排序直接在数据库层完成，避免全表反序列化完整 JSON。
 @Model

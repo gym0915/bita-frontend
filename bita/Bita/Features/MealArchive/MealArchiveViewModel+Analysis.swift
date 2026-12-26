@@ -75,7 +75,7 @@ extension MealArchiveViewModel {
                             }
                         }
                         analyses[id]?.isAnalyzing = false
-                        QiShiLogger.info(.mealArchive, "mealAnalysis.displayCompleted photoID=\(id)")
+                        AppLogger.info(.mealArchive, "mealAnalysis.displayCompleted photoID=\(id)")
                     }
                 }
             } catch {
@@ -180,7 +180,7 @@ extension MealArchiveViewModel {
                     for: id, requestID: requestID, inputRevision: input.inputRevision,
                     rawJSON: response.rawJSON, promptVersion: response.promptVersion,
                     provider: response.provider, model: response.modelName)
-                QiShiLogger.info(.mealArchive, "recipeMeal.save mealID=\(id) requestID=\(requestID) status=\(saved ? "success" : "stale")")
+                AppLogger.info(.mealArchive, "recipeMeal.save mealID=\(id) requestID=\(requestID) status=\(saved ? "success" : "stale")")
                 guard !deletedIDs.contains(id) else { return }
                 guard saved else {
                     analyses[id] = MealAnalysisDisplay(isAnalyzing: false, failed: true)
@@ -197,7 +197,7 @@ extension MealArchiveViewModel {
                 let saved = (try? repository.failRecipeNutritionAnalysis(
                     for: id, requestID: requestID, inputRevision: input.inputRevision,
                     errorCode: String(describing: type(of: error)))) == true
-                QiShiLogger.error(.mealArchive, "recipeMeal.failed mealID=\(id) requestID=\(requestID) stage=saveOrRequest errorType=\(String(reflecting: type(of: error))) status=\(saved ? "failed" : "stale")")
+                AppLogger.error(.mealArchive, "recipeMeal.failed mealID=\(id) requestID=\(requestID) stage=saveOrRequest errorType=\(String(reflecting: type(of: error))) status=\(saved ? "failed" : "stale")")
                 analyses[id] = MealAnalysisDisplay(isAnalyzing: false, failed: true)
             }
         }
@@ -247,7 +247,7 @@ extension MealArchiveViewModel {
                                                               toExclusiveLocalDate: range.endExclusiveLocalDate)
                 return MealBalanceAggregator.summarize(sources)
             } catch {
-                QiShiLogger.warning(.mealArchive, "饮食均衡统计读取失败 错误=\(QiShiLogger.describe(error))")
+                AppLogger.warning(.mealArchive, "饮食均衡统计读取失败 错误=\(AppLogger.describe(error))")
             }
         }
         // 非 SwiftData 测试桩回退到内存快照。

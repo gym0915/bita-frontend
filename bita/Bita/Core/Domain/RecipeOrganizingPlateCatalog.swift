@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 接收菜谱 UUID、未拍照菜谱 ID 和最近任务或菜谱的 ID。使用 Asset Catalog 中的成品、素盘与透明花纹资源名。
- * [OUTPUT]: 提供 UUID 对应的盘面配置和索引。为新菜谱生成匹配最少使用盘面的 UUID，同次数时避开最近盘面。
+ * [INPUT]: 接收食谱 UUID、未拍照食谱 ID 和最近任务或食谱的 ID。使用 Asset Catalog 中的成品、素盘与透明花纹资源名。
+ * [OUTPUT]: 提供 UUID 对应的盘面配置和索引。为新食谱生成匹配最少使用盘面的 UUID，同次数时避开最近盘面。
  * [POS]: RecipeLibrary 的盘面目录。整理卡分层取图，正式卡、详情和食记共用成品图映射。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */

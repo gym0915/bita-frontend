@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on CoreMotion, SwiftUI, ShaderLibrary.walnutLacquerShutter, QiShiShadow, and qiShiCircularNavigationSurface
- * [OUTPUT]: provides QiShiShellCaptureFace roasted walnut lacquer shutter seal
+ * [INPUT]: depends on CoreMotion, SwiftUI, ShaderLibrary.walnutLacquerShutter, AppShadow, and appCircularNavigationSurface
+ * [OUTPUT]: provides AppShellCaptureFace roasted walnut lacquer shutter seal
  * [POS]: tactile shutter button face within Core/DesignSystem/Components; consumed by PhotoCaptureView and DesignSystemGalleryView
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -8,7 +8,7 @@ import CoreMotion
 import SwiftUI
 
 /// 焙茶胡桃「漆器印章」快门面：品牌棕大漆底色 + 各向异性丝绒柔光 + 陀螺仪掠光 + 快门收束微光。
-struct QiShiShellCaptureFace: View {
+struct AppShellCaptureFace: View {
     let diameter: CGFloat
     var captureTrigger: Int = 0
     var isPressed: Bool = false
@@ -58,9 +58,9 @@ struct QiShiShellCaptureFace: View {
         .frame(width: diameter, height: diameter)
         .background {
             Color.clear
-                .qiShiCircularNavigationSurface(interactive: false)
+                .appCircularNavigationSurface(interactive: false)
         }
-        .qiShiShadow(.imageContact)
+        .appShadow(.imageContact)
         .contentShape(Circle())
         .accessibilityHidden(true)
         .onAppear {
@@ -176,12 +176,12 @@ private final class LacquerMotionTracker {
 }
 
 #if DEBUG
-#Preview("QiShiShellCaptureFace · Walnut Lacquer") {
+#Preview("AppShellCaptureFace · Walnut Lacquer") {
     @Previewable @State var trigger = 0
 
     ZStack {
-        QiShiColor.surfaceCanvas.ignoresSafeArea()
-        QiShiShellCaptureFace(diameter: 88, captureTrigger: trigger)
+        AppColor.surfaceCanvas.ignoresSafeArea()
+        AppShellCaptureFace(diameter: 88, captureTrigger: trigger)
             .onTapGesture { trigger += 1 }
     }
 }

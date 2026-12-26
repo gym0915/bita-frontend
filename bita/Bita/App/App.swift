@@ -9,7 +9,7 @@ import SwiftUI
 import os
 
 enum StartupDiagnostics {
-    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.guqinghua.youpu", category: "Startup")
+    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.guqinghua.bita", category: "Startup")
 
     static func stage(_ message: String) {
         logger.notice("[Startup] \(message, privacy: .public)")
@@ -22,7 +22,7 @@ enum StartupDiagnostics {
 }
 
 @main
-struct QiShiApp: App {
+struct AppEntry: App {
     @UIApplicationDelegateAdaptor(AppPushDelegate.self) private var pushDelegate
     private let dependencies: AppDependencies
 
@@ -169,7 +169,7 @@ final class ActiveAccountScope {
             } catch is CancellationError {
                 return
             } catch {
-                QiShiLogger.warning(.recipeSync, "媒体缓存清理失败 error=\(QiShiLogger.describe(error))")
+                AppLogger.warning(.recipeSync, "媒体缓存清理失败 error=\(AppLogger.describe(error))")
             }
         }
     }
@@ -186,7 +186,7 @@ final class ActiveAccountScope {
         recipeGeneration.closeAccount()
         recipeArtworkCache.close()
         mealArchive.closeAccount()
-        QiShiImagePipeline.shared.removeAll(cancelInFlight: true)
+        AppImagePipeline.shared.removeAll(cancelInFlight: true)
         StickerBackingCache.shared.removeAll(cancelInFlight: true)
         mealSyncBridge = nil
         mealJobs = nil

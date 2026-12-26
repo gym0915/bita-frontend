@@ -15,8 +15,8 @@ struct RecipeLibraryMasonry: View {
     let usesSingleColumn: Bool
     let onOpenRecipe: (UUID) -> Void
 
-    @ScaledMetric(relativeTo: .headline) private var titleLineHeight = QiShiTypography.recipeCardTitleLineHeight
-    @ScaledMetric(relativeTo: .caption) private var metadataLineHeight = QiShiTypography.metadataLineHeight
+    @ScaledMetric(relativeTo: .headline) private var titleLineHeight = AppTypography.recipeCardTitleLineHeight
+    @ScaledMetric(relativeTo: .caption) private var metadataLineHeight = AppTypography.metadataLineHeight
     @State private var aspectRatios: [String: CGFloat] = [:]
     @State private var viewportTop: CGFloat = 0
 
@@ -86,9 +86,9 @@ struct RecipeMasonryLayout {
     init(recipes: [Recipe], width: CGFloat, columns: Int, aspectRatios: [String: CGFloat],
          titleHeight: CGFloat, metadataHeight: CGFloat) {
         let count = max(1, columns)
-        let gap = QiShiSpacing.medium
+        let gap = AppSpacing.medium
         let columnWidth = max(0, (width - CGFloat(count - 1) * gap) / CGFloat(count))
-        let verticalGap = count == 1 ? QiShiSpacing.large : QiShiSpacing.xLarge
+        let verticalGap = count == 1 ? AppSpacing.large : AppSpacing.xLarge
         var bottoms = Array(repeating: CGFloat.zero, count: count)
         var result: [Item] = []
         for (index, recipe) in recipes.enumerated() {
@@ -96,7 +96,7 @@ struct RecipeMasonryLayout {
             let column = index % count
             let value = recipe.imagePath.flatMap { aspectRatios[$0] } ?? 1
             let ratio = value.isFinite && value > 0 ? value : 1
-            let cardHeight = columnWidth / ratio + QiShiSpacing.large + QiShiSpacing.small
+            let cardHeight = columnWidth / ratio + AppSpacing.large + AppSpacing.small
                 + max(titleHeight, metadataHeight)
             let frame = CGRect(x: CGFloat(column) * (columnWidth + gap), y: bottoms[column],
                                width: columnWidth, height: cardHeight)
@@ -122,32 +122,32 @@ private struct RecipeLibraryCard: View {
     var layoutAspectRatio: CGFloat? = nil
     let imageWidth: CGFloat
 
-    @ScaledMetric(relativeTo: .headline) private var titleLineHeight = QiShiTypography.recipeCardTitleLineHeight
-    @ScaledMetric(relativeTo: .caption) private var metadataLineHeight = QiShiTypography.metadataLineHeight
+    @ScaledMetric(relativeTo: .headline) private var titleLineHeight = AppTypography.recipeCardTitleLineHeight
+    @ScaledMetric(relativeTo: .caption) private var metadataLineHeight = AppTypography.metadataLineHeight
     private let masonryArtworkScale: CGFloat = 0.95
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: QiShiSpacing.small) {
+            VStack(alignment: .leading, spacing: AppSpacing.small) {
                 FoodImageView(size: .small, available: CGSize(width: imageWidth, height: 0),
                               aspectRatio: layoutAspectRatio ?? 1) {
                     RecipeArtworkView(recipe: recipe, variant: .card, layoutAspectRatio: layoutAspectRatio)
                 }
                     .scaleEffect(masonryArtworkScale)
-                    .qiShiHomeCardGroundShadow()
-                    .padding(.bottom, QiShiSpacing.large)
+                    .appHomeCardGroundShadow()
+                    .padding(.bottom, AppSpacing.large)
                     .accessibilityHidden(true)
 
-                HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.xSmall) {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xSmall) {
                     Text(verbatim: String(format: "%02d", index + 1))
-                        .qiShiTypography(.metadata)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .appTypography(.metadata)
+                        .foregroundStyle(AppColor.textSecondary)
                         // 补偿等宽数字与菜名衬线字体的字形顶部差异。
-                        .offset(y: -QiShiSpacing.xxSmall)
+                        .offset(y: -AppSpacing.xxSmall)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                    VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                         Text(cardTitle)
-                            .qiShiTypography(.recipeCardTitle)
+                            .appTypography(.recipeCardTitle)
                             .lineLimit(1)
                             .frame(height: titleLineHeight, alignment: .top)
                             .accessibilityIdentifier("home-recipe-title-\(index)")

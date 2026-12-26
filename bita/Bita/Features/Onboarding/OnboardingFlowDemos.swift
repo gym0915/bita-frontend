@@ -68,18 +68,18 @@ struct OnboardingRecipeDemoStage: View {
             HStack {
                 Text("onboarding.demo.recipe.paperTitle")
                     .font(.system(size: 16, weight: .bold))
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .foregroundStyle(AppColor.textPrimary)
                 Spacer()
                 Circle()
-                    .fill(QiShiColor.brandPrimary)
+                    .fill(AppColor.brandPrimary)
                     .frame(width: 28, height: 28)
                     .overlay {
                         if isOrganizing {
                             Image(systemName: "sparkles")
                                 .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(QiShiColor.textInverse)
+                                .foregroundStyle(AppColor.textInverse)
                         } else {
-                            QiShiIconView(icon: .check, size: 13, isDecorative: true, tint: QiShiColor.textInverse)
+                            AppIconView(icon: .check, size: 13, isDecorative: true, tint: AppColor.textInverse)
                         }
                     }
                     .opacity(hasText ? 1 : 0.32)
@@ -101,12 +101,12 @@ struct OnboardingRecipeDemoStage: View {
 
             Spacer(minLength: 0)
 
-            Divider().overlay(QiShiColor.borderSubtle.opacity(0.7))
+            Divider().overlay(AppColor.borderSubtle.opacity(0.7))
 
             HStack {
                 ZStack {
                     if current == .tapPaste {
-                        OnboardingTapRipple(active: pasteRipple, color: QiShiColor.brandPrimary, baseSize: 38)
+                        OnboardingTapRipple(active: pasteRipple, color: AppColor.brandPrimary, baseSize: 38)
                     }
                     HStack(spacing: 4) {
                         Image(systemName: "doc.on.clipboard")
@@ -114,10 +114,10 @@ struct OnboardingRecipeDemoStage: View {
                         Text("recipeEntry.footer.paste")
                             .font(.system(size: 11, weight: .semibold))
                     }
-                    .foregroundStyle(QiShiColor.textInverse)
+                    .foregroundStyle(AppColor.textInverse)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(QiShiColor.brandPrimary, in: Capsule())
+                    .background(AppColor.brandPrimary, in: Capsule())
                     .scaleEffect(current == .tapPaste ? 1.12 : 1)
                     .opacity(hasText ? 0.25 : 1)
                 }
@@ -130,7 +130,7 @@ struct OnboardingRecipeDemoStage: View {
                 }
                 .font(.system(size: 11, weight: .medium))
                 .monospacedDigit()
-                .foregroundStyle(QiShiColor.textMuted)
+                .foregroundStyle(AppColor.textMuted)
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 13)
@@ -141,22 +141,22 @@ struct OnboardingRecipeDemoStage: View {
     private func paperLine(text: LocalizedStringKey?, widthRatio: CGFloat) -> some View {
         HStack(spacing: 10) {
             Circle()
-                .fill(QiShiColor.surfaceSubtle)
-                .overlay(Circle().stroke(QiShiColor.borderSubtle, lineWidth: 0.75))
+                .fill(AppColor.surfaceSubtle)
+                .overlay(Circle().stroke(AppColor.borderSubtle, lineWidth: 0.75))
                 .frame(width: 7, height: 7)
 
             VStack(alignment: .leading, spacing: 6) {
                 if let text {
                     Text(text)
                         .font(.system(size: 12, weight: .regular))
-                        .foregroundStyle(QiShiColor.textPrimary)
+                        .foregroundStyle(AppColor.textPrimary)
                         .lineLimit(1)
                         .transition(.opacity.combined(with: .move(edge: .leading)))
                 } else {
                     Color.clear.frame(height: 14)
                 }
                 Rectangle()
-                    .fill(QiShiColor.borderSubtle.opacity(0.8))
+                    .fill(AppColor.borderSubtle.opacity(0.8))
                     .frame(maxWidth: 210 * widthRatio, maxHeight: 0.8)
             }
         }
@@ -170,15 +170,15 @@ struct OnboardingRecipeDemoStage: View {
                     .scaledToFit()
                     .frame(width: 58, height: 58)
                     .padding(3)
-                    .background(QiShiColor.surfaceSubtle, in: Circle())
+                    .background(AppColor.surfaceSubtle, in: Circle())
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("onboarding.demo.recipe.cardTitle")
                         .font(.system(size: 17, weight: .bold))
-                        .foregroundStyle(QiShiColor.textPrimary)
+                        .foregroundStyle(AppColor.textPrimary)
                     Text("onboarding.demo.recipe.cardMeta")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .foregroundStyle(AppColor.textSecondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -190,7 +190,7 @@ struct OnboardingRecipeDemoStage: View {
                 ingredientChip("onboarding.demo.recipe.ing3")
             }
 
-            Divider().overlay(QiShiColor.borderSubtle)
+            Divider().overlay(AppColor.borderSubtle)
 
             // 结构化步骤条
             VStack(alignment: .leading, spacing: 10) {
@@ -202,29 +202,29 @@ struct OnboardingRecipeDemoStage: View {
             Spacer(minLength: 0)
         }
         .padding(20)
-        .background(QiShiColor.surfaceRaised)
+        .background(AppColor.surfaceRaised)
     }
 
     private func ingredientChip(_ title: LocalizedStringKey) -> some View {
         Text(title)
             .font(.system(size: 10.5, weight: .medium))
-            .foregroundStyle(QiShiColor.textPrimary)
+            .foregroundStyle(AppColor.textPrimary)
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(QiShiColor.surfaceSubtle, in: Capsule())
+            .background(AppColor.surfaceSubtle, in: Capsule())
     }
 
     private func structuredStepRow(number: String, title: LocalizedStringKey) -> some View {
         HStack(spacing: 9) {
             Text(verbatim: number)
                 .font(.system(size: 10, weight: .bold, design: .rounded))
-                .foregroundStyle(QiShiColor.brandPrimary)
+                .foregroundStyle(AppColor.brandPrimary)
                 .frame(width: 20, height: 20)
-                .background(QiShiColor.brandPrimary.opacity(0.10), in: Circle())
+                .background(AppColor.brandPrimary.opacity(0.10), in: Circle())
 
             Text(title)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(QiShiColor.textPrimary)
+                .foregroundStyle(AppColor.textPrimary)
                 .lineLimit(1)
         }
     }
@@ -305,7 +305,7 @@ struct OnboardingCookingDemoStage: View {
                     .padding(.top, 18)
                     .padding(.bottom, 12)
 
-                Divider().overlay(QiShiColor.borderSubtle)
+                Divider().overlay(AppColor.borderSubtle)
 
                 ZStack(alignment: .topLeading) {
                     if isCookingTab {
@@ -328,7 +328,7 @@ struct OnboardingCookingDemoStage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(18)
             }
-            .background(QiShiColor.surfaceRaised)
+            .background(AppColor.surfaceRaised)
             .opacity(isResetting ? 0.15 : 1)
         }
         .task(id: isActive) {
@@ -356,9 +356,9 @@ struct OnboardingCookingDemoStage: View {
         VStack(spacing: 5) {
             Text(title)
                 .font(.system(size: 12.5, weight: active ? .bold : .medium))
-                .foregroundStyle(active ? QiShiColor.textPrimary : QiShiColor.textMuted)
+                .foregroundStyle(active ? AppColor.textPrimary : AppColor.textMuted)
             Capsule()
-                .fill(active ? QiShiColor.brandPrimary : Color.clear)
+                .fill(active ? AppColor.brandPrimary : Color.clear)
                 .frame(width: 22, height: 2.5)
         }
     }
@@ -367,7 +367,7 @@ struct OnboardingCookingDemoStage: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("onboarding.demo.cooking.shopHeader")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(QiShiColor.textMuted)
+                .foregroundStyle(AppColor.textMuted)
 
             shoppingRow(name: "onboarding.demo.cooking.item1", amount: "300g", checked: firstChecked)
             shoppingRow(name: "onboarding.demo.cooking.item2", amount: "1 根", checked: secondChecked)
@@ -379,37 +379,37 @@ struct OnboardingCookingDemoStage: View {
         HStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .fill(checked ? QiShiColor.brandPrimary : Color.clear)
+                    .fill(checked ? AppColor.brandPrimary : Color.clear)
                     .frame(width: 20, height: 20)
                 Circle()
-                    .stroke(checked ? QiShiColor.brandPrimary : QiShiColor.borderSubtle, lineWidth: 1.5)
+                    .stroke(checked ? AppColor.brandPrimary : AppColor.borderSubtle, lineWidth: 1.5)
                     .frame(width: 20, height: 20)
                 if checked {
                     Image(systemName: "checkmark")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(QiShiColor.textInverse)
+                        .foregroundStyle(AppColor.textInverse)
                 }
             }
 
             Text(name)
                 .font(.system(size: 13.5, weight: .medium))
-                .strikethrough(checked, color: QiShiColor.textMuted)
-                .foregroundStyle(checked ? QiShiColor.textMuted : QiShiColor.textPrimary)
+                .strikethrough(checked, color: AppColor.textMuted)
+                .foregroundStyle(checked ? AppColor.textMuted : AppColor.textPrimary)
 
             Spacer(minLength: 0)
 
             Text(verbatim: amount)
                 .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(QiShiColor.textSecondary)
+                .foregroundStyle(AppColor.textSecondary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(QiShiColor.surfaceSubtle, in: Capsule())
+                .background(AppColor.surfaceSubtle, in: Capsule())
         }
         .padding(.vertical, 6)
         .padding(.horizontal, 10)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(checked ? QiShiColor.surfaceSubtle.opacity(0.6) : QiShiColor.surfaceCanvas)
+                .fill(checked ? AppColor.surfaceSubtle.opacity(0.6) : AppColor.surfaceCanvas)
         )
     }
 
@@ -418,24 +418,24 @@ struct OnboardingCookingDemoStage: View {
             HStack(spacing: 8) {
                 Text("01")
                     .font(.system(size: 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(QiShiColor.brandPrimary)
+                    .foregroundStyle(AppColor.brandPrimary)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
-                    .background(QiShiColor.brandPrimary.opacity(0.10), in: Capsule())
+                    .background(AppColor.brandPrimary.opacity(0.10), in: Capsule())
                 Text("onboarding.demo.cooking.stepTitle")
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .foregroundStyle(AppColor.textPrimary)
             }
 
             Text("onboarding.demo.cooking.stepBody")
                 .font(.system(size: 12.5))
-                .foregroundStyle(QiShiColor.textSecondary)
+                .foregroundStyle(AppColor.textSecondary)
                 .lineSpacing(4)
 
             // 交互式步骤倒计时胶囊
             ZStack {
                 if isRunning {
-                    OnboardingTapRipple(active: timerRipple, color: QiShiColor.brandPrimary, baseSize: 40)
+                    OnboardingTapRipple(active: timerRipple, color: AppColor.brandPrimary, baseSize: 40)
                 }
                 HStack(spacing: 6) {
                     Image(systemName: "timer")
@@ -445,11 +445,11 @@ struct OnboardingCookingDemoStage: View {
                         .monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
                 }
-                .foregroundStyle(isRunning ? QiShiColor.textInverse : QiShiColor.brandPrimary)
+                .foregroundStyle(isRunning ? AppColor.textInverse : AppColor.brandPrimary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
                 .background(
-                    isRunning ? QiShiColor.brandPrimary : QiShiColor.brandPrimary.opacity(0.10),
+                    isRunning ? AppColor.brandPrimary : AppColor.brandPrimary.opacity(0.10),
                     in: Capsule()
                 )
                 .scaleEffect(isRunning ? 1.05 : 1)
@@ -461,20 +461,20 @@ struct OnboardingCookingDemoStage: View {
             if isRunning {
                 HStack(spacing: 8) {
                     Circle()
-                        .fill(QiShiColor.statusSuccess)
+                        .fill(AppColor.statusSuccess)
                         .frame(width: 7, height: 7)
                     Text("onboarding.demo.cooking.timerActive")
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(QiShiColor.textPrimary)
+                        .foregroundStyle(AppColor.textPrimary)
                     Spacer(minLength: 0)
                     Text(verbatim: formattedCountdown(timerSeconds))
                         .font(.system(size: 12, weight: .bold, design: .rounded))
                         .monospacedDigit()
-                        .foregroundStyle(QiShiColor.brandPrimary)
+                        .foregroundStyle(AppColor.brandPrimary)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 9)
-                .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .background(AppColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }

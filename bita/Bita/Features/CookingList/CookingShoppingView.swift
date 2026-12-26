@@ -57,24 +57,24 @@ struct CookingShoppingView: View {
     @State private var shoppingSortTasks: [CookingList.ShoppingItemID: Task<Void, Never>] = [:]
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: QiShiSpacing.small) {
+        LazyVStack(alignment: .leading, spacing: AppSpacing.small) {
             let groups = shoppingGroups
             if groups.isEmpty {
-                VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                     Text("cookingList.ingredients.empty")
-                        .qiShiTypography(.body)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .appTypography(.body)
+                        .foregroundStyle(AppColor.textSecondary)
                     if let onOpenPreparation {
                         Button(action: onOpenPreparation) {
-                            HStack(spacing: QiShiSpacing.xxSmall) {
+                            HStack(spacing: AppSpacing.xxSmall) {
                                 Text("cookingList.ingredients.emptyAction")
                                 Image(systemName: "chevron.right")
-                                    .font(QiShiTypography.symbolFont(11, weight: .semibold))
+                                    .font(AppTypography.symbolFont(11, weight: .semibold))
                                     .accessibilityHidden(true)
                             }
-                            .qiShiTypography(.caption)
+                            .appTypography(.caption)
                             .fontWeight(.medium)
-                            .foregroundStyle(QiShiColor.brandPrimary)
+                            .foregroundStyle(AppColor.brandPrimary)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("cooking-shopping-empty-action")
@@ -82,11 +82,11 @@ struct CookingShoppingView: View {
                 }
             } else {
                 ForEach(groups) { group in
-                    VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                    VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                         Text(group.title)
-                            .qiShiTypography(.sectionLabel)
-                            .foregroundStyle(QiShiColor.textMuted)
-                            .padding(.bottom, QiShiSpacing.xxSmall)
+                            .appTypography(.sectionLabel)
+                            .foregroundStyle(AppColor.textMuted)
+                            .padding(.bottom, AppSpacing.xxSmall)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("cooking-shopping-category-" + group.category)
 
@@ -94,7 +94,7 @@ struct CookingShoppingView: View {
                             shoppingRow(item)
                         }
                     }
-                    .padding(.top, group.id == groups.first?.id ? 0 : QiShiSpacing.regular)
+                    .padding(.top, group.id == groups.first?.id ? 0 : AppSpacing.regular)
                 }
             }
         }
@@ -133,49 +133,49 @@ struct CookingShoppingView: View {
         let isExpanded = expandedSourceItems.contains(item.id)
         let amount = shoppingAmount(item.sources)
         let substitutesText = RecipeDisplayFormat.ingredientSubstitutes(item.substitutes, locale: locale)
-        let checkboxVerticalInset = (QiShiTouchTarget.minimum - QiShiIconSize.medium) / 2
+        let checkboxVerticalInset = (AppTouchTarget.minimum - AppIconSize.medium) / 2
 
-        return VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
-            HStack(alignment: .top, spacing: QiShiSpacing.xSmall) {
+        return VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
+            HStack(alignment: .top, spacing: AppSpacing.xSmall) {
                 Button {
                     toggleShoppingItem(item, isChecked: isChecked)
                 } label: {
-                    HStack(alignment: .top, spacing: QiShiSpacing.xSmall) {
+                    HStack(alignment: .top, spacing: AppSpacing.xSmall) {
                         shoppingCheckbox(isChecked)
-                            .frame(width: QiShiTouchTarget.minimum, height: QiShiIconSize.medium)
+                            .frame(width: AppTouchTarget.minimum, height: AppIconSize.medium)
 
-                        VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                        VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                             ViewThatFits(in: .horizontal) {
-                                HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.small) {
+                                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.small) {
                                     shoppingItemNameText(item.name, isChecked: isChecked)
                                         .fixedSize()
                                         .frame(maxWidth: .infinity, alignment: .leading)
                                     if let amount {
                                         Text(amount)
                                             .monospacedDigit()
-                                            .qiShiTypography(.callout)
-                                            .foregroundStyle(QiShiColor.textSecondary)
+                                            .appTypography(.callout)
+                                            .foregroundStyle(AppColor.textSecondary)
                                             .fixedSize()
                                     }
                                 }
 
-                                VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                                VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                                     shoppingItemNameText(item.name, isChecked: isChecked)
                                     if let amount {
                                         Text(amount)
                                             .monospacedDigit()
-                                            .qiShiTypography(.caption)
-                                            .foregroundStyle(QiShiColor.textSecondary)
+                                            .appTypography(.caption)
+                                            .foregroundStyle(AppColor.textSecondary)
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            .frame(minHeight: QiShiIconSize.medium, alignment: .leading)
+                            .frame(minHeight: AppIconSize.medium, alignment: .leading)
 
                             if let substitutesText {
                                 Text(substitutesText)
-                                    .qiShiTypography(.caption, lineSpacing: 0)
-                                    .foregroundStyle(QiShiColor.textMuted)
+                                    .appTypography(.caption, lineSpacing: 0)
+                                    .foregroundStyle(AppColor.textMuted)
                                     .multilineTextAlignment(.leading)
                                     .fixedSize(horizontal: false, vertical: true)
                             }
@@ -195,7 +195,7 @@ struct CookingShoppingView: View {
             }
 
             if isExpanded {
-                VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                     ForEach(item.sourceRecipeIDs, id: \.self) { recipeID in
                         let recipeSources = item.sources.filter { $0.recipeID == recipeID }
                         if let source = recipeSources.first {
@@ -206,27 +206,27 @@ struct CookingShoppingView: View {
                         }
                     }
                 }
-                .padding(.leading, QiShiSpacing.xLarge)
+                .padding(.leading, AppSpacing.xLarge)
                 .overlay(alignment: .leading) {
                     Rectangle()
-                        .fill(QiShiColor.borderSubtle)
-                        .frame(width: QiShiBorder.hairline)
+                        .fill(AppColor.borderSubtle)
+                        .frame(width: AppBorder.hairline)
                 }
-                .padding(.leading, QiShiSpacing.xSmall)
+                .padding(.leading, AppSpacing.xSmall)
                 .accessibilityIdentifier("cooking-shopping-source-list-" + shoppingItemSuffix(item))
             }
         }
-        .padding(.vertical, QiShiSpacing.xxSmall)
+        .padding(.vertical, AppSpacing.xxSmall)
         .accessibilityElement(children: .contain)
     }
 
     private func shoppingItemNameText(_ name: String, isChecked: Bool) -> some View {
         Text(name)
-            .qiShiTypography(.body)
-            .foregroundStyle(isChecked ? QiShiColor.textSecondary : QiShiColor.textPrimary)
+            .appTypography(.body)
+            .foregroundStyle(isChecked ? AppColor.textSecondary : AppColor.textPrimary)
             .overlay {
                 Rectangle()
-                    .fill(QiShiColor.textSecondary)
+                    .fill(AppColor.textSecondary)
                     .frame(height: 1)
                     .scaleEffect(x: isChecked ? 1 : 0, y: 1, anchor: .leading)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.28).delay(isChecked ? 0.12 : 0), value: isChecked)
@@ -234,21 +234,21 @@ struct CookingShoppingView: View {
     }
 
     private func shoppingCheckbox(_ isChecked: Bool) -> some View {
-        RoundedRectangle(cornerRadius: QiShiRadius.controlSmall)
-            .fill(QiShiColor.brandPrimary)
+        RoundedRectangle(cornerRadius: AppRadius.controlSmall)
+            .fill(AppColor.brandPrimary)
             .scaleEffect(isChecked ? 1 : 0.01)
-            .frame(width: QiShiIconSize.medium, height: QiShiIconSize.medium)
+            .frame(width: AppIconSize.medium, height: AppIconSize.medium)
             .overlay {
-                RoundedRectangle(cornerRadius: QiShiRadius.controlSmall)
+                RoundedRectangle(cornerRadius: AppRadius.controlSmall)
                     .strokeBorder(
-                        isChecked ? QiShiColor.brandPrimary : QiShiColor.textMuted.opacity(0.45),
+                        isChecked ? AppColor.brandPrimary : AppColor.textMuted.opacity(0.45),
                         lineWidth: 1.5
                     )
             }
             .overlay {
                 ShoppingCheckmark()
                     .trim(from: 0, to: isChecked ? 1 : 0)
-                    .stroke(QiShiColor.textInverse, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                    .stroke(AppColor.textInverse, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
             .animation(reduceMotion ? nil : .spring(duration: 0.38, bounce: 0.2), value: isChecked)
             .accessibilityHidden(true)
@@ -270,7 +270,7 @@ struct CookingShoppingView: View {
         shoppingSortTasks[item.id] = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             guard !Task.isCancelled else { return }
-            withAnimation(QiShiMotion.feedback(reduceMotion: reduceMotion)) {
+            withAnimation(AppMotion.feedback(reduceMotion: reduceMotion)) {
                 shoppingSortOverrides[item.id] = nil
             }
             shoppingSortTasks[item.id] = nil
@@ -305,9 +305,9 @@ struct CookingShoppingView: View {
         } label: {
             Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                 .font(.caption2)
-                .foregroundStyle(QiShiColor.textSecondary)
-                .frame(width: QiShiLibraryControls.touchMinimumHeight,
-                       height: QiShiLibraryControls.touchMinimumHeight)
+                .foregroundStyle(AppColor.textSecondary)
+                .frame(width: AppLibraryControls.touchMinimumHeight,
+                       height: AppLibraryControls.touchMinimumHeight)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -318,7 +318,7 @@ struct CookingShoppingView: View {
 
     private func sourceLine(recipeName: String, amount: String?) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.small) {
+            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.small) {
                 Text(recipeName)
                     .fixedSize()
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -328,15 +328,15 @@ struct CookingShoppingView: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+            VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                 Text(recipeName)
                 if let amount { Text(amount) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .qiShiTypography(.caption)
-        .foregroundStyle(QiShiColor.textSecondary)
+        .appTypography(.caption)
+        .foregroundStyle(AppColor.textSecondary)
         .frame(minHeight: 28)
         .accessibilityElement(children: .combine)
     }
@@ -350,7 +350,7 @@ struct CookingShoppingView: View {
 
     @discardableResult
     private func completeAction(_ action: () -> CookingListChangeResult) -> CookingListChangeResult {
-        let result = withAnimation(QiShiMotion.feedback(reduceMotion: reduceMotion), action)
+        let result = withAnimation(AppMotion.feedback(reduceMotion: reduceMotion), action)
         switch result {
         case .changed:
             session.emitFeedback(.success)

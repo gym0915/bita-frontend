@@ -163,7 +163,7 @@ actor FoodSubjectExtractor: FoodSubjectExtracting {
 
         do {
             stage = .extractingVisionForeground
-            QiShiLogger.info(
+            AppLogger.info(
                 .vision,
                 "Vision 原图主体提取开始，照片ID=\(id.uuidString)，画布=\(photo.pixelWidth)x\(photo.pixelHeight)"
             )
@@ -174,7 +174,7 @@ actor FoodSubjectExtractor: FoodSubjectExtracting {
             )
             try checkCurrent(generation)
             retainedVisionSubjectImage = candidate.visionSubjectImage
-            QiShiLogger.info(
+            AppLogger.info(
                 .vision,
                 "Vision 原图主体提取结束，照片ID=\(id.uuidString)，输出字节数=\(candidate.visionSubjectImage.count)，范围=\(candidate.bounds)"
             )
@@ -193,11 +193,11 @@ actor FoodSubjectExtractor: FoodSubjectExtracting {
             } catch {
                 // 用户主动离开或丢弃照片时保持取消语义，避免迟到结果更新页面。
                 if error is CancellationError ||
-                    (error as? QiShiAIError) == .cancelled ||
+                    (error as? AppAIError) == .cancelled ||
                     (error as? FoodSubjectExtractionError) == .cancelled {
                     throw error
                 }
-                QiShiLogger.notice(.llm, "可摆盘识别失败，按不可摆盘处理，错误=\(QiShiLogger.describe(error))")
+                AppLogger.notice(.llm, "可摆盘识别失败，按不可摆盘处理，错误=\(AppLogger.describe(error))")
             }
 
             guard case .platable(let rectangle) = decision, let llmPhoto else {
@@ -235,22 +235,22 @@ actor FoodSubjectExtractor: FoodSubjectExtracting {
 
             stage = .encodingAndDecodingMobileSAM
             let mobileSAMStartedAt = Date()
-            QiShiLogger.info(
+            AppLogger.info(
                 .mobileSAM,
                 "MobileSAM 提取开始，照片ID=\(id.uuidString)，坐标=[\(box.x0),\(box.y0),\(box.x1),\(box.y1)]"
             )
             let segmentation = try await segmenter.segment(photo, box: box, id: id, negativePoints: rectangle.negativePoints)
             try checkCurrent(generation)
-            QiShiLogger.info(
+            AppLogger.info(
                 .mobileSAM,
                 "MobileSAM 提取结束，照片ID=\(id.uuidString)，耗时=\(Self.milliseconds(since: mobileSAMStartedAt))ms，分数=\(segmentation.selectedScore)，候选数=\(segmentation.candidateScores.count)"
             )
 
             stage = .buildingSubject
-            QiShiLogger.info(.subjectImage, "可食整体图片生成开始，照片ID=\(id.uuidString)")
+            AppLogger.info(.subjectImage, "可食整体图片生成开始，照片ID=\(id.uuidString)")
             let subject = try PhotoSubjectBuilder.build(photo: photo, segmentation: segmentation)
             try checkCurrent(generation)
-            QiShiLogger.info(
+            AppLogger.info(
                 .subjectImage,
                 "可食整体图片生成结束，照片ID=\(id.uuidString)，图片字节数=\(subject.image.count)，范围=\(subject.bounds)"
             )
@@ -262,9 +262,9 @@ actor FoodSubjectExtractor: FoodSubjectExtracting {
             )
         } catch {
             let mappedError = Self.map(error, stage: stage)
-            QiShiLogger.error(
+            AppLogger.error(
                 Self.logCategory(for: stage),
-                "主体提取异常，照片ID=\(id.uuidString)，阶段=\(stage)，错误=\(QiShiLogger.describe(error))，映射错误=\(mappedError)"
+                "主体提取异常，照片ID=\(id.uuidString)，阶段=\(stage)，错误=\(AppLogger.describe(error))，映射错误=\(mappedError)"
             )
             if generation == requestGeneration {
                 stage = .idle
@@ -293,7 +293,7 @@ actor FoodSubjectExtractor: FoodSubjectExtracting {
         }
     }
 
-    private static func logCategory(for stage: FoodSubjectExtractionStage) -> QiShiLogCategory {
+    private static func logCategory(for stage: FoodSubjectExtractionStage) -> AppLogCategory {
         switch stage {
         case .preparingImage, .idle: .photoCapture
         case .extractingVisionForeground: .vision
@@ -319,7 +319,7 @@ actor FoodSubjectExtractor: FoodSubjectExtracting {
             case .noSubject: return .noVisionForeground
             }
         }
-        if let error = error as? QiShiAIError {
+        if let error = error as? AppAIError {
             switch error {
             case .cancelled: return .cancelled
             case .timeout: return .timeout

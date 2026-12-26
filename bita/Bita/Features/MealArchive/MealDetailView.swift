@@ -62,7 +62,7 @@ struct MealDetailView: View {
         if highResImageKey == key, let loaded = highResImage {
             highRes = loaded
         } else if let url = photo.displayImageURL,
-                  let cached = QiShiImagePipeline.shared.cachedImage(for: url, maxPixelDimension: SwiftDataMealPhotoStore.mealDetailMaxPixelDimension)?.image {
+                  let cached = AppImagePipeline.shared.cachedImage(for: url, maxPixelDimension: SwiftDataMealPhotoStore.mealDetailMaxPixelDimension)?.image {
             highRes = cached
         } else {
             highRes = nil
@@ -87,7 +87,7 @@ struct MealDetailView: View {
         }
         guard !photo.showsOriginalSticker else { return }
         let maxPixels = SwiftDataMealPhotoStore.mealDetailMaxPixelDimension
-        let decoded = await QiShiImagePipeline.shared.load(url: url, maxPixelDimension: maxPixels)
+        let decoded = await AppImagePipeline.shared.load(url: url, maxPixelDimension: maxPixels)
         guard !Task.isCancelled, detailImageTaskKey == key else { return }
         if let image = decoded?.image {
             highResImage = image
@@ -111,10 +111,10 @@ struct MealDetailView: View {
             ScrollViewReader { proxy in
             ScrollView {
                 if let photo {
-                    VStack(alignment: .leading, spacing: QiShiSpacing.large) {
+                    VStack(alignment: .leading, spacing: AppSpacing.large) {
                         Text(verbatim: MealLocalDateFormatter.formatMealTime(photo.savedAt, timezoneIdentifier: photo.mealTimezone))
-                            .qiShiTypography(.caption)
-                            .foregroundStyle(QiShiColor.textSecondary)
+                            .appTypography(.caption)
+                            .foregroundStyle(AppColor.textSecondary)
                             .frame(maxWidth: .infinity)
                         FoodImageView(size: .largeSquare, available: imagePageSize) {
                             if let request = photo.derivedArtworkRequest {
@@ -130,7 +130,7 @@ struct MealDetailView: View {
                             } else if photo.image.size == .zero {
                                 Image(systemName: "photo")
                                     .font(.largeTitle)
-                                    .foregroundStyle(QiShiColor.textSecondary)
+                                    .foregroundStyle(AppColor.textSecondary)
                                     .accessibilityLabel(Text("mealDetail.imageUnavailable"))
                             } else if !photo.showsOriginalSticker {
                                 Image(uiImage: resolvedDetailImage(for: photo)).resizable().scaledToFit()
@@ -156,7 +156,7 @@ struct MealDetailView: View {
                                         .background(.regularMaterial, in: Circle())
                                         .accessibilityIdentifier("meal-detail-platable-loading")
                                 } else {
-                                    QiShiIconButton(icon: .palette, role: .navigation, action: startPlating)
+                                    AppIconButton(icon: .palette, role: .navigation, action: startPlating)
                                         .accessibilityLabel("recipeDetail.platable.result")
                                         .accessibilityIdentifier("meal-detail-platable-button")
                                 }
@@ -198,7 +198,7 @@ struct MealDetailView: View {
                         }
 
                     }
-                    .padding(QiShiSpacing.large)
+                    .padding(AppSpacing.large)
                     .id("meal-detail-content-end")
                 }
             }
@@ -219,7 +219,7 @@ struct MealDetailView: View {
             }
             .scrollIndicators(.hidden)
             .scrollEdgeEffectHidden(true, for: .top)
-            .background(QiShiPaperTextureBackground())
+            .background(AppPaperTextureBackground())
             .onScrollGeometryChange(for: CGFloat.self) {
                 $0.contentInsets.top
             } action: { _, inset in
@@ -227,7 +227,7 @@ struct MealDetailView: View {
             }
             .overlay(alignment: .top) {
                 if platingPhoto == nil && platingPreview == nil {
-                    QiShiTopNavigationBackdrop(topInset: navigationTopInset, opacity: isNavigationPinned ? 1 : 0)
+                    AppTopNavigationBackdrop(topInset: navigationTopInset, opacity: isNavigationPinned ? 1 : 0)
                 }
             }
             .overlay {
@@ -281,7 +281,7 @@ struct MealDetailView: View {
             .toolbar(liveTranscript != nil || platingPhoto != nil || platingPreview != nil ? .hidden : .automatic, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .onAppear {
-                QiShiLogger.mealEditTrace("detail.appear meal=\(id) owner=\(ObjectIdentifier(viewModel))")
+                AppLogger.mealEditTrace("detail.appear meal=\(id) owner=\(ObjectIdentifier(viewModel))")
                 observedAnalysis = nutritionPresentation == .analyzing
                 viewModel.refreshMealRevision(id: id)
                 viewModel.startPlatingRecognition(id: id)
@@ -293,18 +293,18 @@ struct MealDetailView: View {
                 await loadDetailImage(retryFailed: true)
             }
             .onChange(of: mealSyncRevision) { _, revision in
-                QiShiLogger.mealEditTrace("detail.syncChanged meal=\(id) revision=\(revision.map(String.init) ?? "-")")
+                AppLogger.mealEditTrace("detail.syncChanged meal=\(id) revision=\(revision.map(String.init) ?? "-")")
                 viewModel.refreshMealRevision(id: id)
             }
             .onChange(of: (viewModel.editChats[id] ?? []).contains { $0.status == .processing }) { _, processing in
-                QiShiLogger.mealEditTrace("detail.processing meal=\(id) owner=\(ObjectIdentifier(viewModel)) value=\(processing)")
+                AppLogger.mealEditTrace("detail.processing meal=\(id) owner=\(ObjectIdentifier(viewModel)) value=\(processing)")
             }
             .onChange(of: nutritionPresentation) { _, state in
                 if state == .analyzing { observedAnalysis = true }
             }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    QiShiToolbarIconButton(
+                    AppToolbarIconButton(
                         icon: .back,
                         accessibilityLabel: "mealDetail.back",
                         accessibilityIdentifier: "meal-detail-back",
@@ -322,12 +322,12 @@ struct MealDetailView: View {
                                 showDeleteError = true
                             }
                         } label: {
-                            Label { Text("mealDetail.delete") } icon: { QiShiIcon.deleteMenu.menuImage }
+                            Label { Text("mealDetail.delete") } icon: { AppIcon.deleteMenu.menuImage }
                         }
                         .accessibilityIdentifier("meal-detail-delete")
                     } label: {
-                        QiShiIconView(icon: .more, size: QiShiIconSize.regular, isDecorative: true)
-                            .qiShiToolbarControlSurface()
+                        AppIconView(icon: .more, size: AppIconSize.regular, isDecorative: true)
+                            .appToolbarControlSurface()
                     }
                     .accessibilityLabel("home.more")
                     .accessibilityIdentifier("meal-detail-more")
@@ -381,10 +381,10 @@ struct MealDetailView: View {
         .overlay(alignment: .top) {
             if platingError {
                 Text("recipeDetail.plating.error")
-                    .qiShiTypography(.bodyEmphasized)
-                    .padding(QiShiSpacing.regular)
+                    .appTypography(.bodyEmphasized)
+                    .padding(AppSpacing.regular)
                     .background(.regularMaterial, in: Capsule())
-                    .padding(.top, QiShiSpacing.large)
+                    .padding(.top, AppSpacing.large)
             }
         }
         .task(id: platingError) {
@@ -402,7 +402,7 @@ struct MealDetailView: View {
         }
         .task(id: viewModel.nutritionSnapshots[id]) {
             guard let snapshot = viewModel.nutritionSnapshots[id] else { return }
-            QiShiLogger.logMealNutritionSnapshot(snapshot, mealID: id)
+            AppLogger.logMealNutritionSnapshot(snapshot, mealID: id)
         }
         .task(id: viewModel.platingRecords[id]?.recognition?.isPlatable == true) {
             guard viewModel.platingRecords[id]?.recognition?.isPlatable == true else { return }
@@ -459,7 +459,7 @@ struct MealDetailView: View {
                 platingDisplay = display; platingSelection = selection; platingPhoto = photo
             } catch {
                 if !Task.isCancelled && platingRequestID == requestID {
-                    QiShiLogger.error(.plating, "食记摆盘准备失败 meal=\(id) error=\(QiShiLogger.describe(error))")
+                    AppLogger.error(.plating, "食记摆盘准备失败 meal=\(id) error=\(AppLogger.describe(error))")
                     platingError = true
                 }
             }
@@ -467,20 +467,20 @@ struct MealDetailView: View {
     }
 
     private func heading(_ name: String, energy: Double?) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.small) {
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.small) {
             Text(verbatim: name)
-                .qiShiTypography(.titleEditorial)
+                .appTypography(.titleEditorial)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let energy {
                 Text("\(energy.formatted(.number.precision(.fractionLength(0)))) kcal")
                     .contentTransition(.numericText())
-                    .qiShiTypography(.quantity)
+                    .appTypography(.quantity)
                     .fontWeight(.semibold)
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .foregroundStyle(AppColor.textPrimary)
                     .fixedSize()
             }
         }
-        .foregroundStyle(QiShiColor.textPrimary)
+        .foregroundStyle(AppColor.textPrimary)
     }
 
     private var recognitionNote: some View {
@@ -494,22 +494,22 @@ struct MealDetailView: View {
         }
         return VStack(alignment: .leading, spacing: 10) {
             Text(snapshot?.imageSummary ?? fallback)
-                .qiShiTypography(.body)
-                .foregroundStyle(QiShiColor.textPrimary)
+                .appTypography(.body)
+                .foregroundStyle(AppColor.textPrimary)
                 .lineSpacing(4)
             Text(reason + "认错了？用语音告诉我。")
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textSecondary)
             Text("试着按住下方说：「这是一杯无糖美式」")
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textMuted)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textMuted)
         }
         .fixedSize(horizontal: false, vertical: true)
-        .padding(QiShiSpacing.regular)
+        .padding(AppSpacing.regular)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(QiShiColor.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card))
-        .qiShiShadow(.surfaceFloating)
+        .background(AppColor.surfaceRaised)
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.card))
+        .appShadow(.surfaceFloating)
         .accessibilityIdentifier("meal-recognition-note")
     }
 
@@ -522,25 +522,25 @@ struct MealDetailView: View {
              food.nutrition.carbsG, food.nutrition.fiberG].contains { $0 == nil }
         }
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+            VStack(alignment: .leading, spacing: AppSpacing.regular) {
                 heading(result.name, energy: total(includedFoods.map { $0.nutrition.energyKcal }))
-                HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                HStack(alignment: .top, spacing: AppSpacing.small) {
                     nutrient("mealDetail.protein", total(includedFoods.map { $0.nutrition.proteinG }))
                     nutrient("mealDetail.fat", total(includedFoods.map { $0.nutrition.fatG }))
                     nutrient("mealDetail.carbs", total(includedFoods.map { $0.nutrition.carbsG }))
                     nutrient("mealDetail.fiber", total(includedFoods.map { $0.nutrition.fiberG }))
                 }
                 if partial {
-                    Text("mealEdit.partialNutrition").qiShiTypography(.detailStepNumber)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                    Text("mealEdit.partialNutrition").appTypography(.detailStepNumber)
+                        .foregroundStyle(AppColor.textSecondary)
                 }
             }
-            .padding(QiShiSpacing.regular)
+            .padding(AppSpacing.regular)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.white.opacity(colorScheme == .dark ? 0.06 : 0.55))
 
             let showsFoodNutrition = visibleFoods.count > 1
-            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+            VStack(alignment: .leading, spacing: AppSpacing.regular) {
                 ForEach(Array(visibleFoods.enumerated()), id: \.element.id) { index, food in
                     MealFoodRow(name: food.name,
                         quantity: food.quantityText ?? "",
@@ -559,20 +559,20 @@ struct MealDetailView: View {
                         isUneaten: !food.eaten)
                 }
                 Text("mealDetail.nutritionEstimateDisclaimer")
-                    .qiShiTypography(.caption)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(Self.nutritionDisclaimerAccessibilityIdentifier)
             }
-            .padding(QiShiSpacing.regular)
+            .padding(AppSpacing.regular)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .phaseAnimator((viewModel.editChats[id] ?? []).contains { $0.status == .processing } && !reduceMotion ? [1.0, 0.76] : [1.0]) { content, opacity in
             content.opacity(opacity)
         } animation: { _ in .easeInOut(duration: 0.8) }
-        .background(QiShiColor.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card))
-        .qiShiShadow(.surfaceFloating)
+        .background(AppColor.surfaceRaised)
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.card))
+        .appShadow(.surfaceFloating)
     }
 
     private func total(_ values: [Double?]) -> Double? {
@@ -583,13 +583,13 @@ struct MealDetailView: View {
     }
 
     private func nutrient(_ title: LocalizedStringKey, _ grams: Double?) -> some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+        VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
             Text(title)
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textSecondary)
             Text(grams.map { "\($0.formatted(.number.precision(.fractionLength(0)))) g" } ?? "—")
                 .contentTransition(.numericText())
-                .qiShiTypography(.quantity)
+                .appTypography(.quantity)
                 .fontWeight(.semibold)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -641,7 +641,7 @@ private struct MealTranscriptOverlay: View {
         GeometryReader { geometry in
             ZStack {
                 LinearGradient(
-                    colors: [QiShiColor.brandPrimary.opacity(0.64), QiShiColor.brandPrimary.opacity(0.78), .black.opacity(0.82)],
+                    colors: [AppColor.brandPrimary.opacity(0.64), AppColor.brandPrimary.opacity(0.78), .black.opacity(0.82)],
                     startPoint: .top, endPoint: .bottom
                 )
                 .overlay(Color.black.opacity(0.38))

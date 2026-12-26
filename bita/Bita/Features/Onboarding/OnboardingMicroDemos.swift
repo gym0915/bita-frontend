@@ -16,13 +16,13 @@ struct OnboardingStageFrame<Content: View>: View {
     var body: some View {
         ZStack {
             RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(QiShiColor.surfaceRaised)
+                .fill(AppColor.surfaceRaised)
                 .overlay {
                     RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .stroke(QiShiColor.borderSubtle, lineWidth: 1)
+                        .stroke(AppColor.borderSubtle, lineWidth: 1)
                 }
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.07), radius: 22, y: 12)
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.03), radius: 4, y: 2)
+                .shadow(color: AppColor.shadowPrimary.opacity(0.07), radius: 22, y: 12)
+                .shadow(color: AppColor.shadowPrimary.opacity(0.03), radius: 4, y: 2)
 
             content()
                 .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
@@ -33,7 +33,7 @@ struct OnboardingStageFrame<Content: View>: View {
 
 struct OnboardingTapRipple: View {
     let active: Bool
-    var color: Color = QiShiColor.brandPrimary
+    var color: Color = AppColor.brandPrimary
     var baseSize: CGFloat = 46
 
     var body: some View {
@@ -59,19 +59,19 @@ private struct OnboardingPlateSticker: View {
                 .scaledToFit()
                 .frame(width: size, height: size)
                 .padding(4)
-                .background(QiShiColor.surfaceRaised, in: Circle())
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.14), radius: 8, y: 4)
+                .background(AppColor.surfaceRaised, in: Circle())
+                .shadow(color: AppColor.shadowPrimary.opacity(0.14), radius: 8, y: 4)
 
             Text(label)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(QiShiColor.textPrimary)
+                .foregroundStyle(AppColor.textPrimary)
                 .padding(.horizontal, 8)
                 .padding(.vertical, 3)
-                .background(QiShiColor.surfaceRaised, in: Capsule())
+                .background(AppColor.surfaceRaised, in: Capsule())
                 .overlay {
-                    Capsule().stroke(QiShiColor.borderSubtle, lineWidth: 0.75)
+                    Capsule().stroke(AppColor.borderSubtle, lineWidth: 0.75)
                 }
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.08), radius: 4, y: 2)
+                .shadow(color: AppColor.shadowPrimary.opacity(0.08), radius: 4, y: 2)
         }
         .rotationEffect(.degrees(tilt))
     }
@@ -168,16 +168,16 @@ struct OnboardingMealDemoStage: View {
                 // 右下角特写相机按钮 + 模拟点击波纹
                 ZStack {
                     if current == .tapCamera {
-                        OnboardingTapRipple(active: rippleFired, color: QiShiColor.brandPrimary, baseSize: 52)
+                        OnboardingTapRipple(active: rippleFired, color: AppColor.brandPrimary, baseSize: 52)
                     }
                     Circle()
-                        .fill(QiShiColor.brandPrimary)
+                        .fill(AppColor.brandPrimary)
                         .frame(width: 52, height: 52)
                         .overlay {
-                            QiShiIconView(icon: .capture, size: 22, isDecorative: true, tint: QiShiColor.textInverse)
+                            AppIconView(icon: .capture, size: 22, isDecorative: true, tint: AppColor.textInverse)
                         }
                         .shadow(
-                            color: QiShiColor.brandPrimary.opacity(current == .focusCamera ? 0.36 : 0.20),
+                            color: AppColor.brandPrimary.opacity(current == .focusCamera ? 0.36 : 0.20),
                             radius: current == .focusCamera ? 14 : 8,
                             y: 5
                         )
@@ -214,7 +214,7 @@ struct OnboardingMealDemoStage: View {
                 var x: CGFloat = 16
                 while x < size.width - 10 {
                     let rect = CGRect(x: x, y: y, width: dotSize, height: dotSize)
-                    context.fill(Path(ellipseIn: rect), with: .color(QiShiColor.borderSubtle.opacity(0.9)))
+                    context.fill(Path(ellipseIn: rect), with: .color(AppColor.borderSubtle.opacity(0.9)))
                     x += spacing
                 }
                 y += spacing
@@ -227,12 +227,12 @@ struct OnboardingMealDemoStage: View {
         HStack {
             Text("onboarding.demo.meal.todayTag")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(QiShiColor.textPrimary)
+                .foregroundStyle(AppColor.textPrimary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(QiShiColor.surfaceRaised, in: Capsule())
+                .background(AppColor.surfaceRaised, in: Capsule())
                 .overlay {
-                    Capsule().stroke(QiShiColor.borderSubtle, lineWidth: 0.75)
+                    Capsule().stroke(AppColor.borderSubtle, lineWidth: 0.75)
                 }
 
             Spacer(minLength: 0)
@@ -245,12 +245,12 @@ struct OnboardingMealDemoStage: View {
 
     private var miniRainbowBadge: some View {
         let colors: [Color] = [
-            QiShiColor.mealBalanceFruits,
-            QiShiColor.mealBalanceMeat,
-            QiShiColor.mealBalanceEggs,
-            QiShiColor.mealBalanceVegetables,
-            QiShiColor.mealBalanceDairy,
-            QiShiColor.mealBalanceGrains,
+            AppColor.mealBalanceFruits,
+            AppColor.mealBalanceMeat,
+            AppColor.mealBalanceEggs,
+            AppColor.mealBalanceVegetables,
+            AppColor.mealBalanceDairy,
+            AppColor.mealBalanceGrains,
         ]
         return HStack(spacing: 3) {
             ForEach(Array(colors.enumerated()), id: \.offset) { _, color in
@@ -261,11 +261,11 @@ struct OnboardingMealDemoStage: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 6)
-        .background(QiShiColor.surfaceRaised, in: Capsule())
+        .background(AppColor.surfaceRaised, in: Capsule())
         .overlay {
-            Capsule().stroke(QiShiColor.borderSubtle, lineWidth: 0.75)
+            Capsule().stroke(AppColor.borderSubtle, lineWidth: 0.75)
         }
-        .shadow(color: QiShiColor.shadowPrimary.opacity(0.06), radius: 5, y: 2)
+        .shadow(color: AppColor.shadowPrimary.opacity(0.06), radius: 5, y: 2)
     }
 
     private var nutritionMiniCard: some View {
@@ -273,28 +273,28 @@ struct OnboardingMealDemoStage: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("onboarding.demo.meal.nutritionTitle")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .foregroundStyle(AppColor.textPrimary)
                 HStack(spacing: 4) {
-                    Capsule().fill(QiShiColor.mealBalanceVegetables).frame(width: 28, height: 4)
-                    Capsule().fill(QiShiColor.mealBalanceMeat).frame(width: 22, height: 4)
-                    Capsule().fill(QiShiColor.mealBalanceGrains).frame(width: 24, height: 4)
-                    Capsule().fill(QiShiColor.mealBalanceFruits).frame(width: 14, height: 4)
+                    Capsule().fill(AppColor.mealBalanceVegetables).frame(width: 28, height: 4)
+                    Capsule().fill(AppColor.mealBalanceMeat).frame(width: 22, height: 4)
+                    Capsule().fill(AppColor.mealBalanceGrains).frame(width: 24, height: 4)
+                    Capsule().fill(AppColor.mealBalanceFruits).frame(width: 14, height: 4)
                 }
             }
             Spacer(minLength: 0)
             Text("520 kcal")
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(QiShiColor.brandPrimary)
+                .foregroundStyle(AppColor.brandPrimary)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .background(QiShiColor.surfaceRaised.opacity(0.96), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(AppColor.surfaceRaised.opacity(0.96), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(QiShiColor.borderSubtle, lineWidth: 0.75)
+                .stroke(AppColor.borderSubtle, lineWidth: 0.75)
         }
-        .shadow(color: QiShiColor.shadowPrimary.opacity(0.08), radius: 10, y: 4)
+        .shadow(color: AppColor.shadowPrimary.opacity(0.08), radius: 10, y: 4)
     }
 
     private func runLoop() async {

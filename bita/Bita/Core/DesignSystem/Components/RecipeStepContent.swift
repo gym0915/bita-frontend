@@ -1,5 +1,5 @@
 /**
- * [INPUT]: depends on Recipe from Core/Domain/Recipe; depends on RecipeStepPresentation and RecipeDisplayFormat from RecipeStepPresentation; depends on QiShiFlowLayout, QiShiIconView, QiShiColor, QiShiTypography, QiShiSpacing, QiShiBorder from Core/DesignSystem
+ * [INPUT]: depends on Recipe from Core/Domain/Recipe; depends on RecipeStepPresentation and RecipeDisplayFormat from RecipeStepPresentation; depends on AppFlowLayout, AppIconView, AppColor, AppTypography, AppSpacing, AppBorder from Core/DesignSystem
  * [OUTPUT]: 提供 RecipeStepContent 和 RecipeTipList；用量回调可选。
  * [POS]: 详情页使用独立点击层保留自定义胶囊；灶单不传回调。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -30,7 +30,7 @@ private struct InlineQuantityPillRenderer: TextRenderer {
                     }
                     let pill = Path(roundedRect: rect.insetBy(dx: -2, dy: -1.5), cornerRadius: 5, style: .continuous)
                     ctx.fill(pill, with: .color(fillColor))
-                    ctx.stroke(pill, with: .color(borderColor), lineWidth: QiShiBorder.hairline)
+                    ctx.stroke(pill, with: .color(borderColor), lineWidth: AppBorder.hairline)
                     for i in index..<end {
                         ctx.draw(runs[i])
                     }
@@ -61,7 +61,7 @@ struct RecipeStepContent: View {
     var onTapUsage: ((Recipe.IngredientUsage) -> Void)? = nil
     @ScaledMetric(relativeTo: .caption) private var quantityFontSize: CGFloat = 13
     @Environment(\.locale) private var locale
-    @Environment(\.qiShiReadingSize) private var readingSize
+    @Environment(\.appReadingSize) private var readingSize
 
     private var validTimers: [Recipe.Timer] {
         timers.filter { $0.seconds > 0 }
@@ -69,11 +69,11 @@ struct RecipeStepContent: View {
 
     var body: some View {
         let presentation = RecipeStepPresentation(details: details, usages: usages, timers: timers, locale: locale)
-        VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+        VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
             if inline {
                 inlineContent(presentation)
                     .accessibilityLabel(inlineContent(presentation, usesTags: false))
-                    .qiShiTypography(.body)
+                    .appTypography(.body)
                     .fixedSize(horizontal: false, vertical: true)
                 if separatesInlineTips && !tips.isEmpty {
                     RecipeTipList(tips: tips)
@@ -81,25 +81,25 @@ struct RecipeStepContent: View {
             } else {
                 if !title.isEmpty {
                     Text(title)
-                        .qiShiTypography(emphasizesTitle ? .bodyEmphasized : .body)
+                        .appTypography(emphasizesTitle ? .bodyEmphasized : .body)
                         .accessibilityAddTraits(.isHeader)
                 }
                 if showsUsageTags {
                     if !details.isEmpty || !presentation.unanchoredUsages.isEmpty {
                         renderedTaggedDetails(presentation)
-                            .qiShiTypography(.body)
+                            .appTypography(.body)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 } else {
                     if !details.isEmpty {
                         Text(attributed(presentation.segments))
-                            .qiShiTypography(.body)
+                            .appTypography(.body)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(Array(presentation.unanchoredUsages.enumerated()), id: \.offset) { _, usage in
                         Text(usage.name + " " + RecipeDisplayFormat.amount(usage.quantityValue, unit: usage.quantityUnit, modifier: usage.quantityModifier, locale: locale))
-                            .qiShiTypography(.caption)
-                            .foregroundStyle(QiShiColor.textSecondary)
+                            .appTypography(.caption)
+                            .foregroundStyle(AppColor.textSecondary)
                     }
                 }
                 if showsStepTimers {
@@ -109,12 +109,12 @@ struct RecipeStepContent: View {
                     }
                 } else {
                     ForEach(Array(presentation.additionalTimers.enumerated()), id: \.offset) { _, timer in
-                        VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
-                            if !timer.label.isEmpty { Text(timer.label).qiShiTypography(.caption) }
+                        VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
+                            if !timer.label.isEmpty { Text(timer.label).appTypography(.caption) }
                             Text(RecipeDisplayFormat.timer(timer, locale: locale))
-                                .qiShiTypography(.quantity)
+                                .appTypography(.quantity)
                         }
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .foregroundStyle(AppColor.textSecondary)
                         .accessibilityElement(children: .combine)
                     }
                 }
@@ -122,14 +122,14 @@ struct RecipeStepContent: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .tint(QiShiColor.textPrimary)
+        .tint(AppColor.textPrimary)
         .environment(\.openURL, OpenURLAction { url in
             guard let onTapUsage,
                   let usage = usages.first(where: { usageURL($0) == url }) else { return .systemAction }
             onTapUsage(usage)
             return .handled
         })
-        .foregroundStyle(QiShiColor.textPrimary)
+        .foregroundStyle(AppColor.textPrimary)
     }
 
     @ViewBuilder
@@ -138,8 +138,8 @@ struct RecipeStepContent: View {
             ZStack(alignment: .leading) {
                 taggedDetails(presentation)
                     .textRenderer(InlineQuantityPillRenderer(
-                        fillColor: QiShiColor.surfaceSubtle,
-                        borderColor: QiShiColor.borderSubtle
+                        fillColor: AppColor.surfaceSubtle,
+                        borderColor: AppColor.borderSubtle
                     ))
                     .accessibilityHidden(onTapUsage != nil)
                 if onTapUsage != nil {
@@ -153,33 +153,33 @@ struct RecipeStepContent: View {
     }
 
     private func stepTimerBadges(_ timers: [Recipe.Timer]) -> some View {
-        QiShiFlowLayout(spacing: QiShiSpacing.xSmall) {
+        AppFlowLayout(spacing: AppSpacing.xSmall) {
             ForEach(Array(timers.enumerated()), id: \.offset) { _, timer in
                 let durationText = RecipeDisplayFormat.timer(timer, locale: locale)
                 let labelText = timer.label.trimmingCharacters(in: .whitespacesAndNewlines)
                 HStack(spacing: 5) {
-                    QiShiIconView(
+                    AppIconView(
                         icon: .recipeTime,
                         size: 13,
                         isDecorative: true,
-                        tint: QiShiColor.iconSecondary
+                        tint: AppColor.iconSecondary
                     )
                     if !labelText.isEmpty && labelText != durationText {
                         Text(labelText)
-                            .qiShiTypography(.caption, lineSpacing: 0)
-                            .foregroundStyle(QiShiColor.textSecondary)
+                            .appTypography(.caption, lineSpacing: 0)
+                            .foregroundStyle(AppColor.textSecondary)
                     }
                     Text(durationText)
-                        .qiShiTypography(.caption, lineSpacing: 0)
+                        .appTypography(.caption, lineSpacing: 0)
                         .fontWeight(.medium)
-                        .foregroundStyle(QiShiColor.textPrimary)
+                        .foregroundStyle(AppColor.textPrimary)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(QiShiColor.surfaceSubtle.opacity(0.6), in: Capsule())
+                .background(AppColor.surfaceSubtle.opacity(0.6), in: Capsule())
                 .overlay {
                     Capsule()
-                        .strokeBorder(QiShiColor.borderSubtle.opacity(0.6), lineWidth: QiShiBorder.hairline)
+                        .strokeBorder(AppColor.borderSubtle.opacity(0.6), lineWidth: AppBorder.hairline)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -235,7 +235,7 @@ struct RecipeStepContent: View {
     }
 
     private func usageURL(_ usage: Recipe.IngredientUsage) -> URL? {
-        URL(string: "youpu-use://edit?ingredientID=\(usage.ingredientID.uuidString)&useIndex=\(usage.useIndex)")
+        URL(string: "recipe-use://edit?ingredientID=\(usage.ingredientID.uuidString)&useIndex=\(usage.useIndex)")
     }
 
     private func quantityTag(_ amount: String, usage: Recipe.IngredientUsage?) -> Text {
@@ -245,15 +245,15 @@ struct RecipeStepContent: View {
         var attributedContent = AttributedString(content)
         if onTapUsage != nil, let usage {
             attributedContent.link = usageURL(usage)
-            attributedContent.foregroundColor = usesPillQuantityTags ? QiShiColor.textPrimary : QiShiColor.textSecondary
+            attributedContent.foregroundColor = usesPillQuantityTags ? AppColor.textPrimary : AppColor.textSecondary
         }
         let base = Text(attributedContent)
-            .font(QiShiTypography.font(
+            .font(AppTypography.font(
                 .caption,
                 locale: locale,
                 scaledSize: quantityFontSize * readingSize.multiplier(for: .caption)
             ))
-            .foregroundColor(usesPillQuantityTags ? QiShiColor.textPrimary : QiShiColor.textSecondary)
+            .foregroundColor(usesPillQuantityTags ? AppColor.textPrimary : AppColor.textSecondary)
         if usesPillQuantityTags {
             return base.customAttribute(InlineQuantityPillAttribute())
         }
@@ -275,20 +275,20 @@ struct RecipeStepContent: View {
 struct RecipeTipList: View {
     let tips: [String]
     @ScaledMetric(relativeTo: .callout) private var iconSize: CGFloat = 15
-    @Environment(\.qiShiReadingSize) private var readingSize
+    @Environment(\.appReadingSize) private var readingSize
 
     var body: some View {
         ForEach(Array(tips.enumerated()), id: \.offset) { _, tip in
-            HStack(alignment: .top, spacing: QiShiSpacing.xSmall) {
-                QiShiIconView(
+            HStack(alignment: .top, spacing: AppSpacing.xSmall) {
+                AppIconView(
                     icon: .starFour,
                     size: iconSize * readingSize.multiplier(for: .callout),
                     isDecorative: true,
-                    tint: QiShiColor.textSecondary
+                    tint: AppColor.textSecondary
                 )
                 Text(tip)
-                    .qiShiTypography(.callout)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.callout)
+                    .foregroundStyle(AppColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

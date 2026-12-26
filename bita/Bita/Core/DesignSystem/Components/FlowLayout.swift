@@ -1,13 +1,13 @@
 /**
  * [INPUT]: 依赖 SwiftUI Layout。
- * [OUTPUT]: 提供 QiShiFlowLayout。
+ * [OUTPUT]: 提供 AppFlowLayout。
  * [POS]: 按可用宽度排列并换行子视图。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
 /// 通用水平流式换行布局；限制单项宽度以支持长标签与辅助大字号内部换行。
-struct QiShiFlowLayout: Layout {
+struct AppFlowLayout: Layout {
     let spacing: CGFloat
 
     func sizeThatFits(

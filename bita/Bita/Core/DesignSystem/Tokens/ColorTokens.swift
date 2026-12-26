@@ -1,13 +1,13 @@
 /**
  * [INPUT]: depends on SwiftUI and UIKit dynamic trait resolution
- * [OUTPUT]: exports QiShiColor semantic color tokens backed by PrimitiveColor grayscale, walnut brand palette, and 7-color glazed rainbow balance palette
+ * [OUTPUT]: exports AppColor semantic color tokens backed by PrimitiveColor grayscale, walnut brand palette, and 7-color glazed rainbow balance palette
  * [POS]: single source of truth for colors in Core/DesignSystem/Tokens; consumed by all Components and Features
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
 /// 业务界面使用的语义颜色。原始色值只在设计系统内部完成映射。
-enum QiShiColor {
+enum AppColor {
     // =========================================================================
     // 品牌主色（克制印章：仅用于核心转化按钮、一级选中态、打卡圆点与关键提示）
     // =========================================================================
@@ -20,26 +20,26 @@ enum QiShiColor {
     // =========================================================================
 
     /// 主要文字和前景色，复用基础炭墨色。
-    /// 使用：启动页、菜谱首页、详情、灶单、食记、设置、拍摄和选盘，以及通用控件。
+    /// 使用：启动页、食谱首页、详情、灶单、食记、设置、拍摄和选盘，以及通用控件。
     static let textPrimary = PrimitiveColor.ink
     /// 次要文字色。高对比度模式使用更深的色值。
-    /// 使用：菜谱首页、详情、灶单、食记、设置和选盘，以及设置行、状态页和筛选标签。
+    /// 使用：食谱首页、详情、灶单、食记、设置和选盘，以及设置行、状态页和筛选标签。
     static let textSecondary = Color(uiColor: UIColor { traits in
         traits.accessibilityContrast == .high
             ? UIColor(red: 77 / 255, green: 75 / 255, blue: 71 / 255, alpha: 1.000)
             : UIColor(red: 99 / 255, green: 97 / 255, blue: 92 / 255, alpha: 1.000)
     })
     /// 弱提示文字色，复用基础中性浅灰色。
-    /// 使用：菜谱首页搜索提示、灶单、入谱编辑器和底部计时信息。
+    /// 使用：食谱首页搜索提示、灶单、入谱编辑器和底部计时信息。
     static let textMuted = PrimitiveColor.smoke
     /// 深色背景上的反白文字和图标色，复用纯白色。
-    /// 使用：菜谱首页、详情、灶单、食记编辑、选盘和入谱，以及填充按钮、周日历。
+    /// 使用：食谱首页、详情、灶单、食记编辑、选盘和入谱，以及填充按钮、周日历。
     static let textInverse = PrimitiveColor.pureWhite
     /// 主要图标色，复用基础炭墨色。
     /// 使用：详情指标与章节图标、拍摄页，以及通用图标和图标按钮的默认颜色。
     static let iconPrimary = PrimitiveColor.ink
     /// 次要图标色，复用 `textSecondary`。
-    /// 使用：菜谱首页、详情计时图标、灶单，以及设置行和状态视图。
+    /// 使用：食谱首页、详情计时图标、灶单，以及设置行和状态视图。
     static let iconSecondary = textSecondary
 
     // =========================================================================
@@ -47,28 +47,28 @@ enum QiShiColor {
     // =========================================================================
 
     /// 页面基础画布色（极净纯白 #FFFFFF）。
-    /// 使用：启动页、菜谱首页、详情、设置和根导航；通用容器也会引用。
+    /// 使用：启动页、食谱首页、详情、设置和根导航；通用容器也会引用。
     static let surfaceCanvas = PrimitiveColor.pureWhite
     /// 纸纹纤维墨色；极净纯白画布默认不叠加纸纤维噪点（保留 Token 以维持组件接口兼容）。
     static let paperTextureInk = Color.clear
     /// 抬升卡片表面色（纯净白卡 #FFFFFF），配合细边框与柔影在纯白画布上形成层次。
-    /// 使用：菜谱首页、详情卡片、灶单、食记、拍摄、选盘，以及通用抬升容器。
+    /// 使用：食谱首页、详情卡片、灶单、食记、拍摄、选盘，以及通用抬升容器。
     static let surfaceRaised = PrimitiveColor.pureWhite
     /// 低强调度表面色（极清浅灰 #F4F4F3），用于标签底色、用量胶囊、步骤号与图片占位。
-    /// 使用：菜谱首页、详情、食记编辑和入谱，以及图片占位和通用容器。
+    /// 使用：食谱首页、详情、食记编辑和入谱，以及图片占位和通用容器。
     static let surfaceSubtle = PrimitiveColor.mist
     /// 低强调度的边框与分隔线颜色（画廊细灰 #E8E8E6）。
-    /// 使用：设置、菜谱详情、灶单、食记、选盘和根导航，以及通用按钮和容器。
+    /// 使用：设置、食谱详情、灶单、食记、选盘和根导航，以及通用按钮和容器。
     static let borderSubtle = PrimitiveColor.line
     /// 通用阴影的基础色，复用基础中性暖影墨色。
-    /// 使用：入谱、菜谱详情和周日历；也通过阴影 Token 用于首页、食记、拍摄和选盘。
+    /// 使用：入谱、食谱详情和周日历；也通过阴影 Token 用于首页、食记、拍摄和选盘。
     static let shadowPrimary = PrimitiveColor.shadow
     /// 徽标背景色，当前复用 `textPrimary`。
-    /// 使用：菜谱首页和工具栏计数徽标。
+    /// 使用：食谱首页和工具栏计数徽标。
     static let badgeBackground = textPrimary
 
     // =========================================================================
-    // 软雕塑表面辅助色（纯白画布轻量化方案，与 ShadowTokens.QiShiReliefShadow 配套）
+    // 软雕塑表面辅助色（纯白画布轻量化方案，与 ShadowTokens.AppReliefShadow 配套）
     // =========================================================================
 
     /// 软雕塑控件的默认表面色（极浅暖灰 #F7F7F6，与纯白画布保持柔和层次）。
@@ -98,7 +98,7 @@ enum QiShiColor {
     // =========================================================================
 
     /// 步骤文本的柔和阅读划线，低饱和暖沙色，不透明度 36%。
-    /// 使用：菜谱详情和灶单中的步骤文字高亮。
+    /// 使用：食谱详情和灶单中的步骤文字高亮。
     static let readingHighlight = Color(.sRGB, red: 242 / 255, green: 201 / 255, blue: 93 / 255, opacity: 0.36)
     /// 相机取景区域的黑色背景。
     static let cameraPreview = Color.black

@@ -61,7 +61,7 @@ struct MealBalanceSheetView: View {
             stickyHeader
 
             ScrollView {
-                VStack(spacing: QiShiSpacing.regular) {
+                VStack(spacing: AppSpacing.regular) {
                     if !activeSummary.coveredGroups.isEmpty {
                         diversity
                         if let selectedGroup, let stat = activeSummary.coveredGroups.first(where: { $0.group == selectedGroup }) {
@@ -72,21 +72,21 @@ struct MealBalanceSheetView: View {
                             Text(prefix + activeSummary.missingGroups.map(\.shortTitle).joined(separator: "、"))
                                 .font(.subheadline).foregroundStyle(.primary)
                                 .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                                .background(QiShiColor.mealBalanceVegetables.opacity(0.13), in: RoundedRectangle(cornerRadius: 16))
+                                .background(AppColor.mealBalanceVegetables.opacity(0.13), in: RoundedRectangle(cornerRadius: 16))
                         }
                     } else {
                         Text("暂无可统计的食材").foregroundStyle(.secondary).padding()
                     }
                     if activeSummary.macros.hasNutritionData { nutrition }
                 }
-                .padding(.horizontal, QiShiSpacing.medium)
-                .padding(.top, QiShiSpacing.xSmall)
-                .padding(.bottom, QiShiSpacing.xLarge)
+                .padding(.horizontal, AppSpacing.medium)
+                .padding(.top, AppSpacing.xSmall)
+                .padding(.bottom, AppSpacing.xLarge)
             }
             .id(scope)
             .scrollIndicators(.hidden)
         }
-        .background(QiShiColor.surfaceCanvas.ignoresSafeArea())
+        .background(AppColor.surfaceCanvas.ignoresSafeArea())
         .onAppear {
             if scope == .week {
                 weeklySummary = loadWeeklySummary()
@@ -118,17 +118,17 @@ struct MealBalanceSheetView: View {
     // =========================================================================
 
     private var stickyHeader: some View {
-        HStack(alignment: .center, spacing: QiShiSpacing.small) {
+        HStack(alignment: .center, spacing: AppSpacing.small) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: headerTitle)
-                    .qiShiTypography(.title)
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .appTypography(.title)
+                    .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
 
             }
 
-            Spacer(minLength: QiShiSpacing.xSmall)
+            Spacer(minLength: AppSpacing.xSmall)
 
             HStack(spacing: 2) {
                 ForEach(Scope.allCases) { item in
@@ -140,14 +140,14 @@ struct MealBalanceSheetView: View {
                         }
                     } label: {
                         Text(item.rawValue)
-                            .qiShiTypography(.controlLabel, lineSpacing: 0)
-                            .foregroundStyle(isSelected ? QiShiColor.textInverse : QiShiColor.textSecondary)
+                            .appTypography(.controlLabel, lineSpacing: 0)
+                            .foregroundStyle(isSelected ? AppColor.textInverse : AppColor.textSecondary)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
                             .background {
                                 if isSelected {
                                     Capsule()
-                                        .fill(QiShiColor.brandPrimary)
+                                        .fill(AppColor.brandPrimary)
                                         .matchedGeometryEffect(id: "scope-pill", in: scopeNamespace)
                                 }
                             }
@@ -158,12 +158,12 @@ struct MealBalanceSheetView: View {
                 }
             }
             .padding(3)
-            .background(QiShiColor.surfaceSubtle, in: Capsule())
+            .background(AppColor.surfaceSubtle, in: Capsule())
         }
-        .padding(.horizontal, QiShiSpacing.medium)
-        .padding(.top, QiShiSpacing.medium + 4)
-        .padding(.bottom, QiShiSpacing.small)
-        .background(QiShiColor.surfaceCanvas)
+        .padding(.horizontal, AppSpacing.medium)
+        .padding(.top, AppSpacing.medium + 4)
+        .padding(.bottom, AppSpacing.small)
+        .background(AppColor.surfaceCanvas)
     }
 
     private func resetSelection() {
@@ -237,7 +237,7 @@ struct MealBalanceSheetView: View {
                                 Text("\(stat.uniqueIngredientCount) 种").foregroundStyle(.secondary)
                             }
                             .font(.footnote).padding(.horizontal, 5).frame(minHeight: 32)
-                            .background(QiShiColor.surfaceCanvas.opacity(selectedGroup == stat.group ? 1 : 0),
+                            .background(AppColor.surfaceCanvas.opacity(selectedGroup == stat.group ? 1 : 0),
                                         in: RoundedRectangle(cornerRadius: 10))
                             .contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityAddTraits(selectedGroup == stat.group ? .isSelected : [])
@@ -245,7 +245,7 @@ struct MealBalanceSheetView: View {
                 }.frame(maxWidth: .infinity)
             }
         }
-        .padding(16).background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 20))
+        .padding(16).background(AppColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 20))
     }
 
     private func details(_ stat: MealBalanceGroupStat) -> some View {
@@ -284,7 +284,7 @@ struct MealBalanceSheetView: View {
                             }
                         }
                     }.font(.subheadline).padding(.horizontal, 12)
-                        .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
+                        .background(AppColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
                 }
             }
         }
@@ -303,7 +303,7 @@ struct MealBalanceSheetView: View {
 
     private var nutrition: some View {
         let week = scope == .week
-        let brand = QiShiColor.brandPrimary
+        let brand = AppColor.brandPrimary
         let keys: [MealNutritionMetric] = [.protein, .carbs, .fat, .fiber]
         return VStack(spacing: 12) {
             HStack {
@@ -319,7 +319,7 @@ struct MealBalanceSheetView: View {
                     Button { if week { metric = metric == key ? nil : key } } label: {
                         VStack(spacing: 6) {
                             Text(key.rawValue).font(.caption).foregroundStyle(.secondary)
-                            Text(average(key)).font(.body).foregroundStyle(metric == key ? brand : QiShiColor.textPrimary)
+                            Text(average(key)).font(.body).foregroundStyle(metric == key ? brand : AppColor.textPrimary)
                         }.lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 9).frame(maxWidth: .infinity)
                             .background(brand.opacity(metric == key ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 12))
                             .contentShape(Rectangle())
@@ -331,7 +331,7 @@ struct MealBalanceSheetView: View {
                 Divider()
                 weeklyChart(metric ?? .energy)
             }
-        }.padding(16).overlay(RoundedRectangle(cornerRadius: 20).stroke(QiShiColor.borderSubtle))
+        }.padding(16).overlay(RoundedRectangle(cornerRadius: 20).stroke(AppColor.borderSubtle))
             .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: metric)
     }
 
@@ -358,7 +358,7 @@ struct MealBalanceSheetView: View {
                         if let value = values[i] {
                             Text(number(key == .energy ? value.rounded() : value)).lineLimit(1).minimumScaleFactor(0.65)
                             UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5)
-                                .fill(QiShiColor.brandPrimary.opacity(0.72))
+                                .fill(AppColor.brandPrimary.opacity(0.72))
                                 .frame(width: 15, height: CGFloat(value / peak) * 72)
                         } else {
                             Text("—").foregroundStyle(.secondary)

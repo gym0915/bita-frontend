@@ -141,13 +141,13 @@ extension AppDependencies {
             responses = [.init(outcome: .failure(.invalidResponse))]
         }
         let generator = MockRecipeDraftGenerator(responses: responses)
-        let fixtureResponses = ProcessInfo.processInfo.environment["YOUPU_RECIPE_RESPONSES"]
+        let fixtureResponses = ProcessInfo.processInfo.environment["TEST_RECIPE_RESPONSES"]
             .flatMap { try? JSONDecoder().decode([String: String].self, from: Data($0.utf8)) }
         let jobAPI = DebugRecipeJobAPI(generator: generator, responsesBySource: fixtureResponses)
         let foodSubjectExtractor = FixtureFoodSubjectExtractor(
             fails: ProcessInfo.processInfo.arguments.contains("--photo-extraction-failure"),
             isNotPlatable: ProcessInfo.processInfo.arguments.contains("--photo-not-platable"),
-            sampleDirectory: ProcessInfo.processInfo.environment["YOUPU_PHOTO_SUBJECT_DIRECTORY"],
+            sampleDirectory: ProcessInfo.processInfo.environment["TEST_PHOTO_SUBJECT_DIRECTORY"],
             processingDelay: ProcessInfo.processInfo.arguments.contains("--photo-processing-slow") ? .seconds(5) : .zero
         )
         let repository: any RecipeRepository
@@ -166,11 +166,11 @@ extension AppDependencies {
             repository = repositories.recipes
             cookingListRepository = repositories.cookingList
             // UI 测试通过环境注入样例，固定数据只放在测试 Bundle，不进入 App 资源。
-            if let json = ProcessInfo.processInfo.environment["YOUPU_RECIPE_SAVED_FIXTURE"],
+            if let json = ProcessInfo.processInfo.environment["TEST_RECIPE_SAVED_FIXTURE"],
                let payload = try? JSONDecoder().decode(RecipePersistencePayload.self, from: Data(json.utf8)) {
                 try? repository.save(payload.recipe())
             }
-            if let json = ProcessInfo.processInfo.environment["YOUPU_RECIPE_DRAFT_FIXTURES"],
+            if let json = ProcessInfo.processInfo.environment["TEST_RECIPE_DRAFT_FIXTURES"],
                let drafts = try? JSONDecoder().decode([RecipeDraft].self, from: Data(json.utf8)) {
                 for (index, draft) in drafts.enumerated() {
                     let id = UUID(uuidString: String(format: "10000000-0000-0000-0000-%012d", index + 1))!
@@ -283,8 +283,8 @@ extension AppDependencies {
         do {
             let schema = Schema(versionedSchema: RecipeSchemaV6.self)
             let fileName = environment == .uiTest
-                ? "YouPuMobileSAMUITests.store"
-                : "YouPuMobileSAM.store"
+                ? "recipes-uitests.store"
+                : "recipes.store"
             let baseURL = try FileManager.default.url(
                 for: .applicationSupportDirectory,
                 in: .userDomainMask,
@@ -382,7 +382,7 @@ private actor RecipeMealRetryFixture: ObjectRecognizing, RecipeMealNutritionAnal
     }
 
     func analyzeRecipeMeal(mealID: UUID, requestID: UUID, snapshotJSON: String) async throws -> RecipeMealNutritionResponse {
-        if failedIDs.insert(mealID).inserted { throw QiShiAIError.offline }
+        if failedIDs.insert(mealID).inserted { throw AppAIError.offline }
         return try await fixture.analyzeRecipeMeal(mealID: mealID, requestID: requestID, snapshotJSON: snapshotJSON)
     }
 }
@@ -415,7 +415,7 @@ private actor DebugRecipeJobAPI: RecipeJobAPIProviding {
         do {
             let draft: RecipeDraft
             if let responsesBySource {
-                guard let response = responsesBySource[source] else { throw QiShiAIError.validationFailed }
+                guard let response = responsesBySource[source] else { throw AppAIError.validationFailed }
                 draft = try JSONDecoder().decode(RecipeDraft.self, from: Data(response.utf8))
             } else {
                 draft = try await generator.generateDraft(from: source)

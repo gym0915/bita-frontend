@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SwiftUI、UIKit 和 QiShi 设计系统。
+ * [INPUT]: 依赖 SwiftUI、UIKit 和 设计系统。
  * [OUTPUT]: 提供调试用设计系统画廊。
  * [POS]: 展示设计 Token 和组件示例。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -21,53 +21,53 @@ struct DesignSystemGalleryView: View {
     @State private var settingsToggleIsOn = true
 
     private let colorSamples: [GalleryColorSample] = [
-        .init(name: "brandPrimary", color: QiShiColor.brandPrimary, purpose: "品牌主色（焙茶胡桃棕 #57463A），用于选中状态、核心操作、食记打卡点与计时通知。", pages: "一级导航、菜谱分类、备餐分类、食记日历、菜谱详情、食谱整理和食记编辑。"),
-        .init(name: "statusError", color: QiShiColor.statusError, purpose: "系统危险与错误色（#D92D20），与品牌主色解耦。", pages: "设置、菜谱首页删除、选盘失败提示和通用危险操作按钮。"),
-        .init(name: "reliefFace", color: QiShiColor.reliefFace, purpose: "软雕塑控件的默认表面色。", pages: "菜谱首页的未完成任务卡片；筛选标签组件的软雕塑样式。"),
-        .init(name: "reliefLight", color: QiShiColor.reliefLight, purpose: "软雕塑表面的高光，白色、不透明度 95%。", pages: "菜谱首页的未完成任务卡片；一级导航和软雕塑筛选标签的高光。"),
-        .init(name: "reliefShade", color: QiShiColor.reliefShade, purpose: "软雕塑表面的浅阴影，黑色、不透明度 7%。", pages: "软雕塑筛选标签。"),
-        .init(name: "reliefDeepShade", color: QiShiColor.reliefDeepShade, purpose: "软雕塑控件按下时的内侧深阴影，黑色、不透明度 12%。", pages: "软雕塑筛选标签。"),
-        .init(name: "textPrimary", color: QiShiColor.textPrimary, purpose: "主要文字和前景色（炭墨 #141413）。", pages: "启动页、菜谱首页、详情、备餐、食记、设置、拍摄和选盘，以及通用控件。"),
-        .init(name: "textSecondary", color: QiShiColor.textSecondary, purpose: "次要文字色（中性深灰），支持高对比度适配。", pages: "菜谱首页、详情、备餐、食记、设置和选盘，以及设置行、状态页和筛选标签。"),
-        .init(name: "textMuted", color: QiShiColor.textMuted, purpose: "弱提示文字色，复用基础中性浅灰色。", pages: "菜谱首页搜索提示、备餐、食谱整理编辑器和底部计时信息。"),
-        .init(name: "textInverse", color: QiShiColor.textInverse, purpose: "深色背景上的反白文字和图标色（纯白 #FFFFFF）。", pages: "菜谱首页、详情、备餐、食记编辑、选盘和食谱整理，以及填充按钮、周日历。"),
-        .init(name: "readingHighlight", color: QiShiColor.readingHighlight, purpose: "步骤文本的柔和暖沙色阅读划线，不透明度 36%。", pages: "菜谱详情和备餐中的步骤文字高亮。"),
-        .init(name: "surfaceCanvas", color: QiShiColor.surfaceCanvas, purpose: "页面基础画布色（极净纯白 #FFFFFF）。", pages: "启动页、菜谱首页、详情、设置和根导航；通用容器也会引用。"),
-        .init(name: "paperTextureInk", color: QiShiColor.paperTextureInk, purpose: "纸纹纤维墨色（极净纯白画布默认透明）。", pages: "保留用于纸纹背景组件兼容。"),
-        .init(name: "surfaceRaised", color: QiShiColor.surfaceRaised, purpose: "抬升卡片表面色（纯白 #FFFFFF），配合细边框与柔影分层。", pages: "菜谱首页、备餐、食记、拍摄、选盘，以及通用抬升容器。"),
-        .init(name: "surfaceSubtle", color: QiShiColor.surfaceSubtle, purpose: "低强调度表面色（极清浅灰 #F4F4F3）。", pages: "菜谱首页、详情用量胶囊与步骤号、食记编辑和食谱整理，以及图片占位。"),
-        .init(name: "borderSubtle", color: QiShiColor.borderSubtle, purpose: "低强调度的画廊细边框与分隔线颜色（#E8E8E6）。", pages: "设置、菜谱详情、备餐、食记、选盘和根导航，以及通用按钮和容器。"),
-        .init(name: "iconPrimary", color: QiShiColor.iconPrimary, purpose: "主要图标色，复用基础炭墨色。", pages: "详情指标与章节图标、拍摄页，以及通用图标和图标按钮的默认颜色。"),
-        .init(name: "iconSecondary", color: QiShiColor.iconSecondary, purpose: "次要图标色，复用 textSecondary。", pages: "菜谱首页、详情步骤计时、备餐，以及设置行和状态视图。"),
-        .init(name: "shadowPrimary", color: QiShiColor.shadowPrimary, purpose: "通用阴影的基础色，复用基础中性柔影墨色。", pages: "食谱整理、菜谱详情和周日历；也通过阴影 Token 用于首页、食记、拍摄和选盘。"),
-        .init(name: "statusSuccess", color: QiShiColor.statusSuccess, purpose: "系统绿色，表示操作或连接成功；保留高对比度适配。", pages: "设置页中的服务连接成功状态；食记编辑反馈。"),
-        .init(name: "statusWarning", color: QiShiColor.statusWarning, purpose: "琥珀警告色，表示非阻断性的提醒或告警状态。", pages: "食记编辑中的提醒反馈图标。"),
-        .init(name: "cameraPreview", color: QiShiColor.cameraPreview, purpose: "相机取景区域的黑色背景。", pages: "拍摄页的取景和裁剪界面。"),
-        .init(name: "cameraOverlay", color: QiShiColor.cameraOverlay, purpose: "相机取景区域的白色前景色。", pages: "拍摄页的取景标记、按钮和提示。"),
-        .init(name: "cameraShutterGold", color: QiShiColor.cameraShutterGold, purpose: "贝壳快门的金色描边。", pages: "拍摄页的贝壳快门组件。"),
-        .init(name: "coordinateValidationLLM", color: QiShiColor.coordinateValidationLLM, purpose: "坐标校验中模型结果的系统青色标记。", pages: "拍摄页和菜谱详情中的坐标校验区域。"),
-        .init(name: "badgeBackground", color: QiShiColor.badgeBackground, purpose: "徽标背景色，当前复用 textPrimary。", pages: "菜谱首页和工具栏计数徽标。"),
+        .init(name: "brandPrimary", color: AppColor.brandPrimary, purpose: "品牌主色（焙茶胡桃棕 #57463A），用于选中状态、核心操作、食记打卡点与计时通知。", pages: "一级导航、食谱分类、备餐分类、食记日历、食谱详情、食谱整理和食记编辑。"),
+        .init(name: "statusError", color: AppColor.statusError, purpose: "系统危险与错误色（#D92D20），与品牌主色解耦。", pages: "设置、食谱首页删除、选盘失败提示和通用危险操作按钮。"),
+        .init(name: "reliefFace", color: AppColor.reliefFace, purpose: "软雕塑控件的默认表面色。", pages: "食谱首页的未完成任务卡片；筛选标签组件的软雕塑样式。"),
+        .init(name: "reliefLight", color: AppColor.reliefLight, purpose: "软雕塑表面的高光，白色、不透明度 95%。", pages: "食谱首页的未完成任务卡片；一级导航和软雕塑筛选标签的高光。"),
+        .init(name: "reliefShade", color: AppColor.reliefShade, purpose: "软雕塑表面的浅阴影，黑色、不透明度 7%。", pages: "软雕塑筛选标签。"),
+        .init(name: "reliefDeepShade", color: AppColor.reliefDeepShade, purpose: "软雕塑控件按下时的内侧深阴影，黑色、不透明度 12%。", pages: "软雕塑筛选标签。"),
+        .init(name: "textPrimary", color: AppColor.textPrimary, purpose: "主要文字和前景色（炭墨 #141413）。", pages: "启动页、食谱首页、详情、备餐、食记、设置、拍摄和选盘，以及通用控件。"),
+        .init(name: "textSecondary", color: AppColor.textSecondary, purpose: "次要文字色（中性深灰），支持高对比度适配。", pages: "食谱首页、详情、备餐、食记、设置和选盘，以及设置行、状态页和筛选标签。"),
+        .init(name: "textMuted", color: AppColor.textMuted, purpose: "弱提示文字色，复用基础中性浅灰色。", pages: "食谱首页搜索提示、备餐、食谱整理编辑器和底部计时信息。"),
+        .init(name: "textInverse", color: AppColor.textInverse, purpose: "深色背景上的反白文字和图标色（纯白 #FFFFFF）。", pages: "食谱首页、详情、备餐、食记编辑、选盘和食谱整理，以及填充按钮、周日历。"),
+        .init(name: "readingHighlight", color: AppColor.readingHighlight, purpose: "步骤文本的柔和暖沙色阅读划线，不透明度 36%。", pages: "食谱详情和备餐中的步骤文字高亮。"),
+        .init(name: "surfaceCanvas", color: AppColor.surfaceCanvas, purpose: "页面基础画布色（极净纯白 #FFFFFF）。", pages: "启动页、食谱首页、详情、设置和根导航；通用容器也会引用。"),
+        .init(name: "paperTextureInk", color: AppColor.paperTextureInk, purpose: "纸纹纤维墨色（极净纯白画布默认透明）。", pages: "保留用于纸纹背景组件兼容。"),
+        .init(name: "surfaceRaised", color: AppColor.surfaceRaised, purpose: "抬升卡片表面色（纯白 #FFFFFF），配合细边框与柔影分层。", pages: "食谱首页、备餐、食记、拍摄、选盘，以及通用抬升容器。"),
+        .init(name: "surfaceSubtle", color: AppColor.surfaceSubtle, purpose: "低强调度表面色（极清浅灰 #F4F4F3）。", pages: "食谱首页、详情用量胶囊与步骤号、食记编辑和食谱整理，以及图片占位。"),
+        .init(name: "borderSubtle", color: AppColor.borderSubtle, purpose: "低强调度的画廊细边框与分隔线颜色（#E8E8E6）。", pages: "设置、食谱详情、备餐、食记、选盘和根导航，以及通用按钮和容器。"),
+        .init(name: "iconPrimary", color: AppColor.iconPrimary, purpose: "主要图标色，复用基础炭墨色。", pages: "详情指标与章节图标、拍摄页，以及通用图标和图标按钮的默认颜色。"),
+        .init(name: "iconSecondary", color: AppColor.iconSecondary, purpose: "次要图标色，复用 textSecondary。", pages: "食谱首页、详情步骤计时、备餐，以及设置行和状态视图。"),
+        .init(name: "shadowPrimary", color: AppColor.shadowPrimary, purpose: "通用阴影的基础色，复用基础中性柔影墨色。", pages: "食谱整理、食谱详情和周日历；也通过阴影 Token 用于首页、食记、拍摄和选盘。"),
+        .init(name: "statusSuccess", color: AppColor.statusSuccess, purpose: "系统绿色，表示操作或连接成功；保留高对比度适配。", pages: "设置页中的服务连接成功状态；食记编辑反馈。"),
+        .init(name: "statusWarning", color: AppColor.statusWarning, purpose: "琥珀警告色，表示非阻断性的提醒或告警状态。", pages: "食记编辑中的提醒反馈图标。"),
+        .init(name: "cameraPreview", color: AppColor.cameraPreview, purpose: "相机取景区域的黑色背景。", pages: "拍摄页的取景和裁剪界面。"),
+        .init(name: "cameraOverlay", color: AppColor.cameraOverlay, purpose: "相机取景区域的白色前景色。", pages: "拍摄页的取景标记、按钮和提示。"),
+        .init(name: "cameraShutterGold", color: AppColor.cameraShutterGold, purpose: "贝壳快门的金色描边。", pages: "拍摄页的贝壳快门组件。"),
+        .init(name: "coordinateValidationLLM", color: AppColor.coordinateValidationLLM, purpose: "坐标校验中模型结果的系统青色标记。", pages: "拍摄页和食谱详情中的坐标校验区域。"),
+        .init(name: "badgeBackground", color: AppColor.badgeBackground, purpose: "徽标背景色，当前复用 textPrimary。", pages: "食谱首页和工具栏计数徽标。"),
     ]
 
     private let spacingSamples: [(String, CGFloat)] = [
-        ("xxSmall", QiShiSpacing.xxSmall),
-        ("xSmall", QiShiSpacing.xSmall),
-        ("small", QiShiSpacing.small),
-        ("regular", QiShiSpacing.regular),
-        ("medium", QiShiSpacing.medium),
-        ("large", QiShiSpacing.large),
-        ("xLarge", QiShiSpacing.xLarge),
-        ("xxLarge", QiShiSpacing.xxLarge),
-        ("section", QiShiSpacing.section),
-        ("screen", QiShiSpacing.screen),
+        ("xxSmall", AppSpacing.xxSmall),
+        ("xSmall", AppSpacing.xSmall),
+        ("small", AppSpacing.small),
+        ("regular", AppSpacing.regular),
+        ("medium", AppSpacing.medium),
+        ("large", AppSpacing.large),
+        ("xLarge", AppSpacing.xLarge),
+        ("xxLarge", AppSpacing.xxLarge),
+        ("section", AppSpacing.section),
+        ("screen", AppSpacing.screen),
     ]
 
     var body: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: QiShiSpacing.xLarge) {
+            LazyVStack(alignment: .leading, spacing: AppSpacing.xLarge) {
                 header
                 GalleryComponentGroup(title: "calendar.sample") {
-                    QiShiWeeklyCalendarStrip(selection: $calendarSelection,
+                    AppWeeklyCalendarStrip(selection: $calendarSelection,
                                              hasRecord: { Calendar.current.component(.day, from: $0).isMultiple(of: 3) })
                 }
                 componentsSection
@@ -81,32 +81,32 @@ struct DesignSystemGalleryView: View {
                 shadowSection
                 motionSection
             }
-            .padding(.horizontal, QiShiSpacing.regular)
-            .padding(.vertical, QiShiSpacing.large)
+            .padding(.horizontal, AppSpacing.regular)
+            .padding(.vertical, AppSpacing.large)
         }
-        .background(QiShiColor.surfaceCanvas)
-        .foregroundStyle(QiShiColor.textPrimary)
+        .background(AppColor.surfaceCanvas)
+        .foregroundStyle(AppColor.textPrimary)
         .accessibilityIdentifier("design-system-gallery")
     }
 
     private var componentsSection: some View {
         GallerySection(title: "gallery.section.components") {
-            VStack(alignment: .leading, spacing: QiShiSpacing.xLarge) {
+            VStack(alignment: .leading, spacing: AppSpacing.xLarge) {
                 GalleryComponentGroup(title: "gallery.component.button") {
-                    VStack(spacing: QiShiSpacing.small) {
-                        QiShiButton(action: {}) {
+                    VStack(spacing: AppSpacing.small) {
+                        AppButton(action: {}) {
                             Text("gallery.components.action.primary")
                         }
-                        QiShiButton(role: .secondary, action: {}) {
+                        AppButton(role: .secondary, action: {}) {
                             Text("gallery.components.action.secondary")
                         }
-                        QiShiButton(role: .destructive, action: {}) {
+                        AppButton(role: .destructive, action: {}) {
                             Text("gallery.components.action.destructive")
                         }
-                        QiShiButton(isLoading: true, action: {}) {
+                        AppButton(isLoading: true, action: {}) {
                             Text("gallery.components.action.loading")
                         }
-                        QiShiButton(action: {}) {
+                        AppButton(action: {}) {
                             Text("gallery.components.action.disabled")
                         }
                         .disabled(true)
@@ -114,73 +114,73 @@ struct DesignSystemGalleryView: View {
                 }
 
                 GalleryComponentGroup(title: "gallery.component.iconButton") {
-                    HStack(spacing: QiShiSpacing.regular) {
-                        QiShiIconButton(icon: .back, action: {})
-                        QiShiIconButton(icon: .settings, role: .surface, action: {})
-                        QiShiIconButton(icon: .more, role: .navigation, action: {})
+                    HStack(spacing: AppSpacing.regular) {
+                        AppIconButton(icon: .back, action: {})
+                        AppIconButton(icon: .settings, role: .surface, action: {})
+                        AppIconButton(icon: .more, role: .navigation, action: {})
                             .disabled(true)
                     }
                 }
 
-                GalleryComponentGroup(title: "QiShiToolbarIconButton / QiShiCountBadge") {
-                    HStack(spacing: QiShiSpacing.large) {
-                        QiShiToolbarIconButton(icon: .recipes, accessibilityIdentifier: "gallery-toolbar-recipes", badgeCount: 3, action: {})
-                        QiShiCountBadge(count: 12)
-                        QiShiCountBadge(count: 12, isSelected: true, showsBorder: true)
-                            .padding(QiShiSpacing.xSmall)
-                            .background(QiShiColor.textPrimary, in: Capsule())
-                        QiShiCircularNavigationControl {
-                            QiShiIconView(icon: .more, size: 20, isDecorative: true, tint: QiShiColor.iconPrimary)
+                GalleryComponentGroup(title: "AppToolbarIconButton / AppCountBadge") {
+                    HStack(spacing: AppSpacing.large) {
+                        AppToolbarIconButton(icon: .recipes, accessibilityIdentifier: "gallery-toolbar-recipes", badgeCount: 3, action: {})
+                        AppCountBadge(count: 12)
+                        AppCountBadge(count: 12, isSelected: true, showsBorder: true)
+                            .padding(AppSpacing.xSmall)
+                            .background(AppColor.textPrimary, in: Capsule())
+                        AppCircularNavigationControl {
+                            AppIconView(icon: .more, size: 20, isDecorative: true, tint: AppColor.iconPrimary)
                         }
                     }
                 }
 
-                GalleryComponentGroup(title: "QiShiShellCaptureFace") {
+                GalleryComponentGroup(title: "AppShellCaptureFace") {
                     GalleryShellCaptureSample()
                 }
 
-                GalleryComponentGroup(title: "QiShiPaperTexture") {
-                    RoundedRectangle(cornerRadius: QiShiRadius.card)
-                        .fill(QiShiColor.surfaceCanvas)
-                        .overlay { QiShiPaperTexture().clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card)) }
-                        .overlay { RoundedRectangle(cornerRadius: QiShiRadius.card).stroke(QiShiColor.borderSubtle) }
+                GalleryComponentGroup(title: "AppPaperTexture") {
+                    RoundedRectangle(cornerRadius: AppRadius.card)
+                        .fill(AppColor.surfaceCanvas)
+                        .overlay { AppPaperTexture().clipShape(RoundedRectangle(cornerRadius: AppRadius.card)) }
+                        .overlay { RoundedRectangle(cornerRadius: AppRadius.card).stroke(AppColor.borderSubtle) }
                         .frame(height: 100)
                 }
 
                 GalleryComponentGroup(title: "gallery.component.surface") {
-                    VStack(spacing: QiShiSpacing.small) {
+                    VStack(spacing: AppSpacing.small) {
                         surfaceSample(role: .paper, label: "gallery.components.surface.paper")
                         surfaceSample(role: .raised, label: "gallery.components.surface.raised")
                         surfaceSample(role: .floating, label: "gallery.components.surface.floating")
                     }
-                    .padding(QiShiSpacing.small)
-                    .background(QiShiColor.surfaceSubtle)
+                    .padding(AppSpacing.small)
+                    .background(AppColor.surfaceSubtle)
                 }
 
                 GalleryComponentGroup(title: "gallery.component.navigationBar") {
-                    QiShiNavigationBar(title: "gallery.components.navigation.title") {
-                        QiShiIconButton(icon: .back, action: {})
+                    AppNavigationBar(title: "gallery.components.navigation.title") {
+                        AppIconButton(icon: .back, action: {})
                     } trailing: {
-                        QiShiIconButton(icon: .more, action: {})
+                        AppIconButton(icon: .more, action: {})
                     }
                 }
 
-                GalleryComponentGroup(title: "QiShiSectionNavigationBar") {
-                    QiShiSectionNavigationBar(backgroundStyle: .paper) {
+                GalleryComponentGroup(title: "AppSectionNavigationBar") {
+                    AppSectionNavigationBar(backgroundStyle: .paper) {
                         Text("gallery.components.navigation.title")
-                            .qiShiTypography(.homeNavigationTitle)
+                            .appTypography(.homeNavigationTitle)
                     } trailing: {
-                        QiShiSectionNavigationActions {
+                        AppSectionNavigationActions {
                             Button(action: {}) {
-                                QiShiIconView(icon: .settings, size: 20, isDecorative: true, tint: QiShiColor.iconPrimary)
+                                AppIconView(icon: .settings, size: 20, isDecorative: true, tint: AppColor.iconPrimary)
                             }
-                            .accessibilityLabel(QiShiIcon.settings.accessibilityLabel)
+                            .accessibilityLabel(AppIcon.settings.accessibilityLabel)
                         }
                     }
                 }
 
                 GalleryComponentGroup(title: "gallery.component.filterTabs") {
-                    QiShiFilterTabs(
+                    AppFilterTabs(
                         selection: $selectedFilter,
                         tabs: [
                             .init(value: .all, label: "gallery.components.filter.all"),
@@ -190,28 +190,28 @@ struct DesignSystemGalleryView: View {
                     )
                 }
 
-                GalleryComponentGroup(title: "QiShiFilterTabs · iconUnderline") {
-                    QiShiFilterTabs(selection: $selectedIconFilter, tabs: filterSamples, style: .iconUnderline, showsCounts: false)
+                GalleryComponentGroup(title: "AppFilterTabs · iconUnderline") {
+                    AppFilterTabs(selection: $selectedIconFilter, tabs: filterSamples, style: .iconUnderline, showsCounts: false)
                 }
 
-                GalleryComponentGroup(title: "QiShiFilterTabs · stackedIconUnderline") {
-                    QiShiFilterTabs(selection: $selectedStackedFilter, tabs: filterSamples, style: .stackedIconUnderline, showsCounts: false)
+                GalleryComponentGroup(title: "AppFilterTabs · stackedIconUnderline") {
+                    AppFilterTabs(selection: $selectedStackedFilter, tabs: filterSamples, style: .stackedIconUnderline, showsCounts: false)
                 }
 
-                GalleryComponentGroup(title: "QiShiFilterTabs · softRelief") {
-                    QiShiFilterTabs(selection: $selectedReliefFilter, tabs: filterSamples, style: .softRelief)
+                GalleryComponentGroup(title: "AppFilterTabs · softRelief") {
+                    AppFilterTabs(selection: $selectedReliefFilter, tabs: filterSamples, style: .softRelief)
                 }
 
                 GalleryComponentGroup(title: "gallery.component.settingsRow") {
                     VStack(spacing: 0) {
-                        QiShiSettingsRow(
+                        AppSettingsRow(
                             icon: .settings,
                             title: "gallery.components.settings.account",
                             value: "gallery.components.settings.connected",
                             action: {}
                         )
                         Divider()
-                        QiShiSettingsRow(
+                        AppSettingsRow(
                             icon: .capture,
                             title: "gallery.components.settings.haptics",
                             isOn: $settingsToggleIsOn
@@ -220,13 +220,13 @@ struct DesignSystemGalleryView: View {
                 }
 
                 GalleryComponentGroup(title: "gallery.component.stateView") {
-                    VStack(spacing: QiShiSpacing.small) {
-                        QiShiStateView(
+                    VStack(spacing: AppSpacing.small) {
+                        AppStateView(
                             kind: .empty,
                             title: "gallery.components.state.empty.title",
                             message: "gallery.components.state.empty.message"
                         )
-                        QiShiStateView(
+                        AppStateView(
                             kind: .error,
                             title: "gallery.components.state.error.title",
                             message: "gallery.components.state.error.message",
@@ -239,7 +239,7 @@ struct DesignSystemGalleryView: View {
         }
     }
 
-    private var filterSamples: [QiShiFilterTab<GalleryFilter>] {
+    private var filterSamples: [AppFilterTab<GalleryFilter>] {
         [
             .init(value: .all, label: "gallery.components.filter.all", icon: .categoryAll, count: 12),
             .init(value: .favorites, label: "gallery.components.filter.favorites", icon: .categoryDish, count: 5),
@@ -247,38 +247,38 @@ struct DesignSystemGalleryView: View {
         ]
     }
 
-    private func surfaceSample(role: QiShiSurfaceRole, label: LocalizedStringKey) -> some View {
-        QiShiSurface(role: role) {
+    private func surfaceSample(role: AppSurfaceRole, label: LocalizedStringKey) -> some View {
+        AppSurface(role: role) {
             Text(label)
-                .qiShiTypography(.body)
+                .appTypography(.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
         }
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+        VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
             Text("gallery.title")
-                .qiShiTypography(.displayLargeEditorial)
+                .appTypography(.displayLargeEditorial)
             Text("gallery.subtitle")
-                .qiShiTypography(.callout)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.callout)
+                .foregroundStyle(AppColor.textSecondary)
             Text(colorScheme == .dark ? "gallery.appearance.dark" : "gallery.appearance.light")
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textSecondary)
         }
     }
 
     private var typographySection: some View {
         GallerySection(title: "gallery.section.typography") {
-            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
-                ForEach(QiShiTypographyStyle.allCases) { style in
-                    VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+            VStack(alignment: .leading, spacing: AppSpacing.regular) {
+                ForEach(AppTypographyStyle.allCases) { style in
+                    VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                         Text(verbatim: style.rawValue)
-                            .qiShiTypography(.caption)
-                            .foregroundStyle(QiShiColor.textSecondary)
+                            .appTypography(.caption)
+                            .foregroundStyle(AppColor.textSecondary)
                         Text("gallery.typography.sample")
-                            .qiShiTypography(style)
+                            .appTypography(style)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -302,14 +302,14 @@ struct DesignSystemGalleryView: View {
     private var iconsSection: some View {
         GallerySection(title: "gallery.section.icons") {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 88), spacing: QiShiSpacing.small)],
-                spacing: QiShiSpacing.regular
+                columns: [GridItem(.adaptive(minimum: 88), spacing: AppSpacing.small)],
+                spacing: AppSpacing.regular
             ) {
-                ForEach(QiShiIcon.allCases) { icon in
-                    VStack(spacing: QiShiSpacing.xSmall) {
-                        QiShiIconView(icon: icon, size: 28, tint: QiShiColor.iconPrimary)
+                ForEach(AppIcon.allCases) { icon in
+                    VStack(spacing: AppSpacing.xSmall) {
+                        AppIconView(icon: icon, size: 28, tint: AppColor.iconPrimary)
                         Text(icon.accessibilityLabel)
-                            .qiShiTypography(.caption)
+                            .appTypography(.caption)
                             .multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
@@ -320,32 +320,32 @@ struct DesignSystemGalleryView: View {
 
     private var formattingSection: some View {
         GallerySection(title: "gallery.section.formatting") {
-            VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
-                formattingRow("gallery.format.date", QiShiFormat.date(Self.sampleDate, locale: locale))
-                formattingRow("gallery.format.number", QiShiFormat.decimal(1_234.5, locale: locale))
-                formattingRow("gallery.format.calories", QiShiFormat.calories(420, locale: locale))
-                formattingRow("gallery.format.portion", QiShiFormat.portion(2, locale: locale))
-                formattingRow("gallery.format.mass", QiShiFormat.massInGrams(150, locale: locale))
+            VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
+                formattingRow("gallery.format.date", AppFormat.date(Self.sampleDate, locale: locale))
+                formattingRow("gallery.format.number", AppFormat.decimal(1_234.5, locale: locale))
+                formattingRow("gallery.format.calories", AppFormat.calories(420, locale: locale))
+                formattingRow("gallery.format.portion", AppFormat.portion(2, locale: locale))
+                formattingRow("gallery.format.mass", AppFormat.massInGrams(150, locale: locale))
             }
         }
     }
 
     private var colorsSection: some View {
         GallerySection(title: "gallery.section.colors") {
-            LazyVStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+            LazyVStack(alignment: .leading, spacing: AppSpacing.regular) {
                 ForEach(colorSamples) { sample in
-                    HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                    HStack(alignment: .top, spacing: AppSpacing.small) {
                         GalleryColorSwatch(color: sample.color)
-                        VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                        VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                             Text(verbatim: sample.name)
-                                .qiShiTypography(.controlLabel)
-                                .foregroundStyle(QiShiColor.textPrimary)
+                                .appTypography(.controlLabel)
+                                .foregroundStyle(AppColor.textPrimary)
                             Text(verbatim: sample.purpose)
-                                .qiShiTypography(.caption)
-                                .foregroundStyle(QiShiColor.textPrimary)
+                                .appTypography(.caption)
+                                .foregroundStyle(AppColor.textPrimary)
                             Text(verbatim: "使用：" + sample.pages)
-                                .qiShiTypography(.caption)
-                                .foregroundStyle(QiShiColor.textSecondary)
+                                .appTypography(.caption)
+                                .foregroundStyle(AppColor.textSecondary)
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -358,18 +358,18 @@ struct DesignSystemGalleryView: View {
 
     private var spacingSection: some View {
         GallerySection(title: "gallery.section.spacing") {
-            VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+            VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                 ForEach(spacingSamples, id: \.0) { name, value in
-                    HStack(spacing: QiShiSpacing.small) {
+                    HStack(spacing: AppSpacing.small) {
                         Text(verbatim: name)
-                            .qiShiTypography(.caption)
+                            .appTypography(.caption)
                             .frame(width: 68, alignment: .leading)
                         Capsule()
-                            .fill(QiShiColor.textPrimary)
+                            .fill(AppColor.textPrimary)
                             .frame(width: value, height: 6)
                         Text(verbatim: "\(Int(value)) pt")
-                            .qiShiTypography(.quantity)
-                            .foregroundStyle(QiShiColor.textSecondary)
+                            .appTypography(.quantity)
+                            .foregroundStyle(AppColor.textSecondary)
                     }
                 }
             }
@@ -379,60 +379,60 @@ struct DesignSystemGalleryView: View {
     private var radiusSection: some View {
         GallerySection(title: "gallery.section.radius") {
             LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 88), spacing: QiShiSpacing.small)],
-                spacing: QiShiSpacing.small
+                columns: [GridItem(.adaptive(minimum: 88), spacing: AppSpacing.small)],
+                spacing: AppSpacing.small
             ) {
-                radiusSample("controlSmall", QiShiRadius.controlSmall)
-                radiusSample("controlRegular", QiShiRadius.controlRegular)
-                radiusSample("controlLarge", QiShiRadius.controlLarge)
-                radiusSample("card", QiShiRadius.card)
-                radiusSample("sheet", QiShiRadius.sheet)
-                radiusSample("pill", QiShiRadius.pill)
+                radiusSample("controlSmall", AppRadius.controlSmall)
+                radiusSample("controlRegular", AppRadius.controlRegular)
+                radiusSample("controlLarge", AppRadius.controlLarge)
+                radiusSample("card", AppRadius.card)
+                radiusSample("sheet", AppRadius.sheet)
+                radiusSample("pill", AppRadius.pill)
             }
         }
     }
 
     private var borderSection: some View {
         GallerySection(title: "gallery.section.borders") {
-            HStack(spacing: QiShiSpacing.small) {
-                borderSample("hairline", QiShiBorder.hairline)
-                borderSample("standard", QiShiBorder.standard)
-                borderSample("emphasized", QiShiBorder.emphasized)
+            HStack(spacing: AppSpacing.small) {
+                borderSample("hairline", AppBorder.hairline)
+                borderSample("standard", AppBorder.standard)
+                borderSample("emphasized", AppBorder.emphasized)
             }
         }
     }
 
     private var shadowSection: some View {
         GallerySection(title: "gallery.section.shadows") {
-            VStack(spacing: QiShiSpacing.large) {
+            VStack(spacing: AppSpacing.large) {
                 shadowSample("imageSoft", .imageSoft)
                 shadowSample("imageContact", .imageContact)
                 shadowSample("surfaceFloating", .surfaceFloating)
                 shadowSample("navigationFloating", .navigationFloating)
                 shadowSample("searchFloating", .searchFloating)
             }
-            .padding(.horizontal, QiShiSpacing.small)
+            .padding(.horizontal, AppSpacing.small)
         }
     }
 
     private var motionSection: some View {
         GallerySection(title: "gallery.section.motion") {
-            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+            VStack(alignment: .leading, spacing: AppSpacing.regular) {
                 Text(reduceMotion ? "gallery.motion.reduced" : "gallery.motion.standard")
-                    .qiShiTypography(.caption)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.textSecondary)
 
                 ZStack(alignment: motionSampleIsActive ? .trailing : .leading) {
                     Capsule()
-                        .fill(QiShiColor.surfaceSubtle)
+                        .fill(AppColor.surfaceSubtle)
                         .frame(height: 44)
                     Circle()
-                        .fill(QiShiColor.textPrimary)
+                        .fill(AppColor.textPrimary)
                         .frame(width: 32, height: 32)
                         .padding(.horizontal, 6)
                 }
                 .frame(maxWidth: .infinity)
-                .animation(QiShiMotion.emphasis(reduceMotion: reduceMotion), value: motionSampleIsActive)
+                .animation(AppMotion.emphasis(reduceMotion: reduceMotion), value: motionSampleIsActive)
                 .accessibilityIdentifier("gallery-motion-sample")
 
                 Button("gallery.motion.trigger") {
@@ -444,38 +444,38 @@ struct DesignSystemGalleryView: View {
     }
 
     private func radiusSample(_ name: String, _ radius: CGFloat) -> some View {
-        VStack(spacing: QiShiSpacing.xSmall) {
+        VStack(spacing: AppSpacing.xSmall) {
             RoundedRectangle(cornerRadius: radius)
-                .fill(QiShiColor.surfaceSubtle)
+                .fill(AppColor.surfaceSubtle)
                 .frame(width: 88, height: 64)
                 .overlay {
                     RoundedRectangle(cornerRadius: radius)
-                        .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.standard)
+                        .stroke(AppColor.borderSubtle, lineWidth: AppBorder.standard)
                 }
             Text(verbatim: name)
-                .qiShiTypography(.caption)
+                .appTypography(.caption)
         }
     }
 
     private func borderSample(_ name: String, _ width: CGFloat) -> some View {
-        VStack(spacing: QiShiSpacing.xSmall) {
-            RoundedRectangle(cornerRadius: QiShiRadius.controlSmall)
-                .stroke(QiShiColor.textPrimary, lineWidth: width)
+        VStack(spacing: AppSpacing.xSmall) {
+            RoundedRectangle(cornerRadius: AppRadius.controlSmall)
+                .stroke(AppColor.textPrimary, lineWidth: width)
                 .frame(height: 48)
             Text(verbatim: name)
-                .qiShiTypography(.caption)
+                .appTypography(.caption)
         }
         .frame(maxWidth: .infinity)
     }
 
-    private func shadowSample(_ name: String, _ role: QiShiShadow) -> some View {
+    private func shadowSample(_ name: String, _ role: AppShadow) -> some View {
         Text(verbatim: name)
-            .qiShiTypography(.caption)
+            .appTypography(.caption)
             .frame(maxWidth: .infinity)
             .frame(height: 64)
-            .background(QiShiColor.surfaceRaised)
-            .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card))
-            .qiShiShadow(role)
+            .background(AppColor.surfaceRaised)
+            .clipShape(RoundedRectangle(cornerRadius: AppRadius.card))
+            .appShadow(role)
     }
 
     private func typographyLocaleSample(
@@ -483,28 +483,28 @@ struct DesignSystemGalleryView: View {
         title: LocalizedStringKey,
         sample: LocalizedStringKey
     ) -> some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+        VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
             Text(title)
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textSecondary)
             Text(sample)
-                .qiShiTypography(.displayMedium)
+                .appTypography(.displayMedium)
                 .fixedSize(horizontal: false, vertical: true)
             Text(sample)
-                .qiShiTypography(.body)
+                .appTypography(.body)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .environment(\.locale, locale)
     }
 
     private func formattingRow(_ label: LocalizedStringKey, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.small) {
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.small) {
             Text(label)
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textSecondary)
                 .frame(width: 72, alignment: .leading)
             Text(verbatim: value)
-                .qiShiTypography(.quantity)
+                .appTypography(.quantity)
         }
     }
 
@@ -516,9 +516,9 @@ private struct GallerySection<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+        VStack(alignment: .leading, spacing: AppSpacing.regular) {
             Text(title)
-                .qiShiTypography(.title)
+                .appTypography(.title)
             content
         }
     }
@@ -529,10 +529,10 @@ private struct GalleryComponentGroup<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.small) {
+        VStack(alignment: .leading, spacing: AppSpacing.small) {
             Text(title)
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textSecondary)
             content
         }
     }
@@ -564,7 +564,7 @@ private struct GalleryColorSwatch: View {
             traits.accessibilityContrast = contrast == .increased ? .high : .normal
         }
         let value = rgba(color, traits: traits)
-        let background = rgba(QiShiColor.surfaceCanvas, traits: traits)
+        let background = rgba(AppColor.surfaceCanvas, traits: traits)
         let effective = zip(value.prefix(3), background.prefix(3)).map { foreground, background in
             foreground * value[3] + background * (1 - value[3])
         }
@@ -576,12 +576,12 @@ private struct GalleryColorSwatch: View {
         let hex = String(format: "#%02X%02X%02X", Int((value[0] * 255).rounded()),
                          Int((value[1] * 255).rounded()), Int((value[2] * 255).rounded()))
 
-        RoundedRectangle(cornerRadius: QiShiRadius.controlRegular)
+        RoundedRectangle(cornerRadius: AppRadius.controlRegular)
             .fill(color)
             .frame(width: 88, height: 64)
             .overlay {
-                RoundedRectangle(cornerRadius: QiShiRadius.controlRegular)
-                    .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.standard)
+                RoundedRectangle(cornerRadius: AppRadius.controlRegular)
+                    .stroke(AppColor.borderSubtle, lineWidth: AppBorder.standard)
             }
             .overlay {
                 VStack(spacing: 2) {
@@ -620,7 +620,7 @@ private struct GalleryShellCaptureButtonStyle: ButtonStyle {
     let captureTrigger: Int
 
     func makeBody(configuration: Configuration) -> some View {
-        QiShiShellCaptureFace(
+        AppShellCaptureFace(
             diameter: 88,
             captureTrigger: captureTrigger,
             isPressed: configuration.isPressed

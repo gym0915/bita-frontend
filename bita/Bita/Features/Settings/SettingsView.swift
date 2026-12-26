@@ -73,7 +73,7 @@ private struct DevelopmentSyncSection: View {
         } header: {
             Label("同步诊断 · DEBUG", systemImage: "ladybug")
                 .font(.caption.bold())
-                .foregroundStyle(QiShiColor.brandPrimary)
+                .foregroundStyle(AppColor.brandPrimary)
         }
     }
 
@@ -129,20 +129,20 @@ struct SettingsView: View {
             }
 
             Section {
-                QiShiSettingsRow(
+                AppSettingsRow(
                     icon: .screenAwake,
                     title: "settings.keepScreenAwake.title",
                     isOn: $session.keepScreenAwake
                 )
-                .listRowBackground(QiShiColor.surfaceCanvas)
+                .listRowBackground(AppColor.surfaceCanvas)
                 .accessibilityIdentifier("settings-keep-screen-awake")
 
-                QiShiSettingsRow(
+                AppSettingsRow(
                     icon: .haptics,
                     title: "settings.haptics.title",
                     isOn: $session.hapticsEnabled
                 )
-                .listRowBackground(QiShiColor.surfaceCanvas)
+                .listRowBackground(AppColor.surfaceCanvas)
                 .accessibilityIdentifier("settings-haptics")
                 .accessibilityHint("settings.haptics.hint")
                 .onChange(of: session.hapticsEnabled) { _, _ in
@@ -150,49 +150,49 @@ struct SettingsView: View {
                 }
 
                 storageSummary
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                    .listRowBackground(AppColor.surfaceCanvas)
             } header: {
                 settingsSectionTitle("偏好")
             }
 
             Section {
                 dataSyncRow
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                    .listRowBackground(AppColor.surfaceCanvas)
                 notificationSettingsRow
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                    .listRowBackground(AppColor.surfaceCanvas)
             } header: {
                 settingsSectionTitle("同步与提醒")
             }
 
             Section {
                 informationRow(.support, title: "settings.support.title")
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                    .listRowBackground(AppColor.surfaceCanvas)
                 informationRow(.privacy, title: "settings.privacy.title")
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                    .listRowBackground(AppColor.surfaceCanvas)
                 informationRow(.legal, title: "settings.legal.title")
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                    .listRowBackground(AppColor.surfaceCanvas)
                 Text("settings.information.message")
-                    .qiShiTypography(.caption)
-                    .foregroundStyle(QiShiColor.textSecondary)
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .listRowBackground(AppColor.surfaceCanvas)
             } header: {
                 settingsSectionTitle("关于")
             }
             if let user = authSession.user {
                 Section {
-                    QiShiSettingsRow(icon: .settings, title: "auth.logout.action") {
+                    AppSettingsRow(icon: .settings, title: "auth.logout.action") {
                         logoutCount = authSession.pendingChangesCounter(user.userId)
                         confirmsLogout = true
                     }
                     .disabled(authSession.state == .loggingOut)
                     .accessibilityIdentifier("settings-auth-logout")
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                    .listRowBackground(AppColor.surfaceCanvas)
 
-                    QiShiSettingsRow(icon: .deleteMenu, title: "注销账号") {
+                    AppSettingsRow(icon: .deleteMenu, title: "注销账号") {
                         showsDeletion = true
                     }
                     .accessibilityIdentifier("settings-delete-account")
-                    .listRowBackground(QiShiColor.surfaceCanvas)
+                    .listRowBackground(AppColor.surfaceCanvas)
                 } header: {
                     settingsSectionTitle("账号")
                 }
@@ -210,17 +210,17 @@ struct SettingsView: View {
         }
         .authLogoutAlert(authSession, isPresented: $confirmsLogout, count: logoutCount)
         .scrollContentBackground(.hidden)
-        .contentMargins(.top, QiShiSpacing.regular, for: .scrollContent)
+        .contentMargins(.top, AppSpacing.regular, for: .scrollContent)
         .listSectionSpacing(.custom(16))
-        .background(QiShiColor.surfaceSubtle)
-        .tint(QiShiColor.textPrimary)
+        .background(AppColor.surfaceSubtle)
+        .tint(AppColor.textPrimary)
         .navigationTitle("settings.title")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarRole(.editor)
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
-                QiShiToolbarIconButton(icon: .back, accessibilityIdentifier: "settings-back") {
+                AppToolbarIconButton(icon: .back, accessibilityIdentifier: "settings-back") {
                     onBack()
                 }
             }
@@ -229,10 +229,10 @@ struct SettingsView: View {
         .overlay(alignment: .top) {
             if let syncToast {
                 Text(syncToast)
-                    .qiShiTypography(.bodyEmphasized)
-                    .padding(QiShiSpacing.regular)
+                    .appTypography(.bodyEmphasized)
+                    .padding(AppSpacing.regular)
                     .background(.regularMaterial, in: Capsule())
-                    .padding(.top, QiShiSpacing.large)
+                    .padding(.top, AppSpacing.large)
                     .allowsHitTesting(false)
                     .accessibilityIdentifier("settings-sync-toast")
             }
@@ -264,22 +264,22 @@ struct SettingsView: View {
                 openURL(url)
             }
         } label: {
-            VStack(alignment: .leading, spacing: QiShiSpacing.small) {
+            VStack(alignment: .leading, spacing: AppSpacing.small) {
                 LabeledContent {
                     Text(pushNotifications.isAuthorized ? "已开启" : "未开启")
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .foregroundStyle(AppColor.textSecondary)
                 } label: {
                     Text("任务完成提醒")
                 }
-                .qiShiTypography(.controlLabel)
+                .appTypography(.controlLabel)
 
                 Text(
                     pushNotifications.isAuthorized
                         ? "食谱整理或食记分析完成后推送提醒，点击可前往系统设置管理"
                         : "食谱整理或食记分析完成后推送提醒，点击开启"
                 )
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textSecondary)
             }
         }
         .buttonStyle(.plain)
@@ -288,18 +288,18 @@ struct SettingsView: View {
 
     private var dataSyncRow: some View {
         let pending = recipeSync?.hasAnyUnsyncedChanges == true || mediaUpload?.hasPendingOrFailedUploads == true
-        return VStack(alignment: .leading, spacing: QiShiSpacing.small) {
+        return VStack(alignment: .leading, spacing: AppSpacing.small) {
             LabeledContent {
                 Text(LocalizedStringKey(pending ? "settings.sync.pending" : "settings.sync.current"))
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .foregroundStyle(AppColor.textSecondary)
             } label: {
                 Text("settings.sync.title")
             }
-            .qiShiTypography(.controlLabel)
+            .appTypography(.controlLabel)
 
             Text(LocalizedStringKey(pending ? "settings.sync.pending.description" : "settings.sync.current.description"))
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textSecondary)
 
             if pending, let recipeSync {
                 Button {
@@ -312,7 +312,7 @@ struct SettingsView: View {
                         }
                     }
                 } label: {
-                    HStack(spacing: QiShiSpacing.small) {
+                    HStack(spacing: AppSpacing.small) {
                         if recipeSync.isSyncing { ProgressView().controlSize(.small) }
                         Text("settings.sync.start")
                     }
@@ -327,18 +327,18 @@ struct SettingsView: View {
 
     private func settingsSectionTitle(_ title: LocalizedStringKey) -> some View {
         Text(title)
-            .qiShiTypography(.sectionLabel)
-            .foregroundStyle(QiShiColor.textSecondary)
+            .appTypography(.sectionLabel)
+            .foregroundStyle(AppColor.textSecondary)
     }
 
     private var storageSummary: some View {
-        HStack(spacing: QiShiSpacing.small) {
-            QiShiIconView(icon: .storage, size: QiShiIconSize.regular, isDecorative: true)
+        HStack(spacing: AppSpacing.small) {
+            AppIconView(icon: .storage, size: AppIconSize.regular, isDecorative: true)
                 .frame(width: 32, height: 32)
 
             Text("settings.storage.title")
-                .qiShiTypography(.controlLabel)
-                .foregroundStyle(QiShiColor.textPrimary)
+                .appTypography(.controlLabel)
+                .foregroundStyle(AppColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             storageValue
@@ -351,15 +351,15 @@ struct SettingsView: View {
     private var storageValue: some View {
         switch settings.storageState {
         case .loading:
-            HStack(spacing: QiShiSpacing.small) {
+            HStack(spacing: AppSpacing.small) {
                 ProgressView()
                 Text("settings.storage.loading")
-                    .qiShiTypography(.callout)
+                    .appTypography(.callout)
             }
-            .foregroundStyle(QiShiColor.textSecondary)
+            .foregroundStyle(AppColor.textSecondary)
         case .loaded(let summary):
-            HStack(spacing: QiShiSpacing.xSmall) {
-                HStack(spacing: QiShiSpacing.xxSmall) {
+            HStack(spacing: AppSpacing.xSmall) {
+                HStack(spacing: AppSpacing.xxSmall) {
                     Text(summary.recipeCount, format: .number)
                         .accessibilityIdentifier("settings-storage-recipe-count")
                     Text("settings.storage.recipeUnit")
@@ -374,25 +374,25 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings-storage-database-size")
                 }
             }
-            .qiShiTypography(.callout)
-            .foregroundStyle(QiShiColor.textSecondary)
+            .appTypography(.callout)
+            .foregroundStyle(AppColor.textSecondary)
             .lineLimit(1)
         case .unavailable:
             Text("settings.storage.unavailable")
-                .qiShiTypography(.callout)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.callout)
+                .foregroundStyle(AppColor.textSecondary)
                 .lineLimit(1)
         }
     }
 
-    private func informationRow(_ icon: QiShiIcon, title: LocalizedStringKey) -> some View {
-        HStack(spacing: QiShiSpacing.small) {
-            QiShiIconView(icon: icon, size: QiShiIconSize.regular, isDecorative: true)
+    private func informationRow(_ icon: AppIcon, title: LocalizedStringKey) -> some View {
+        HStack(spacing: AppSpacing.small) {
+            AppIconView(icon: icon, size: AppIconSize.regular, isDecorative: true)
                 .frame(width: 32, height: 32)
 
             Text(title)
-                .qiShiTypography(.controlLabel)
-                .foregroundStyle(QiShiColor.textPrimary)
+                .appTypography(.controlLabel)
+                .foregroundStyle(AppColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(minHeight: 44)
@@ -403,13 +403,13 @@ struct SettingsView: View {
 private struct MembershipCard: View {
     let name: String?
     let subtitle: String?
-    private let gold = QiShiColor.membershipGold
+    private let gold = AppColor.membershipGold
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
             HStack {
                 Text("食不食会员")
-                    .font(QiShiTypography.membershipEditorialTitle)
+                    .font(AppTypography.membershipEditorialTitle)
                     .tracking(2)
                 Spacer()
                 Image("BrandNavigationBadge")
@@ -443,7 +443,7 @@ private struct MembershipCard: View {
         .padding(20)
         .background {
             ZStack {
-                LinearGradient(colors: QiShiColor.membershipCardGradient,
+                LinearGradient(colors: AppColor.membershipCardGradient,
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                 Canvas { context, size in
                     for index in 0..<24 {

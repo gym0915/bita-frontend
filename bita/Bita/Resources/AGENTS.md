@@ -3,10 +3,10 @@
 > L2 | Parent: [项目规范](../../../AGENTS.md)
 
 - Assets.xcassets/ 保存应用图像与颜色资源。
-  - Icons/ 保存 AppIcon、品牌徽标、菜谱分类图标和灶单阶段图标。该资源组关闭 Provides Namespace。
+  - Icons/ 保存 AppIcon、品牌徽标、食谱分类图标和灶单阶段图标。该资源组关闭 Provides Namespace。
   - RecipePlateArtwork/Bases/ 保存按器型复用的素盘。
   - RecipePlateArtwork/Patterns/ 保存与素盘画布对齐的透明花纹，供整理卡显色。
-  - RecipePlateArtwork/Composites/ 保存正式菜谱卡、详情页和食记共用的成品盘图。
+  - RecipePlateArtwork/Composites/ 保存正式食谱卡、详情页和食记共用的成品盘图。
   - PlatePicker/ 保存 VesselCatalog 和选盘、合成共用的整盘图。VesselCatalog 的默认插图引用成品锦鲤盘。
   - 盘图资源组关闭 Provides Namespace，代码按资源名加载。
 - Fonts/ 保存应用字体。

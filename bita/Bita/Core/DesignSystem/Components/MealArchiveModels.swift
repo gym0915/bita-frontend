@@ -182,7 +182,7 @@ struct MealAnalysisProgressView: View {
         TimelineView(.periodic(from: analysis.startedAt, by: 1)) { context in
             let stage = Self.stage(elapsed: context.date.timeIntervalSince(analysis.startedAt))
             let key = "mealArchive.progress.\(stage).\(analysis.messageChoices[stage])"
-            ProgressView { Text(LocalizedStringKey(key)).qiShiTypography(.detailStepNumber) }
+            ProgressView { Text(LocalizedStringKey(key)).appTypography(.detailStepNumber) }
                 .accessibilityIdentifier("meal-analysis-loading")
         }
     }
@@ -247,15 +247,15 @@ struct MealMicrophoneTip: View {
 
     var body: some View {
         if !isDismissed {
-            HStack(spacing: QiShiSpacing.xSmall) {
+            HStack(spacing: AppSpacing.xSmall) {
                 Text("mealDetail.microphoneTip")
                     .accessibilityIdentifier("meal-microphone-tip")
-                    .qiShiTypography(.detailStepNumber)
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .appTypography(.detailStepNumber)
+                    .foregroundStyle(AppColor.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button { isDismissed = true } label: {
-                    QiShiIconView(icon: .close, size: QiShiIconSize.small, isDecorative: true)
+                    AppIconView(icon: .close, size: AppIconSize.small, isDecorative: true)
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
                 }
@@ -263,14 +263,14 @@ struct MealMicrophoneTip: View {
                 .accessibilityLabel(Text("icon.close.label"))
                 .accessibilityIdentifier("meal-microphone-tip-close")
             }
-            .padding(.leading, QiShiSpacing.regular)
-            .background(QiShiColor.surfaceRaised, in: RoundedRectangle(cornerRadius: QiShiRadius.controlRegular))
+            .padding(.leading, AppSpacing.regular)
+            .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: AppRadius.controlRegular))
             .overlay {
-                RoundedRectangle(cornerRadius: QiShiRadius.controlRegular)
-                    .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                RoundedRectangle(cornerRadius: AppRadius.controlRegular)
+                    .stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
                     .allowsHitTesting(false)
             }
-            .qiShiShadow(.imageSoft)
+            .appShadow(.imageSoft)
             .frame(width: 280)
             .fixedSize(horizontal: false, vertical: true)
         }

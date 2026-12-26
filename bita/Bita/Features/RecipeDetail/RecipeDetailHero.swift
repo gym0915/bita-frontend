@@ -92,8 +92,8 @@ enum RecipeDetailHeroMetrics {
         let imageSize = FoodImageSize.xLarge.dimensions(
             in: CGSize(width: viewportSize.width, height: fullHeight)
         ).width
-        return pageTopInset + QiShiDetailHeroLayout.imageNavigationGap
-            + imageSize * QiShiDetailHeroLayout.imageVisibleRatio + QiShiDetailHeroLayout.overlap
+        return pageTopInset + AppDetailHeroLayout.imageNavigationGap
+            + imageSize * AppDetailHeroLayout.imageVisibleRatio + AppDetailHeroLayout.overlap
     }
 
     static func pullScale(overscroll: CGFloat, reduceMotion: Bool) -> CGFloat {
@@ -169,7 +169,7 @@ struct RecipeDetailHeroStage: View {
         if preparedDisplay?.url == url, let image = preparedDisplay?.image {
             return (image, preparedDisplay?.layer ?? .display)
         }
-        let pipeline = QiShiImagePipeline.shared
+        let pipeline = AppImagePipeline.shared
         if let image = pipeline.cachedImage(for: url, maxPixelDimension: RecipeArtworkVariant.hero.maxPixelDimension) {
             return (image, .display)
         }
@@ -197,7 +197,7 @@ struct RecipeDetailHeroStage: View {
         let fullHeight = viewportSize.height + safeAreaInsets.top + safeAreaInsets.bottom
         let availableSize = CGSize(width: viewportSize.width, height: fullHeight)
         let imageSize = FoodImageSize.xLarge.dimensions(in: availableSize).width
-        let imageTop = pageTopInset + QiShiDetailHeroLayout.imageNavigationGap
+        let imageTop = pageTopInset + AppDetailHeroLayout.imageNavigationGap
         let height = RecipeDetailHeroMetrics.heroHeight(
             viewportSize: viewportSize,
             safeAreaInsets: safeAreaInsets,
@@ -206,17 +206,17 @@ struct RecipeDetailHeroStage: View {
 
         let scrollDown = max(0, rawScrollOffset)
         let pullDown = max(0, -rawScrollOffset)
-        let motionOffset = reduceMotion ? 0 : min(scrollDown, fullHeight * QiShiDetailHeroLayout.viewportRatio)
+        let motionOffset = reduceMotion ? 0 : min(scrollDown, fullHeight * AppDetailHeroLayout.viewportRatio)
         let retreat = RecipeDetailHeroMetrics.retreatProgress(scrollDown: scrollDown, heroHeight: height)
         let pullScale = RecipeDetailHeroMetrics.pullScale(overscroll: pullDown, reduceMotion: reduceMotion)
         let pullRotation = RecipeDetailHeroMetrics.pullRotationDegrees(overscroll: pullDown, reduceMotion: reduceMotion)
         let retreatScale: CGFloat = reduceMotion ? 1 : (1 - retreat * RecipeDetailHeroMetrics.maxRetreatScaleDelta)
         let dishScale = pullScale * retreatScale
-        let dishRotation = Double(motionOffset * QiShiDetailHeroLayout.rotationPerPoint) + pullRotation
+        let dishRotation = Double(motionOffset * AppDetailHeroLayout.rotationPerPoint) + pullRotation
         let dishOffsetY = imageTop
-            + motionOffset * QiShiDetailHeroLayout.parallaxRatio
+            + motionOffset * AppDetailHeroLayout.parallaxRatio
             - (reduceMotion ? 0 : pullDown * 0.12)
-        let glowColor = RecipeDetailHeroMetrics.hexColor(vesselTheme?.light) ?? QiShiColor.surfaceSubtle
+        let glowColor = RecipeDetailHeroMetrics.hexColor(vesselTheme?.light) ?? AppColor.surfaceSubtle
         let platingVisibility = max(0, 1 - Double(retreat) * 1.8)
 
         ZStack(alignment: .top) {
@@ -230,7 +230,7 @@ struct RecipeDetailHeroStage: View {
 
             // 盘底柔影将漂浮的瓷盘锚定在暖纸舞台上，下拉放大时阴影轻微扩散。
             Ellipse()
-                .fill(QiShiColor.shadowPrimary.opacity(0.14 * (1 - Double(retreat) * 0.7)))
+                .fill(AppColor.shadowPrimary.opacity(0.14 * (1 - Double(retreat) * 0.7)))
                 .frame(width: imageSize * 0.48 * pullScale, height: imageSize * 0.065)
                 .blur(radius: imageSize * 0.045 * pullScale)
                 .offset(y: dishOffsetY + imageSize * 0.90)
@@ -252,12 +252,12 @@ struct RecipeDetailHeroStage: View {
         .blur(radius: reduceMotion ? 0 : retreat * RecipeDetailHeroMetrics.maxRetreatBlurRadius)
         .overlay(alignment: .bottomTrailing) {
             if recipe.canEditPlating {
-                QiShiIconButton(icon: .palette, role: .navigation, action: onStartPlating)
+                AppIconButton(icon: .palette, role: .navigation, action: onStartPlating)
                     .accessibilityLabel("recipeDetail.platable.result")
                     .accessibilityIdentifier("recipe-detail-platable-button")
-                    .padding(.trailing, QiShiDetailHeroLayout.platingButtonTrailingInset)
-                    .padding(.bottom, QiShiDetailHeroLayout.overlap + QiShiSpacing.small)
-                    .offset(y: motionOffset * QiShiDetailHeroLayout.parallaxRatio)
+                    .padding(.trailing, AppDetailHeroLayout.platingButtonTrailingInset)
+                    .padding(.bottom, AppDetailHeroLayout.overlap + AppSpacing.small)
+                    .offset(y: motionOffset * AppDetailHeroLayout.parallaxRatio)
                     .opacity(platingVisibility)
                     .allowsHitTesting(platingVisibility > 0.25)
             }
@@ -273,7 +273,7 @@ struct RecipeDetailHeroStage: View {
                 preparedDisplay = PreparedDisplay(url: url, image: image, layer: preview.layer)
                 if preview.layer == .display { return }
             }
-            let image = await QiShiImagePipeline.shared.load(
+            let image = await AppImagePipeline.shared.load(
                 url: url, maxPixelDimension: RecipeArtworkVariant.hero.maxPixelDimension
             )
             guard !Task.isCancelled else { return }
@@ -293,7 +293,7 @@ struct RecipeDetailHeroStage: View {
         pullScale: CGFloat,
         retreat: CGFloat
     ) -> some View {
-        let radius = imageSize * QiShiDetailHeroLayout.glowRadiusFraction * pullScale
+        let radius = imageSize * AppDetailHeroLayout.glowRadiusFraction * pullScale
         return RadialGradient(
             stops: [
                 .init(color: color.opacity(0.62), location: 0),
@@ -301,13 +301,13 @@ struct RecipeDetailHeroStage: View {
                 .init(color: color.opacity(0), location: 1)
             ],
             center: UnitPoint(
-                x: QiShiDetailHeroLayout.glowCenterX,
-                y: QiShiDetailHeroLayout.glowCenterY
+                x: AppDetailHeroLayout.glowCenterX,
+                y: AppDetailHeroLayout.glowCenterY
             ),
             startRadius: 8,
             endRadius: max(1, radius)
         )
-        .frame(width: viewportSize.width, height: height + QiShiSpacing.screen)
+        .frame(width: viewportSize.width, height: height + AppSpacing.screen)
         .opacity(max(0, 1 - Double(retreat) * 0.85))
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -352,7 +352,7 @@ struct RecipeDetailHeroStage: View {
                         .frame(width: imageSize, height: imageSize)
                         .clipped()
                 } else if isArtworkLoading {
-                    QiShiImageLoadingSkeleton(isRound: true)
+                    AppImageLoadingSkeleton(isRound: true)
                         .accessibilityIdentifier("recipe-detail-media-loading")
                 } else {
                     Button(action: onOpenCamera) {
@@ -373,7 +373,7 @@ struct RecipeDetailHeroStage: View {
             .id(layer)
             .transition(.opacity)
             .animation(
-                reduceMotion ? nil : .easeOut(duration: QiShiMotion.transitionDuration),
+                reduceMotion ? nil : .easeOut(duration: AppMotion.transitionDuration),
                 value: layer
             )
         }

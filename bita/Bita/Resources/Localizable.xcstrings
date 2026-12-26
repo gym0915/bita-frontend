@@ -8482,25 +8482,25 @@
         }
       }
     },
-    "QiShiFilterTabs · iconUnderline" : {
+    "AppFilterTabs · iconUnderline" : {
 
     },
-    "QiShiFilterTabs · softRelief" : {
+    "AppFilterTabs · softRelief" : {
 
     },
-    "QiShiFilterTabs · stackedIconUnderline" : {
+    "AppFilterTabs · stackedIconUnderline" : {
 
     },
-    "QiShiPaperTexture" : {
+    "AppPaperTexture" : {
 
     },
-    "QiShiSectionNavigationBar" : {
+    "AppSectionNavigationBar" : {
 
     },
-    "QiShiShellCaptureFace" : {
+    "AppShellCaptureFace" : {
 
     },
-    "QiShiToolbarIconButton / QiShiCountBadge" : {
+    "AppToolbarIconButton / AppCountBadge" : {
 
     },
     "recipeDetail.action.addToCookingList" : {

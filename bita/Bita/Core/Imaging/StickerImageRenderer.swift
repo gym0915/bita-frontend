@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 CoreGraphics、主体裁切几何和 QiShiRadius。
+ * [INPUT]: 依赖 CoreGraphics、主体裁切几何和 AppRadius。
  * [OUTPUT]: 提供贴纸样式、模切渲染器和离屏成品渲染入口。
  * [POS]: 原图与盘图共用暖纸、模切和落纸阴影。实时预览可单独渲染底纸。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -147,7 +147,7 @@ enum DieCutStickerRenderer {
             width: size.width * fitScale,
             height: size.height * fitScale
         )
-        let radius = min(QiShiRadius.card * max(size.width, size.height) / 240,
+        let radius = min(AppRadius.card * max(size.width, size.height) / 240,
                          min(photo.width, photo.height) / 2)
         context.interpolationQuality = .high
         context.addPath(CGPath(roundedRect: photo, cornerWidth: radius, cornerHeight: radius, transform: nil))

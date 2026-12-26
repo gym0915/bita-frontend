@@ -1,15 +1,15 @@
 /**
- * [INPUT]: 使用 QiShiMasonryLayout 的布局结果。
+ * [INPUT]: 使用 AppMasonryLayout 的布局结果。
  * [OUTPUT]: 验证列归属、视口裁剪和边界尺寸。
- * [POS]: YouPuTests 检查设计系统的纯布局契约。
+ * [POS]: AppIntegrationTests 检查设计系统的纯布局契约。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
 import Testing
 @testable import Bita
 
-struct QiShiMasonryLayoutTests {
-    private typealias Layout = QiShiMasonryLayout<Int>
+struct AppMasonryLayoutTests {
+    private typealias Layout = AppMasonryLayout<Int>
 
     private func layout(_ heights: [CGFloat], width: CGFloat = 208, columns: Int = 2,
                         saved: [Int: Int] = [:]) -> Layout {

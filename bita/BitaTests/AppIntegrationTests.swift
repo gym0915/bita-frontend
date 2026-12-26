@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 YouPu 应用模块、入谱校验、本地化资源和系统框架。
+ * [INPUT]: 依赖 Bita 应用模块、入谱校验、本地化资源和系统框架。
  * [OUTPUT]: 验证应用流程、食谱摆盘保存、旧任务存储、通知与食记瓷盘降级。
  * [POS]: 应用集成测试用本文件替身隔离外部服务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -17,7 +17,7 @@ import Vision
 import SAMKit
 @testable import Bita
 
-struct YouPuTests {
+struct AppIntegrationTests {
     @Test("食物图片尺寸随可用空间变化并遵守上限")
     func foodImageSizes() {
         let compact = CGSize(width: 375, height: 812)
@@ -688,7 +688,7 @@ struct YouPuTests {
            consumedMultiplier: nil, sourceRecipeID: recipeID, sourceRecipeName: "番茄面", sourceRecipeUpdatedAt: nil, category: "noodles_dough")
         try await store.saveRecipe(snapshot: source, images: [:], on: .now, platingPayload: nil, promptVersion: nil)
         try await store.saveRecipe(snapshot: source, images: [:], on: .now, platingPayload: nil, promptVersion: nil)
-        source.name = "修改后的菜谱"
+        source.name = "修改后的食谱"
         source.ingredients[0].name = "修改后的食材"
         let photos = try await store.photos(on: .now, calendar: .current)
         #expect(photos.count == 2)
@@ -1434,7 +1434,7 @@ struct YouPuTests {
     @Test("长瀑布流只保留视口附近卡片，往返滚动不改变布局")
     func masonryViewportIsLazyAndStable() {
         let recipes = (0..<100).map { index in
-            Recipe(name: "菜谱 \(index)", imagePath: "image-\(index)")
+            Recipe(name: "食谱 \(index)", imagePath: "image-\(index)")
         }
         let ratios = Dictionary(uniqueKeysWithValues: (0..<100).map { ("image-\($0)", CGFloat($0 % 2 == 0 ? 0.5 : 2)) })
         for columns in [1, 2] {
@@ -3037,7 +3037,7 @@ struct YouPuTests {
         #expect(FileManager.default.fileExists(atPath: RecipeImageReference.url(for: try #require(model.recipe?.imagePath), directory: directory).path))
     }
 
-    @Test("旧菜谱快照兼容缺失原图和裁切图，部分保存失败不遗留文件")
+    @Test("旧食谱快照兼容缺失原图和裁切图，部分保存失败不遗留文件")
     @MainActor
     func recipePhotoLegacyPayloadAndPartialFailure() async throws {
         let payload = RecipePersistencePayload(recipe: Recipe.fixtureLibrary[0])
@@ -3415,7 +3415,7 @@ struct YouPuTests {
     @MainActor
     func launchArgumentsAreParsed() {
         let configuration = AppLaunchConfiguration.parse(arguments: [
-            "YouPu",
+            "Bita",
             "--ui-testing",
             "--fixtures", "error",
             "--reset-store",
@@ -3428,7 +3428,7 @@ struct YouPuTests {
         #expect(configuration.resetsPreferences)
         #expect(configuration.initialSection == .mealArchive)
 
-        let dependencies = AppDependencies.resolve(arguments: ["YouPu", "--ui-testing"])
+        let dependencies = AppDependencies.resolve(arguments: ["Bita", "--ui-testing"])
         #expect(dependencies.environment == .uiTest)
         #expect(dependencies.launchConfiguration.initialSection == .calendar)
         #expect(AppDependencies.preview.environment == .preview)
@@ -3454,7 +3454,7 @@ struct YouPuTests {
         #expect(!AppSession(preferencesStore: memoryStore).keepScreenAwake)
         #expect(!AppSession(preferencesStore: memoryStore).hapticsEnabled)
 
-        let suiteName = "YouPuPreferencesTests-\(UUID().uuidString)"
+        let suiteName = "AppPreferencesTests-\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let defaultsStore = UserDefaultsAppPreferencesStore(defaults: defaults)
@@ -3520,8 +3520,8 @@ struct YouPuTests {
             appropriateFor: nil,
             create: true
         )
-        #expect(repository.container.configurations.first?.url == supportURL.appending(path: "YouPuMobileSAMUITests.store"))
-        let storeURL = supportURL.appending(path: "YouPuMobileSAMUITests.store")
+        #expect(repository.container.configurations.first?.url == supportURL.appending(path: "recipes-uitests.store"))
+        let storeURL = supportURL.appending(path: "recipes-uitests.store")
         #expect(FileManager.default.fileExists(atPath: storeURL.path))
         #expect(try Data(contentsOf: storeURL).count > 0)
 
@@ -3548,23 +3548,23 @@ struct YouPuTests {
     @Test("布局 Token 保持唯一且有序")
     func layoutTokensAreDistinctAndOrdered() {
         let spacing = [
-            QiShiSpacing.xxSmall,
-            QiShiSpacing.xSmall,
-            QiShiSpacing.small,
-            QiShiSpacing.regular,
-            QiShiSpacing.medium,
-            QiShiSpacing.large,
-            QiShiSpacing.xLarge,
-            QiShiSpacing.xxLarge,
-            QiShiSpacing.section,
-            QiShiSpacing.screen,
+            AppSpacing.xxSmall,
+            AppSpacing.xSmall,
+            AppSpacing.small,
+            AppSpacing.regular,
+            AppSpacing.medium,
+            AppSpacing.large,
+            AppSpacing.xLarge,
+            AppSpacing.xxLarge,
+            AppSpacing.section,
+            AppSpacing.screen,
         ]
         let radii = [
-            QiShiRadius.controlSmall,
-            QiShiRadius.controlRegular,
-            QiShiRadius.card,
-            QiShiRadius.sheet,
-            QiShiRadius.pill,
+            AppRadius.controlSmall,
+            AppRadius.controlRegular,
+            AppRadius.card,
+            AppRadius.sheet,
+            AppRadius.pill,
         ]
 
         #expect(spacing == spacing.sorted())
@@ -3575,48 +3575,48 @@ struct YouPuTests {
 
     @Test("Reduce Motion 会关闭设计系统动画")
     func reduceMotionDisablesAnimations() {
-        #expect(QiShiMotion.feedback(reduceMotion: true) == nil)
-        #expect(QiShiMotion.transition(reduceMotion: true) == nil)
-        #expect(QiShiMotion.navigationEntrance(reduceMotion: true) == nil)
-        #expect(QiShiMotion.navigationEntrance(reduceMotion: false) != nil)
-        #expect(QiShiMotion.emphasis(reduceMotion: true) == nil)
-        #expect(QiShiMotion.emphasis(reduceMotion: false) != nil)
+        #expect(AppMotion.feedback(reduceMotion: true) == nil)
+        #expect(AppMotion.transition(reduceMotion: true) == nil)
+        #expect(AppMotion.navigationEntrance(reduceMotion: true) == nil)
+        #expect(AppMotion.navigationEntrance(reduceMotion: false) != nil)
+        #expect(AppMotion.emphasis(reduceMotion: true) == nil)
+        #expect(AppMotion.emphasis(reduceMotion: false) != nil)
     }
 
     @Test("深色阴影使用黑色语义色并保留完整参数")
     func darkShadowParametersAreExplicit() {
-        let parameters = QiShiShadow.navigationFloating.parameters(for: .dark)
+        let parameters = AppShadow.navigationFloating.parameters(for: .dark)
 
-        #expect(parameters == QiShiShadowParameters(opacity: 0.24, radius: 18, x: 0, y: 6))
+        #expect(parameters == AppShadowParameters(opacity: 0.24, radius: 18, x: 0, y: 6))
     }
 
     @Test("画布颜色使用日间色值")
     func semanticColorsResolveInLightAppearance() {
-        let light = resolvedComponents(QiShiColor.surfaceCanvas, style: .light)
+        let light = resolvedComponents(AppColor.surfaceCanvas, style: .light)
         #expect(light.red > 0.99)
         #expect(light.green > 0.99)
     }
 
     @Test("字体资源已注册且语义样式完整")
     func fontsAndTypographyStylesAreAvailable() {
-        for name in QiShiTypography.registeredFontNames {
+        for name in AppTypography.registeredFontNames {
             #expect(UIFont(name: name, size: 17) != nil, "\(name) 应已注册")
         }
 
-        #expect(QiShiTypographyStyle.allCases.count == 20)
-        #expect(QiShiTypographyStyle.allCases.contains(.homeNavigationTitle))
-        #expect(QiShiTypographyStyle.allCases.contains(.homeCategoryLabel))
-        #expect(QiShiTypographyStyle.allCases.contains(.detailMetricNumber))
-        #expect(QiShiTypographyStyle.allCases.contains(.detailStepNumber))
-        for style in QiShiTypographyStyle.allCases {
-            _ = QiShiTypography.font(style, locale: Locale(identifier: "en"))
-            _ = QiShiTypography.font(style, locale: Locale(identifier: "zh-Hans"))
+        #expect(AppTypographyStyle.allCases.count == 20)
+        #expect(AppTypographyStyle.allCases.contains(.homeNavigationTitle))
+        #expect(AppTypographyStyle.allCases.contains(.homeCategoryLabel))
+        #expect(AppTypographyStyle.allCases.contains(.detailMetricNumber))
+        #expect(AppTypographyStyle.allCases.contains(.detailStepNumber))
+        for style in AppTypographyStyle.allCases {
+            _ = AppTypography.font(style, locale: Locale(identifier: "en"))
+            _ = AppTypography.font(style, locale: Locale(identifier: "zh-Hans"))
         }
     }
 
     @Test("首批语义图标映射完整")
     func semanticIconMappingIsComplete() {
-        for icon in QiShiIcon.allCases {
+        for icon in AppIcon.allCases {
             #expect(!icon.pikaName.isEmpty)
         }
     }
@@ -3627,20 +3627,20 @@ struct YouPuTests {
         let english = Locale(identifier: "en_US")
         let chinese = Locale(identifier: "zh_CN")
 
-        let englishDate = QiShiFormat.date(date, locale: english)
-        let chineseDate = QiShiFormat.date(date, locale: chinese)
+        let englishDate = AppFormat.date(date, locale: english)
+        let chineseDate = AppFormat.date(date, locale: chinese)
         #expect(englishDate != chineseDate)
         #expect(englishDate.contains("2026"))
         #expect(chineseDate.contains("2026"))
 
-        #expect(!QiShiFormat.decimal(1_234.5, locale: english).isEmpty)
-        #expect(!QiShiFormat.decimal(1_234.5, locale: chinese).isEmpty)
-        #expect(!QiShiFormat.calories(420, locale: english).isEmpty)
-        #expect(!QiShiFormat.calories(420, locale: chinese).isEmpty)
-        #expect(!QiShiFormat.massInGrams(150, locale: english).isEmpty)
-        #expect(!QiShiFormat.massInGrams(150, locale: chinese).isEmpty)
-        #expect(QiShiFormat.portion(2, locale: english).contains("servings"))
-        #expect(QiShiFormat.portion(2, locale: chinese).contains("份"))
+        #expect(!AppFormat.decimal(1_234.5, locale: english).isEmpty)
+        #expect(!AppFormat.decimal(1_234.5, locale: chinese).isEmpty)
+        #expect(!AppFormat.calories(420, locale: english).isEmpty)
+        #expect(!AppFormat.calories(420, locale: chinese).isEmpty)
+        #expect(!AppFormat.massInGrams(150, locale: english).isEmpty)
+        #expect(!AppFormat.massInGrams(150, locale: chinese).isEmpty)
+        #expect(AppFormat.portion(2, locale: english).contains("servings"))
+        #expect(AppFormat.portion(2, locale: chinese).contains("份"))
     }
 
     @Test("本阶段本地化 key 均提供中英文")
@@ -3807,18 +3807,18 @@ struct YouPuTests {
 
     @Test("共享 UI 的语义角色映射稳定")
     func sharedUIRoleMappingsAreStable() {
-        #expect(QiShiButtonRole.primary.systemRole == nil)
-        #expect(QiShiButtonRole.secondary.systemRole == nil)
-        #expect(QiShiButtonRole.destructive.systemRole == .destructive)
-        #expect(QiShiStateKind.empty.icon == .recipes)
-        #expect(QiShiStateKind.error.icon == .error)
+        #expect(AppButtonRole.primary.systemRole == nil)
+        #expect(AppButtonRole.secondary.systemRole == nil)
+        #expect(AppButtonRole.destructive.systemRole == .destructive)
+        #expect(AppStateKind.empty.icon == .recipes)
+        #expect(AppStateKind.error.icon == .error)
     }
 
     @Test("设置行区分跳转与开关行为")
     @MainActor
     func settingsRowsExposeSemanticKinds() {
-        let navigation = QiShiSettingsRow(icon: .settings, title: "app.title", action: {})
-        let toggle = QiShiSettingsRow(
+        let navigation = AppSettingsRow(icon: .settings, title: "app.title", action: {})
+        let toggle = AppSettingsRow(
             icon: .settings,
             title: "app.title",
             isOn: .constant(true)
@@ -3853,7 +3853,7 @@ struct YouPuTests {
         #expect(try JSONDecoder().decode(RecipeDraft.self, from: JSONEncoder().encode(draft)) == draft)
     }
 
-    @Test("菜谱映射不采用模型 ID，并忽略额外响应键")
+    @Test("食谱映射不采用模型 ID，并忽略额外响应键")
     func recipeDraftContractUsesAppIdentifierAndKnownFields() throws {
         let data = try CurrentRecipeResponseCase.extraKey.data()
         var draft = try JSONDecoder().decode(RecipeDraft.self, from: data)
@@ -3874,7 +3874,7 @@ struct YouPuTests {
         #expect(try await success.generateDraft(from: "原文") == draft)
 
         for error in [
-            QiShiAIError.unauthorized,
+            AppAIError.unauthorized,
             .rateLimited,
             .serverUnavailable,
             .timeout,
@@ -3886,7 +3886,7 @@ struct YouPuTests {
             do {
                 _ = try await mock.generateDraft(from: "原文")
                 Issue.record("应抛出 \(error)")
-            } catch let received as QiShiAIError {
+            } catch let received as AppAIError {
                 #expect(received == error)
             }
         }
@@ -3899,7 +3899,7 @@ struct YouPuTests {
         do {
             _ = try await task.value
             Issue.record("取消请求不应返回草稿")
-        } catch let error as QiShiAIError {
+        } catch let error as AppAIError {
             #expect(error == .cancelled)
         }
     }
@@ -3963,12 +3963,12 @@ struct YouPuTests {
     @MainActor
     func recipeEntryDropsStaleGeneration() async throws {
         let oldDraft = RecipeDraft(
-            name: "旧菜谱",
+            name: "旧食谱",
             ingredients: [.init(name: "旧食材")],
             steps: [.init(order: 1, details: "旧步骤")]
         )
         let newDraft = RecipeDraft(
-            name: "新菜谱",
+            name: "新食谱",
             ingredients: [.init(name: "新食材")],
             steps: [.init(order: 1, details: "新步骤")]
         )
@@ -3977,11 +3977,11 @@ struct YouPuTests {
             delays: [.milliseconds(100), .zero]
         )
         let viewModel = RecipeEntryViewModel(generator: generator)
-        viewModel.sourceText = "这是第一份足够长度的菜谱整理原文。"
+        viewModel.sourceText = "这是第一份足够长度的食谱整理原文。"
 
         viewModel.generate()
         await waitForRequest(toStartIn: generator)
-        viewModel.sourceText = "这是第二份足够长度的菜谱整理原文。"
+        viewModel.sourceText = "这是第二份足够长度的食谱整理原文。"
         viewModel.generate()
         await viewModel.waitForCurrentOperation()
         #expect(viewModel.currentDraft == newDraft)
@@ -4189,7 +4189,7 @@ struct YouPuTests {
         #expect(model.vesselSecondaryColor == nil)
     }
 
-    @Test("灶单随来源菜谱更新最终图片并保留删除前的图片")
+    @Test("灶单随来源食谱更新最终图片并保留删除前的图片")
     @MainActor
     func cookingListRefreshesSavedRecipeImage() throws {
         let recipes = try makeSwiftDataRecipeRepository()
@@ -4221,7 +4221,7 @@ struct YouPuTests {
         #expect(model.cookingList.dishes[0].imagePath == "updated-plate.png")
     }
 
-    @Test("当前快照完整往返菜谱字段")
+    @Test("当前快照完整往返食谱字段")
     @MainActor
     func swiftDataRecipeSnapshotRoundTripsV16Fields() throws {
         let repository = try makeSwiftDataRecipeRepository()
@@ -4289,7 +4289,7 @@ struct YouPuTests {
         #expect(repository.recipesByID.isEmpty)
     }
 
-    @Test("菜谱库覆盖空、单条、多条和错误状态")
+    @Test("食谱库覆盖空、单条、多条和错误状态")
     @MainActor
     func recipeLibraryLoadStates() throws {
         let empty = RecipeLibraryViewModel(repository: InMemoryRecipeRepository())
@@ -4360,7 +4360,7 @@ struct YouPuTests {
         #expect(viewModel.visibleRecipes == [recipe])
     }
 
-    @Test("仓储按创建时间排序并按菜谱分类筛选")
+    @Test("仓储按创建时间排序并按食谱分类筛选")
     @MainActor
     func recipeQuerySortsAndFilters() throws {
         let repository = InMemoryRecipeRepository(recipes: Recipe.fixtureLibrary)
@@ -4518,7 +4518,7 @@ struct YouPuTests {
         #expect(try failingRepository.recipe(id: recipe.id) != nil)
     }
 
-    @Test("新加入的菜谱始终排在灶单首位")
+    @Test("新加入的食谱始终排在灶单首位")
     func cookingListNewDishFirst() {
         let recipes = Array(Recipe.fixtureLibrary.prefix(2))
         var list = CookingList()
@@ -4531,7 +4531,7 @@ struct YouPuTests {
         #expect(!didAddAgain)
     }
 
-    @Test("详情加入灶单幂等且保留菜谱来源")
+    @Test("详情加入灶单幂等且保留食谱来源")
     @MainActor
     func recipeDetailAddsCookingListWithoutChangingRecipe() throws {
         let recipe = Recipe.fixtureLibrary[0]
@@ -4626,7 +4626,7 @@ struct YouPuTests {
         ]
         let recipe = cookingRecipe(
             id: UUID(uuidString: "30000000-0000-0000-0000-000000000003")!,
-            name: "顺序菜谱",
+            name: "顺序食谱",
             ingredients: [.init(name: "生抽", uses: [.init(at: "先切", quantityValue: 15, unit: "ml", anchor: nil)])],
             preparation: [
                 .init(id: prepIDs[0], step: "先切", details: "切成小块"),
@@ -4654,7 +4654,7 @@ struct YouPuTests {
         #expect(object["completedPreparationIDs"] == nil)
     }
 
-    @Test("重复加入不重复，移除和来源菜谱删除都不丢失另一侧数据")
+    @Test("重复加入不重复，移除和来源食谱删除都不丢失另一侧数据")
     @MainActor
     func cookingListAddRemoveAndMissingSourceRules() throws {
         let recipe = Recipe.fixtureLibrary[0]
@@ -4926,8 +4926,8 @@ struct YouPuTests {
     }
 
     @Test("统一日志包含时间、类型、分类和内容")
-    func youPuLoggerFormatsStructuredLine() {
-        let line = QiShiLogger.formattedLine(
+    func appLoggerFormatsStructuredLine() {
+        let line = AppLogger.formattedLine(
             level: .warning,
             category: .llm,
             message: "返回内容校验失败",
@@ -4935,7 +4935,7 @@ struct YouPuTests {
             timeZone: TimeZone(secondsFromGMT: 8 * 3_600)!
         )
         #expect(line == "[1970-01-01 08:00:00][WARNING][LLM] 返回内容校验失败")
-        #expect(QiShiLogger.timestamp(Date(timeIntervalSince1970: 0), timeZone: TimeZone(secondsFromGMT: -3_600)!) == "1969-12-31 23:00:00")
+        #expect(AppLogger.timestamp(Date(timeIntervalSince1970: 0), timeZone: TimeZone(secondsFromGMT: -3_600)!) == "1969-12-31 23:00:00")
     }
 
     @Test("MobileSAM adapter 复用 embedding、只用框提示并返回第一候选")
@@ -5273,7 +5273,7 @@ struct YouPuTests {
         #expect(noObject.visionSticker != nil)
         #expect(await noObjectSegmenter.segmentCount == 0)
 
-        for error in [QiShiAIError.invalidResponse, .emptyResponse, .offline, .timeout] {
+        for error in [AppAIError.invalidResponse, .emptyResponse, .offline, .timeout] {
             let segmenter = PipelineBoxSegmenter()
             let pipeline = FoodSubjectExtractor(
                 preparer: StaticPhotoPreparer(photo: photo),
@@ -5480,14 +5480,14 @@ private actor DelayedPipelineForegroundGenerator: ForegroundCandidateGenerating 
 }
 
 private actor PipelineDishRegionAnalyzer: DishRegionAnalyzing {
-    private let result: Result<DishRegionDecision, QiShiAIError>
+    private let result: Result<DishRegionDecision, AppAIError>
     private(set) var analyzeCount = 0
 
     init(decision: DishRegionDecision) {
         result = .success(decision)
     }
 
-    init(error: QiShiAIError) {
+    init(error: AppAIError) {
         result = .failure(error)
     }
 
@@ -5625,12 +5625,12 @@ private final class MobileSAMSessionFactoryRecorder: @unchecked Sendable {
 private final class TestResourceLocator: NSObject {}
 
 private actor RecipeEntryTestGenerator: RecipeDraftGenerating {
-    private let responses: [Result<RecipeDraft, QiShiAIError>]
+    private let responses: [Result<RecipeDraft, AppAIError>]
     private let delays: [Duration]
     private(set) var numberOfRequests = 0
 
     init(
-        responses: [Result<RecipeDraft, QiShiAIError>],
+        responses: [Result<RecipeDraft, AppAIError>],
         delays: [Duration] = []
     ) {
         self.responses = responses
@@ -5647,7 +5647,7 @@ private actor RecipeEntryTestGenerator: RecipeDraftGenerating {
                 try? await Task.sleep(for: delay)
             }.value
         }
-        guard !responses.isEmpty else { throw QiShiAIError.unknown }
+        guard !responses.isEmpty else { throw AppAIError.unknown }
         return try responses[index].get()
     }
 }
@@ -5921,7 +5921,7 @@ private final class RecipeNotificationTransportStub: RecipeNotificationTransport
     }
 }
 
-extension YouPuTests {
+extension AppIntegrationTests {
     @Test("整理卡、流式摘要与通知文案具有中英翻译")
     func recipeGenerationLocalizationsExist() throws {
         let keys = [
@@ -6044,7 +6044,7 @@ extension YouPuTests {
         )
         let store = SwiftDataRecipeGenerationTaskStore(container: container)
         let task = RecipeGenerationTaskRecord(request: RecipeGenerationRequestSnapshot(
-            sourceText: "测试菜谱原文",
+            sourceText: "测试食谱原文",
             provider: "DeepSeek",
             modelName: "deepseek-flash",
             promptVersion: "recipe-draft-v21",
@@ -6107,7 +6107,7 @@ private actor RetryObjectRecognizer: ObjectRecognizing {
     private var attempts = 0
     func recognizeObject(in image: Data, language: String) async throws -> ObjectRecognition {
         attempts += 1
-        if attempts == 1 { throw QiShiAIError.offline }
+        if attempts == 1 { throw AppAIError.offline }
         return ObjectRecognition(name: "苹果", edible: true, category: "食品饮料", confidence: 0.95, categoryCode: "food_drink", language: "zh-CN")
     }
 }
@@ -6212,7 +6212,7 @@ private final class PagedMealPhotoTestStore: MealPhotoStoring {
     }
 }
 
-extension YouPuTests {
+extension AppIntegrationTests {
     @Test("食谱食记独立保存图片并在来源删除后保留")
     @MainActor
     func recipeMealKeepsImagesAfterSourceDeletion() async throws {
@@ -6302,7 +6302,7 @@ extension YouPuTests {
     }
 }
 
-extension YouPuTests {
+extension AppIntegrationTests {
     @Test("食谱无图或展示图损坏时仍显示食记")
     @MainActor
     func recipeMealRemainsVisibleWithoutReadableImage() async throws {
@@ -6339,8 +6339,8 @@ extension YouPuTests {
 struct CollapsingNavigationScrollTests {
     @Test("顶部导航在同方向滚动 200 点后吸附到终点")
     func snapsAtScrollThreshold() {
-        let tracking = QiShiCollapsingScrollTracking()
-        let height = QiShiSectionHeaderLayout.height
+        let tracking = AppCollapsingScrollTracking()
+        let height = AppSectionHeaderLayout.height
         tracking.isUserScrolling = true
         for offset in 1..<200 {
             #expect(tracking.record(previous: CGFloat(offset - 1), offset: CGFloat(offset), collapseDistance: 0) == 0)
@@ -6357,8 +6357,8 @@ struct CollapsingNavigationScrollTests {
 
     @Test("程序滚动不触发顶部导航")
     func programmaticScroll() {
-        let tracking = QiShiCollapsingScrollTracking()
-        let height = QiShiSectionHeaderLayout.height
+        let tracking = AppCollapsingScrollTracking()
+        let height = AppSectionHeaderLayout.height
         tracking.isUserScrolling = true
         #expect(tracking.record(previous: 400, offset: 300, collapseDistance: height) == height)
 
@@ -6375,7 +6375,7 @@ struct CollapsingNavigationScrollTests {
 struct ImagePipelineTests {
     @Test("大图按目标像素档位降采样并命中缓存，失效后重新读取")
     func downsamplesCachesAndInvalidates() async throws {
-        let pipeline = QiShiImagePipeline()
+        let pipeline = AppImagePipeline()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("pipeline-\(UUID().uuidString).png")
         defer { try? FileManager.default.removeItem(at: url) }
 
@@ -6404,7 +6404,7 @@ struct ImagePipelineTests {
     @Test("摆盘透明图降采样后仍保留精确盘面缩放比例")
     @MainActor
     func preservesPlateReferenceRatioAfterDownsampling() async throws {
-        let pipeline = QiShiImagePipeline()
+        let pipeline = AppImagePipeline()
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("plate-\(UUID().uuidString).png")
         defer { try? FileManager.default.removeItem(at: url) }
 

@@ -133,7 +133,7 @@ actor PhotoSubjectExtractor: PhotoSubjectExtracting, PhotoPreparing, ForegroundC
             let request = makeRequest()
             let result: VNInstanceMaskObservation?
             do {
-                let timing = QiShiLogInterval(.vision, "Vision 前景识别", id: id.uuidString)
+                let timing = AppLogInterval(.vision, "Vision 前景识别", id: id.uuidString)
                 defer { timing.end() }
                 result = try await withTaskCancellationHandler {
                     try request.perform(handler: handler)
@@ -158,7 +158,7 @@ actor PhotoSubjectExtractor: PhotoSubjectExtracting, PhotoPreparing, ForegroundC
         ) else { throw PhotoSubjectError.noSubject }
         let selected = pick.label
         let bounds = pick.bounds
-        let conversion = QiShiLogInterval(.subjectImage, "Vision 主体转换（含 PNG 编码）", id: id.uuidString)
+        let conversion = AppLogInterval(.subjectImage, "Vision 主体转换（含 PNG 编码）", id: id.uuidString)
         defer { conversion.end() }
         let maskBuffer = try observation.generateScaledMaskForImage(forInstances: IndexSet(integer: selected), from: handler)
         let extent = CGRect(x: 0, y: 0, width: image.width, height: image.height)
@@ -335,7 +335,7 @@ actor FixturePhotoSubjectExtractor: PhotoSubjectExtracting {
 #endif
 
 private func encode(_ image: CGImage) throws -> Data {
-    let timing = QiShiLogInterval(.subjectImage, "图片 PNG 编码")
+    let timing = AppLogInterval(.subjectImage, "图片 PNG 编码")
     defer { timing.end() }
     let output = NSMutableData()
     guard let destination = CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil) else { throw PhotoSubjectError.invalidImage }

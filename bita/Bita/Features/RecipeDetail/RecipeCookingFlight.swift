@@ -33,11 +33,11 @@ struct RecipeCookingFlightOverlay: View {
             }
             .frame(width: flight.size, height: flight.size)
             .clipShape(Circle())
-            .qiShiShadow(.imageSoft)
+            .appShadow(.imageSoft)
             .opacity(isReady ? (isTravelling ? 0 : 1) : 0)
             .animation(
-                .linear(duration: QiShiMotion.cookingFlightFadeDuration)
-                    .delay(QiShiMotion.cookingFlightDuration - QiShiMotion.cookingFlightFadeDuration),
+                .linear(duration: AppMotion.cookingFlightFadeDuration)
+                    .delay(AppMotion.cookingFlightDuration - AppMotion.cookingFlightFadeDuration),
                 value: isTravelling
             )
             .scaleEffect(isTravelling ? 0.12 : 1)
@@ -59,7 +59,7 @@ struct RecipeCookingFlightOverlay: View {
             }
             guard !Task.isCancelled else { return }
             isReady = true
-            withAnimation(QiShiMotion.cookingFlight, completionCriteria: .removed) {
+            withAnimation(AppMotion.cookingFlight, completionCriteria: .removed) {
                 isTravelling = true
             } completion: {
                 onArrival()

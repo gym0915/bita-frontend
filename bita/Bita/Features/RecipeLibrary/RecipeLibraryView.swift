@@ -80,7 +80,7 @@ struct RecipeLibraryView: View {
                     onBottomNavigationVisibilityChange(true)
                 }
             } else {
-                QiShiCollapsingNavigation(collapseDistance: headerCollapseDistance, showsTabs: showsLibraryControls,
+                AppCollapsingNavigation(collapseDistance: headerCollapseDistance, showsTabs: showsLibraryControls,
                                           onTopChange: onPinnedTabTopChange) {
                     navigationHeader
                 } tabs: {
@@ -112,13 +112,13 @@ struct RecipeLibraryView: View {
                                        minHeight: showsLibraryControls ? max(0, geometry.size.height - headerInset) : 0,
                                        alignment: .top)
                                 .padding(.bottom, headerCollapseDistance)
-                                .qiShiCollapsingScrollContent()
+                                .appCollapsingScrollContent()
                             }
-                            .qiShiStaggerContainer(active: isLibraryTabSelected, interrupted: entranceInterrupted, replay: entranceReplay)
+                            .appStaggerContainer(active: isLibraryTabSelected, interrupted: entranceInterrupted, replay: entranceReplay)
                             .onScrollPhaseChange { _, phase in
                                 if phase == .interacting { entranceInterrupted = true }
                             }
-                            .qiShiCollapsingRefresh(topInset: headerInset,
+                            .appCollapsingRefresh(topInset: headerInset,
                                                    collapseDistance: $headerCollapseDistance,
                                                    contentSelection: viewModel.selectedCategory.map { AnyHashable($0) },
                                                    action: {
@@ -130,7 +130,7 @@ struct RecipeLibraryView: View {
                             .scrollPosition($scrollPosition)
                             .scrollDismissesKeyboard(.interactively)
                             .onScrollGeometryChange(for: Bool.self) { geometry in
-                                geometry.contentOffset.y + geometry.contentInsets.top >= QiShiSpacing.xSmall
+                                geometry.contentOffset.y + geometry.contentInsets.top >= AppSpacing.xSmall
                             } action: { _, isNearNavigation in
                                 onSearchButtonVisibilityChanged(showsLibraryControls && isNearNavigation)
                             }
@@ -172,7 +172,7 @@ struct RecipeLibraryView: View {
                 }
             }
         }
-        .background(QiShiPaperTextureBackground())
+        .background(AppPaperTextureBackground())
         .onChange(of: generation.pendingSelection?.localID) { _, id in
             if id == nil { showsTriageSelection = false }
             else if isSectionActive { openTriageSelection() }
@@ -213,17 +213,17 @@ struct RecipeLibraryView: View {
                     Spacer()
                     Text("去选择 ›")
                 }
-                .foregroundStyle(QiShiColor.textPrimary)
-                .padding(QiShiSpacing.regular)
-                .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
+                .foregroundStyle(AppColor.textPrimary)
+                .padding(AppSpacing.regular)
+                .background(AppColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
             }
-            .padding(.horizontal, QiShiSpacing.large)
-            .padding(.top, QiShiSpacing.medium)
+            .padding(.horizontal, AppSpacing.large)
+            .padding(.top, AppSpacing.medium)
         }
         if let record = generation.rejectedEntry {
             HStack {
                 Image(systemName: "exclamationmark.circle")
-                    .foregroundStyle(QiShiColor.statusWarning)
+                    .foregroundStyle(AppColor.statusWarning)
                 Text(record.triageResult?.rejectReason.flatMap { $0.isEmpty ? nil : $0 } ?? "你刚才提交的内容，看起来不是食谱，请检查后再试")
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button("修改") {
@@ -233,11 +233,11 @@ struct RecipeLibraryView: View {
                 Button { generation.dismissTriage(id: record.localID) } label: { Image(systemName: "xmark") }
                     .accessibilityLabel("关闭")
             }
-            .foregroundStyle(QiShiColor.textPrimary)
-            .padding(QiShiSpacing.regular)
-            .background(QiShiColor.statusWarning.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-            .padding(.horizontal, QiShiSpacing.large)
-            .padding(.top, QiShiSpacing.medium)
+            .foregroundStyle(AppColor.textPrimary)
+            .padding(AppSpacing.regular)
+            .background(AppColor.statusWarning.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, AppSpacing.large)
+            .padding(.top, AppSpacing.medium)
         }
     }
 
@@ -254,14 +254,14 @@ struct RecipeLibraryView: View {
 
     private func triageSheet(record: ActiveRecipeJobRecord, result: RecipeTriageResult) -> some View {
         NavigationStack {
-            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+            VStack(alignment: .leading, spacing: AppSpacing.regular) {
                 Text("发现 \(result.candidates.count) 道食谱").font(.title2.bold())
                 if result.remainingSlots == 0 {
                     Text("当前已有 5 道菜正在整理中，请稍后再试")
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .foregroundStyle(AppColor.textSecondary)
                 }
                 ScrollView {
-                    LazyVStack(spacing: QiShiSpacing.small) {
+                    LazyVStack(spacing: AppSpacing.small) {
                         ForEach(result.candidates) { candidate in
                             let selected = selectedCandidates.contains(candidate.candidateId)
                             let disabled = !selected && selectedCandidates.count >= result.remainingSlots
@@ -269,24 +269,24 @@ struct RecipeLibraryView: View {
                                 if selected { selectedCandidates.remove(candidate.candidateId) }
                                 else { selectedCandidates.insert(candidate.candidateId) }
                             } label: {
-                                HStack(alignment: .top, spacing: QiShiSpacing.regular) {
+                                HStack(alignment: .top, spacing: AppSpacing.regular) {
                                     Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(candidate.title).font(.headline)
-                                        Text(candidate.summary).font(.subheadline).foregroundStyle(QiShiColor.textSecondary)
+                                        Text(candidate.summary).font(.subheadline).foregroundStyle(AppColor.textSecondary)
                                     }
                                     Spacer()
                                 }
-                                .foregroundStyle(QiShiColor.textPrimary)
-                                .padding(QiShiSpacing.regular)
-                                .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
+                                .foregroundStyle(AppColor.textPrimary)
+                                .padding(AppSpacing.regular)
+                                .background(AppColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
                                 .opacity(disabled ? 0.45 : 1)
                             }.disabled(disabled || generation.isConfirming || record.confirmation != nil)
                         }
                     }
                 }
                 .scrollIndicators(.hidden)
-                if let error = generation.confirmationError { Text(error).foregroundStyle(QiShiColor.statusWarning) }
+                if let error = generation.confirmationError { Text(error).foregroundStyle(AppColor.statusWarning) }
                 Button("开始整理（已选 \(selectedCandidates.count) 道）") {
                     Task {
                         if await generation.confirmSelection(id: record.localID, candidateIDs: selectedCandidates) {
@@ -295,9 +295,9 @@ struct RecipeLibraryView: View {
                     }
                 }
                 .frame(maxWidth: .infinity)
-                .padding(QiShiSpacing.regular)
-                .foregroundStyle(QiShiColor.textInverse)
-                .background(QiShiColor.brandPrimary, in: RoundedRectangle(cornerRadius: 12))
+                .padding(AppSpacing.regular)
+                .foregroundStyle(AppColor.textInverse)
+                .background(AppColor.brandPrimary, in: RoundedRectangle(cornerRadius: 12))
                 .disabled(selectedCandidates.isEmpty || (record.confirmation == nil && selectedCandidates.count > result.remainingSlots) || generation.isConfirming)
                 Button("取消整理") {
                     if generation.cancelSelection(id: record.localID) {
@@ -306,12 +306,12 @@ struct RecipeLibraryView: View {
                     }
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .foregroundStyle(AppColor.textSecondary)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .disabled(generation.isConfirming)
                 .accessibilityIdentifier("recipe-triage-cancel")
             }
-            .padding(QiShiSpacing.large)
+            .padding(AppSpacing.large)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { showsTriageSelection = false } } }
         }
         .presentationDetents([.large])
@@ -329,53 +329,53 @@ struct RecipeLibraryView: View {
 
     private var navigationHeader: some View {
         Color.clear
-            .frame(height: QiShiSectionHeaderLayout.height)
+            .frame(height: AppSectionHeaderLayout.height)
     }
 
     private var searchField: some View {
-        HStack(spacing: QiShiSpacing.xSmall) {
-            QiShiIconView(icon: .search, size: QiShiIconSize.regular, isDecorative: true)
-                .foregroundStyle(QiShiColor.textMuted)
+        HStack(spacing: AppSpacing.xSmall) {
+            AppIconView(icon: .search, size: AppIconSize.regular, isDecorative: true)
+                .foregroundStyle(AppColor.textMuted)
                 .opacity(searchIsFocused || !viewModel.searchText.isEmpty ? 1 : 0)
             TextField("", text: $viewModel.searchText)
-                .qiShiTypography(.homeSearchLabel)
-                .foregroundStyle(QiShiColor.textPrimary)
+                .appTypography(.homeSearchLabel)
+                .foregroundStyle(AppColor.textPrimary)
                 .focused($searchIsFocused)
                 .submitLabel(.search)
                 .autocorrectionDisabled()
                 .accessibilityLabel("home.search")
                 .accessibilityIdentifier("home-search-field")
             if !viewModel.searchText.isEmpty {
-                QiShiIconButton(icon: .close) { viewModel.searchText = "" }
+                AppIconButton(icon: .close) { viewModel.searchText = "" }
                     .accessibilityLabel("home.search.clear")
                     .accessibilityIdentifier("home-search-clear")
             }
         }
-        .padding(.horizontal, QiShiSpacing.medium)
-        .frame(minHeight: QiShiLibraryControls.searchMinimumHeight)
-        .background(QiShiColor.surfaceRaised, in: Capsule())
+        .padding(.horizontal, AppSpacing.medium)
+        .frame(minHeight: AppLibraryControls.searchMinimumHeight)
+        .background(AppColor.surfaceRaised, in: Capsule())
         .overlay {
             if viewModel.searchText.isEmpty && !searchIsFocused {
-                HStack(spacing: QiShiSpacing.xSmall) {
-                    QiShiIconView(icon: .search, size: QiShiIconSize.regular, isDecorative: true)
+                HStack(spacing: AppSpacing.xSmall) {
+                    AppIconView(icon: .search, size: AppIconSize.regular, isDecorative: true)
                     Text("home.search.prompt")
-                        .qiShiTypography(.homeSearchLabel)
+                        .appTypography(.homeSearchLabel)
                 }
-                .foregroundStyle(QiShiColor.textMuted)
+                .foregroundStyle(AppColor.textMuted)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
         }
-        .qiShiShadow(.searchFloating)
+        .appShadow(.searchFloating)
         .contentShape(Capsule())
         .onTapGesture { searchIsFocused = true }
-        .padding(.horizontal, QiShiSpacing.regular)
-        .padding(.top, QiShiSpacing.regular)
-        .padding(.bottom, QiShiSpacing.xxSmall)
+        .padding(.horizontal, AppSpacing.regular)
+        .padding(.top, AppSpacing.regular)
+        .padding(.bottom, AppSpacing.xxSmall)
     }
 
     private var categoryTabs: some View {
-        QiShiFilterTabs(
+        AppFilterTabs(
             selection: Binding(
                 get: { viewModel.selectedCategory },
                 set: {
@@ -385,7 +385,7 @@ struct RecipeLibraryView: View {
             ),
             tabs: [.init(value: nil, label: "recipeLibrary.category.all", icon: .categoryAll, count: viewModel.totalRecipeCount)]
                 + viewModel.categories.map {
-                    QiShiFilterTab(
+                    AppFilterTab(
                         value: Optional($0),
                         label: LocalizedStringKey(RecipeCategory.label($0)),
                         icon: categoryIcon($0),
@@ -395,11 +395,11 @@ struct RecipeLibraryView: View {
             style: .iconUnderline,
             showsIcons: true,
             showsCounts: false,
-            horizontalContentInset: QiShiSpacing.large,
-            minimumIconTabHeight: QiShiLibraryControls.touchMinimumHeight
+            horizontalContentInset: AppSpacing.large,
+            minimumIconTabHeight: AppLibraryControls.touchMinimumHeight
         )
         .contentMargins(.bottom, 0, for: .scrollContent)
-        .padding(.bottom, QiShiSpacing.xSmall)
+        .padding(.bottom, AppSpacing.xSmall)
         .accessibilityIdentifier("recipe-library-categories")
     }
 
@@ -432,8 +432,8 @@ struct RecipeLibraryView: View {
                 mode: mode,
                 isSectionActive: isSectionActive
             )
-            .padding(.horizontal, QiShiSpacing.large)
-            .padding(.top, QiShiSpacing.medium)
+            .padding(.horizontal, AppSpacing.large)
+            .padding(.top, AppSpacing.medium)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("recipe-organizing-card")
             .transition(.opacity)
@@ -466,7 +466,7 @@ struct RecipeLibraryView: View {
         }
     }
 
-    private func categoryIcon(_ category: String) -> QiShiIcon {
+    private func categoryIcon(_ category: String) -> AppIcon {
         switch category {
         case "meat": .categoryMeat
         case "seafood": .categorySeafood
@@ -492,7 +492,7 @@ struct RecipeLibraryView: View {
             loadingContent
         case .content:
             if displayedRecipes.isEmpty && !showsGenerationCard {
-                QiShiStateView(
+                AppStateView(
                     kind: .empty,
                     illustration: .emptySearch,
                     title: "home.search.empty.title",
@@ -508,7 +508,7 @@ struct RecipeLibraryView: View {
             emptyLibraryStateView
                 .frame(minHeight: viewportHeight, alignment: .center)
         case .failure:
-            QiShiStateView(
+            AppStateView(
                 kind: .error,
                 title: "recipeLibrary.error.title",
                 message: "recipeLibrary.error.message",
@@ -521,7 +521,7 @@ struct RecipeLibraryView: View {
     }
 
     private var emptyLibraryStateView: some View {
-        QiShiStateView(
+        AppStateView(
             kind: .empty,
             illustration: .emptyRecipes,
             title: "recipeLibrary.empty.title",
@@ -539,7 +539,7 @@ struct RecipeLibraryView: View {
     }
 
     private var singleColumnContent: some View {
-        LazyVStack(spacing: QiShiSpacing.large) {
+        LazyVStack(spacing: AppSpacing.large) {
             ForEach(Array(displayedRecipes.enumerated()), id: \.element.id) { index, recipe in
                 let isInCookingList = cookingList.cookingList.contains(recipeID: recipe.id)
                 RecipeLibraryRowCard(
@@ -551,7 +551,7 @@ struct RecipeLibraryView: View {
                     action: { onOpenRecipe(recipe.id) },
                     onToggleCookingList: { updateCookingList(for: recipe.id) }
                 )
-                .qiShiStagger(id: recipe.id, order: index)
+                .appStagger(id: recipe.id, order: index)
                 .transition(
                     recipe.id == landingRecipeID && !reduceMotion && !generation.activeTasks.isEmpty
                         ? .move(edge: .top).combined(with: .opacity)
@@ -559,9 +559,9 @@ struct RecipeLibraryView: View {
                 )
             }
         }
-        .padding(.horizontal, QiShiSpacing.large)
-        .padding(.top, QiShiSpacing.medium)
-        .padding(.bottom, QiShiSpacing.screen)
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.top, AppSpacing.medium)
+        .padding(.bottom, AppSpacing.screen)
 
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recipe-library-masonry")
@@ -594,13 +594,13 @@ struct RecipeLibraryView: View {
         RecipeLibraryMasonry(
             recipes: viewModel.visibleRecipes,
             allRecipes: viewModel.recipes,
-            width: max(0, width - QiShiSpacing.large * 2),
+            width: max(0, width - AppSpacing.large * 2),
             viewportHeight: viewportHeight,
             usesSingleColumn: dynamicTypeSize.isAccessibilitySize,
             onOpenRecipe: onOpenRecipe
         )
-        .padding(.horizontal, QiShiSpacing.large)
-        .padding(.bottom, QiShiSpacing.screen)
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.bottom, AppSpacing.screen)
         // 搜索入口的导航动效不应动画化卡片增删或布局尺寸。
         .transaction { $0.animation = nil }
         .accessibilityElement(children: .contain)
@@ -608,14 +608,14 @@ struct RecipeLibraryView: View {
     }
 
     private var loadingContent: some View {
-        LazyVStack(spacing: QiShiSpacing.large) {
+        LazyVStack(spacing: AppSpacing.large) {
             ForEach(0..<3, id: \.self) { _ in
-                QiShiImageLoadingSkeleton()
+                AppImageLoadingSkeleton()
                     .frame(height: 140)
             }
         }
-        .padding(.horizontal, QiShiSpacing.large)
-        .padding(.bottom, QiShiSpacing.screen)
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.bottom, AppSpacing.screen)
         .redacted(reason: .placeholder)
         .accessibilityLabel("common.loading")
         .accessibilityIdentifier("recipe-library-loading")

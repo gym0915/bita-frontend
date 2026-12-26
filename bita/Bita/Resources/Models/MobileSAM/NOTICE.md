@@ -7,7 +7,7 @@
 - `mobile_sam_decoder.mlpackage`
 - `mobile_sam_prompt_encoder_weights.json`
 
-App 运行时同时依赖 `youpu-mobilesam/runtime/apple` 中的 `SAMKit` product。
+App 运行时同时依赖 `runtime/apple` 中的 `SAMKit` product。
 
 ## 已核对的上游
 

@@ -7,7 +7,7 @@
 import SwiftUI
 import UIKit
 
-enum QiShiTypographyStyle: String, CaseIterable, Identifiable {
+enum AppTypographyStyle: String, CaseIterable, Identifiable {
     case homeNavigationTitle
     case homeCategoryLabel
     case homeSearchLabel
@@ -33,7 +33,7 @@ enum QiShiTypographyStyle: String, CaseIterable, Identifiable {
 }
 
 /// 内容阅读字号的三档调整。默认档不改变现有字号；各角色保留原有大小关系。
-enum QiShiReadingSize: Int, CaseIterable {
+enum AppReadingSize: Int, CaseIterable {
     case standard
     case larger
     case largest
@@ -41,7 +41,7 @@ enum QiShiReadingSize: Int, CaseIterable {
     var canDecrease: Bool { self != .standard }
     var canIncrease: Bool { self != .largest }
 
-    func multiplier(for style: QiShiTypographyStyle) -> CGFloat {
+    func multiplier(for style: AppTypographyStyle) -> CGFloat {
         switch (self, style) {
         case (.standard, _): 1
         case (.larger, .recipeCardTitle): 22 / 20
@@ -59,20 +59,20 @@ enum QiShiReadingSize: Int, CaseIterable {
     }
 }
 
-private struct QiShiReadingSizeKey: EnvironmentKey {
-    static let defaultValue: QiShiReadingSize = .standard
+private struct AppReadingSizeKey: EnvironmentKey {
+    static let defaultValue: AppReadingSize = .standard
 }
 
 extension EnvironmentValues {
-    var qiShiReadingSize: QiShiReadingSize {
-        get { self[QiShiReadingSizeKey.self] }
-        set { self[QiShiReadingSizeKey.self] = newValue }
+    var appReadingSize: AppReadingSize {
+        get { self[AppReadingSizeKey.self] }
+        set { self[AppReadingSizeKey.self] = newValue }
     }
 }
 
-enum QiShiTypography {
+enum AppTypography {
     /// 多行文字沿用详情料理步骤的额外行间距；入谱纸张编辑器保留独立行高。
-    static let multilineLineSpacing = QiShiSpacing.xxSmall
+    static let multilineLineSpacing = AppSpacing.xxSmall
 
     /// 首页卡片用单行度量预留文字高度，布局与 Dynamic Type 使用相同缩放基准。
     static let recipeCardTitleLineHeight: CGFloat = 28
@@ -84,7 +84,7 @@ enum QiShiTypography {
         "JetBrainsMono-Regular",
     ]
 
-    static func font(_ style: QiShiTypographyStyle, locale: Locale, scaledSize: CGFloat? = nil) -> Font {
+    static func font(_ style: AppTypographyStyle, locale: Locale, scaledSize: CGFloat? = nil) -> Font {
         let specification = specification(for: style)
         let isMonospaced = [.metadata, .sectionLabel, .quantity].contains(style)
         let isChinese = locale.language.languageCode == .chinese
@@ -146,7 +146,7 @@ enum QiShiTypography {
     /// 会员卡片衬线编辑体标题字体。
     static let membershipEditorialTitle = Font.system(.title3, design: .serif, weight: .semibold)
 
-    fileprivate static func specification(for style: QiShiTypographyStyle) -> TypographySpecification {
+    fileprivate static func specification(for style: AppTypographyStyle) -> TypographySpecification {
         switch style {
         case .homeNavigationTitle:
             .init(size: TypographyScale.compactTitle, relativeTo: .headline, weight: .regular, isDisplay: true)
@@ -191,32 +191,32 @@ enum QiShiTypography {
 }
 
 extension View {
-    func qiShiTypography(
-        _ style: QiShiTypographyStyle,
-        lineSpacing: CGFloat = QiShiTypography.multilineLineSpacing
+    func appTypography(
+        _ style: AppTypographyStyle,
+        lineSpacing: CGFloat = AppTypography.multilineLineSpacing
     ) -> some View {
-        modifier(QiShiTypographyModifier(style: style, lineSpacing: lineSpacing))
+        modifier(AppTypographyModifier(style: style, lineSpacing: lineSpacing))
     }
 }
 
-private struct QiShiTypographyModifier: ViewModifier {
+private struct AppTypographyModifier: ViewModifier {
     @Environment(\.locale) private var locale
-    @Environment(\.qiShiReadingSize) private var readingSize
+    @Environment(\.appReadingSize) private var readingSize
     @ScaledMetric private var scaledSize: CGFloat
-    let style: QiShiTypographyStyle
+    let style: AppTypographyStyle
     let lineSpacing: CGFloat
 
-    init(style: QiShiTypographyStyle, lineSpacing: CGFloat) {
+    init(style: AppTypographyStyle, lineSpacing: CGFloat) {
         self.style = style
         self.lineSpacing = lineSpacing
-        let specification = QiShiTypography.specification(for: style)
+        let specification = AppTypography.specification(for: style)
         _scaledSize = ScaledMetric(wrappedValue: specification.size, relativeTo: specification.relativeTo)
     }
 
     func body(content: Content) -> some View {
         let adjustedSize = scaledSize * readingSize.multiplier(for: style)
         content
-            .font(QiShiTypography.font(style, locale: locale, scaledSize: adjustedSize))
+            .font(AppTypography.font(style, locale: locale, scaledSize: adjustedSize))
             .lineSpacing(lineSpacing)
             .tracking(style == .sectionLabel ? adjustedSize * 0.12 : 0)
     }

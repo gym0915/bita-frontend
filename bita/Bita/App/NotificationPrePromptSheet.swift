@@ -11,43 +11,43 @@ struct NotificationPrePromptSheet: View {
     let onDismiss: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.large) {
-            VStack(alignment: .leading, spacing: QiShiSpacing.small) {
+        VStack(alignment: .leading, spacing: AppSpacing.large) {
+            VStack(alignment: .leading, spacing: AppSpacing.small) {
                 Text("整理完成后通知你？")
-                    .qiShiTypography(.title)
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .appTypography(.title)
+                    .foregroundStyle(AppColor.textPrimary)
 
                 Text("AI 整理通常需要几十秒，开启通知后可以先去忙别的，好了第一时间叫你。")
-                    .qiShiTypography(.body)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.body)
+                    .foregroundStyle(AppColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            VStack(spacing: QiShiSpacing.small) {
+            VStack(spacing: AppSpacing.small) {
                 Button(action: onAccept) {
                     Text("开启提醒")
-                        .qiShiTypography(.controlLabel)
+                        .appTypography(.controlLabel)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, QiShiSpacing.regular)
-                        .background(QiShiColor.textPrimary, in: Capsule())
-                        .foregroundStyle(QiShiColor.surfaceCanvas)
+                        .padding(.vertical, AppSpacing.regular)
+                        .background(AppColor.textPrimary, in: Capsule())
+                        .foregroundStyle(AppColor.surfaceCanvas)
                 }
                 .accessibilityIdentifier("push-preprompt-accept")
 
                 Button(action: onDismiss) {
                     Text("暂不需要")
-                        .qiShiTypography(.controlLabel)
+                        .appTypography(.controlLabel)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, QiShiSpacing.small)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .padding(.vertical, AppSpacing.small)
+                        .foregroundStyle(AppColor.textSecondary)
                 }
                 .accessibilityIdentifier("push-preprompt-dismiss")
             }
         }
-        .padding(.horizontal, QiShiSpacing.large)
-        .padding(.top, QiShiSpacing.large)
-        .padding(.bottom, QiShiSpacing.regular)
-        .background(QiShiColor.surfaceCanvas)
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.top, AppSpacing.large)
+        .padding(.bottom, AppSpacing.regular)
+        .background(AppColor.surfaceCanvas)
         .presentationDetents([.height(250)])
         .presentationDragIndicator(.visible)
     }

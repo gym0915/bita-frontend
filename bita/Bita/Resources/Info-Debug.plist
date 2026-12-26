@@ -4,7 +4,7 @@
 <dict>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.guqinghua.youpu.mobilesam.recipe-generation.*</string>
+		<string>com.guqinghua.bita.recipe-generation.*</string>
 	</array>
 	<key>CFBundleLocalizations</key>
 	<array>
@@ -23,7 +23,7 @@
 		<string>Inter.ttf</string>
 		<string>JetBrainsMono.ttf</string>
 	</array>
-	<key>YouPuDevBackendURL</key>
-	<string>http://$(YOUPU_DEV_BACKEND_HOST):$(YOUPU_DEV_BACKEND_PORT)</string>
+	<key>DevBackendURL</key>
+	<string>http://$(DEV_BACKEND_HOST):$(DEV_BACKEND_PORT)</string>
 </dict>
 </plist>

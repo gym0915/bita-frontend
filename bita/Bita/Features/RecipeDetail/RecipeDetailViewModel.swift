@@ -9,7 +9,7 @@ import Observation
 import UIKit
 
 extension Notification.Name {
-    static let recipePlatableAnalysisSaved = Notification.Name("youpu.recipePlatableAnalysisSaved")
+    static let recipePlatableAnalysisSaved = Notification.Name("recipe.platableAnalysisSaved")
 }
 
 enum RecipeDetailPhase: Equatable {
@@ -128,7 +128,7 @@ final class RecipeStickerCoordinator {
                 if let generated { await imageStore.remove(generated) }
                 if !Task.isCancelled, tokens[id] == token {
                     states[id] = .failed
-                    QiShiLogger.error(.photoCapture, "贴纸生成失败，保留主体并在下次打开时重试")
+                    AppLogger.error(.photoCapture, "贴纸生成失败，保留主体并在下次打开时重试")
                 }
             }
         }
@@ -236,10 +236,10 @@ final class RecipeDetailViewModel {
         guard let initialRecipe, initialRecipe.id == recipeID else { return }
         if initialRecipe.derivedArtworkRequest == nil, ServerRecipeMapper.displaySource(for: initialRecipe) != .original,
            let url = initialRecipe.displayImageURL,
-           QiShiImagePipeline.shared.cachedImage(
+           AppImagePipeline.shared.cachedImage(
                for: url, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension
            ) == nil,
-           QiShiImagePipeline.shared.cachedImage(
+           AppImagePipeline.shared.cachedImage(
                for: url, maxPixelDimension: RecipeArtworkVariant.hero.maxPixelDimension
            ) == nil { return }
         recipe = initialRecipe
@@ -384,9 +384,9 @@ final class RecipeDetailViewModel {
             if let loaded, loaded.derivedArtworkRequest == nil, ServerRecipeMapper.displaySource(for: loaded) != .original,
                let url = loaded.displayImageURL,
                phase != .content || recipe?.imagePath != loaded.imagePath,
-               QiShiImagePipeline.shared.cachedImage(for: url,
+               AppImagePipeline.shared.cachedImage(for: url,
                    maxPixelDimension: RecipeArtworkVariant.hero.maxPixelDimension) == nil {
-                _ = await QiShiImagePipeline.shared.load(
+                _ = await AppImagePipeline.shared.load(
                     url: url, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension
                 )
             }
@@ -478,7 +478,7 @@ final class RecipeDetailViewModel {
                 guard self.recipeID == sourceRecipeID,
                       let previous = try self.repository.recipe(id: sourceRecipeID),
                       previous.foregroundImagePath == imagePath else {
-                    QiShiLogger.info(.llm, "食谱识别结果已过期，跳过保存 recipeID=\(sourceRecipeID)")
+                    AppLogger.info(.llm, "食谱识别结果已过期，跳过保存 recipeID=\(sourceRecipeID)")
                     return
                 }
                 guard let isPlatable = recognition.isPlatable,
@@ -495,18 +495,18 @@ final class RecipeDetailViewModel {
                                                 edible: edible, negativePoints: recognition.negativePoints)
                 try self.saveRecipeEdit(previous: previous, updated: stored)
                 self.recipe = stored
-                QiShiLogger.info(.llm, "食谱识别结果保存成功 recipeID=\(sourceRecipeID) 可摆盘=\(isPlatable)")
+                AppLogger.info(.llm, "食谱识别结果保存成功 recipeID=\(sourceRecipeID) 可摆盘=\(isPlatable)")
                 NotificationCenter.default.post(name: .recipePlatableAnalysisSaved, object: nil,
                                                 userInfo: ["recipeID": sourceRecipeID])
             } catch {
                 // 识别失败不改变已保存的贴纸，也不伪装成不可摆盘。
                 if !Task.isCancelled, error is ObjectRecognitionCoordinateError,
                    self.recipeID == sourceRecipeID, self.recipe?.foregroundImagePath == imagePath {
-                    QiShiLogger.warning(.llm, "食谱识别坐标无效，显示失败提示 recipeID=\(sourceRecipeID)")
+                    AppLogger.warning(.llm, "食谱识别坐标无效，显示失败提示 recipeID=\(sourceRecipeID)")
                     self.isRecognitionCoordinateErrorPresented = true
                 }
                 if !Task.isCancelled {
-                    QiShiLogger.error(.llm, "platability.backgroundFailed error=\(QiShiLogger.describe(error))")
+                    AppLogger.error(.llm, "platability.backgroundFailed error=\(AppLogger.describe(error))")
                 }
             }
         }
@@ -560,71 +560,71 @@ final class RecipeDetailViewModel {
 
     /// 在用户确认前只在内存中处理，不更新已保存图片。
     func preparePlating() async throws -> PhotoCaptureResult {
-        QiShiLogger.info(.plating, "准备开始 recipeID=\(recipeID) 菜谱存在=\(recipe != nil) 判断结果存在=\(recipe?.platableAnalysis != nil) 可摆盘=\(String(describing: recipe?.platableAnalysis?.isPlatable))")
+        AppLogger.info(.plating, "准备开始 recipeID=\(recipeID) 食谱存在=\(recipe != nil) 判断结果存在=\(recipe?.platableAnalysis != nil) 可摆盘=\(String(describing: recipe?.platableAnalysis?.isPlatable))")
         guard let recipe, let analysis = recipe.platableAnalysis, analysis.isPlatable else {
-            QiShiLogger.error(.plating, "准备失败：菜谱不存在、没有识别结果或不可摆盘 recipeID=\(recipeID)")
+            AppLogger.error(.plating, "准备失败：食谱不存在、没有识别结果或不可摆盘 recipeID=\(recipeID)")
             throw RecipeImageError.sourceMissing
         }
         let imagePath = recipe.imagePath
         let directory = RecipeImageReference.defaultDirectory
         var result = PhotoCaptureResult(id: UUID(), originalData: Data(), workingImage: Data())
-        QiShiLogger.info(.plating, "当前数据 recipeID=\(recipeID) 请求照片ID=\(result.id) 顶图路径=\(String(describing: imagePath)) 食物图路径=\(String(describing: recipe.foodImagePath)) 前景图路径=\(String(describing: recipe.foregroundImagePath)) 盘子ID=\(String(describing: recipe.vesselID)) 摆放参数=\(String(describing: recipe.platePlacement)) 坐标空间=\(String(describing: analysis.coordinateSpace)) 前景尺寸=\(analysis.imageWidth)x\(analysis.imageHeight) 像素坐标=\(String(describing: analysis.subjectPoints))")
+        AppLogger.info(.plating, "当前数据 recipeID=\(recipeID) 请求照片ID=\(result.id) 顶图路径=\(String(describing: imagePath)) 食物图路径=\(String(describing: recipe.foodImagePath)) 前景图路径=\(String(describing: recipe.foregroundImagePath)) 盘子ID=\(String(describing: recipe.vesselID)) 摆放参数=\(String(describing: recipe.platePlacement)) 坐标空间=\(String(describing: analysis.coordinateSpace)) 前景尺寸=\(analysis.imageWidth)x\(analysis.imageHeight) 像素坐标=\(String(describing: analysis.subjectPoints))")
         if let path = recipe.foodImagePath {
             let url = RecipeImageReference.url(for: path, directory: directory)
             do {
                 let data = try await Task.detached { try Data(contentsOf: url) }.value
                 if let image = UIImage(data: data) {
                     result.editableFoodImage = data
-                    QiShiLogger.info(.plating, "复用食物图成功 路径=\(url.path) 字节数=\(data.count) 尺寸=\(image.size) 不调用 MobileSAM")
+                    AppLogger.info(.plating, "复用食物图成功 路径=\(url.path) 字节数=\(data.count) 尺寸=\(image.size) 不调用 MobileSAM")
                 } else {
-                    QiShiLogger.error(.plating, "食物图解码失败，将调用 MobileSAM 路径=\(url.path) 字节数=\(data.count)")
+                    AppLogger.error(.plating, "食物图解码失败，将调用 MobileSAM 路径=\(url.path) 字节数=\(data.count)")
                 }
             } catch {
-                QiShiLogger.error(.plating, "食物图读取失败，将调用 MobileSAM 路径=\(url.path) 错误=\(QiShiLogger.describe(error))")
+                AppLogger.error(.plating, "食物图读取失败，将调用 MobileSAM 路径=\(url.path) 错误=\(AppLogger.describe(error))")
             }
         } else {
-            QiShiLogger.info(.plating, "没有已保存的食物图路径，将调用 MobileSAM")
+            AppLogger.info(.plating, "没有已保存的食物图路径，将调用 MobileSAM")
         }
         if result.editableFoodImage == nil {
             guard let sourcePath = recipe.foregroundImagePath else {
-                QiShiLogger.error(.plating, "MobileSAM 处理失败：没有前景图路径")
+                AppLogger.error(.plating, "MobileSAM 处理失败：没有前景图路径")
                 throw RecipeImageError.sourceMissing
             }
             let sourceURL = RecipeImageReference.url(for: sourcePath, directory: directory)
-            QiShiLogger.info(.plating, "MobileSAM 读取前景 路径=\(sourceURL.path)")
+            AppLogger.info(.plating, "MobileSAM 读取前景 路径=\(sourceURL.path)")
             let foreground = try await Task.detached {
                 try Data(contentsOf: sourceURL)
             }.value
-            QiShiLogger.info(.plating, "MobileSAM 前景读取成功 字节数=\(foreground.count) 坐标空间=\(String(describing: analysis.coordinateSpace)) 坐标=\(String(describing: analysis.subjectPoints))")
+            AppLogger.info(.plating, "MobileSAM 前景读取成功 字节数=\(foreground.count) 坐标空间=\(String(describing: analysis.coordinateSpace)) 坐标=\(String(describing: analysis.subjectPoints))")
             guard analysis.coordinateSpace == "foreground_pixels_v1", let points = analysis.subjectPoints,
                   points.count == 4, points.allSatisfy({ $0.count == 2 }) else {
-                QiShiLogger.error(.plating, "MobileSAM 处理失败：坐标空间或坐标格式无效")
+                AppLogger.error(.plating, "MobileSAM 处理失败：坐标空间或坐标格式无效")
                 throw RecipeImageError.invalidSubject
             }
             let photo = try await Task.detached { try PhotoSubjectExtractor.prepareImage(foreground) }.value
-            QiShiLogger.info(.plating, "MobileSAM 前景尺寸检查 实际=\(photo.pixelWidth)x\(photo.pixelHeight) 识别结果=\(analysis.imageWidth)x\(analysis.imageHeight)")
+            AppLogger.info(.plating, "MobileSAM 前景尺寸检查 实际=\(photo.pixelWidth)x\(photo.pixelHeight) 识别结果=\(analysis.imageWidth)x\(analysis.imageHeight)")
             guard photo.pixelWidth == analysis.imageWidth, photo.pixelHeight == analysis.imageHeight else {
-                QiShiLogger.error(.plating, "MobileSAM 处理失败：前景尺寸不一致")
+                AppLogger.error(.plating, "MobileSAM 处理失败：前景尺寸不一致")
                 throw RecipeImageError.invalidSubject
             }
             let box = MobileSAMBox(x0: points[0][0], y0: points[0][1], x1: points[2][0], y1: points[2][1])
-            QiShiLogger.info(.plating, "调用 MobileSAM 图片尺寸=\(photo.pixelWidth)x\(photo.pixelHeight) 框=[\(box.x0),\(box.y0),\(box.x1),\(box.y1)]")
+            AppLogger.info(.plating, "调用 MobileSAM 图片尺寸=\(photo.pixelWidth)x\(photo.pixelHeight) 框=[\(box.x0),\(box.y0),\(box.x1),\(box.y1)]")
             let segmentation = try await segmenter.segment(photo, box: box, id: result.id, negativePoints: analysis.negativePoints)
-            QiShiLogger.info(.plating, "MobileSAM 返回 掩码尺寸=\(segmentation.pixelSize.width)x\(segmentation.pixelSize.height) 分数=\(segmentation.selectedScore) 候选分数=\(segmentation.candidateScores)")
+            AppLogger.info(.plating, "MobileSAM 返回 掩码尺寸=\(segmentation.pixelSize.width)x\(segmentation.pixelSize.height) 分数=\(segmentation.selectedScore) 候选分数=\(segmentation.candidateScores)")
             try Task.checkCancellation()
             let subject = try await Task.detached { try PhotoSubjectBuilder.build(photo: photo, segmentation: segmentation) }.value
             guard let food = PlateImageComposer.croppedFood(subject)?.pngData() else {
-                QiShiLogger.error(.plating, "MobileSAM 处理失败：食物图裁切或编码失败")
+                AppLogger.error(.plating, "MobileSAM 处理失败：食物图裁切或编码失败")
                 throw RecipeImageError.invalidSubject
             }
             result.editableFoodImage = food
-            QiShiLogger.info(.plating, "MobileSAM 食物图生成成功 字节数=\(food.count) 主体范围=\(subject.bounds)")
+            AppLogger.info(.plating, "MobileSAM 食物图生成成功 字节数=\(food.count) 主体范围=\(subject.bounds)")
         }
         try Task.checkCancellation()
         let latestImagePath = try repository.recipe(id: recipeID)?.imagePath
-        QiShiLogger.info(.plating, "检查顶图是否变化 原路径=\(String(describing: imagePath)) 当前路径=\(String(describing: latestImagePath)) 一致=\(latestImagePath == imagePath)")
+        AppLogger.info(.plating, "检查顶图是否变化 原路径=\(String(describing: imagePath)) 当前路径=\(String(describing: latestImagePath)) 一致=\(latestImagePath == imagePath)")
         guard latestImagePath == imagePath else { throw RecipeImageError.sourceMissing }
-        QiShiLogger.info(.plating, "准备完成 recipeID=\(recipeID) 食物图存在=\(result.editableFoodImage != nil) 贴纸存在=\(result.visionSticker != nil)")
+        AppLogger.info(.plating, "准备完成 recipeID=\(recipeID) 食物图存在=\(result.editableFoodImage != nil) 贴纸存在=\(result.visionSticker != nil)")
         return result
     }
 
@@ -659,7 +659,7 @@ final class RecipeDetailViewModel {
             }
             let path = try await imageStore.saveComposite(composite)
             compositePath = path
-            _ = await QiShiImagePipeline.shared.load(url: RecipeImageReference.url(for: path),
+            _ = await AppImagePipeline.shared.load(url: RecipeImageReference.url(for: path),
                 maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension)
             try Task.checkCancellation()
             guard let latest = try repository.recipe(id: recipeID), latest.imagePath == expectedImagePath,

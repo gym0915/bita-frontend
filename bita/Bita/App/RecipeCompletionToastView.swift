@@ -17,35 +17,35 @@ struct RecipeCompletionToastView: View {
 
     var body: some View {
         Button(action: onOpen) {
-            HStack(spacing: QiShiSpacing.small) {
+            HStack(spacing: AppSpacing.small) {
                 Image(RecipeOrganizingPlateCatalog.assetName(for: recipe.effectivePlateID))
                     .resizable()
                     .scaledToFit()
                     .frame(width: 24, height: 24)
                     .accessibilityHidden(true)
-                let format = QiShiFormat.localizedString("recipeGeneration.toast.completed", locale: locale)
+                let format = AppFormat.localizedString("recipeGeneration.toast.completed", locale: locale)
                 Text(String(format: format, locale: locale, recipe.name))
                     .font(.subheadline)
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .foregroundStyle(AppColor.textPrimary)
                     .lineLimit(1)
                     .contentTransition(.opacity)
-                HStack(spacing: QiShiSpacing.xxSmall) {
+                HStack(spacing: AppSpacing.xxSmall) {
                     Text("recipeGeneration.toast.view")
                     Image(systemName: "chevron.right").accessibilityHidden(true)
                 }
                 .font(.caption.weight(.medium))
-                .foregroundStyle(QiShiColor.brandPrimary)
+                .foregroundStyle(AppColor.brandPrimary)
                 .fixedSize()
             }
-            .padding(.horizontal, QiShiSpacing.regular)
-            .padding(.vertical, QiShiSpacing.small)
-            .frame(minHeight: QiShiTouchTarget.minimum)
-            .background(QiShiColor.surfaceRaised, in: Capsule())
+            .padding(.horizontal, AppSpacing.regular)
+            .padding(.vertical, AppSpacing.small)
+            .frame(minHeight: AppTouchTarget.minimum)
+            .background(AppColor.surfaceRaised, in: Capsule())
             .overlay {
-                Capsule().strokeBorder(QiShiColor.borderSubtle.opacity(0.6), lineWidth: 0.5)
+                Capsule().strokeBorder(AppColor.borderSubtle.opacity(0.6), lineWidth: 0.5)
             }
             .contentShape(Capsule())
-            .qiShiShadow(.surfaceFloating)
+            .appShadow(.surfaceFloating)
         }
         .buttonStyle(.plain)
         .simultaneousGesture(DragGesture().onEnded { value in

@@ -67,7 +67,7 @@ struct KeychainAuthSessionStore: AuthSessionStoring {
 
     private let service: String
 
-    init(service: String = (Bundle.main.bundleIdentifier ?? "com.guqinghua.youpu.mobilesam") + ".auth") {
+    init(service: String = (Bundle.main.bundleIdentifier ?? "com.guqinghua.bita") + ".auth") {
         self.service = service
     }
 

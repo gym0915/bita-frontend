@@ -263,8 +263,8 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     }
 
     func logPreparationAndCooking(for id: UUID) {
-        guard QiShiLogger.isEnabled, let input = try? snapshot(for: id) else { return }
-        QiShiLogger.info(.mealArchive, "食记详情 mealID=\(id) 食材=\(input.ingredients.count) 步骤=\(input.steps.count)")
+        guard AppLogger.isEnabled, let input = try? snapshot(for: id) else { return }
+        AppLogger.info(.mealArchive, "食记详情 mealID=\(id) 食材=\(input.ingredients.count) 步骤=\(input.steps.count)")
     }
 
     func writeImages(_ images: [String: Data], meal: MealRecord) async throws -> [URL] {
@@ -381,9 +381,9 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         let name: String
     }
 
-    /// 食记列表双列卡片降采样上限（对齐 QiShiImagePipeline 640 档位，覆盖 170pt @3x 清晰度且将缓存容量提升 ~2.5 倍）。
+    /// 食记列表双列卡片降采样上限（对齐 AppImagePipeline 640 档位，覆盖 170pt @3x 清晰度且将缓存容量提升 ~2.5 倍）。
     nonisolated static let mealListMaxPixelDimension: CGFloat = 640
-    /// 食记详情页大图降采样上限（对齐 QiShiImagePipeline 1024 档位，满足详情 255pt @3x 清晰度）。
+    /// 食记详情页大图降采样上限（对齐 AppImagePipeline 1024 档位，满足详情 255pt @3x 清晰度）。
     nonisolated static let mealDetailMaxPixelDimension: CGFloat = 1024
 
     func photoPage(on date: Date, calendar: Calendar, offset: Int, limit: Int) async throws -> MealPhotoPage {
@@ -435,7 +435,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 onMediaAccess?(url)
                 group.addTask {
                     try Task.checkCancellation()
-                    let decoded = await QiShiImagePipeline.shared.load(url: url, maxPixelDimension: maxPixels)
+                    let decoded = await AppImagePipeline.shared.load(url: url, maxPixelDimension: maxPixels)
                     return (index, decoded?.image)
                 }
             }

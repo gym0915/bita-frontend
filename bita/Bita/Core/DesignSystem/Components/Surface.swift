@@ -1,22 +1,22 @@
 /**
- * [INPUT]: depends on SwiftUI, QiShiColor, QiShiRadius, QiShiBorder, and QiShiShadow
- * [OUTPUT]: provides QiShiSurfaceRole, QiShiSurface, qiShiGlassSurface, and qiShiNavigationCapsuleSurface
+ * [INPUT]: depends on SwiftUI, AppColor, AppRadius, AppBorder, and AppShadow
+ * [OUTPUT]: provides AppSurfaceRole, AppSurface, appGlassSurface, and appNavigationCapsuleSurface
  * [POS]: unified surface and iOS 26 Liquid Glass material wrapper within Core/DesignSystem/Components
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
-enum QiShiSurfaceRole: CaseIterable {
+enum AppSurfaceRole: CaseIterable {
     case paper
     case raised
     case floating
 }
 
-struct QiShiSurface<Content: View>: View {
-    let role: QiShiSurfaceRole
+struct AppSurface<Content: View>: View {
+    let role: AppSurfaceRole
     @ViewBuilder let content: Content
 
-    init(role: QiShiSurfaceRole = .paper, @ViewBuilder content: () -> Content) {
+    init(role: AppSurfaceRole = .paper, @ViewBuilder content: () -> Content) {
         self.role = role
         self.content = content()
     }
@@ -26,31 +26,31 @@ struct QiShiSurface<Content: View>: View {
         switch role {
         case .paper:
             content
-                .background(QiShiColor.surfaceCanvas, in: shape)
+                .background(AppColor.surfaceCanvas, in: shape)
         case .raised:
             content
-                .background(QiShiColor.surfaceRaised, in: shape)
-                .overlay { shape.stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline) }
+                .background(AppColor.surfaceRaised, in: shape)
+                .overlay { shape.stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline) }
         case .floating:
             floatingContent
-                .qiShiShadow(.surfaceFloating)
+                .appShadow(.surfaceFloating)
         }
     }
 
     @ViewBuilder
     private var floatingContent: some View {
-        content.qiShiGlassSurface(in: shape, interactive: false, showsFallbackBorder: false)
+        content.appGlassSurface(in: shape, interactive: false, showsFallbackBorder: false)
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
+        RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
     }
 }
 
 extension View {
     /// 设计系统统一的毛玻璃材质表面，集中处理 iOS 26 Liquid Glass（含可选染色）与低版本降级材质。
     @ViewBuilder
-    func qiShiGlassSurface<S: InsettableShape>(
+    func appGlassSurface<S: InsettableShape>(
         in shape: S,
         tint: Color? = nil,
         interactive: Bool = false,
@@ -64,7 +64,7 @@ extension View {
                 background(tint, in: shape)
             } else if showsFallbackBorder {
                 background(.ultraThinMaterial, in: shape)
-                    .overlay(shape.stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline))
+                    .overlay(shape.stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline))
             } else {
                 background(.ultraThinMaterial, in: shape)
             }
@@ -73,9 +73,9 @@ extension View {
 
     /// 胶囊导航/输入框共用的玻璃表面。
     @ViewBuilder
-    func qiShiNavigationCapsuleSurface(interactive: Bool = false) -> some View {
-        qiShiGlassSurface(
-            in: RoundedRectangle(cornerRadius: QiShiRadius.pill, style: .continuous),
+    func appNavigationCapsuleSurface(interactive: Bool = false) -> some View {
+        appGlassSurface(
+            in: RoundedRectangle(cornerRadius: AppRadius.pill, style: .continuous),
             interactive: interactive,
             showsFallbackBorder: true
         )
@@ -83,18 +83,18 @@ extension View {
 }
 
 #if DEBUG
-#Preview("QiShiSurface · Roles") {
-    VStack(spacing: QiShiSpacing.large) {
-        ForEach(QiShiSurfaceRole.allCases, id: \.self) { role in
-            QiShiSurface(role: role) {
+#Preview("AppSurface · Roles") {
+    VStack(spacing: AppSpacing.large) {
+        ForEach(AppSurfaceRole.allCases, id: \.self) { role in
+            AppSurface(role: role) {
                 Text(verbatim: String(describing: role))
-                    .qiShiTypography(.body)
+                    .appTypography(.body)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
             }
         }
     }
     .padding()
-    .background(QiShiColor.surfaceSubtle)
+    .background(AppColor.surfaceSubtle)
 }
 #endif

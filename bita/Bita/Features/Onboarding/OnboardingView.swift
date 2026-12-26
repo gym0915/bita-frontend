@@ -49,7 +49,7 @@ struct OnboardingView: View {
 
             bottomChrome
         }
-        .background(QiShiColor.surfaceCanvas.ignoresSafeArea())
+        .background(AppColor.surfaceCanvas.ignoresSafeArea())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("onboarding-screen")
     }
@@ -60,29 +60,29 @@ struct OnboardingView: View {
 
     private func pageSlide(_ page: OnboardingPage) -> some View {
         let isActive = currentPage == page
-        return VStack(spacing: QiShiSpacing.large) {
-            Spacer(minLength: QiShiSpacing.regular)
+        return VStack(spacing: AppSpacing.large) {
+            Spacer(minLength: AppSpacing.regular)
 
             stageView(for: page, isActive: isActive)
                 .frame(maxWidth: 320)
                 .frame(height: 368)
                 .accessibilityHidden(true)
 
-            VStack(spacing: QiShiSpacing.xSmall) {
+            VStack(spacing: AppSpacing.xSmall) {
                 Text(page.titleKey)
-                    .qiShiTypography(.displayMedium)
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .appTypography(.displayMedium)
+                    .foregroundStyle(AppColor.textPrimary)
                     .multilineTextAlignment(.center)
                 Text(page.subtitleKey)
-                    .qiShiTypography(.callout)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.callout)
+                    .foregroundStyle(AppColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(3)
             }
             .frame(maxWidth: 300)
-            .padding(.horizontal, QiShiSpacing.large)
+            .padding(.horizontal, AppSpacing.large)
 
-            Spacer(minLength: QiShiSpacing.medium)
+            Spacer(minLength: AppSpacing.medium)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -104,22 +104,22 @@ struct OnboardingView: View {
     // =========================================================================
 
     private var bottomChrome: some View {
-        VStack(spacing: QiShiSpacing.large) {
+        VStack(spacing: AppSpacing.large) {
             pageIndicator
 
-            QiShiButton(role: .primary, background: .brand, fillsWidth: true, action: onLogin) {
+            AppButton(role: .primary, background: .brand, fillsWidth: true, action: onLogin) {
                 Text("onboarding.loginAction")
             }
             .accessibilityIdentifier("onboarding-login-button")
         }
         .frame(maxWidth: 400)
-        .padding(.horizontal, QiShiSpacing.large)
-        .padding(.top, QiShiSpacing.small)
-        .padding(.bottom, QiShiSpacing.large)
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.top, AppSpacing.small)
+        .padding(.bottom, AppSpacing.large)
     }
 
     private var pageIndicator: some View {
-        HStack(spacing: QiShiSpacing.xSmall) {
+        HStack(spacing: AppSpacing.xSmall) {
             ForEach(OnboardingPage.allCases) { page in
                 let isSelected = currentPage == page
                 Button {
@@ -128,7 +128,7 @@ struct OnboardingView: View {
                     }
                 } label: {
                     Capsule()
-                        .fill(isSelected ? QiShiColor.brandPrimary : QiShiColor.borderSubtle)
+                        .fill(isSelected ? AppColor.brandPrimary : AppColor.borderSubtle)
                         .frame(width: isSelected ? 22 : 7, height: 7)
                         .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.82), value: isSelected)
                 }

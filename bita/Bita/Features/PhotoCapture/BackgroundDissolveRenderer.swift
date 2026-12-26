@@ -25,7 +25,7 @@ final class BackgroundDissolveRenderer: NSObject, MTKViewDelegate {
     private var started: CFTimeInterval?
     private var finished = false
 
-    init?(view: MTKView, result: PhotoCaptureResult, visionSubjectImage: Data? = nil, cornerRadius: CGFloat = QiShiRadius.card, fillsViewport: Bool = false, cropPreviewRect: CGRect? = nil, completion: @escaping () -> Void) {
+    init?(view: MTKView, result: PhotoCaptureResult, visionSubjectImage: Data? = nil, cornerRadius: CGFloat = AppRadius.card, fillsViewport: Bool = false, cropPreviewRect: CGRect? = nil, completion: @escaping () -> Void) {
         guard let device = view.device, let queue = device.makeCommandQueue(),
               let library = device.makeDefaultLibrary(), let subject = result.subject else { return nil }
         let descriptor = MTLRenderPipelineDescriptor()
@@ -59,7 +59,7 @@ final class BackgroundDissolveRenderer: NSObject, MTKViewDelegate {
     func draw(in view: MTKView) {
         guard !finished else { return }
         let now = CACurrentMediaTime()
-        let progress = started.map { Float((now - $0) / QiShiMotion.photoDissolveDuration) } ?? 0
+        let progress = started.map { Float((now - $0) / AppMotion.photoDissolveDuration) } ?? 0
         guard progress < 1 else { finish(view); return }
         guard let drawable = view.currentDrawable, let pass = view.currentRenderPassDescriptor,
               let command = queue.makeCommandBuffer(), let encoder = command.makeRenderCommandEncoder(descriptor: pass) else {

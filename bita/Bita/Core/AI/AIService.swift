@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖菜谱请求快照、菜谱草稿和图像识别模型。
+ * [INPUT]: 依赖食谱请求快照、食谱草稿和图像识别模型。
  * [OUTPUT]: 提供 AI 服务协议、流式事件和错误类型。
  * [POS]: 提供食谱与图片识别的领域契约及 Debug 测试替身所需的协议。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -55,7 +55,7 @@ extension ObjectRecognizing {
     func recognizeForeground(_ image: Data, language: String, source: String = "未指定", recordID: UUID? = nil) async throws -> ObjectRecognition {
         let requestID = UUID()
         let context = "来源=\(source) 记录ID=\(recordID?.uuidString ?? "无") 请求ID=\(requestID)"
-        QiShiLogger.info(.llm, "前景识别开始 \(context) 语言=\(language) 图片字节数=\(image.count)")
+        AppLogger.info(.llm, "前景识别开始 \(context) 语言=\(language) 图片字节数=\(image.count)")
         let size: PixelSize
         let upload: Data
         do {
@@ -67,17 +67,17 @@ extension ObjectRecognizing {
             try Task.checkCancellation()
         } catch {
             if Task.isCancelled || error is CancellationError {
-                QiShiLogger.info(.llm, "前景识别取消 \(context) 阶段=准备图片")
+                AppLogger.info(.llm, "前景识别取消 \(context) 阶段=准备图片")
                 throw CancellationError()
             }
-            QiShiLogger.error(.llm, "前景图片准备失败 \(context) 错误=\(QiShiLogger.describe(error))")
+            AppLogger.error(.llm, "前景图片准备失败 \(context) 错误=\(AppLogger.describe(error))")
             throw error
         }
-        QiShiLogger.info(.llm, "前景图片准备完成 \(context) 前景尺寸=\(size.width)x\(size.height) 上传字节数=\(upload.count)")
+        AppLogger.info(.llm, "前景图片准备完成 \(context) 前景尺寸=\(size.width)x\(size.height) 上传字节数=\(upload.count)")
         for attempt in 1...3 {
             do {
                 try Task.checkCancellation()
-                QiShiLogger.info(.llm, "前景识别请求 \(context) 次数=\(attempt)/3")
+                AppLogger.info(.llm, "前景识别请求 \(context) 次数=\(attempt)/3")
                 var result = try await ObjectRecognitionLogContext.$requestID.withValue(requestID) {
                     try await recognizeObject(in: upload, language: language)
                 }
@@ -86,26 +86,26 @@ extension ObjectRecognizing {
                     do {
                         result.foregroundCoordinates = try MobileSAMCoordinateMapper().foregroundCoordinates(for: result, size: size)
                     } catch let error as MobileSAMCoordinateMappingError {
-                        QiShiLogger.warning(.llm, "前景坐标换算失败 \(context) 次数=\(attempt)/3 坐标=\(String(describing: result.subjectPoints)) 错误=\(QiShiLogger.describe(error))")
+                        AppLogger.warning(.llm, "前景坐标换算失败 \(context) 次数=\(attempt)/3 坐标=\(String(describing: result.subjectPoints)) 错误=\(AppLogger.describe(error))")
                         throw ObjectRecognitionCoordinateError.invalidCoordinates
                     }
                 }
-                QiShiLogger.info(.llm, "前景识别完成 \(context) 次数=\(attempt)/3 可摆盘=\(String(describing: result.isPlatable)) 归一化坐标=\(String(describing: result.subjectPoints)) 前景像素坐标=\(String(describing: result.foregroundCoordinates?.subjectPoints))")
+                AppLogger.info(.llm, "前景识别完成 \(context) 次数=\(attempt)/3 可摆盘=\(String(describing: result.isPlatable)) 归一化坐标=\(String(describing: result.subjectPoints)) 前景像素坐标=\(String(describing: result.foregroundCoordinates?.subjectPoints))")
                 return result
             } catch is ObjectRecognitionCoordinateError {
                 if attempt == 3 {
-                    QiShiLogger.error(.llm, "前景坐标连续校验失败 \(context) 次数=3/3，将提示用户")
+                    AppLogger.error(.llm, "前景坐标连续校验失败 \(context) 次数=3/3，将提示用户")
                     throw ObjectRecognitionCoordinateError.invalidCoordinates
                 }
-                QiShiLogger.warning(.llm, "前景坐标校验失败 \(context) 次数=\(attempt)/3，将重新请求")
-            } catch let error as QiShiAIError where (error == .emptyResponse || error == .invalidResponse || error == .validationFailed) && !Task.isCancelled {
+                AppLogger.warning(.llm, "前景坐标校验失败 \(context) 次数=\(attempt)/3，将重新请求")
+            } catch let error as AppAIError where (error == .emptyResponse || error == .invalidResponse || error == .validationFailed) && !Task.isCancelled {
                 if attempt == 3 { throw error }
-                QiShiLogger.warning(.llm, "前景结果校验失败 \(context) 次数=\(attempt)/3，将重新请求 错误=\(error)")
+                AppLogger.warning(.llm, "前景结果校验失败 \(context) 次数=\(attempt)/3，将重新请求 错误=\(error)")
             } catch {
-                if Task.isCancelled || error is CancellationError || (error as? QiShiAIError) == .cancelled {
-                    QiShiLogger.info(.llm, "前景识别取消 \(context) 次数=\(attempt)/3")
+                if Task.isCancelled || error is CancellationError || (error as? AppAIError) == .cancelled {
+                    AppLogger.info(.llm, "前景识别取消 \(context) 次数=\(attempt)/3")
                 } else {
-                    QiShiLogger.error(.llm, "前景识别请求失败 \(context) 次数=\(attempt)/3，不重试 错误=\(QiShiLogger.describe(error))")
+                    AppLogger.error(.llm, "前景识别请求失败 \(context) 次数=\(attempt)/3，不重试 错误=\(AppLogger.describe(error))")
                 }
                 throw error
             }
@@ -118,7 +118,7 @@ extension ObjectRecognizing {
 /// 线上环境的识别、营养与摆盘全部由服务端任务完成，本机不再持有任何模型客户端。
 struct ServerManagedObjectRecognizer: ObjectRecognizing {
     func recognizeObject(in image: Data, language: String) async throws -> ObjectRecognition {
-        throw QiShiAIError.serverUnavailable
+        throw AppAIError.serverUnavailable
     }
 }
 
@@ -153,7 +153,7 @@ struct FixtureObjectRecognizer: ObjectRecognizing {
 }
 #endif
 
-enum QiShiAIError: Error, Equatable, Sendable, CustomStringConvertible {
+enum AppAIError: Error, Equatable, Sendable, CustomStringConvertible {
     case offline
     case unauthorized
     case rateLimited

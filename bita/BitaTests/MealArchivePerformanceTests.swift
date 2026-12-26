@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 StickerBackingCache、QiShiImagePipeline、SwiftDataMealPhotoStore 与 MealArchiveViewModel。
+ * [INPUT]: 依赖 StickerBackingCache、AppImagePipeline、SwiftDataMealPhotoStore 与 MealArchiveViewModel。
  * [OUTPUT]: 验证贴纸渲染、图像缓存、食记分页和按日缓存。验证刷新取消后保留照片。
  * [POS]: 食记列表性能和读取状态测试。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -82,8 +82,8 @@ struct MealArchivePerformanceTests {
 
     @Test("列表 640px 档位下 44 张图全部留存于 80MB 缓存不淘汰，详情档位对齐 1024px")
     func listAndDetailImageBucketsAnd44PhotoCacheCapacity() async throws {
-        #expect(QiShiImagePipeline.bucketedPixelDimension(for: SwiftDataMealPhotoStore.mealListMaxPixelDimension) == 640)
-        #expect(QiShiImagePipeline.bucketedPixelDimension(for: SwiftDataMealPhotoStore.mealDetailMaxPixelDimension) == 1024)
+        #expect(AppImagePipeline.bucketedPixelDimension(for: SwiftDataMealPhotoStore.mealListMaxPixelDimension) == 640)
+        #expect(AppImagePipeline.bucketedPixelDimension(for: SwiftDataMealPhotoStore.mealDetailMaxPixelDimension) == 1024)
 
         let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("MealPerf44-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
@@ -97,7 +97,7 @@ struct MealArchivePerformanceTests {
             urls.append(url)
         }
 
-        let pipeline = QiShiImagePipeline(totalCostLimit: 80 * 1024 * 1024, countLimit: 160)
+        let pipeline = AppImagePipeline(totalCostLimit: 80 * 1024 * 1024, countLimit: 160)
         for url in urls {
             let decoded = await pipeline.load(url: url, maxPixelDimension: SwiftDataMealPhotoStore.mealListMaxPixelDimension)
             let image = try #require(decoded?.image)

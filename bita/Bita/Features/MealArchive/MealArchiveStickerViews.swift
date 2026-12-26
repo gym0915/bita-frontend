@@ -89,7 +89,7 @@ struct MealArchivePhotoArtworkView: View {
                           state == .loading || (state == .idle && !photo.isDisplayLocalReady) {
                     Color.clear
                 } else if photo.image.size == .zero {
-                    QiShiIconView(icon: .photo, size: QiShiIconSize.large, isDecorative: false, tint: QiShiColor.textSecondary)
+                    AppIconView(icon: .photo, size: AppIconSize.large, isDecorative: false, tint: AppColor.textSecondary)
                         .frame(maxWidth: .infinity, minHeight: 88)
                         .onAppear { onEnqueueSticker(photo.id) }
                 } else {
@@ -102,7 +102,7 @@ struct MealArchivePhotoArtworkView: View {
             }
             .id(photo.imageVersion)
             .transition(.opacity)
-            .animation(reduceMotion ? nil : .easeOut(duration: QiShiMotion.transitionDuration), value: photo.imageVersion)
+            .animation(reduceMotion ? nil : .easeOut(duration: AppMotion.transitionDuration), value: photo.imageVersion)
         }
     }
 }
@@ -115,8 +115,8 @@ struct MealNameSticker: View {
 
     private var label: some View {
         name
-            .font(QiShiTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 13).weight(.medium))
-            .foregroundStyle(QiShiColor.textPrimary)
+            .font(AppTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 13).weight(.medium))
+            .foregroundStyle(AppColor.textPrimary)
             .multilineTextAlignment(.center)
             .lineLimit(2)
             .frame(width: 92)

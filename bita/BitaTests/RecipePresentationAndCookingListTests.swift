@@ -15,17 +15,17 @@ struct RecipeV16DetailPresentationTests {
 
     @Test("通用时长格式按区间选择单位")
     func durationFormatting() {
-        #expect(QiShiFormat.duration(minutes: 59, locale: chinese) == "59 分钟")
-        #expect(QiShiFormat.duration(minutes: 60, locale: chinese) == "1 小时")
-        #expect(QiShiFormat.duration(minutes: 1_435, locale: chinese) == "23.9 小时")
-        #expect(QiShiFormat.duration(minutes: 1_440, locale: chinese) == "1 天")
-        #expect(QiShiFormat.duration(minutes: 10_079, locale: chinese) == "7 天")
-        #expect(QiShiFormat.duration(minutes: 10_080, locale: chinese) == "1 周")
-        #expect(QiShiFormat.duration(minutes: 43_199, locale: chinese) == "4.3 周")
-        #expect(QiShiFormat.duration(minutes: 43_200, locale: chinese) == "1 个月")
-        #expect(QiShiFormat.duration(minutes: 525_599, locale: chinese) == "12.2 个月")
-        #expect(QiShiFormat.duration(minutes: 525_600, locale: chinese) == "1 年")
-        #expect(QiShiFormat.duration(minutes: 1_051_200, locale: english) == "2 yr")
+        #expect(AppFormat.duration(minutes: 59, locale: chinese) == "59 分钟")
+        #expect(AppFormat.duration(minutes: 60, locale: chinese) == "1 小时")
+        #expect(AppFormat.duration(minutes: 1_435, locale: chinese) == "23.9 小时")
+        #expect(AppFormat.duration(minutes: 1_440, locale: chinese) == "1 天")
+        #expect(AppFormat.duration(minutes: 10_079, locale: chinese) == "7 天")
+        #expect(AppFormat.duration(minutes: 10_080, locale: chinese) == "1 周")
+        #expect(AppFormat.duration(minutes: 43_199, locale: chinese) == "4.3 周")
+        #expect(AppFormat.duration(minutes: 43_200, locale: chinese) == "1 个月")
+        #expect(AppFormat.duration(minutes: 525_599, locale: chinese) == "12.2 个月")
+        #expect(AppFormat.duration(minutes: 525_600, locale: chinese) == "1 年")
+        #expect(AppFormat.duration(minutes: 1_051_200, locale: english) == "2 yr")
     }
 
     @Test("总时长在小时以上时转换单位并保留约数提示")
@@ -217,7 +217,7 @@ struct RecipeV16DetailPresentationTests {
         #expect(store.nextRunningTimer(at: start.addingTimeInterval(35)) == nil)
     }
 
-    @Test("移除菜谱时只清理其计时器")
+    @Test("移除食谱时只清理其计时器")
     @MainActor
     func removingDishCancelsItsTimers() async {
         let store = CookingCountdownStore()
@@ -244,7 +244,7 @@ struct RecipeV16DetailPresentationTests {
 }
 
 struct RecipeV16CookingListTests {
-    @Test("灶单快照的步骤用量和数据与原菜谱一致")
+    @Test("灶单快照的步骤用量和数据与原食谱一致")
     func snapshotPresentation() throws {
         let recipe = try Recipe(confirmedDraft: JSONDecoder().decode(RecipeDraft.self, from: CurrentRecipeFixture.data()))
         let dish = CookingList.DishSnapshot(recipe: recipe)
@@ -374,7 +374,7 @@ struct RecipeV18ContractTests {
         #expect(draft.steps.contains { !$0.highlights.isEmpty })
     }
 
-    @Test("V23 用量限定词和高亮经过草稿、菜谱与持久化往返")
+    @Test("V23 用量限定词和高亮经过草稿、食谱与持久化往返")
     func v23AddedFieldsRoundTrip() throws {
         let use = try JSONDecoder().decode(RecipeDraft.Use.self, from: Data(#"{"at":"备菜","quantity_value":1,"unit":"颗","quantity_modifier":"小","anchor":"洋葱"}"#.utf8))
         #expect(use.quantityModifier == "小")

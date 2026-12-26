@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 ImageIO、AlphaTightCropper、CryptoKit 和 QiShiImagePipeline。
+ * [INPUT]: 依赖 ImageIO、AlphaTightCropper、CryptoKit 和 AppImagePipeline。
  * [OUTPUT]: 提供持久图与前景编码、文件元数据和流式 SHA-256。
  * [POS]: 供保存入库与上传预处理共用。校验候选文件后原子覆写，并刷新本地解码缓存。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -98,7 +98,7 @@ struct MediaImageNormalizer: Sendable {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                QiShiLogger.info(.recipeSync, "透明 HEIC 编码不可用，回退 PNG")
+                AppLogger.info(.recipeSync, "透明 HEIC 编码不可用，回退 PNG")
                 try encodePersistent(image, type: .png, budget: 250_000, to: output)
             }
         }
@@ -197,7 +197,7 @@ struct MediaImageNormalizer: Sendable {
             let metadata = try ImageInput(temporaryURL).metadata(finalURL: input.url, mutated: true)
             try Task.checkCancellation()
             _ = try manager.replaceItemAt(input.url, withItemAt: temporaryURL, options: .usingNewMetadataOnly)
-            QiShiImagePipeline.shared.invalidate(url: input.url)
+            AppImagePipeline.shared.invalidate(url: input.url)
             return metadata
         } catch let error as MediaPreparationError {
             throw error

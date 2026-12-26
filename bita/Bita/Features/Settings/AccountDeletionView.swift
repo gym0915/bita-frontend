@@ -58,17 +58,17 @@ struct AccountDeletionView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: QiShiSpacing.large) {
-                VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
-                    Text("注销账号").qiShiTypography(.settingsTitle).accessibilityAddTraits(.isHeader)
-                    Text(user.displayName + " · " + user.accountSubtitle).qiShiTypography(.callout)
-                        .foregroundStyle(QiShiColor.textSecondary)
+            VStack(alignment: .leading, spacing: AppSpacing.large) {
+                VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
+                    Text("注销账号").appTypography(.settingsTitle).accessibilityAddTraits(.isHeader)
+                    Text(user.displayName + " · " + user.accountSubtitle).appTypography(.callout)
+                        .foregroundStyle(AppColor.textSecondary)
                 }
                 Divider()
                 detail("注销立即生效，无法撤销", "云端食谱、食记和图片将永久删除。本机的食谱、食记、灶单和图片缓存也会清除。加密备份将在保留期结束后删除。")
                 if pending > 0 {
                     Label("还有 \(pending) 项改动未同步，注销后也会删除。", systemImage: "exclamationmark.circle")
-                        .qiShiTypography(.callout).foregroundStyle(QiShiColor.statusError)
+                        .appTypography(.callout).foregroundStyle(AppColor.statusError)
                 }
                 if user.provider == .apple {
                     detail("再次登录会创建新账号", "使用同一个 Apple 账号登录，也无法找回原来的内容。")
@@ -76,21 +76,21 @@ struct AccountDeletionView: View {
                 subscription
                 confirmation("我已了解，注销后所有数据都无法恢复", value: $understood)
             }
-            .padding(QiShiSpacing.large)
+            .padding(AppSpacing.large)
         }
         .safeAreaInset(edge: .bottom) {
-            QiShiButton(role: .destructive, background: .color(QiShiColor.statusError), isLoading: verifying) {
+            AppButton(role: .destructive, background: .color(AppColor.statusError), isLoading: verifying) {
                 if user.provider == .apple { submit() }
                 else { confirmDev = true }
             } label: {
-                Text("验证身份并永久注销").qiShiTypography(.buttonLabel).foregroundStyle(QiShiColor.textInverse)
+                Text("验证身份并永久注销").appTypography(.buttonLabel).foregroundStyle(AppColor.textInverse)
             }
             .disabled(!understood || renewal == .checking || (renewal == .enabled && !billingUnderstood) || verifying)
             .accessibilityIdentifier("deletion-submit")
-            .padding(QiShiSpacing.regular)
-            .background(QiShiColor.surfaceCanvas)
+            .padding(AppSpacing.regular)
+            .background(AppColor.surfaceCanvas)
         }
-        .background(QiShiColor.surfaceCanvas)
+        .background(AppColor.surfaceCanvas)
         .navigationBarBackButtonHidden(verifying)
         .navigationBarTitleDisplayMode(.inline)
         .interactiveDismissDisabled(verifying)
@@ -120,41 +120,41 @@ struct AccountDeletionView: View {
     }
 
     private var subscription: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.small) {
+        VStack(alignment: .leading, spacing: AppSpacing.small) {
             detail("注销不会取消 Apple 订阅", renewal == .unknown
                    ? "暂时无法确认续费状态。请前往 Apple 查看并按需取消订阅。"
                    : "如果已开通自动续费，请在 Apple 订阅中手动取消，以免继续扣费。")
             Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
                 HStack {
-                    Text("管理 Apple 订阅").qiShiTypography(.controlLabel)
+                    Text("管理 Apple 订阅").appTypography(.controlLabel)
                     Image(systemName: "arrow.up.right")
                 }
-                .frame(minHeight: QiShiTouchTarget.minimum)
+                .frame(minHeight: AppTouchTarget.minimum)
             }
-            .tint(QiShiColor.brandPrimary)
+            .tint(AppColor.brandPrimary)
             if renewal == .enabled {
                 confirmation("我知道注销后仍会自动续费", value: $billingUnderstood)
             }
         }
-        .padding(QiShiSpacing.medium)
-        .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: QiShiRadius.card))
+        .padding(AppSpacing.medium)
+        .background(AppColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: AppRadius.card))
     }
 
     private func detail(_ title: String, _ body: String) -> some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
-            Text(title).qiShiTypography(.bodyEmphasized).accessibilityAddTraits(.isHeader)
-            Text(body).qiShiTypography(.callout).foregroundStyle(QiShiColor.textSecondary).lineSpacing(QiShiSpacing.xxSmall)
+        VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
+            Text(title).appTypography(.bodyEmphasized).accessibilityAddTraits(.isHeader)
+            Text(body).appTypography(.callout).foregroundStyle(AppColor.textSecondary).lineSpacing(AppSpacing.xxSmall)
         }
     }
 
     private func confirmation(_ title: String, value: Binding<Bool>) -> some View {
         Button { value.wrappedValue.toggle() } label: {
-            HStack(spacing: QiShiSpacing.small) {
+            HStack(spacing: AppSpacing.small) {
                 Image(systemName: value.wrappedValue ? "checkmark.circle.fill" : "circle")
-                    .font(.title2).foregroundStyle(QiShiColor.brandPrimary)
-                Text(title).qiShiTypography(.callout).multilineTextAlignment(.leading)
+                    .font(.title2).foregroundStyle(AppColor.brandPrimary)
+                Text(title).appTypography(.callout).multilineTextAlignment(.leading)
             }
-            .frame(maxWidth: .infinity, minHeight: QiShiTouchTarget.minimum, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: AppTouchTarget.minimum, alignment: .leading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -204,22 +204,22 @@ struct AccountDeletionResultView: View {
     }
 
     var body: some View {
-        VStack(spacing: QiShiSpacing.large) {
+        VStack(spacing: AppSpacing.large) {
             Spacer()
             if content.icon.isEmpty { ProgressView().controlSize(.large) }
-            else { Image(systemName: content.icon).font(QiShiTypography.symbolFont(QiShiIconSize.display)).foregroundStyle(QiShiColor.brandPrimary) }
-            Text(content.title).qiShiTypography(.title)
-            Text(content.description).qiShiTypography(.body).foregroundStyle(QiShiColor.textSecondary)
+            else { Image(systemName: content.icon).font(AppTypography.symbolFont(AppIconSize.display)).foregroundStyle(AppColor.brandPrimary) }
+            Text(content.title).appTypography(.title)
+            Text(content.description).appTypography(.body).foregroundStyle(AppColor.textSecondary)
             Spacer()
             if session.cleanupRetryUser != nil {
-                QiShiButton { Task { await session.retryDeletionCleanup() } } label: { Text("重新清理") }
+                AppButton { Task { await session.retryDeletionCleanup() } } label: { Text("重新清理") }
             } else if session.deletionOutcome != nil {
-                QiShiButton(action: session.dismissDeletionResult) { Text("完成") }
+                AppButton(action: session.dismissDeletionResult) { Text("完成") }
             }
         }
         .multilineTextAlignment(.center)
-        .padding(QiShiSpacing.large)
+        .padding(AppSpacing.large)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(QiShiColor.surfaceCanvas.ignoresSafeArea())
+        .background(AppColor.surfaceCanvas.ignoresSafeArea())
     }
 }

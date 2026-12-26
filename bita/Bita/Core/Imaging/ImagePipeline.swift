@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Foundation、ImageIO 和 UIKit。
- * [OUTPUT]: 提供 DecodedLocalImage 和 QiShiImagePipeline。
+ * [OUTPUT]: 提供 DecodedLocalImage 和 AppImagePipeline。
  * [POS]: 合并同路径与尺寸档位的图片解码。文件替换与账号退出撤销缓存和在途解码。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -24,8 +24,8 @@ private final class CachedLocalImageBox: NSObject {
 }
 
 /// 统一的本地图片降采样、内存缓存与并发去重管线。
-final class QiShiImagePipeline: @unchecked Sendable {
-    static let shared = QiShiImagePipeline()
+final class AppImagePipeline: @unchecked Sendable {
+    static let shared = AppImagePipeline()
 
     /// 像素分档：提高相近容器尺寸的缓存命中率，同时避免把大图按原分辨率解码进内存。
     private static let pixelBuckets: [Int] = [320, 640, 1024, 1600]

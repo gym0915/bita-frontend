@@ -22,8 +22,8 @@ extension PhotoCaptureViewModel.ExtractionFailure {
 
 struct ViewfinderCorners: Shape {
     func path(in rect: CGRect) -> Path {
-        let length = QiShiSpacing.xLarge
-        let radius = QiShiRadius.card
+        let length = AppSpacing.xLarge
+        let radius = AppRadius.card
         return Path { path in
             for corner in [
                 CGPoint(x: rect.minX, y: rect.minY),
@@ -57,7 +57,7 @@ struct CapturePrimaryButtonStyle: ButtonStyle {
         let isPressed = isEnabled && configuration.isPressed
         Group {
             if isLiveShutter {
-                QiShiShellCaptureFace(
+                AppShellCaptureFace(
                     diameter: 88,
                     captureTrigger: captureTrigger,
                     isPressed: isPressed,
@@ -69,12 +69,12 @@ struct CapturePrimaryButtonStyle: ButtonStyle {
                 configuration.label
                     .frame(width: 72, height: 72)
                     .contentShape(Circle())
-                    .qiShiGlassSurface(
+                    .appGlassSurface(
                         in: Circle(),
-                        tint: QiShiColor.brandPrimary,
+                        tint: AppColor.brandPrimary,
                         interactive: isEnabled
                     )
-                    .qiShiShadow(.surfaceFloating)
+                    .appShadow(.surfaceFloating)
                     .frame(width: 88, height: 88)
             }
         }
@@ -94,7 +94,7 @@ struct CameraControlButtonStyle: ButtonStyle {
         let isPressed = isEnabled && configuration.isPressed
         configuration.label
             .contentShape(Circle())
-            .qiShiCircularNavigationSurface(interactive: isEnabled)
+            .appCircularNavigationSurface(interactive: isEnabled)
             .opacity(isEnabled ? (isPressed ? 0.78 : 1) : 0.38)
             .scaleEffect(reduceMotion ? 1 : (isPressed ? 0.92 : 1))
             .animation(
@@ -113,8 +113,8 @@ final class PhotoCaptureModelStorage: ObservableObject {
 #if DEBUG
         let fixture = ProcessInfo.processInfo.arguments.contains("--ui-testing")
             || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-        let samplePath = fixture ? ProcessInfo.processInfo.environment["YOUPU_PHOTO_SAMPLE"] : nil
-        let sampleDirectory = fixture ? ProcessInfo.processInfo.environment["YOUPU_PHOTO_SUBJECT_DIRECTORY"] : nil
+        let samplePath = fixture ? ProcessInfo.processInfo.environment["TEST_PHOTO_SAMPLE"] : nil
+        let sampleDirectory = fixture ? ProcessInfo.processInfo.environment["TEST_PHOTO_SUBJECT_DIRECTORY"] : nil
         let usesLiveVision = fixture && ProcessInfo.processInfo.arguments.contains("--photo-use-live-vision")
         let resolvedExtractor: any FoodSubjectExtracting = extractor ?? (fixture && !usesLiveVision
             ? FixtureFoodSubjectExtractor(

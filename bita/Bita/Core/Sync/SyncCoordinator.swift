@@ -247,7 +247,7 @@ final class SyncCoordinator {
     }
 
     func handleNetworkLost() {
-        QiShiLogger.info(.recipeSync, "network.lost pending=\(pendingCount) failed=\(failedCount) inFlight=\(inFlightIDs.count)")
+        AppLogger.info(.recipeSync, "network.lost pending=\(pendingCount) failed=\(failedCount) inFlight=\(inFlightIDs.count)")
         debounceTask?.cancel()
         debounceTask = nil
         syncTask?.cancel()
@@ -274,7 +274,7 @@ final class SyncCoordinator {
 
     func closeAccount() {
         closedHadUnsyncedChanges = hasUnsyncedChanges
-        QiShiLogger.info(.recipeSync, "account.close pending=\(pendingCount) failed=\(failedCount) cursor=\(currentCursor)")
+        AppLogger.info(.recipeSync, "account.close pending=\(pendingCount) failed=\(failedCount) cursor=\(currentCursor)")
         closed = true
         recipeMedia?.close()
         syncTask?.cancel()
@@ -346,7 +346,7 @@ final class SyncCoordinator {
         updated.enqueue(mutation, inFlightIDs: inFlightIDs)
         guard updated != queue else { return }
         try saveQueue(updated)
-        QiShiLogger.info(
+        AppLogger.info(
             .recipeSync,
             "enqueue entityId=\(mutation.entityId.uuidString.lowercased()) op=\(mutation.operation.rawValue) baseRev=\(mutation.baseRevision) hasBase=\(mutation.baseSnapshot != nil) queue=\(beforeCount)->\(updated.count) inFlight=\(inFlightIDs.count) online=\(isNetworkAvailable())"
         )
@@ -361,7 +361,7 @@ final class SyncCoordinator {
     @discardableResult
     private func startSynchronization(reason: String, retryFailed: Bool = false) -> Task<ManualSyncOutcome, Never>? {
         guard !closed, isSessionActive(), isNetworkAvailable() else {
-            QiShiLogger.info(
+            AppLogger.info(
                 .recipeSync,
                 "sync.skip reason=\(reason) closed=\(closed) sessionActive=\(isSessionActive()) online=\(isNetworkAvailable()) pending=\(pendingCount)"
             )
@@ -375,11 +375,11 @@ final class SyncCoordinator {
         retryFailedOnNextPass = retryFailedOnNextPass || retryFailed
         if let syncTask {
             needsAnotherPass = true
-            QiShiLogger.info(.recipeSync, "sync.coalesce reason=\(reason) retryFailed=\(retryFailed)")
+            AppLogger.info(.recipeSync, "sync.coalesce reason=\(reason) retryFailed=\(retryFailed)")
             return syncTask
         }
 
-        QiShiLogger.info(.recipeSync, "sync.start reason=\(reason) retryFailed=\(retryFailed) pending=\(pendingCount) failed=\(failedCount) cursor=\(currentCursor)")
+        AppLogger.info(.recipeSync, "sync.start reason=\(reason) retryFailed=\(retryFailed) pending=\(pendingCount) failed=\(failedCount) cursor=\(currentCursor)")
         isSyncing = true
         let task = Task { [self] in await runSynchronization() }
         syncTask = task
@@ -627,7 +627,7 @@ final class SyncCoordinator {
         updated.compactQueuedMutations(inFlightIDs: inFlightIDs)
         try saveQueue(updated)
         if updated.count != beforeCount {
-            QiShiLogger.info(.recipeSync, "queue.compact queue=\(beforeCount)->\(updated.count)")
+            AppLogger.info(.recipeSync, "queue.compact queue=\(beforeCount)->\(updated.count)")
         }
     }
 
@@ -636,7 +636,7 @@ final class SyncCoordinator {
         let summary = batch.map {
             "\($0.entityId.uuidString.lowercased()):\($0.operation.rawValue)@base\($0.baseRevision)#\($0.clientMutationId.uuidString.prefix(8).lowercased())"
         }.joined(separator: ",")
-        QiShiLogger.info(.recipeSync, "push.send count=\(batch.count) items=[\(summary)]")
+        AppLogger.info(.recipeSync, "push.send count=\(batch.count) items=[\(summary)]")
         let newlySentIDs = Set(batch.filter { !$0.awaitingAcknowledgment }.map(\.id))
         // 请求结果未知时保留原幂等键。新编辑排在这条记录之后。
         try setAwaitingAcknowledgment(true, for: newlySentIDs)
@@ -645,7 +645,7 @@ final class SyncCoordinator {
             response = try await api.push(.init(mutations: batch.map(\.dto)), deadline: .now + .seconds(20))
         } catch BackendAPIError.validationError(let message) {
             try checkActive()
-            QiShiLogger.warning(.recipeSync, "push.validationError count=\(batch.count) message=\(message ?? "")")
+            AppLogger.warning(.recipeSync, "push.validationError count=\(batch.count) message=\(message ?? "")")
             try setAwaitingAcknowledgment(false, for: newlySentIDs)
             // =========================================================================
             // 400 毒丸隔离：单条直接标失败，小批量逐条拆推，大批量二分拆推以放行正常记录
@@ -663,7 +663,7 @@ final class SyncCoordinator {
             }
             return
         } catch let error as BackendAPIError where error == .networkUnavailable || error.invalidatesSession {
-            QiShiLogger.warning(.recipeSync, "push.aborted error=\(error) unlocking=\(newlySentIDs.count)")
+            AppLogger.warning(.recipeSync, "push.aborted error=\(error) unlocking=\(newlySentIDs.count)")
             if !closed && !Task.isCancelled {
                 // 请求未送达或会话校验拒绝了请求。只解除本次新增的待确认状态。
                 try? setAwaitingAcknowledgment(false, for: newlySentIDs)
@@ -705,11 +705,11 @@ final class SyncCoordinator {
         let idTag = mutation.entityId.uuidString.lowercased()
         switch result {
         case .applied(let revision, let syncSeq):
-            QiShiLogger.info(.recipeSync, "push.applied entityId=\(idTag) op=\(mutation.operation.rawValue) rev=\(revision) syncSeq=\(syncSeq)")
+            AppLogger.info(.recipeSync, "push.applied entityId=\(idTag) op=\(mutation.operation.rawValue) rev=\(revision) syncSeq=\(syncSeq)")
             needsPullAfterPush = true
             try finish(mutation, revision: revision)
         case .rejected(let reason):
-            QiShiLogger.warning(.recipeSync, "push.rejected entityId=\(idTag) op=\(mutation.operation.rawValue) reason=\(reason.rawValue)")
+            AppLogger.warning(.recipeSync, "push.rejected entityId=\(idTag) op=\(mutation.operation.rawValue) reason=\(reason.rawValue)")
             if reason == .notFound, mutation.operation == .delete {
                 try saveQueue(queue.filter { $0.id != mutation.id })
             } else if reason == .invalidMediaReference,
@@ -797,6 +797,6 @@ final class SyncCoordinator {
     }
 
     private func logFailure(_ error: Error) {
-        QiShiLogger.error(.recipeSync, "sync.failed error=\(QiShiLogger.describe(error))")
+        AppLogger.error(.recipeSync, "sync.failed error=\(AppLogger.describe(error))")
     }
 }

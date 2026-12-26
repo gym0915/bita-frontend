@@ -123,11 +123,11 @@ actor MobileSAMBoxSegmenter: BoxPromptSegmenting {
 }
 
 private final class MobileSAMInferenceWorker: @unchecked Sendable {
-    private let queue = DispatchQueue(label: "com.guqinghua.youpu.mobilesam.inference", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.mobilesam.inference", qos: .userInitiated)
     private let sessionFactory: MobileSAMBoxSegmenter.SessionFactory
     private let idleUnloadTimeout: TimeInterval?
     private let signposter = OSSignposter(
-        subsystem: "com.guqinghua.youpu.mobilesam",
+        subsystem: "com.guqinghua.bita",
         category: "MobileSAM"
     )
     private var session: (any MobileSAMSessionOperating)?
@@ -246,7 +246,7 @@ private final class MobileSAMInferenceWorker: @unchecked Sendable {
         activeSession.clear()
         session = nil
         cachedPhotoID = nil
-        QiShiLogger.info(.samKit, "SAMKit 模型会话已卸载，原因=\(reason)")
+        AppLogger.info(.samKit, "SAMKit 模型会话已卸载，原因=\(reason)")
     }
 
     private func perform(
@@ -255,21 +255,21 @@ private final class MobileSAMInferenceWorker: @unchecked Sendable {
         id: UUID, negativePoints: [[Int]]
     ) throws -> MobileSAMSegmentation {
         let startedAt = Date()
-        QiShiLogger.info(
+        AppLogger.info(
             .samKit,
             "SAMKit 推理开始，照片ID=\(id.uuidString)，画布=\(photo.pixelWidth)x\(photo.pixelHeight)，坐标=[\(box.x0),\(box.y0),\(box.x1),\(box.y1)]"
         )
         do {
             let output = try performInference(photo, box: box, id: id, negativePoints: negativePoints)
-            QiShiLogger.info(
+            AppLogger.info(
                 .samKit,
                 "SAMKit 推理结束，照片ID=\(id.uuidString)，耗时=\(Self.milliseconds(since: startedAt))ms，候选数=\(output.candidateScores.count)"
             )
             return output
         } catch {
-            QiShiLogger.error(
+            AppLogger.error(
                 .samKit,
-                "SAMKit 推理异常，照片ID=\(id.uuidString)，耗时=\(Self.milliseconds(since: startedAt))ms，错误=\(QiShiLogger.describe(error))"
+                "SAMKit 推理异常，照片ID=\(id.uuidString)，耗时=\(Self.milliseconds(since: startedAt))ms，错误=\(AppLogger.describe(error))"
             )
             throw error
         }
@@ -356,22 +356,22 @@ private final class MobileSAMInferenceWorker: @unchecked Sendable {
         }
 
         let modelLoadStartedAt = Date()
-        QiShiLogger.info(.samKit, "SAMKit 模型加载开始，触发来源=\(trigger)")
+        AppLogger.info(.samKit, "SAMKit 模型加载开始，触发来源=\(trigger)")
         let state = signposter.beginInterval("Model Load")
         do {
             let loaded = try sessionFactory()
             signposter.endInterval("Model Load", state)
             session = loaded
-            QiShiLogger.info(
+            AppLogger.info(
                 .samKit,
                 "SAMKit 模型加载结束，触发来源=\(trigger)，耗时=\(Self.milliseconds(since: modelLoadStartedAt))ms"
             )
             return loaded
         } catch {
             signposter.endInterval("Model Load", state)
-            QiShiLogger.error(
+            AppLogger.error(
                 .samKit,
-                "SAMKit 模型加载异常，触发来源=\(trigger)，耗时=\(Self.milliseconds(since: modelLoadStartedAt))ms，错误=\(QiShiLogger.describe(error))"
+                "SAMKit 模型加载异常，触发来源=\(trigger)，耗时=\(Self.milliseconds(since: modelLoadStartedAt))ms，错误=\(AppLogger.describe(error))"
             )
             throw error
         }

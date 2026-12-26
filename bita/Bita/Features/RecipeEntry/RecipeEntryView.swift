@@ -70,7 +70,7 @@ struct RecipeEntryView: View {
         VStack(spacing: 0) {
             header
             RecipePaperEditor(text: Binding(get: { sourceText }, set: { replaceSource($0) }))
-                .padding(.horizontal, QiShiSpacing.regular)
+                .padding(.horizontal, AppSpacing.regular)
             if showsSampleSuggestions {
                 sampleSuggestions
                     .transition(.opacity)
@@ -78,7 +78,7 @@ struct RecipeEntryView: View {
             footer
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: showsSampleSuggestions)
-        .background(QiShiPaperTextureBackground())
+        .background(AppPaperTextureBackground())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recipe-entry-screen")
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -126,21 +126,21 @@ struct RecipeEntryView: View {
 
     private var sampleSuggestions: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: QiShiSpacing.xSmall) {
+            HStack(spacing: AppSpacing.xSmall) {
                 Text("recipeEntry.samples.label")
-                    .foregroundStyle(QiShiColor.textMuted)
+                    .foregroundStyle(AppColor.textMuted)
                 ForEach(SampleRecipe.allCases) { sample in
                     Button {
                         applySample(sample)
                     } label: {
                         Text(LocalizedStringKey(sample.titleKey))
-                            .foregroundStyle(QiShiColor.textSecondary)
-                            .padding(.horizontal, QiShiSpacing.small)
-                            .padding(.vertical, QiShiSpacing.xxSmall + 2)
-                            .background(QiShiColor.surfaceSubtle, in: Capsule())
+                            .foregroundStyle(AppColor.textSecondary)
+                            .padding(.horizontal, AppSpacing.small)
+                            .padding(.vertical, AppSpacing.xxSmall + 2)
+                            .background(AppColor.surfaceSubtle, in: Capsule())
                             .overlay {
                                 Capsule()
-                                    .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                                    .stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
                             }
                             .contentShape(Capsule())
                     }
@@ -148,16 +148,16 @@ struct RecipeEntryView: View {
                     .accessibilityIdentifier("recipe-entry-sample-\(sample.rawValue)")
                 }
             }
-            .padding(.leading, QiShiRecipePaperLayout.textInset + QiShiSpacing.regular)
-            .padding(.trailing, QiShiSpacing.large)
-            .padding(.vertical, QiShiSpacing.xSmall)
+            .padding(.leading, AppRecipePaperLayout.textInset + AppSpacing.regular)
+            .padding(.trailing, AppSpacing.large)
+            .padding(.vertical, AppSpacing.xSmall)
         }
-        .qiShiTypography(.metadata, lineSpacing: 0)
+        .appTypography(.metadata, lineSpacing: 0)
         .accessibilityIdentifier("recipe-entry-samples")
     }
 
     private var footer: some View {
-        HStack(spacing: QiShiSpacing.xSmall) {
+        HStack(spacing: AppSpacing.xSmall) {
             footerAction
                 .id(footerSlot)
                 .transition(.opacity)
@@ -180,14 +180,14 @@ struct RecipeEntryView: View {
                 .transition(.opacity)
             }
         }
-        .qiShiTypography(.metadata, lineSpacing: 0)
-        .foregroundStyle(QiShiColor.textSecondary)
+        .appTypography(.metadata, lineSpacing: 0)
+        .foregroundStyle(AppColor.textSecondary)
         .frame(minHeight: 44)
-        .padding(.leading, QiShiRecipePaperLayout.textInset + QiShiSpacing.regular)
-        .padding(.trailing, QiShiSpacing.large)
+        .padding(.leading, AppRecipePaperLayout.textInset + AppSpacing.regular)
+        .padding(.trailing, AppSpacing.large)
         .overlay(alignment: .top) {
             Rectangle()
-                .fill(QiShiColor.borderSubtle.opacity(0.6))
+                .fill(AppColor.borderSubtle.opacity(0.6))
                 .frame(height: 0.5)
                 .allowsHitTesting(false)
         }
@@ -206,19 +206,19 @@ struct RecipeEntryView: View {
         switch footerSlot {
         case .notice(let notice):
             let isAlert = notice != .clipboardEmpty && notice != .draftRestored
-            let tint = isAlert ? QiShiColor.statusError : QiShiColor.textSecondary
-            HStack(spacing: QiShiSpacing.xxSmall) {
+            let tint = isAlert ? AppColor.statusError : AppColor.textSecondary
+            HStack(spacing: AppSpacing.xxSmall) {
                 Image(systemName: noticeIcon(notice, isAlert: isAlert))
-                    .font(QiShiTypography.symbolFont(12, weight: .semibold))
+                    .font(AppTypography.symbolFont(12, weight: .semibold))
                     .accessibilityHidden(true)
                 Text(LocalizedStringKey(notice.rawValue))
                     .fontWeight(.medium)
                     .lineLimit(1)
             }
             .foregroundStyle(tint)
-            .padding(.horizontal, QiShiSpacing.small)
-            .padding(.vertical, QiShiSpacing.xxSmall + 2)
-            .background(isAlert ? tint.opacity(0.10) : QiShiColor.surfaceSubtle, in: Capsule())
+            .padding(.horizontal, AppSpacing.small)
+            .padding(.vertical, AppSpacing.xxSmall + 2)
+            .background(isAlert ? tint.opacity(0.10) : AppColor.surfaceSubtle, in: Capsule())
         case .undo:
             Button("recipeEntry.footer.undo") {
                 if let clearedSource { replaceSource(clearedSource) }
@@ -226,17 +226,17 @@ struct RecipeEntryView: View {
             .buttonStyle(.plain)
         case .paste:
             Button(action: paste) {
-                HStack(spacing: QiShiSpacing.xxSmall) {
+                HStack(spacing: AppSpacing.xxSmall) {
                     Image(systemName: "doc.on.clipboard")
-                        .font(QiShiTypography.symbolFont(12, weight: .semibold))
+                        .font(AppTypography.symbolFont(12, weight: .semibold))
                         .accessibilityHidden(true)
                     Text("recipeEntry.footer.paste")
                         .fontWeight(.medium)
                 }
-                .foregroundStyle(QiShiColor.textInverse)
-                .padding(.horizontal, QiShiSpacing.regular)
-                .padding(.vertical, QiShiSpacing.xSmall)
-                .background(QiShiColor.brandPrimary, in: Capsule())
+                .foregroundStyle(AppColor.textInverse)
+                .padding(.horizontal, AppSpacing.regular)
+                .padding(.vertical, AppSpacing.xSmall)
+                .background(AppColor.brandPrimary, in: Capsule())
                 .contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -259,7 +259,7 @@ struct RecipeEntryView: View {
     }
 
     private var characterCount: some View {
-        HStack(spacing: QiShiSpacing.xxSmall) {
+        HStack(spacing: AppSpacing.xxSmall) {
             if trimmedSourceLength >= RecipeSourceValidation.warningThreshold {
                 Text(verbatim: "\(trimmedSourceLength.formatted()) / \(RecipeSourceValidation.maximumLength.formatted())")
             } else {
@@ -268,7 +268,7 @@ struct RecipeEntryView: View {
             }
         }
         .monospacedDigit()
-        .foregroundStyle(trimmedSourceLength > RecipeSourceValidation.maximumLength ? QiShiColor.statusError : QiShiColor.textSecondary)
+        .foregroundStyle(trimmedSourceLength > RecipeSourceValidation.maximumLength ? AppColor.statusError : AppColor.textSecondary)
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("recipe-entry-character-count")
@@ -277,21 +277,21 @@ struct RecipeEntryView: View {
     private var header: some View {
         HStack(alignment: .center) {
             Text("recipeEntry.title")
-                .qiShiTypography(.titleEditorial, lineSpacing: 0)
-                .foregroundStyle(QiShiColor.textPrimary)
-            Spacer(minLength: QiShiSpacing.regular)
-            QiShiButton(background: .color(QiShiColor.brandPrimary), size: .icon, fillsWidth: false, action: confirm) {
-                QiShiIconView(icon: .check, size: QiShiIconSize.regular, isDecorative: true, tint: QiShiColor.textInverse)
+                .appTypography(.titleEditorial, lineSpacing: 0)
+                .foregroundStyle(AppColor.textPrimary)
+            Spacer(minLength: AppSpacing.regular)
+            AppButton(background: .color(AppColor.brandPrimary), size: .icon, fillsWidth: false, action: confirm) {
+                AppIconView(icon: .check, size: AppIconSize.regular, isDecorative: true, tint: AppColor.textInverse)
             }
             .opacity(isOutsideLengthRange ? 0.38 : 1)
             .disabled(trimmedSourceLength == 0 || isSubmitting)
             .accessibilityLabel("recipeEntry.confirm")
             .accessibilityIdentifier("recipe-entry-confirm")
         }
-        .padding(.leading, QiShiRecipePaperLayout.textInset + QiShiSpacing.regular)
-        .padding(.trailing, QiShiSpacing.large)
-        .padding(.top, QiShiSpacing.medium)
-        .padding(.bottom, QiShiSpacing.regular)
+        .padding(.leading, AppRecipePaperLayout.textInset + AppSpacing.regular)
+        .padding(.trailing, AppSpacing.large)
+        .padding(.top, AppSpacing.medium)
+        .padding(.bottom, AppSpacing.regular)
     }
 
     private var trimmedSourceLength: Int {
@@ -375,8 +375,8 @@ struct RecipeEntryView: View {
 /// 保留系统选区、输入法与撤销；固定段落行高让自动折行也落在同一纸张网格上。
 private struct RecipePaperEditor: UIViewRepresentable {
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .body) private var lineHeight = QiShiRecipePaperLayout.lineHeight
-    @ScaledMetric(relativeTo: .body) private var fontSize = QiShiRecipePaperLayout.fontSize
+    @ScaledMetric(relativeTo: .body) private var lineHeight = AppRecipePaperLayout.lineHeight
+    @ScaledMetric(relativeTo: .body) private var fontSize = AppRecipePaperLayout.fontSize
     @Binding var text: String
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -390,16 +390,16 @@ private struct RecipePaperEditor: UIViewRepresentable {
 
     func updateUIView(_ view: RecipePaperEditorContainer, context: Context) {
         context.coordinator.parent = self
-        let font = QiShiTypography.bodyUIFont(locale: locale, size: fontSize)
+        let font = AppTypography.bodyUIFont(locale: locale, size: fontSize)
         let paragraph = NSMutableParagraphStyle()
-        let height = max(lineHeight, font.lineHeight + QiShiSpacing.regular)
+        let height = max(lineHeight, font.lineHeight + AppSpacing.regular)
         paragraph.minimumLineHeight = height
         paragraph.maximumLineHeight = height
         let attributes: [NSAttributedString.Key: Any] = [
             .font: font,
-            .foregroundColor: UIColor(QiShiColor.textPrimary),
+            .foregroundColor: UIColor(AppColor.textPrimary),
             .paragraphStyle: paragraph,
-            .kern: fontSize * QiShiRecipePaperLayout.trackingRatio,
+            .kern: fontSize * AppRecipePaperLayout.trackingRatio,
         ]
         // 组合输入期间不重写 attributedText，避免打断中文输入法的候选状态。
         if view.editor.markedTextRange == nil,
@@ -409,10 +409,10 @@ private struct RecipePaperEditor: UIViewRepresentable {
             view.editor.selectedRange = NSRange(location: min(selection.location, (text as NSString).length), length: 0)
         }
         view.editor.typingAttributes = attributes
-        view.editor.tintColor = UIColor(QiShiColor.textPrimary)
+        view.editor.tintColor = UIColor(AppColor.textPrimary)
         view.editor.accessibilityLabel = String(localized: "recipeEntry.input.label", locale: locale)
         var hintAttributes = attributes
-        hintAttributes[.foregroundColor] = UIColor(QiShiColor.textSecondary)
+        hintAttributes[.foregroundColor] = UIColor(AppColor.textSecondary)
         view.placeholder.attributedText = NSAttributedString(
             string: String(localized: "recipeEntry.input.hint", locale: locale),
             attributes: hintAttributes
@@ -445,7 +445,7 @@ private final class RecipePaperEditorContainer: UIView {
     let paper = RecipePaperRulingView()
     let editor = UITextView()
     let placeholder = UILabel()
-    var lineHeight = QiShiRecipePaperLayout.lineHeight
+    var lineHeight = AppRecipePaperLayout.lineHeight
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -454,7 +454,7 @@ private final class RecipePaperEditorContainer: UIView {
         paper.isUserInteractionEnabled = false
         paper.isAccessibilityElement = false
         editor.backgroundColor = .clear
-        editor.textContainerInset = UIEdgeInsets(top: 0, left: QiShiRecipePaperLayout.textInset, bottom: QiShiSpacing.regular, right: QiShiSpacing.xSmall)
+        editor.textContainerInset = UIEdgeInsets(top: 0, left: AppRecipePaperLayout.textInset, bottom: AppSpacing.regular, right: AppSpacing.xSmall)
         editor.textContainer.lineFragmentPadding = 0
         editor.keyboardDismissMode = .interactive
         editor.alwaysBounceVertical = true
@@ -474,10 +474,10 @@ private final class RecipePaperEditorContainer: UIView {
         super.layoutSubviews()
         paper.frame = bounds
         // 只移动编辑视口，不修改段落基线，避免 TextKit 改变每行的实际高度。
-        let textOffset = QiShiRecipePaperLayout.textVerticalOffset
+        let textOffset = AppRecipePaperLayout.textVerticalOffset
         editor.frame = CGRect(x: 0, y: textOffset, width: bounds.width, height: bounds.height - textOffset)
-        let inset = QiShiRecipePaperLayout.textInset
-        let width = max(0, bounds.width - inset - QiShiSpacing.xSmall)
+        let inset = AppRecipePaperLayout.textInset
+        let width = max(0, bounds.width - inset - AppSpacing.xSmall)
         let size = placeholder.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
         placeholder.frame = CGRect(x: inset, y: textOffset, width: width, height: size.height)
         paper.setNeedsDisplay()
@@ -486,27 +486,27 @@ private final class RecipePaperEditorContainer: UIView {
 
 /// 网格按内容偏移绘制，键盘出现及滚动时都不改变文字与横线的相位。
 private final class RecipePaperRulingView: UIView {
-    var lineHeight = QiShiRecipePaperLayout.lineHeight
+    var lineHeight = AppRecipePaperLayout.lineHeight
     var scrollOffset: CGFloat = 0
 
     override func draw(_ rect: CGRect) {
         guard let context = UIGraphicsGetCurrentContext() else { return }
-        let layout = QiShiRecipePaperLayout.self
+        let layout = AppRecipePaperLayout.self
         let first = floor(scrollOffset / lineHeight)
         let rows = Int(ceil(bounds.height / lineHeight)) + 2
         for row in 0..<rows {
             let y = (first + CGFloat(row)) * lineHeight + lineHeight * layout.rulePositionRatio - scrollOffset
-            context.setStrokeColor(UIColor(QiShiColor.textMuted).withAlphaComponent(layout.ruleOpacity).cgColor)
-            context.setLineWidth(QiShiBorder.hairline)
+            context.setStrokeColor(UIColor(AppColor.textMuted).withAlphaComponent(layout.ruleOpacity).cgColor)
+            context.setLineWidth(AppBorder.hairline)
             context.setLineDash(phase: 0, lengths: [layout.dashLength, layout.dashGap])
             context.move(to: CGPoint(x: layout.ruleInset, y: y))
             context.addLine(to: CGPoint(x: bounds.width, y: y))
             context.strokePath()
             context.setLineDash(phase: 0, lengths: [])
             let hole = CGRect(x: layout.holeCenter - layout.holeRadius, y: y - layout.holeRadius, width: layout.holeRadius * 2, height: layout.holeRadius * 2)
-            context.setFillColor(UIColor(QiShiColor.surfaceSubtle).withAlphaComponent(layout.holeOpacity).cgColor)
+            context.setFillColor(UIColor(AppColor.surfaceSubtle).withAlphaComponent(layout.holeOpacity).cgColor)
             context.fillEllipse(in: hole)
-            context.setStrokeColor(UIColor(QiShiColor.shadowPrimary).withAlphaComponent(layout.holeBorderOpacity).cgColor)
+            context.setStrokeColor(UIColor(AppColor.shadowPrimary).withAlphaComponent(layout.holeBorderOpacity).cgColor)
             context.strokeEllipse(in: hole)
         }
     }
@@ -515,7 +515,7 @@ private final class RecipePaperRulingView: UIView {
 /// 确定性的透明纤维贴图只生成一次，浅深色共用纹理并透出语义纸色。
 private enum RecipePaperTexture {
     static let tile: UIImage = {
-        let size = QiShiRecipePaperLayout.textureSize
+        let size = AppRecipePaperLayout.textureSize
         return UIGraphicsImageRenderer(size: CGSize(width: size, height: size)).image { renderer in
             var seed: UInt64 = 14
             func random() -> CGFloat {
@@ -523,8 +523,8 @@ private enum RecipePaperTexture {
                 return CGFloat((seed >> 32) % 10000) / 10000
             }
             let context = renderer.cgContext
-            context.setLineWidth(QiShiBorder.hairline)
-            for _ in 0..<QiShiRecipePaperLayout.fiberCount {
+            context.setLineWidth(AppBorder.hairline)
+            for _ in 0..<AppRecipePaperLayout.fiberCount {
                 let x = random() * size
                 let y = random() * size
                 let length = 1 + random() * 4

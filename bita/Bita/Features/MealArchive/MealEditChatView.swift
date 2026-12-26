@@ -251,7 +251,7 @@ struct MealEditComposer: View {
             HStack(spacing: 8) {
                 ZStack {
                     if recording {
-                        Capsule().fill(QiShiColor.brandPrimary)
+                        Capsule().fill(AppColor.brandPrimary)
                             .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1))
                         Group {
                             if voice.cancelling {
@@ -270,14 +270,14 @@ struct MealEditComposer: View {
                                 ProgressView().controlSize(.small)
                                 Text("正在准备语音模型…")
                             } else {
-                                QiShiIconView(icon: .microphone, size: QiShiIconSize.medium, isDecorative: true)
-                                    .foregroundStyle(QiShiColor.brandPrimary)
+                                AppIconView(icon: .microphone, size: AppIconSize.medium, isDecorative: true)
+                                    .foregroundStyle(AppColor.brandPrimary)
                                 Text(isCorrection ? "按住说这是什么" : "按住说分量")
                             }
                         }
-                        .qiShiTypography(.body)
+                        .appTypography(.body)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .qiShiNavigationCapsuleSurface(interactive: true)
+                        .appNavigationCapsuleSurface(interactive: true)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -303,26 +303,26 @@ struct MealEditComposer: View {
                         voice.release()
                     })
                 if !recording {
-                    QiShiCircularNavigationControl {
+                    AppCircularNavigationControl {
                         Button(action: onCamera) {
-                            QiShiIconView(icon: .capture, size: QiShiIconSize.medium, isDecorative: true)
+                            AppIconView(icon: .capture, size: AppIconSize.medium, isDecorative: true)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text("action.mealCapture"))
                         .accessibilityIdentifier("meal-edit-camera")
                     }
-                    .qiShiCameraTransitionSource(id: "meal-replacement-camera", in: cameraPresentationNamespace)
+                    .appCameraTransitionSource(id: "meal-replacement-camera", in: cameraPresentationNamespace)
                     .transition(.opacity)
                 }
             }
         }
         .animation(reduceMotion ? nil : .spring(duration: 0.25, bounce: 0.08), value: recording)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: voice.cancelling)
-        .padding(.horizontal, QiShiSpacing.regular)
-        .padding(.vertical, QiShiSpacing.xSmall)
+        .padding(.horizontal, AppSpacing.regular)
+        .padding(.vertical, AppSpacing.xSmall)
         .background {
             if !recording {
-                Color.clear.qiShiBottomBarBackdrop()
+                Color.clear.appBottomBarBackdrop()
             }
         }
         .onChange(of: recordingFeedback) { _, feedback in
@@ -384,30 +384,30 @@ struct MealAdjustmentLogView: View {
 
     var body: some View {
         if !visibleItems.isEmpty {
-            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
-                HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.xSmall) {
+            VStack(alignment: .leading, spacing: AppSpacing.regular) {
+                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xSmall) {
                     Text("调整记录")
-                        .qiShiTypography(.caption)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .appTypography(.caption)
+                        .foregroundStyle(AppColor.textSecondary)
                     if visibleItems.count > 1 {
                         Text(verbatim: "· \(visibleItems.count) 次")
-                            .qiShiTypography(.caption)
-                            .foregroundStyle(QiShiColor.textSecondary.opacity(0.8))
+                            .appTypography(.caption)
+                            .foregroundStyle(AppColor.textSecondary.opacity(0.8))
                     }
                 }
 
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
                         let isLast = index == visibleItems.count - 1
-                        HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                        HStack(alignment: .top, spacing: AppSpacing.small) {
                             VStack(spacing: 0) {
                                 Circle()
-                                    .fill(item.status == .failed ? QiShiColor.textSecondary.opacity(0.5) : QiShiColor.textPrimary.opacity(0.75))
+                                    .fill(item.status == .failed ? AppColor.textSecondary.opacity(0.5) : AppColor.textPrimary.opacity(0.75))
                                     .frame(width: 6, height: 6)
                                     .padding(.top, 6)
                                 if !isLast {
                                     Rectangle()
-                                        .fill(QiShiColor.borderSubtle.opacity(0.65))
+                                        .fill(AppColor.borderSubtle.opacity(0.65))
                                         .frame(width: 1)
                                         .frame(maxHeight: .infinity)
                                         .padding(.top, 4)
@@ -415,66 +415,66 @@ struct MealAdjustmentLogView: View {
                             }
                             .frame(width: 10)
 
-                            VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                            VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                                 let trimmedPrompt = item.userText.trimmingCharacters(in: .whitespacesAndNewlines)
                                 if !trimmedPrompt.isEmpty {
-                                    HStack(alignment: .firstTextBaseline, spacing: QiShiSpacing.small) {
+                                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.small) {
                                         Text(verbatim: "“\(trimmedPrompt)”")
-                                            .qiShiTypography(.caption)
-                                            .foregroundStyle(QiShiColor.textSecondary)
+                                            .appTypography(.caption)
+                                            .foregroundStyle(AppColor.textSecondary)
                                             .lineLimit(2)
-                                        Spacer(minLength: QiShiSpacing.xSmall)
+                                        Spacer(minLength: AppSpacing.xSmall)
                                         Text(verbatim: MealLocalDateFormatter.formatMealTime(item.repliedAt ?? item.sentAt, timezoneIdentifier: TimeZone.current.identifier))
-                                            .qiShiTypography(.caption)
-                                            .foregroundStyle(QiShiColor.textSecondary.opacity(0.7))
+                                            .appTypography(.caption)
+                                            .foregroundStyle(AppColor.textSecondary.opacity(0.7))
                                             .fixedSize()
                                     }
                                 }
 
                                 if item.status == .failed {
-                                    HStack(spacing: QiShiSpacing.small) {
+                                    HStack(spacing: AppSpacing.small) {
                                         Text(item.failureMessage ?? "更新失败，请重试")
-                                            .qiShiTypography(.body)
-                                            .foregroundStyle(QiShiColor.textSecondary)
+                                            .appTypography(.body)
+                                            .foregroundStyle(AppColor.textSecondary)
                                         Spacer()
                                         Button("重试") { onRetry(item.id) }
-                                            .qiShiTypography(.caption)
-                                            .foregroundStyle(QiShiColor.textPrimary)
+                                            .appTypography(.caption)
+                                            .foregroundStyle(AppColor.textPrimary)
                                     }
                                 } else {
-                                    VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                                    VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                                         ForEach(Array(item.feedback.enumerated()), id: \.offset) { _, row in
                                             adjustmentRowText(row)
-                                                .qiShiTypography(.body)
+                                                .appTypography(.body)
                                                 .fixedSize(horizontal: false, vertical: true)
                                         }
                                     }
                                 }
                             }
-                            .padding(.bottom, isLast ? 0 : QiShiSpacing.medium)
+                            .padding(.bottom, isLast ? 0 : AppSpacing.medium)
                         }
                     }
                 }
             }
-            .padding(QiShiSpacing.regular)
+            .padding(AppSpacing.regular)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(QiShiColor.surfaceRaised)
-            .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card))
-            .qiShiShadow(.surfaceFloating)
+            .background(AppColor.surfaceRaised)
+            .clipShape(RoundedRectangle(cornerRadius: AppRadius.card))
+            .appShadow(.surfaceFloating)
         }
     }
 
     private func adjustmentRowText(_ row: MealEditChatItem.Feedback) -> Text {
         if row.isWarning {
-            return Text(row.text).foregroundStyle(QiShiColor.textSecondary)
+            return Text(row.text).foregroundStyle(AppColor.textSecondary)
         }
         let parts = row.text.components(separatedBy: " → ")
         if parts.count == 2 {
-            let before = Text(parts[0]).foregroundStyle(QiShiColor.textSecondary)
-            let arrow = Text(" → ").foregroundStyle(QiShiColor.textSecondary.opacity(0.6))
-            let after = Text(parts[1]).foregroundStyle(QiShiColor.textPrimary).fontWeight(.semibold)
+            let before = Text(parts[0]).foregroundStyle(AppColor.textSecondary)
+            let arrow = Text(" → ").foregroundStyle(AppColor.textSecondary.opacity(0.6))
+            let after = Text(parts[1]).foregroundStyle(AppColor.textPrimary).fontWeight(.semibold)
             return Text("\(before)\(arrow)\(after)")
         }
-        return Text(row.text).foregroundStyle(QiShiColor.textPrimary)
+        return Text(row.text).foregroundStyle(AppColor.textPrimary)
     }
 }

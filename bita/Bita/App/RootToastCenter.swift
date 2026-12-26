@@ -98,7 +98,7 @@ struct RootTopToastOverlay: View {
     let onOpenCompletedRecipe: (Recipe) -> Void
 
     var body: some View {
-        VStack(spacing: QiShiSpacing.small) {
+        VStack(spacing: AppSpacing.small) {
             if !suppressesRecipeEntryToasts {
                 RootCompletedRecipeToastSlot(
                     center: center,
@@ -122,14 +122,14 @@ struct RootTopToastOverlay: View {
                     .accessibilityIdentifier("push-route-notice-toast")
             }
         }
-        .padding(.horizontal, QiShiSpacing.regular)
-        .padding(.top, QiShiSpacing.large)
+        .padding(.horizontal, AppSpacing.regular)
+        .padding(.top, AppSpacing.large)
     }
 
     private func capsuleToast(_ text: Text) -> some View {
         text
-            .qiShiTypography(.bodyEmphasized)
-            .padding(QiShiSpacing.regular)
+            .appTypography(.bodyEmphasized)
+            .padding(AppSpacing.regular)
             .background(.regularMaterial, in: Capsule())
     }
 }

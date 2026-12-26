@@ -6,7 +6,7 @@
  */
 import SwiftUI
 
-/// 仅构造展示片段，不改写菜谱正文或已保存的用量。
+/// 仅构造展示片段，不改写食谱正文或已保存的用量。
 struct RecipeStepPresentation: Equatable {
     struct Segment: Equatable {
         var text: String
@@ -101,7 +101,7 @@ struct RecipeStepPresentation: Equatable {
         for (offset, character) in text.enumerated() {
             var value = AttributedString(String(character))
             if highlightedOffsets.contains(characterOffset + offset) {
-                value.backgroundColor = QiShiColor.readingHighlight
+                value.backgroundColor = AppColor.readingHighlight
                 value.inlinePresentationIntent = .stronglyEmphasized
             }
             result += value
@@ -166,7 +166,7 @@ enum RecipeDisplayFormat {
             return statedText
         }
 
-        let formattedTime = QiShiFormat.duration(minutes: minutes, locale: locale)
+        let formattedTime = AppFormat.duration(minutes: minutes, locale: locale)
         guard let statedText, isApproximate(statedText) else { return formattedTime }
         return String(format: localized("recipeDetail.approximateTimeFormat", locale: locale), locale: locale, formattedTime)
     }

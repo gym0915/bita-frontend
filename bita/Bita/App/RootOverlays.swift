@@ -36,18 +36,18 @@ struct RootBottomOverlayContainer: View {
         ZStack(alignment: .bottom) {
             if showsBottomNavigation {
                 ZStack {
-                    QiShiNavigationBackdrop(featherEdge: .top)
-                        .padding(.bottom, -QiShiSpacing.large)
+                    AppNavigationBackdrop(featherEdge: .top)
+                        .padding(.bottom, -AppSpacing.large)
                         .ignoresSafeArea(.container, edges: .bottom)
                     if router.selectedSection == .home {
-                        // 模糊背景接收空白处点击，避免穿透到下方菜谱。
+                        // 模糊背景接收空白处点击，避免穿透到下方食谱。
                         Color.clear
                             .contentShape(Rectangle())
                             .onTapGesture { }
                             .accessibilityHidden(true)
                     }
                 }
-                .frame(height: 28 + QiShiSpacing.xSmall)
+                .frame(height: 28 + AppSpacing.xSmall)
                 .allowsHitTesting(!isBottomNavigationHidden)
                 .transition(.identity)
             }
@@ -75,9 +75,9 @@ struct RootBottomOverlayContainer: View {
                 onCookingNutritionTapped: onCookingNutritionTapped,
                 isAddingCookingMeals: isAddingCookingMeals
             )
-            .padding(.horizontal, QiShiSpacing.large)
-            .padding(.top, QiShiSpacing.xSmall)
-            .padding(.bottom, QiShiSpacing.xSmall)
+            .padding(.horizontal, AppSpacing.large)
+            .padding(.top, AppSpacing.xSmall)
+            .padding(.bottom, AppSpacing.xSmall)
             .opacity(showsBottomNavigation ? 1 : 0)
             .allowsHitTesting(showsBottomNavigation)
             .accessibilityHidden(!showsBottomNavigation)
@@ -110,7 +110,7 @@ private struct AppBottomNavigation: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: QiShiSpacing.small) {
+        HStack(alignment: .center, spacing: AppSpacing.small) {
             RunningTimerCapsuleSlot(
                 countdownStore: countdownStore,
                 onTimerTapped: onTimerTapped
@@ -121,52 +121,52 @@ private struct AppBottomNavigation: View {
             if showsTrailingAction {
                 Group {
                     if router.selectedSection == .cookingList {
-                        QiShiSectionNavigationActions(
+                        AppSectionNavigationActions(
                             large: true,
-                            tint: QiShiColor.brandPrimary
+                            tint: AppColor.brandPrimary
                         ) {
                             Button {
                                 onCookingNutritionTapped()
                             } label: {
-                                QiShiIconView(
+                                AppIconView(
                                     icon: .nutritionAnalysis,
                                     size: 24,
                                     isDecorative: true,
-                                    tint: QiShiColor.textInverse
+                                    tint: AppColor.textInverse
                                 )
                             }
                             .disabled(isAddingCookingMeals)
                         }
                     } else if router.selectedSection == .calendar || router.selectedSection == .mealArchive {
-                        QiShiSectionNavigationActions(
+                        AppSectionNavigationActions(
                             large: true,
-                            tint: QiShiColor.brandPrimary
+                            tint: AppColor.brandPrimary
                         ) {
                             Button {
                                 router.presentContextualAction()
                             } label: {
-                                QiShiIconView(
+                                AppIconView(
                                     icon: .capture,
                                     size: 24,
                                     isDecorative: true,
-                                    tint: QiShiColor.textInverse
+                                    tint: AppColor.textInverse
                                 )
                             }
                         }
-                        .qiShiCameraTransitionSource(id: "meal-camera", in: cameraPresentationNamespace)
+                        .appCameraTransitionSource(id: "meal-camera", in: cameraPresentationNamespace)
                     } else {
-                        QiShiSectionNavigationActions(
+                        AppSectionNavigationActions(
                             large: true,
-                            tint: QiShiColor.brandPrimary
+                            tint: AppColor.brandPrimary
                         ) {
                             Button {
                                 router.presentContextualAction()
                             } label: {
-                                QiShiIconView(
+                                AppIconView(
                                     icon: .plus,
                                     size: 24,
                                     isDecorative: true,
-                                    tint: QiShiColor.textInverse
+                                    tint: AppColor.textInverse
                                 )
                             }
                         }
@@ -271,7 +271,7 @@ private struct RunningTimerCapsuleSlot: View {
         .compositingGroup()
         .scaleEffect(timer != nil || reduceMotion ? 1 : 0.001, anchor: .leading)
         .opacity(timer != nil ? 1 : 0)
-        .animation(QiShiMotion.timerCapsuleVisibility(reduceMotion: reduceMotion), value: timer != nil)
+        .animation(AppMotion.timerCapsuleVisibility(reduceMotion: reduceMotion), value: timer != nil)
         .accessibilityHidden(timer == nil)
         .allowsHitTesting(timer != nil)
         .onChange(of: timer, initial: true) { _, current in
@@ -287,20 +287,20 @@ private struct RunningTimerCapsuleSlot: View {
         let ringColor = timerAccentColor(for: timer)
         let showsQueueBadge = timer.queueCount > 1
 
-        return HStack(spacing: QiShiSpacing.small) {
+        return HStack(spacing: AppSpacing.small) {
             timerProgressRing(progress: timer.remainingProgress, color: ringColor, size: 34, iconSize: 15)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
-                    .qiShiTypography(.caption, lineSpacing: 0)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.caption, lineSpacing: 0)
+                    .foregroundStyle(AppColor.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Text(time)
-                    .qiShiTypography(.quantity, lineSpacing: 0)
+                    .appTypography(.quantity, lineSpacing: 0)
                     .fontWeight(.medium)
                     .monospacedDigit()
-                    .foregroundStyle(timer.remainingSeconds == 0 ? QiShiColor.brandPrimary : QiShiColor.textPrimary)
+                    .foregroundStyle(timer.remainingSeconds == 0 ? AppColor.brandPrimary : AppColor.textPrimary)
                     .lineLimit(1)
                     .contentTransition(.numericText(countsDown: true))
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: timer.remainingSeconds)
@@ -309,32 +309,32 @@ private struct RunningTimerCapsuleSlot: View {
 
             if showsQueueBadge {
                 Rectangle()
-                    .fill(QiShiColor.borderSubtle)
-                    .frame(width: QiShiBorder.hairline, height: 22)
+                    .fill(AppColor.borderSubtle)
+                    .frame(width: AppBorder.hairline, height: 22)
                     .accessibilityHidden(true)
 
                 Text(timer.queueCount, format: .number)
-                    .qiShiTypography(.metadata, lineSpacing: 0)
+                    .appTypography(.metadata, lineSpacing: 0)
                     .fontWeight(.medium)
                     .monospacedDigit()
-                    .foregroundStyle(QiShiColor.brandPrimary)
+                    .foregroundStyle(AppColor.brandPrimary)
                     .padding(.horizontal, 6)
                     .frame(minWidth: 24, minHeight: 24)
-                    .background(QiShiColor.brandPrimary.opacity(0.10), in: Capsule())
+                    .background(AppColor.brandPrimary.opacity(0.10), in: Capsule())
             }
         }
-        .padding(.leading, QiShiSpacing.small)
-        .padding(.trailing, showsQueueBadge ? QiShiSpacing.small : QiShiSpacing.regular)
+        .padding(.leading, AppSpacing.small)
+        .padding(.trailing, showsQueueBadge ? AppSpacing.small : AppSpacing.regular)
         .frame(height: 56)
-        .qiShiNavigationCapsuleSurface(interactive: true)
+        .appNavigationCapsuleSurface(interactive: true)
         .background {
             if showsQueueBadge {
                 Capsule()
-                    .fill(QiShiColor.surfaceRaised.opacity(0.75))
+                    .fill(AppColor.surfaceRaised.opacity(0.75))
                     .overlay {
-                        Capsule().stroke(QiShiColor.borderSubtle.opacity(0.8), lineWidth: QiShiBorder.hairline)
+                        Capsule().stroke(AppColor.borderSubtle.opacity(0.8), lineWidth: AppBorder.hairline)
                     }
-                    .padding(.horizontal, QiShiSpacing.small)
+                    .padding(.horizontal, AppSpacing.small)
                     .offset(y: 4)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -355,20 +355,20 @@ private struct RunningTimerCapsuleSlot: View {
         let title = timer.label.isEmpty ? String(localized: "cookingList.timer.countdown") : timer.label
         let ringColor = timerAccentColor(for: timer)
 
-        return HStack(spacing: QiShiSpacing.xSmall) {
+        return HStack(spacing: AppSpacing.xSmall) {
             timerProgressRing(progress: timer.remainingProgress, color: ringColor, size: 26, iconSize: 12)
             Text(time)
-                .qiShiTypography(.quantity, lineSpacing: 0)
+                .appTypography(.quantity, lineSpacing: 0)
                 .fontWeight(.medium)
                 .monospacedDigit()
-                .foregroundStyle(timer.remainingSeconds == 0 ? QiShiColor.brandPrimary : QiShiColor.textPrimary)
+                .foregroundStyle(timer.remainingSeconds == 0 ? AppColor.brandPrimary : AppColor.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .contentTransition(.numericText(countsDown: true))
         }
-        .padding(.horizontal, QiShiSpacing.small)
+        .padding(.horizontal, AppSpacing.small)
         .frame(height: 56)
-        .qiShiNavigationCapsuleSurface(interactive: true)
+        .appNavigationCapsuleSurface(interactive: true)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(time))
@@ -378,13 +378,13 @@ private struct RunningTimerCapsuleSlot: View {
     private func timerProgressRing(progress: Double, color: Color, size: CGFloat, iconSize: CGFloat) -> some View {
         ZStack {
             Circle()
-                .stroke(QiShiColor.borderSubtle, lineWidth: 2.2)
+                .stroke(AppColor.borderSubtle, lineWidth: 2.2)
             Circle()
                 .trim(from: 0, to: progress)
                 .stroke(color, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
                 .rotationEffect(.degrees(-90))
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: progress)
-            QiShiIconView(icon: .recipeTime, size: iconSize, isDecorative: true, tint: color)
+            AppIconView(icon: .recipeTime, size: iconSize, isDecorative: true, tint: color)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -392,9 +392,9 @@ private struct RunningTimerCapsuleSlot: View {
 
     private func timerAccentColor(for timer: CookingCountdownStore.RunningTimer) -> Color {
         if timer.remainingSeconds > 0 && timer.remainingSeconds <= 60 {
-            return QiShiColor.statusWarning
+            return AppColor.statusWarning
         }
-        return QiShiColor.brandPrimary
+        return AppColor.brandPrimary
     }
 
     private func formattedTime(_ remainingSeconds: Int) -> String {
@@ -470,7 +470,7 @@ struct RootMealCaptureFlowView: View {
     private func openConfirmedMeal(_ result: PhotoCaptureResult, image: UIImage?) {
         mealArchive.ensureVisiblePhoto(result)
         confirmedMealImage = image
-        withAnimation(QiShiMotion.photoStickerLanding(reduceMotion: reduceMotion)) {
+        withAnimation(AppMotion.photoStickerLanding(reduceMotion: reduceMotion)) {
             onConfirmedNavigateToCalendar()
             confirmedMealID = result.id
         }
@@ -484,8 +484,8 @@ struct RecipeLibraryEmptyGuide: View {
     var body: some View {
         RecipeLibraryEmptyArrow()
             .trim(from: 0, to: drawProgress)
-            .stroke(QiShiColor.textMuted.opacity(0.7), style: StrokeStyle(
-                lineWidth: QiShiBorder.emphasized, lineCap: .round, lineJoin: .round, dash: [5, 5]
+            .stroke(AppColor.textMuted.opacity(0.7), style: StrokeStyle(
+                lineWidth: AppBorder.emphasized, lineCap: .round, lineJoin: .round, dash: [5, 5]
             ))
             .onAppear {
                 if reduceMotion {
@@ -503,12 +503,12 @@ struct RecipeLibraryEmptyGuide: View {
 private struct RecipeLibraryEmptyArrow: Shape {
     func path(in rect: CGRect) -> Path {
         let start = CGPoint(
-            x: rect.midX + QiShiSpacing.xLarge,
-            y: rect.midY + QiShiSpacing.screen + QiShiSpacing.xLarge + 56
+            x: rect.midX + AppSpacing.xLarge,
+            y: rect.midY + AppSpacing.screen + AppSpacing.xLarge + 56
         )
         let buttonCenter = CGPoint(
-            x: rect.maxX - QiShiSpacing.regular - 28,
-            y: rect.maxY - QiShiSpacing.xSmall - 28
+            x: rect.maxX - AppSpacing.regular - 28,
+            y: rect.maxY - AppSpacing.xSmall - 28
         )
         let tip = CGPoint(x: buttonCenter.x - 17, y: buttonCenter.y - 34)
         let lastControl = CGPoint(x: tip.x - 35, y: tip.y - 26)
@@ -572,7 +572,7 @@ struct AppSheetView: View {
             )
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
-            .presentationBackground(QiShiColor.surfaceCanvas)
+            .presentationBackground(AppColor.surfaceCanvas)
         } else {
             NavigationStack {
                 PlaceholderContent(
@@ -675,23 +675,23 @@ struct RecipeDetailScreen: View {
 }
 
 struct PlaceholderContent: View {
-    let icon: QiShiIcon
+    let icon: AppIcon
     let title: LocalizedStringKey
     let message: LocalizedStringKey
 
     var body: some View {
-        VStack(spacing: QiShiSpacing.regular) {
-            QiShiIconView(icon: icon, size: QiShiIconSize.display, isDecorative: true)
+        VStack(spacing: AppSpacing.regular) {
+            AppIconView(icon: icon, size: AppIconSize.display, isDecorative: true)
             Text(title)
-                .qiShiTypography(.title)
+                .appTypography(.title)
             Text(message)
-                .qiShiTypography(.body)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.body)
+                .foregroundStyle(AppColor.textSecondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(QiShiSpacing.large)
-        .background(QiShiColor.surfaceCanvas)
+        .padding(AppSpacing.large)
+        .background(AppColor.surfaceCanvas)
     }
 }
 

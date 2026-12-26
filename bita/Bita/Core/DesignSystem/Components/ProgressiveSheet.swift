@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SwiftUI PresentationDetent 与设计系统圆角令牌 QiShiRadius。
+ * [INPUT]: 依赖 SwiftUI PresentationDetent 与设计系统圆角令牌 AppRadius。
  * [OUTPUT]: 提供 ProgressiveSheetStage、ProgressiveSheetDetentPolicy、PresentationDetent.progressivePeek 与 View.progressiveSheet 修饰器。
  * [POS]: 设计系统渐进披露抽屉规范入口，供食记、食谱、灶单与通用抽屉复用半屏起跳到全屏展开的统一交互。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -80,7 +80,7 @@ private struct ProgressiveSheetModifier: ViewModifier {
         content
             .presentationDetents([.progressivePeek, .large], selection: detentSelection)
             .presentationDragIndicator(.visible)
-            .presentationCornerRadius(QiShiRadius.sheet)
+            .presentationCornerRadius(AppRadius.sheet)
     }
 }
 

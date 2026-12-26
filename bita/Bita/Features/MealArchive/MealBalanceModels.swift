@@ -77,17 +77,17 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         }
     }
 
-    /// 8 大类饮食色谱颜色，统一消费 `QiShiColor` 设计令牌。
+    /// 8 大类饮食色谱颜色，统一消费 `AppColor` 设计令牌。
     var paletteColor: Color {
         switch self {
-        case .grainsTubers: QiShiColor.mealBalanceGrains
-        case .vegetablesMushrooms: QiShiColor.mealBalanceVegetables
-        case .fruits: QiShiColor.mealBalanceFruits
-        case .meatPoultrySeafood: QiShiColor.mealBalanceMeat
-        case .eggs: QiShiColor.mealBalanceEggs
-        case .legumesSoy: QiShiColor.mealBalanceLegumes
-        case .nutsSeeds: QiShiColor.mealBalanceNuts
-        case .dairy: QiShiColor.mealBalanceDairy
+        case .grainsTubers: AppColor.mealBalanceGrains
+        case .vegetablesMushrooms: AppColor.mealBalanceVegetables
+        case .fruits: AppColor.mealBalanceFruits
+        case .meatPoultrySeafood: AppColor.mealBalanceMeat
+        case .eggs: AppColor.mealBalanceEggs
+        case .legumesSoy: AppColor.mealBalanceLegumes
+        case .nutsSeeds: AppColor.mealBalanceNuts
+        case .dairy: AppColor.mealBalanceDairy
         }
     }
 
@@ -217,17 +217,17 @@ enum MealPlantBloomKind: String, CaseIterable, Identifiable, Hashable, Sendable 
 
     var tintColor: Color {
         switch self {
-        case .grains: QiShiColor.BloomPalette.grains
-        case .vegetables: QiShiColor.BloomPalette.vegetables
-        case .fruits: QiShiColor.BloomPalette.fruits
-        case .eggs: QiShiColor.BloomPalette.eggs
-        case .legumes: QiShiColor.BloomPalette.legumes
-        case .dairy: QiShiColor.BloomPalette.dairy
-        case .seafood: QiShiColor.BloomPalette.seafood
-        case .redMeat: QiShiColor.BloomPalette.redMeat
-        case .poultry: QiShiColor.BloomPalette.poultry
-        case .nuts: QiShiColor.BloomPalette.nuts
-        case .teaCoffee: QiShiColor.BloomPalette.teaCoffee
+        case .grains: AppColor.BloomPalette.grains
+        case .vegetables: AppColor.BloomPalette.vegetables
+        case .fruits: AppColor.BloomPalette.fruits
+        case .eggs: AppColor.BloomPalette.eggs
+        case .legumes: AppColor.BloomPalette.legumes
+        case .dairy: AppColor.BloomPalette.dairy
+        case .seafood: AppColor.BloomPalette.seafood
+        case .redMeat: AppColor.BloomPalette.redMeat
+        case .poultry: AppColor.BloomPalette.poultry
+        case .nuts: AppColor.BloomPalette.nuts
+        case .teaCoffee: AppColor.BloomPalette.teaCoffee
         }
     }
 }

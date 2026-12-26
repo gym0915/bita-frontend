@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Foundation、MediaImageNormalizer 与 QiShiImagePipeline。
+ * [INPUT]: 依赖 Foundation、MediaImageNormalizer 与 AppImagePipeline。
  * [OUTPUT]: 提供账号隔离的食记媒体文件读写、活跃路径追踪、待删队列与孤儿图片清理器 MealMediaFileStore。
  * [POS]: 从 SwiftDataMealPhotoStore 剥离磁盘图片生命周期管理，消除全局静态 activeImagePaths 共享状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -114,7 +114,7 @@ final class MealMediaFileStore {
         var pending = (try? Data(contentsOf: cleanupURL)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
         let rootPath = directory.standardizedFileURL.path
         for url in urls where url.deletingLastPathComponent().standardizedFileURL.path == rootPath {
-            QiShiImagePipeline.shared.invalidate(url: url)
+            AppImagePipeline.shared.invalidate(url: url)
             do { try FileManager.default.removeItem(at: url) }
             catch where (error as NSError).code == NSFileNoSuchFileError { }
             catch { pending.append(url.lastPathComponent) }

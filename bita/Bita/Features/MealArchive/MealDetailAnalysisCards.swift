@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SwiftUI、食记分析文案和 QiShi 设计系统。
+ * [INPUT]: 依赖 SwiftUI、食记分析文案和 设计系统。
  * [OUTPUT]: 提供食记分析的加载骨架和失败重试卡。
  * [POS]: 食记详情在分析期间显示骨架，失败时转发重试操作。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -11,41 +11,41 @@ struct MealAnalysisRetryCard: View {
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(spacing: QiShiSpacing.regular) {
-            QiShiIconView(icon: .warning, size: 18, isDecorative: true, tint: QiShiColor.iconSecondary)
+        VStack(spacing: AppSpacing.regular) {
+            AppIconView(icon: .warning, size: 18, isDecorative: true, tint: AppColor.iconSecondary)
                 .frame(width: 40, height: 40)
-                .background(QiShiColor.surfaceSubtle, in: Circle())
+                .background(AppColor.surfaceSubtle, in: Circle())
 
             Text("mealDetail.analysisRetryMessage")
-                .qiShiTypography(.callout)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.callout)
+                .foregroundStyle(AppColor.textSecondary)
                 .multilineTextAlignment(.center)
 
-            QiShiButton(role: .secondary, background: .glass, fillsWidth: false, action: onRetry) {
-                HStack(spacing: QiShiSpacing.xSmall) {
-                    QiShiIconView(icon: .retry, size: QiShiIconSize.small, isDecorative: true, tint: QiShiColor.iconPrimary)
+            AppButton(role: .secondary, background: .glass, fillsWidth: false, action: onRetry) {
+                HStack(spacing: AppSpacing.xSmall) {
+                    AppIconView(icon: .retry, size: AppIconSize.small, isDecorative: true, tint: AppColor.iconPrimary)
                     Text("mealEdit.retry")
                 }
             }
             .accessibilityIdentifier("meal-detail-retry")
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, QiShiSpacing.xLarge)
-        .padding(.horizontal, QiShiSpacing.large)
-        .background(QiShiColor.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous))
+        .padding(.vertical, AppSpacing.xLarge)
+        .padding(.horizontal, AppSpacing.large)
+        .background(AppColor.surfaceRaised)
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
-                .strokeBorder(QiShiColor.borderSubtle.opacity(0.55), lineWidth: QiShiBorder.hairline)
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .strokeBorder(AppColor.borderSubtle.opacity(0.55), lineWidth: AppBorder.hairline)
         }
-        .qiShiShadow(.surfaceFloating)
+        .appShadow(.surfaceFloating)
     }
 }
 
 struct MealAnalysisSkeletonView: View {
     var body: some View {
-        QiShiSkeletonSweep { progress in
-            VStack(alignment: .leading, spacing: QiShiSpacing.large) {
+        AppSkeletonSweep { progress in
+            VStack(alignment: .leading, spacing: AppSpacing.large) {
                 nutritionCard(progress: progress)
             }
         }
@@ -53,15 +53,15 @@ struct MealAnalysisSkeletonView: View {
 
     private func nutritionCard(progress: CGFloat?) -> some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
-                HStack(alignment: .center, spacing: QiShiSpacing.small) {
+            VStack(alignment: .leading, spacing: AppSpacing.regular) {
+                HStack(alignment: .center, spacing: AppSpacing.small) {
                     skeletonBar(width: 138, height: 22, emphasized: true)
-                    Spacer(minLength: QiShiSpacing.small)
+                    Spacer(minLength: AppSpacing.small)
                     skeletonBar(width: 66, height: 15)
                 }
-                HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                HStack(alignment: .top, spacing: AppSpacing.small) {
                     ForEach(0..<4, id: \.self) { index in
-                        VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                        VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                             skeletonBar(width: index == 2 ? 40 : 32, height: 11)
                             skeletonBar(width: 48, height: 15, emphasized: true)
                         }
@@ -69,45 +69,45 @@ struct MealAnalysisSkeletonView: View {
                     }
                 }
             }
-            .padding(QiShiSpacing.regular)
+            .padding(AppSpacing.regular)
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Rectangle()
-                .fill(QiShiColor.borderSubtle.opacity(0.45))
-                .frame(height: QiShiBorder.hairline)
-                .padding(.horizontal, QiShiSpacing.regular)
+                .fill(AppColor.borderSubtle.opacity(0.45))
+                .frame(height: AppBorder.hairline)
+                .padding(.horizontal, AppSpacing.regular)
 
-            VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+            VStack(alignment: .leading, spacing: AppSpacing.regular) {
                 foodSkeletonRow(titleWidth: 116, energyWidth: 54, showsNutrients: true)
                 foodSkeletonRow(titleWidth: 88, energyWidth: 48, showsNutrients: false)
             }
-            .padding(QiShiSpacing.regular)
+            .padding(AppSpacing.regular)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .qiShiSkeletonShimmer(progress: progress)
-        .background(QiShiColor.surfaceRaised)
-        .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous))
+        .appSkeletonShimmer(progress: progress)
+        .background(AppColor.surfaceRaised)
+        .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
-                .strokeBorder(QiShiColor.borderSubtle.opacity(0.55), lineWidth: QiShiBorder.hairline)
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .strokeBorder(AppColor.borderSubtle.opacity(0.55), lineWidth: AppBorder.hairline)
         }
-        .qiShiShadow(.surfaceFloating)
+        .appShadow(.surfaceFloating)
     }
 
     private func foodSkeletonRow(titleWidth: CGFloat, energyWidth: CGFloat, showsNutrients: Bool) -> some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.small) {
-            HStack(spacing: QiShiSpacing.xSmall) {
+        VStack(alignment: .leading, spacing: AppSpacing.small) {
+            HStack(spacing: AppSpacing.xSmall) {
                 Circle()
-                    .fill(QiShiColor.surfaceSubtle)
+                    .fill(AppColor.surfaceSubtle)
                     .frame(width: 18, height: 18)
                 skeletonBar(width: titleWidth, height: 16, emphasized: true)
-                Spacer(minLength: QiShiSpacing.small)
+                Spacer(minLength: AppSpacing.small)
                 skeletonBar(width: energyWidth, height: 13)
             }
             if showsNutrients {
-                HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                HStack(alignment: .top, spacing: AppSpacing.small) {
                     ForEach(0..<4, id: \.self) { _ in
-                        VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                        VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                             skeletonBar(width: 28, height: 10)
                             skeletonBar(width: 38, height: 13)
                         }
@@ -120,7 +120,7 @@ struct MealAnalysisSkeletonView: View {
 
     private func skeletonBar(width: CGFloat? = nil, height: CGFloat, emphasized: Bool = false) -> some View {
         RoundedRectangle(cornerRadius: height / 2, style: .continuous)
-            .fill(emphasized ? QiShiColor.borderSubtle.opacity(0.68) : QiShiColor.surfaceSubtle)
+            .fill(emphasized ? AppColor.borderSubtle.opacity(0.68) : AppColor.surfaceSubtle)
             .frame(width: width, height: height)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .leading)
     }

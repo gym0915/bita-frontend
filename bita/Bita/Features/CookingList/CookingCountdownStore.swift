@@ -299,13 +299,13 @@ final class CookingCountdownStore {
                         title: LocalizedStringResource("cookingList.timer.alarm.finished"),
                         stopButton: AlarmButton(
                             text: LocalizedStringResource("common.done"),
-                            textColor: QiShiColor.textInverse,
+                            textColor: AppColor.textInverse,
                             systemImageName: "xmark"
                         )
                     )
                 ),
                 metadata: CookingTimerAlarmMetadata(),
-                tintColor: QiShiColor.brandPrimary
+                tintColor: AppColor.brandPrimary
             )
             let configuration = AlarmManager.AlarmConfiguration<CookingTimerAlarmMetadata>.timer(
                 duration: duration,

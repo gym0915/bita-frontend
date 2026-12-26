@@ -1,6 +1,6 @@
 /**
- * [INPUT]: depends on QiShiIconSize for the default size;  depends on PikaIconKit for monochrome utility icons; depends on QiShiColor for default semantic icon tint; depends on UIKit Asset Catalog lookup for optional expressive tactile assets
- * [OUTPUT]: exports QiShiIcon semantic icon catalog (including stickerRotate), QiShiIconTier two-layer classification, and QiShiIconView adaptive renderer
+ * [INPUT]: depends on AppIconSize for the default size;  depends on PikaIconKit for monochrome utility icons; depends on AppColor for default semantic icon tint; depends on UIKit Asset Catalog lookup for optional expressive tactile assets
+ * [OUTPUT]: exports AppIcon semantic icon catalog (including stickerRotate), AppIconTier two-layer classification, and AppIconView adaptive renderer
  * [POS]: sole icon authority in Core/DesignSystem/Icons; enforces 90% monochrome utility icons and 10% expressive tactile accents across Components and Features
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -9,12 +9,12 @@ import SwiftUI
 import UIKit
 
 /// 图标双层架构：工具/导航图标保持克制单色线性；核心高频入口支持微立体彩色情绪资产。
-enum QiShiIconTier: Equatable {
+enum AppIconTier: Equatable {
     case utility
     case expressive
 }
 
-enum QiShiIcon: String, CaseIterable, Identifiable {
+enum AppIcon: String, CaseIterable, Identifiable {
     case back
     case retry
     case retake
@@ -89,8 +89,8 @@ enum QiShiIcon: String, CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    /// 区分安静工具层（90%）与高频情绪点缀层（10%：菜谱分类与灶单三阶段）。
-    var tier: QiShiIconTier {
+    /// 区分安静工具层（90%）与高频情绪点缀层（10%：食谱分类与灶单三阶段）。
+    var tier: AppIconTier {
         expressiveAssetName == nil ? .utility : .expressive
     }
 
@@ -205,11 +205,11 @@ enum QiShiIcon: String, CaseIterable, Identifiable {
     }
 }
 
-struct QiShiIconView: View {
-    let icon: QiShiIcon
-    var size: CGFloat = QiShiIconSize.medium
+struct AppIconView: View {
+    let icon: AppIcon
+    var size: CGFloat = AppIconSize.medium
     var isDecorative = false
-    var tint: Color = QiShiColor.iconPrimary
+    var tint: Color = AppColor.iconPrimary
     /// 为 true 且 Assets.xcassets 已配置对应微立体资产时，自动以原彩展示；详情标题等需保持纯单色的场景传 false。
     var usesExpressiveAsset = true
 

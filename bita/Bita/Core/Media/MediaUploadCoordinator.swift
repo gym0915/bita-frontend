@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖账号媒体队列、缓存索引和对象存储传输及 QiShiLogger。
+ * [INPUT]: 依赖账号媒体队列、缓存索引和对象存储传输及 AppLogger。
  * [OUTPUT]: 提供三步上传、上传权限、断点恢复、实体状态和同步回调。
  * [POS]: 串行提交队列变更。按文件与哈希约束上传，清除过期角色与重传资产索引。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -420,7 +420,7 @@ final class MediaUploadCoordinator {
     }
 
     private func trace(_ event: String, id: UUID, error: Error? = nil) {
-        guard QiShiLogger.isEnabled, let item = items.first(where: { $0.id == id }) else { return }
+        guard AppLogger.isEnabled, let item = items.first(where: { $0.id == id }) else { return }
         let state = switch item.state {
         case .pending: "pending"
         case .uploading: "uploading"
@@ -431,9 +431,9 @@ final class MediaUploadCoordinator {
         let fields = "\(event) itemId=\(id) ownerEntityType=\(item.ownerEntityType.rawValue) " +
             "role=\(item.role.rawValue) state=\(state) attemptCount=\(item.attemptCount)"
         if let error {
-            QiShiLogger.error(.mediaUpload, "\(fields) \(QiShiLogger.diagnosticFields(error))")
+            AppLogger.error(.mediaUpload, "\(fields) \(AppLogger.diagnosticFields(error))")
         } else {
-            QiShiLogger.info(.mediaUpload, fields)
+            AppLogger.info(.mediaUpload, fields)
         }
     }
 

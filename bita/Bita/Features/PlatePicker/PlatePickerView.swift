@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、QiShiStageTrayScaffold、QiShiAssetTrayPicker、QiShiMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
+ * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、AppStageTrayScaffold、AppAssetTrayPicker、AppMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
  * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（物理因果水波折射与微色散提取过渡页，保留旧版涟漪、液态流动与贴纸描光备选）。
  * [POS]: 食谱详情与食记详情共用的纯器皿选盘与食物提取界面。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -21,7 +21,7 @@ private struct PlateSwapTransitionModifier: ViewModifier {
     }
 }
 
-/// 选盘只展示状态和转发操作；最终保存由菜谱详情入口协调。
+/// 选盘只展示状态和转发操作；最终保存由食谱详情入口协调。
 struct PlatePickerView: View {
     @State private var viewModel: PlatePickerViewModel
     let foodIsInFlight: Bool
@@ -58,7 +58,7 @@ struct PlatePickerView: View {
     }
 
     var body: some View {
-        QiShiStageTrayScaffold {
+        AppStageTrayScaffold {
             header
         } stage: {
             stageArea
@@ -67,8 +67,8 @@ struct PlatePickerView: View {
         }
         .disabled(foodIsInFlight)
         .allowsHitTesting(!foodIsInFlight)
-        .background(QiShiPaperTextureBackground())
-        .foregroundStyle(QiShiColor.textPrimary)
+        .background(AppPaperTextureBackground())
+        .foregroundStyle(AppColor.textPrimary)
         .task { await viewModel.warmUpPlatePaperSilhouettes() }
         .onDisappear {
             confirmationTask?.cancel()
@@ -77,15 +77,15 @@ struct PlatePickerView: View {
     }
 
     private var header: some View {
-        HStack(spacing: QiShiSpacing.small) {
-            QiShiButton(background: .glass, size: .icon, fillsWidth: false, action: onBack) {
-                QiShiIconView(icon: .back, size: QiShiIconSize.regular, isDecorative: true)
+        HStack(spacing: AppSpacing.small) {
+            AppButton(background: .glass, size: .icon, fillsWidth: false, action: onBack) {
+                AppIconView(icon: .back, size: AppIconSize.regular, isDecorative: true)
             }
                 .accessibilityLabel(isEditingSavedPlate ? "platePicker.backToRecipe" : "platePicker.back")
                 .accessibilityIdentifier("plate-picker-back")
                 .disabled(viewModel.isConfirming)
-            Spacer(minLength: QiShiSpacing.small)
-            QiShiButton(background: .glass, size: .icon, fillsWidth: false) {
+            Spacer(minLength: AppSpacing.small)
+            AppButton(background: .glass, size: .icon, fillsWidth: false) {
                 guard confirmationTask == nil else { return }
                 confirmationTask = Task {
                     defer { confirmationTask = nil }
@@ -95,42 +95,42 @@ struct PlatePickerView: View {
                     }
                 }
             } label: {
-                QiShiIconView(icon: .check, size: QiShiIconSize.regular, isDecorative: true)
+                AppIconView(icon: .check, size: AppIconSize.regular, isDecorative: true)
             }
             .accessibilityLabel("platePicker.confirm")
             .accessibilityIdentifier("plate-picker-confirm")
             .disabled(!viewModel.canConfirm)
         }
-        .padding(.horizontal, QiShiSpacing.regular)
-        .padding(.vertical, QiShiSpacing.small)
+        .padding(.horizontal, AppSpacing.regular)
+        .padding(.vertical, AppSpacing.small)
     }
 
     private var stageArea: some View {
         GeometryReader { geometry in
-            let maxWidth = max(160, geometry.size.width - QiShiSpacing.large * 2)
-            let maxHeight = max(160, geometry.size.height - QiShiPlatePickerLayout.stageTitleReservedHeight - QiShiSpacing.medium)
-            let previewSide = min(maxWidth, maxHeight, QiShiPlatePickerLayout.stageMaxSide)
+            let maxWidth = max(160, geometry.size.width - AppSpacing.large * 2)
+            let maxHeight = max(160, geometry.size.height - AppPlatePickerLayout.stageTitleReservedHeight - AppSpacing.medium)
+            let previewSide = min(maxWidth, maxHeight, AppPlatePickerLayout.stageMaxSide)
 
-            VStack(spacing: QiShiSpacing.small) {
+            VStack(spacing: AppSpacing.small) {
                 preview(size: previewSide)
                     .frame(width: previewSide, height: previewSide)
 
-                VStack(spacing: QiShiSpacing.xxSmall) {
+                VStack(spacing: AppSpacing.xxSmall) {
                     Text(selectionTitle)
-                        .qiShiTypography(.title)
+                        .appTypography(.title)
                         .id(viewModel.selection.template.id)
                         .transition(.opacity)
                         .accessibilityIdentifier("plate-picker-name")
                     if let name = dishName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
-                        Text(name).qiShiTypography(.caption).foregroundStyle(QiShiColor.textSecondary)
+                        Text(name).appTypography(.caption).foregroundStyle(AppColor.textSecondary)
                             .accessibilityIdentifier("plate-picker-dish-name")
                     } else {
-                        Text("platePicker.unnamedDish").qiShiTypography(.caption).foregroundStyle(QiShiColor.textSecondary)
+                        Text("platePicker.unnamedDish").appTypography(.caption).foregroundStyle(AppColor.textSecondary)
                             .accessibilityIdentifier("plate-picker-dish-name")
                     }
                 }
                 .multilineTextAlignment(.center)
-                .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: viewModel.selection.template.id)
+                .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: viewModel.selection.template.id)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             .contentShape(Rectangle())
@@ -144,7 +144,7 @@ struct PlatePickerView: View {
                 guard viewModel.canConfirm, !isDraggingFood, pinchScale == nil, !foodIsInFlight else { return }
                 let dx = value.translation.width
                 let dy = value.translation.height
-                guard abs(dx) >= QiShiPlatePickerLayout.plateSwipeThreshold,
+                guard abs(dx) >= AppPlatePickerLayout.plateSwipeThreshold,
                       abs(dx) > abs(dy) * 1.5 else { return }
                 let step = dx < 0 ? 1 : -1
                 if let next = viewModel.adjacentTemplate(step: step) {
@@ -159,10 +159,10 @@ struct PlatePickerView: View {
         let borderPt = DieCutOptions.default.borderWidth(for: CGSize(width: size, height: size))
         let shadow = StickerShadowStyle.cardstock
         let liftScale: CGFloat = isFoodLifted
-            ? QiShiPlatePickerLayout.foodLiftScale
+            ? AppPlatePickerLayout.foodLiftScale
             : (isDraggingFood ? 1.03 : 1.0)
         let liftOffsetY: CGFloat = isFoodLifted
-            ? QiShiPlatePickerLayout.foodLiftOffsetY
+            ? AppPlatePickerLayout.foodLiftOffsetY
             : (isDraggingFood ? -4 : 0)
         let isElevated = isFoodLifted || isDraggingFood
         let foodShadowAlpha: CGFloat = isElevated ? 0.16 : 0.22
@@ -188,7 +188,7 @@ struct PlatePickerView: View {
                 }
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(viewModel.selection.angle))
-                .animation(QiShiMotion.navigationSelection(reduceMotion: reduceMotion), value: viewModel.selection.angle)
+                .animation(AppMotion.navigationSelection(reduceMotion: reduceMotion), value: viewModel.selection.angle)
                 .compositingGroup()
                 .shadow(
                     color: Color(.sRGB, red: shadow.color.r, green: shadow.color.g, blue: shadow.color.b,
@@ -227,7 +227,7 @@ struct PlatePickerView: View {
                                 if !isDraggingFood {
                                     hitFoodBoundaryDuringDrag = false
                                     session?.emitFeedback(.impactLight)
-                                    withAnimation(QiShiMotion.plateLift(reduceMotion: reduceMotion)) {
+                                    withAnimation(AppMotion.plateLift(reduceMotion: reduceMotion)) {
                                         isDraggingFood = true
                                     }
                                 }
@@ -251,7 +251,7 @@ struct PlatePickerView: View {
                             .onEnded { value in
                                 let wasDragging = isDraggingFood
                                 hitFoodBoundaryDuringDrag = false
-                                withAnimation(QiShiMotion.foodSettle(reduceMotion: reduceMotion)) {
+                                withAnimation(AppMotion.foodSettle(reduceMotion: reduceMotion)) {
                                     isDraggingFood = false
                                 }
                                 if wasDragging {
@@ -282,7 +282,7 @@ struct PlatePickerView: View {
                     guard viewModel.canConfirm else { return }
                     dragOffset = nil
                     if isDraggingFood {
-                        withAnimation(QiShiMotion.feedback(reduceMotion: reduceMotion)) {
+                        withAnimation(AppMotion.feedback(reduceMotion: reduceMotion)) {
                             isDraggingFood = false
                         }
                     }
@@ -303,24 +303,24 @@ struct PlatePickerView: View {
         .accessibilityValue(Text(selectionTitle))
         .accessibilityIdentifier("plate-picker-preview")
         .overlay(alignment: .bottomTrailing) {
-            QiShiButton(background: .glass, size: .icon, fillsWidth: false) {
+            AppButton(background: .glass, size: .icon, fillsWidth: false) {
                 session?.emitFeedback(.selection)
                 viewModel.rotate()
             } label: {
-                QiShiIconView(icon: .retry, size: QiShiIconSize.regular, isDecorative: true)
+                AppIconView(icon: .retry, size: AppIconSize.regular, isDecorative: true)
             }
                 .accessibilityLabel("platePicker.rotate")
                 .accessibilityValue(Text(viewModel.selection.angle, format: .number))
                 .accessibilityIdentifier("plate-picker-rotate")
                 .disabled(!viewModel.canRotate)
-                .padding(.bottom, QiShiSpacing.xxSmall)
+                .padding(.bottom, AppSpacing.xxSmall)
         }
     }
 
     private var plateSwapTransition: AnyTransition {
         guard !reduceMotion else { return .opacity }
-        let travel = QiShiPlatePickerLayout.plateSwapTravel
-        let tilt = QiShiPlatePickerLayout.plateSwapTiltDegrees
+        let travel = AppPlatePickerLayout.plateSwapTravel
+        let tilt = AppPlatePickerLayout.plateSwapTiltDegrees
         let dir = Double(swapDirection)
         return .asymmetric(
             insertion: .modifier(
@@ -363,19 +363,19 @@ struct PlatePickerView: View {
         settleTask?.cancel()
         swapDirection = direction
 
-        withAnimation(QiShiMotion.plateLift(reduceMotion: false)) {
+        withAnimation(AppMotion.plateLift(reduceMotion: false)) {
             isFoodLifted = true
         }
 
         settleTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(35))
             guard !Task.isCancelled, swapGeneration == token else { return }
-            withAnimation(QiShiMotion.plateSwap(reduceMotion: false)) {
+            withAnimation(AppMotion.plateSwap(reduceMotion: false)) {
                 viewModel.select(template)
             }
             try? await Task.sleep(for: .milliseconds(135))
             guard !Task.isCancelled, swapGeneration == token else { return }
-            withAnimation(QiShiMotion.foodSettle(reduceMotion: false)) {
+            withAnimation(AppMotion.foodSettle(reduceMotion: false)) {
                 isFoodLifted = false
             }
             session?.emitFeedback(.impactSoft)
@@ -383,21 +383,21 @@ struct PlatePickerView: View {
     }
 
     private var trayArea: some View {
-        VStack(spacing: QiShiSpacing.xSmall) {
+        VStack(spacing: AppSpacing.xSmall) {
             if viewModel.isConfirming {
                 ProgressView("platePicker.saving")
-                    .qiShiTypography(.caption)
+                    .appTypography(.caption)
                     .accessibilityIdentifier("plate-picker-saving")
             } else if viewModel.confirmationFailed {
                 Text("platePicker.error")
-                    .qiShiTypography(.caption)
-                    .foregroundStyle(QiShiColor.statusError)
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.statusError)
                     .multilineTextAlignment(.center)
-                    .padding(.horizontal, QiShiSpacing.large)
+                    .padding(.horizontal, AppSpacing.large)
                     .accessibilityIdentifier("plate-picker-error")
             }
 
-            QiShiAssetTrayPicker(
+            AppAssetTrayPicker(
                 categories: PlatePickerCategory.options,
                 selectedCategory: viewModel.category,
                 items: viewModel.category.templates,
@@ -411,7 +411,7 @@ struct PlatePickerView: View {
                 onSelectCategory: { category in
                     guard category != viewModel.category else { return }
                     session?.emitFeedback(.selection)
-                    withAnimation(QiShiMotion.navigationSelection(reduceMotion: reduceMotion)) {
+                    withAnimation(AppMotion.navigationSelection(reduceMotion: reduceMotion)) {
                         viewModel.selectCategory(category)
                     }
                 },
@@ -426,8 +426,8 @@ struct PlatePickerView: View {
                         Image(asset)
                             .resizable()
                             .scaledToFit()
-                            .qiShiShadow(.imageSoft)
-                            .padding(QiShiSpacing.xSmall)
+                            .appShadow(.imageSoft)
+                            .padding(AppSpacing.xSmall)
                     }
                 }
             )
@@ -471,7 +471,7 @@ struct PlatingPreparationView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
-    private typealias Layout = QiShiPlatePickerLayout
+    private typealias Layout = AppPlatePickerLayout
 
     /// LLM 返回的可食区域像素框，归一化到 0...1；坐标缺失或越界时为 nil。
     private var subjectBox: CGRect? {
@@ -497,31 +497,31 @@ struct PlatingPreparationView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: QiShiSpacing.small) {
-                QiShiButton(background: .glass, size: .icon, fillsWidth: false, action: onCancel) {
-                    QiShiIconView(icon: .back, size: QiShiIconSize.regular, isDecorative: true)
+            HStack(spacing: AppSpacing.small) {
+                AppButton(background: .glass, size: .icon, fillsWidth: false, action: onCancel) {
+                    AppIconView(icon: .back, size: AppIconSize.regular, isDecorative: true)
                 }
                 .accessibilityLabel("platePicker.back")
                 .accessibilityIdentifier("plating-preparation-back")
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, QiShiSpacing.regular)
-            .padding(.vertical, QiShiSpacing.small)
+            .padding(.horizontal, AppSpacing.regular)
+            .padding(.vertical, AppSpacing.small)
 
             GeometryReader { geometry in
                 stage(in: geometry.size)
             }
-            .padding(.horizontal, QiShiSpacing.large)
-            .padding(.bottom, QiShiSpacing.xLarge)
+            .padding(.horizontal, AppSpacing.large)
+            .padding(.bottom, AppSpacing.xLarge)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("recipeDetail.plating.preparing")
             .accessibilityIdentifier("plating-preparation-canvas")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(QiShiPaperTextureBackground())
+        .background(AppPaperTextureBackground())
         .onAppear {
             animationStart = Date()
-            withAnimation(QiShiMotion.photoSubjectRise(reduceMotion: reduceMotion)) { isLifted = true }
+            withAnimation(AppMotion.photoSubjectRise(reduceMotion: reduceMotion)) { isLifted = true }
         }
     }
 
@@ -567,9 +567,9 @@ struct PlatingPreparationView: View {
                     )
                 }
         }
-        .shadow(color: QiShiColor.shadowPrimary.opacity(shadow.opacity),
+        .shadow(color: AppColor.shadowPrimary.opacity(shadow.opacity),
                 radius: shadow.radius, x: shadow.x, y: shadow.y)
-        .qiShiShadow(.imageContact)
+        .appShadow(.imageContact)
         .frame(width: size?.width, height: size?.height)
         .scaleEffect(isLifted ? 1 : Layout.preparationRestScale)
         .offset(y: isLifted ? Layout.preparationLiftOffsetY : Layout.preparationRestOffsetY)
@@ -610,15 +610,15 @@ struct PlatingPreparationView: View {
     // 状态：一句话说明 + 细进度条，主体浮起后淡入
     // --------------------------------------------------
     private var statusView: some View {
-        VStack(spacing: QiShiSpacing.small) {
+        VStack(spacing: AppSpacing.small) {
             Text("recipeDetail.plating.preparing")
-                .qiShiTypography(.callout)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.callout)
+                .foregroundStyle(AppColor.textSecondary)
             PlatingPreparationProgressBar()
         }
         .opacity(isLifted ? 1 : 0)
-        .offset(y: isLifted ? 0 : QiShiSpacing.xxSmall)
-        .animation(QiShiMotion.platingStatusReveal(reduceMotion: reduceMotion), value: isLifted)
+        .offset(y: isLifted ? 0 : AppSpacing.xxSmall)
+        .animation(AppMotion.platingStatusReveal(reduceMotion: reduceMotion), value: isLifted)
     }
 }
 
@@ -627,21 +627,21 @@ private struct PlatingPreparationProgressBar: View {
     @State private var atEnd = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private typealias Layout = QiShiPlatePickerLayout
+    private typealias Layout = AppPlatePickerLayout
 
     var body: some View {
         let travel = Layout.preparationProgressWidth - Layout.preparationProgressSegment
         Capsule()
-            .fill(QiShiColor.borderSubtle)
+            .fill(AppColor.borderSubtle)
             .frame(width: Layout.preparationProgressWidth, height: Layout.preparationProgressHeight)
             .overlay(alignment: .leading) {
                 Capsule()
-                    .fill(QiShiColor.brandPrimary)
+                    .fill(AppColor.brandPrimary)
                     .frame(width: Layout.preparationProgressSegment, height: Layout.preparationProgressHeight)
                     .offset(x: reduceMotion ? travel * 0.5 : (atEnd ? travel : 0))
             }
             .onAppear {
-                withAnimation(QiShiMotion.platingProgressShuttle(reduceMotion: reduceMotion)) { atEnd = true }
+                withAnimation(AppMotion.platingProgressShuttle(reduceMotion: reduceMotion)) { atEnd = true }
             }
             .accessibilityHidden(true)
     }

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftUI、UIKit 和 WeeklyCalendarDates。
- * [OUTPUT]: 提供 QiShiWeeklyCalendarStrip。
+ * [OUTPUT]: 提供 AppWeeklyCalendarStrip。
  * [POS]: 按周展示日期并回写选择。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -8,7 +8,7 @@ import SwiftUI
 import UIKit
 
 /// 使用方持有选择；记录标记变化不改变选择，也不触发回调。
-struct QiShiWeeklyCalendarStrip: View {
+struct AppWeeklyCalendarStrip: View {
     @Binding var selection: Date
     var showsTodayButton = true
     var compact = false
@@ -33,10 +33,10 @@ struct QiShiWeeklyCalendarStrip: View {
     }
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: QiShiSpacing.xSmall) {
+        VStack(alignment: .trailing, spacing: AppSpacing.xSmall) {
             if showsTodayButton {
                 Button("calendar.today") { choose(dates.clamped(now())) }
-                .qiShiTypography(.callout)
+                .appTypography(.callout)
                 .frame(minWidth: WeeklyCalendarStyle.touchSize, minHeight: WeeklyCalendarStyle.touchSize)
                 .accessibilityIdentifier("weekly-calendar-today")
             }
@@ -142,9 +142,9 @@ private struct CalendarWeekPage: View {
                     if let anchor {
                         let rect = proxy[anchor]
                         Circle()
-                            .fill(QiShiColor.brandPrimary)
+                            .fill(AppColor.brandPrimary)
                             .frame(width: WeeklyCalendarStyle.selectionSize, height: WeeklyCalendarStyle.selectionSize)
-                            .shadow(color: QiShiColor.shadowPrimary.opacity(0.18), radius: 5, y: 4)
+                            .shadow(color: AppColor.shadowPrimary.opacity(0.18), radius: 5, y: 4)
                             .position(x: rect.midX, y: rect.midY)
                             .animation(reduceMotion ? nil : .easeInOut(duration: WeeklyCalendarStyle.duration), value: rect.midX)
                             .accessibilityHidden(true)
@@ -167,26 +167,26 @@ private struct CalendarWeekPage: View {
         let isToday = dates.calendar.isDate(date, inSameDayAs: today)
         let recorded = hasRecord(date)
         return Button { choose(date) } label: {
-            VStack(spacing: QiShiSpacing.xxSmall) {
-                Circle().fill(recorded ? QiShiColor.brandPrimary : .clear)
+            VStack(spacing: AppSpacing.xxSmall) {
+                Circle().fill(recorded ? AppColor.brandPrimary : .clear)
                     .frame(width: WeeklyCalendarStyle.dotSize, height: WeeklyCalendarStyle.dotSize)
                 Text(date.formatted(dateStyle.weekday(.narrow)))
-                    .qiShiTypography(.caption)
+                    .appTypography(.caption)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                 Text(dates.calendar.component(.day, from: date), format: .number.locale(locale).grouping(.never))
-                    .qiShiTypography(.body)
+                    .appTypography(.body)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .frame(width: WeeklyCalendarStyle.selectionSize, height: WeeklyCalendarStyle.selectionSize)
-                    .foregroundStyle(selected ? QiShiColor.textInverse : QiShiColor.textPrimary)
+                    .foregroundStyle(selected ? AppColor.textInverse : AppColor.textPrimary)
                     .anchorPreference(key: SelectedDateAnchorKey.self, value: .bounds) {
                         selected ? $0 : nil
                     }
             }
-            .padding(.vertical, QiShiSpacing.xSmall)
+            .padding(.vertical, AppSpacing.xSmall)
             .frame(minWidth: WeeklyCalendarStyle.touchSize, maxWidth: .infinity, minHeight: WeeklyCalendarStyle.touchSize)
-            .foregroundStyle(QiShiColor.textPrimary)
+            .foregroundStyle(AppColor.textPrimary)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -432,14 +432,14 @@ private struct WeeklyCalendarPager: UIViewControllerRepresentable {
 
 #Preview("中文 · 浅色") {
     @Previewable @State var selection = Date()
-    QiShiWeeklyCalendarStrip(selection: $selection)
+    AppWeeklyCalendarStrip(selection: $selection)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
         .preferredColorScheme(.light)
 }
 
 #Preview("English · Dark") {
     @Previewable @State var selection = Date()
-    QiShiWeeklyCalendarStrip(selection: $selection)
+    AppWeeklyCalendarStrip(selection: $selection)
         .environment(\.locale, Locale(identifier: "en"))
         .preferredColorScheme(.dark)
 }

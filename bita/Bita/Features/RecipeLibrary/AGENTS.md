@@ -7,7 +7,7 @@
 - RecipeLibraryMasonryView.swift 承载食谱库视口裁剪瀑布流容器、纯几何布局引擎与单张食谱卡片。
 - RecipeLibraryView.swift 展示分诊反馈、候选选择和独立入谱任务卡。保留列表刷新与回填。
 - RecipeLibraryRowCard.swift 显示食谱卡片，按可见性请求未摆盘展示图。
-- RecipeLibraryViewModel.swift 查询菜谱及分类计数，并共享落库收尾状态。
+- RecipeLibraryViewModel.swift 查询食谱及分类计数，并共享落库收尾状态。
 - RecipeOrganizingCardView.swift 将待掌勺弧形字与盘图整体模切。以 60 fps 更新透明花纹，墨源种子取自食谱 UUID。思考阶段灰纹按 24 秒时间常数缓入扩散，以淡墨显示。静态素盘复用正式卡的贴纸布局与缓存。离线时暂停状态脉动。失败卡底部并排放置两行原因和重试按钮。正文打开编辑，菜单用原文摘录确认删除。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

@@ -18,23 +18,23 @@ struct CalendarReturnTodayButton: View {
                 Button {
                     let today = Calendar.autoupdatingCurrent.startOfDay(for: Date())
                     if !Calendar.autoupdatingCurrent.isDate(calendarSelection, inSameDayAs: today) {
-                        withAnimation(QiShiMotion.navigationSelection(reduceMotion: reduceMotion)) {
+                        withAnimation(AppMotion.navigationSelection(reduceMotion: reduceMotion)) {
                             calendarSelection = today
                         }
                         UISelectionFeedbackGenerator().selectionChanged()
                     }
                 } label: {
                     Text("calendar.returnToday")
-                        .qiShiTypography(.controlLabel)
+                        .appTypography(.controlLabel)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                        .padding(.horizontal, QiShiSpacing.small)
+                        .padding(.horizontal, AppSpacing.small)
                         .frame(minHeight: 32)
-                        .qiShiNavigationCapsuleSurface(interactive: true)
+                        .appNavigationCapsuleSurface(interactive: true)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .foregroundStyle(QiShiColor.brandPrimary)
+                .foregroundStyle(AppColor.brandPrimary)
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("calendar-return-today")
             }
@@ -64,11 +64,11 @@ struct MealPegboardBackground: View {
                     )
                 }
             }
-            context.fill(slots.offsetBy(dx: 0, dy: 0.8), with: .color(QiShiColor.surfaceRaised))
-            context.fill(slots, with: .color(QiShiColor.brandPrimary.opacity(0.21)))
+            context.fill(slots.offsetBy(dx: 0, dy: 0.8), with: .color(AppColor.surfaceRaised))
+            context.fill(slots, with: .color(AppColor.brandPrimary.opacity(0.21)))
         }
-        .background(QiShiColor.brandPrimary.opacity(0.055))
-        .background(QiShiColor.surfaceCanvas)
+        .background(AppColor.brandPrimary.opacity(0.055))
+        .background(AppColor.surfaceCanvas)
     }
 }
 
@@ -102,11 +102,11 @@ struct MealPegboardDateSticker: View {
     private var labelView: some View {
         HStack(alignment: .firstTextBaseline, spacing: 5) {
             Text(verbatim: dateText)
-                .font(QiShiTypography.font(.controlLabel, locale: Locale(identifier: "zh-Hans"), scaledSize: 16).weight(.semibold))
-                .foregroundStyle(QiShiColor.textPrimary)
+                .font(AppTypography.font(.controlLabel, locale: Locale(identifier: "zh-Hans"), scaledSize: 16).weight(.semibold))
+                .foregroundStyle(AppColor.textPrimary)
             Text(verbatim: weekdayText)
-                .font(QiShiTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 13.5).weight(.medium))
-                .foregroundStyle(QiShiColor.textMuted)
+                .font(AppTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 13.5).weight(.medium))
+                .foregroundStyle(AppColor.textMuted)
         }
         .fixedSize()
     }

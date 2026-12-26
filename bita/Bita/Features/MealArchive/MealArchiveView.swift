@@ -61,7 +61,7 @@ struct MealArchiveCanvas: View {
     }
 
     var body: some View {
-        QiShiCollapsingNavigation(collapseDistance: headerCollapseDistance, onTopChange: onPinnedCalendarTopChange) {
+        AppCollapsingNavigation(collapseDistance: headerCollapseDistance, onTopChange: onPinnedCalendarTopChange) {
             navigationHeader
         } tabs: {
             calendarStrip
@@ -73,7 +73,7 @@ struct MealArchiveCanvas: View {
                         boardWidth: viewport.size.width,
                         viewportHeight: minViewportHeight
                     )
-                    .qiShiCollapsingScrollContent()
+                    .appCollapsingScrollContent()
                 }
                 .scrollDisabled(isInteractingWithSticker)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -85,7 +85,7 @@ struct MealArchiveCanvas: View {
                         onLoadMore(photos.last?.id)
                     }
                 }
-                .qiShiCollapsingRefresh(
+                .appCollapsingRefresh(
                     topInset: headerInset,
                     collapseDistance: $headerCollapseDistance,
                     contentSelection: AnyHashable(selection),
@@ -149,15 +149,15 @@ struct MealArchiveCanvas: View {
 
     private var navigationHeader: some View {
         Color.clear
-            .frame(height: QiShiSectionHeaderLayout.height)
+            .frame(height: AppSectionHeaderLayout.height)
     }
 
-    private let calendarInset = QiShiSpacing.large
+    private let calendarInset = AppSpacing.large
 
     private var calendarStrip: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let dates = WeeklyCalendarDates()
-            QiShiWeeklyCalendarStrip(
+            AppWeeklyCalendarStrip(
                 selection: $selection,
                 showsTodayButton: false,
                 compact: true,
@@ -187,10 +187,10 @@ struct MealArchiveCanvas: View {
         let boardHeight = MealWallLayoutEngine.boardHeight(
             centers: centers,
             boardWidth: safeWidth,
-            viewportHeight: max(520, viewportHeight - QiShiSpacing.xSmall)
+            viewportHeight: max(520, viewportHeight - AppSpacing.xSmall)
         )
         let plateSide = MealWallLayoutEngine.plateSide(for: safeWidth)
-        let clipShape = RoundedRectangle(cornerRadius: QiShiRadius.sheet, style: .continuous)
+        let clipShape = RoundedRectangle(cornerRadius: AppRadius.sheet, style: .continuous)
         let dayWidth = (safeWidth - 2 * calendarInset) / 7
         let mondayCenter = calendarInset + dayWidth / 2
 
@@ -199,12 +199,12 @@ struct MealArchiveCanvas: View {
                 .contentShape(Rectangle())
                 .onTapGesture { landActiveSticker(animated: true) }
 
-            HStack(spacing: QiShiSpacing.regular) {
+            HStack(spacing: AppSpacing.regular) {
                 MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
                 CalendarReturnTodayButton(calendarSelection: $selection)
             }
             .frame(height: 48)
-            .padding(.leading, mondayCenter - QiShiSpacing.xSmall)
+            .padding(.leading, mondayCenter - AppSpacing.xSmall)
             .padding(.trailing, hasRainbow ? 176 : calendarInset)
             .zIndex(top + 3)
 
@@ -255,10 +255,10 @@ struct MealArchiveCanvas: View {
         .clipShape(clipShape)
         .overlay(alignment: .top) {
             clipShape
-                .stroke(QiShiColor.brandPrimary.opacity(0.10), lineWidth: QiShiBorder.standard)
+                .stroke(AppColor.brandPrimary.opacity(0.10), lineWidth: AppBorder.standard)
                 .allowsHitTesting(false)
         }
-        .padding(.top, QiShiSpacing.xSmall)
+        .padding(.top, AppSpacing.xSmall)
         .task(id: entranceQueue.first) {
             guard let id = entranceQueue.first else { return }
             if reduceMotion {
@@ -266,7 +266,7 @@ struct MealArchiveCanvas: View {
                 entranceQueue.removeAll()
                 return
             }
-            try? await Task.sleep(for: .seconds(QiShiMotion.feedbackDuration))
+            try? await Task.sleep(for: .seconds(AppMotion.feedbackDuration))
             guard !Task.isCancelled, entranceQueue.first == id else { return }
             entranceQueue.removeFirst()
             entranceSettledIDs.insert(id)
@@ -403,7 +403,7 @@ struct MealArchiveCanvas: View {
                 }
             }
         }
-        .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: isLifted)
+        .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: isLifted)
         .allowsHitTesting(isSettled)
         .accessibilityHidden(!isSettled)
         .opacity(isSettled ? 1 : 0)
@@ -457,19 +457,19 @@ struct MealArchiveCanvas: View {
 
         return ZStack {
             Circle()
-                .fill(QiShiColor.surfaceRaised)
+                .fill(AppColor.surfaceRaised)
                 .frame(width: 30, height: 30)
                 .overlay {
                     Circle()
-                        .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.standard)
+                        .stroke(AppColor.borderSubtle, lineWidth: AppBorder.standard)
                 }
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.14), radius: 5, x: 0, y: 2.5)
+                .shadow(color: AppColor.shadowPrimary.opacity(0.14), radius: 5, x: 0, y: 2.5)
 
-            QiShiIconView(
+            AppIconView(
                 icon: .stickerRotate,
                 size: 15,
                 isDecorative: true,
-                tint: QiShiColor.brandPrimary
+                tint: AppColor.brandPrimary
             )
         }
         .frame(width: 44, height: 44)
@@ -483,7 +483,7 @@ struct MealArchiveCanvas: View {
 
     private func deleteBadge(for photo: MealPhoto) -> some View {
         Button {
-            withAnimation(QiShiMotion.transition(reduceMotion: reduceMotion)) {
+            withAnimation(AppMotion.transition(reduceMotion: reduceMotion)) {
                 do {
                     try onDelete(photo.id)
                 } catch {
@@ -494,19 +494,19 @@ struct MealArchiveCanvas: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(QiShiColor.surfaceRaised)
+                    .fill(AppColor.surfaceRaised)
                     .frame(width: 30, height: 30)
                     .overlay {
                         Circle()
-                            .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.standard)
+                            .stroke(AppColor.borderSubtle, lineWidth: AppBorder.standard)
                     }
-                    .shadow(color: QiShiColor.shadowPrimary.opacity(0.14), radius: 5, x: 0, y: 2.5)
+                    .shadow(color: AppColor.shadowPrimary.opacity(0.14), radius: 5, x: 0, y: 2.5)
 
-                QiShiIconView(
+                AppIconView(
                     icon: .deleteMenu,
                     size: 15,
                     isDecorative: true,
-                    tint: QiShiColor.statusError
+                    tint: AppColor.statusError
                 )
             }
             .frame(width: 44, height: 44)
@@ -546,7 +546,7 @@ struct MealArchiveCanvas: View {
             let isToday = Calendar.autoupdatingCurrent.isDateInToday(selection)
             Group {
                 if hasLoadError {
-                    QiShiStateView(
+                    AppStateView(
                         kind: .error,
                         title: "mealArchive.loadError",
                         message: "mealArchive.loadError.message",
@@ -564,7 +564,7 @@ struct MealArchiveCanvas: View {
                             .frame(width: 112, height: 112)
                     }
                 } else {
-                    QiShiStateView(
+                    AppStateView(
                         kind: .empty,
                         illustration: .emptyMeals,
                         title: isToday ? "mealArchive.empty.today.title" : "mealArchive.empty.title",

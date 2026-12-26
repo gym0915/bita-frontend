@@ -173,10 +173,10 @@ struct PhotoCaptureView: View {
                         .resizable()
                         .scaledToFit()
                         .frame(width: frame.width, height: frame.height)
-                        .qiShiShadow(.imageSoft)
+                        .appShadow(.imageSoft)
                         .position(x: frame.midX, y: frame.midY)
                         .animation(isPlacingSubject
-                                   ? QiShiMotion.photoPlateFlight(reduceMotion: reduceMotion)
+                                   ? AppMotion.photoPlateFlight(reduceMotion: reduceMotion)
                                    : nil, value: frame)
                         .accessibilityIdentifier("photo-subject-moving-image")
                         .accessibilityLabel(Text("photoCapture.reviewSingleSubject"))
@@ -198,7 +198,7 @@ struct PhotoCaptureView: View {
             do {
                 // 飞行期间保留同一图层；到达目标后交给选盘页的同尺寸图片。
                 if !reduceMotion {
-                    try await Task.sleep(for: .seconds(QiShiMotion.photoPlateFlightDuration))
+                    try await Task.sleep(for: .seconds(AppMotion.photoPlateFlightDuration))
                 }
                 try Task.checkCancellation()
                 isPlacingSubject = false
@@ -209,11 +209,11 @@ struct PhotoCaptureView: View {
                   viewModel.reviewPhase == .review, let result = viewModel.result else { return }
             do {
                 // 提取完成后原位停留一秒；后台、重拍或关闭会取消此任务。
-                try await Task.sleep(for: .seconds(QiShiMotion.photoSubjectHoldDuration))
+                try await Task.sleep(for: .seconds(AppMotion.photoSubjectHoldDuration))
                 try Task.checkCancellation()
                 guard viewModel.result?.id == result.id, viewModel.reviewPhase == .review else { return }
                 isPlacingSubject = result.isPlatable && !reduceMotion
-                withAnimation(QiShiMotion.photoPlateFlight(reduceMotion: reduceMotion)) {
+                withAnimation(AppMotion.photoPlateFlight(reduceMotion: reduceMotion)) {
                     platePhoto = result
                 }
             } catch {}
@@ -285,18 +285,18 @@ struct PhotoCaptureView: View {
                         viewModel.endZoomGesture()
                     })
                 if viewModel.reviewPhase == .live {
-                VStack(spacing: QiShiSpacing.small) {
+                VStack(spacing: AppSpacing.small) {
                     ViewfinderCorners()
-                        .stroke(QiShiColor.cameraOverlay.opacity(0.78), style: StrokeStyle(
-                            lineWidth: QiShiBorder.emphasized,
+                        .stroke(AppColor.cameraOverlay.opacity(0.78), style: StrokeStyle(
+                            lineWidth: AppBorder.emphasized,
                             lineCap: .round
                         ))
                         .overlay(alignment: .bottom) {
                             Text("photoCapture.guidance")
-                                .qiShiTypography(.body)
-                                .foregroundStyle(QiShiColor.cameraOverlay)
-                                .padding(.horizontal, QiShiSpacing.small)
-                                .padding(.bottom, QiShiSpacing.xxSmall)
+                                .appTypography(.body)
+                                .foregroundStyle(AppColor.cameraOverlay)
+                                .padding(.horizontal, AppSpacing.small)
+                                .padding(.bottom, AppSpacing.xxSmall)
                         }
                 }
                 .frame(width: viewfinder.width, height: viewfinder.height)
@@ -319,22 +319,22 @@ struct PhotoCaptureView: View {
                 }
 
                 if hasConfirmedMealSubject {
-                    QiShiToolbarIconButton(icon: .back, accessibilityLabel: "photoCapture.closeAndSave",
+                    AppToolbarIconButton(icon: .back, accessibilityLabel: "photoCapture.closeAndSave",
                                            accessibilityIdentifier: "meal-analysis-back") {
                         confirmPhoto()
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                    .padding(.leading, QiShiSpacing.large)
-                    .padding(.top, QiShiSpacing.section + QiShiSpacing.xLarge)
+                    .padding(.leading, AppSpacing.large)
+                    .padding(.top, AppSpacing.section + AppSpacing.xLarge)
                 }
 
                 if viewModel.reviewPhase == .live && !hasConfirmedMealSubject && mealAnalysis == nil {
-                    HStack(alignment: .center, spacing: QiShiSpacing.small) {
+                    HStack(alignment: .center, spacing: AppSpacing.small) {
                         Button {
                             session?.emitFeedback(.impactLight)
                             closeCapture()
                         } label: {
-                            QiShiIconView(icon: .close, size: 18, isDecorative: true, tint: QiShiColor.cameraOverlay)
+                            AppIconView(icon: .close, size: 18, isDecorative: true, tint: AppColor.cameraOverlay)
                                 .frame(width: 38, height: 38)
                                 .background(.ultraThinMaterial, in: Circle())
                                 .environment(\.colorScheme, .dark)
@@ -346,42 +346,42 @@ struct PhotoCaptureView: View {
 
                         if let title = captureTitle {
                             title
-                                .qiShiTypography(.title)
-                                .foregroundStyle(QiShiColor.cameraOverlay)
-                                .qiShiShadow(.imageContact)
+                                .appTypography(.title)
+                                .foregroundStyle(AppColor.cameraOverlay)
+                                .appShadow(.imageContact)
                                 .lineLimit(2)
                                 .allowsHitTesting(false)
                                 .accessibilityIdentifier("photo-capture-dish-name")
                         }
                     }
-                    .padding(.leading, QiShiSpacing.large)
-                    .padding(.trailing, QiShiSpacing.screen)
-                    .padding(.top, QiShiSpacing.small)
+                    .padding(.leading, AppSpacing.large)
+                    .padding(.trailing, AppSpacing.screen)
+                    .padding(.top, AppSpacing.small)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 } else if let title = captureTitle, mealAnalysis == nil {
                     title
-                        .qiShiTypography(.title)
-                        .foregroundStyle(QiShiColor.cameraOverlay)
-                        .qiShiShadow(.imageContact)
+                        .appTypography(.title)
+                        .foregroundStyle(AppColor.cameraOverlay)
+                        .appShadow(.imageContact)
                         .lineLimit(2)
-                        .padding(.leading, QiShiSpacing.large)
-                        .padding(.trailing, QiShiSpacing.screen)
-                        .padding(.top, QiShiSpacing.section + QiShiSpacing.xLarge)
+                        .padding(.leading, AppSpacing.large)
+                        .padding(.trailing, AppSpacing.screen)
+                        .padding(.top, AppSpacing.section + AppSpacing.xLarge)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                         .allowsHitTesting(false)
                         .accessibilityIdentifier("photo-capture-dish-name")
                 }
 
                 if viewModel.canReviewOriginal && !hasConfirmedMealSubject && mealAnalysis == nil && !selectsPlate {
-                    QiShiCircularNavigationControl {
+                    AppCircularNavigationControl {
                         Button {
                             withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.55)) {
                                 showsOriginal.toggle()
                                 viewModel.setOriginalReview(showsOriginal)
                             }
                         } label: {
-                            QiShiIconView(icon: .photo, size: 26, isDecorative: true,
-                                          tint: QiShiColor.iconPrimary)
+                            AppIconView(icon: .photo, size: 26, isDecorative: true,
+                                          tint: AppColor.iconPrimary)
                                 .frame(width: 56, height: 56)
                                 .contentShape(Circle())
                         }
@@ -392,8 +392,8 @@ struct PhotoCaptureView: View {
                     .accessibilityValue(Text(showsOriginal ? "photoCapture.originalSelected" : "photoCapture.subjectSelected"))
                     .accessibilityIdentifier("photo-capture-toggle-original")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.trailing, QiShiSpacing.large)
-                    .padding(.top, QiShiSpacing.xSmall)
+                    .padding(.trailing, AppSpacing.large)
+                    .padding(.top, AppSpacing.xSmall)
                 }
 
                 if viewModel.reviewPhase == .live && (viewModel.phase == .denied || viewModel.phase == .unavailable) {
@@ -404,11 +404,11 @@ struct PhotoCaptureView: View {
                     Spacer(minLength: 0)
                     controls()
                 }
-                .padding(.horizontal, QiShiSpacing.xxLarge)
-                .padding(.bottom, QiShiSpacing.large)
+                .padding(.horizontal, AppSpacing.xxLarge)
+                .padding(.bottom, AppSpacing.large)
             }
         }
-        .background(QiShiPaperTextureBackground())
+        .background(AppPaperTextureBackground())
         .photosPicker(isPresented: $isPhotoPickerPresented, selection: $selectedPhotos,
                       maxSelectionCount: 1, selectionBehavior: .ordered, matching: .images,
                       preferredItemEncoding: .current)
@@ -542,25 +542,25 @@ struct PhotoCaptureView: View {
 
     private var cameraStatus: some View {
         let isDenied = viewModel.phase == .denied
-        return VStack(spacing: QiShiSpacing.regular) {
+        return VStack(spacing: AppSpacing.regular) {
             Image(systemName: isDenied ? "camera.fill" : "video.slash.fill")
-                .font(QiShiTypography.symbolFont(22, weight: .medium))
-                .foregroundStyle(QiShiColor.cameraOverlay)
+                .font(AppTypography.symbolFont(22, weight: .medium))
+                .foregroundStyle(AppColor.cameraOverlay)
                 .frame(width: 48, height: 48)
-                .background(QiShiColor.cameraOverlay.opacity(0.14), in: Circle())
+                .background(AppColor.cameraOverlay.opacity(0.14), in: Circle())
                 .accessibilityHidden(true)
 
-            VStack(spacing: QiShiSpacing.xxSmall) {
+            VStack(spacing: AppSpacing.xxSmall) {
                 Text(LocalizedStringKey(isDenied ? "photoCapture.denied.title" : "photoCapture.unavailable.title"))
-                    .qiShiTypography(.body)
+                    .appTypography(.body)
                     .fontWeight(.semibold)
                 Text(LocalizedStringKey(isDenied ? "photoCapture.denied" : "photoCapture.unavailable"))
-                    .qiShiTypography(.caption)
-                    .foregroundStyle(QiShiColor.cameraOverlay.opacity(0.82))
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.cameraOverlay.opacity(0.82))
                     .multilineTextAlignment(.center)
             }
 
-            VStack(spacing: QiShiSpacing.xSmall) {
+            VStack(spacing: AppSpacing.xSmall) {
                 if isDenied {
                     Button {
                         if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -568,12 +568,12 @@ struct PhotoCaptureView: View {
                         }
                     } label: {
                         Text("photoCapture.settings")
-                            .qiShiTypography(.caption)
+                            .appTypography(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(QiShiColor.textPrimary)
-                            .padding(.horizontal, QiShiSpacing.large)
-                            .padding(.vertical, QiShiSpacing.small)
-                            .background(QiShiColor.cameraOverlay, in: Capsule())
+                            .foregroundStyle(AppColor.textPrimary)
+                            .padding(.horizontal, AppSpacing.large)
+                            .padding(.vertical, AppSpacing.small)
+                            .background(AppColor.cameraOverlay, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("photo-capture-open-settings")
@@ -584,10 +584,10 @@ struct PhotoCaptureView: View {
                             isPhotoPickerPresented = true
                         } label: {
                             Text("photoCapture.chooseFromAlbum")
-                                .qiShiTypography(.caption)
-                                .foregroundStyle(QiShiColor.cameraOverlay.opacity(0.88))
-                                .padding(.horizontal, QiShiSpacing.regular)
-                                .padding(.vertical, QiShiSpacing.xSmall)
+                                .appTypography(.caption)
+                                .foregroundStyle(AppColor.cameraOverlay.opacity(0.88))
+                                .padding(.horizontal, AppSpacing.regular)
+                                .padding(.vertical, AppSpacing.xSmall)
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("photo-capture-fallback-album")
@@ -598,27 +598,27 @@ struct PhotoCaptureView: View {
                         isPhotoPickerPresented = true
                     } label: {
                         Text("photoCapture.chooseFromAlbum")
-                            .qiShiTypography(.caption)
+                            .appTypography(.caption)
                             .fontWeight(.semibold)
-                            .foregroundStyle(QiShiColor.textPrimary)
-                            .padding(.horizontal, QiShiSpacing.large)
-                            .padding(.vertical, QiShiSpacing.small)
-                            .background(QiShiColor.cameraOverlay, in: Capsule())
+                            .foregroundStyle(AppColor.textPrimary)
+                            .padding(.horizontal, AppSpacing.large)
+                            .padding(.vertical, AppSpacing.small)
+                            .background(AppColor.cameraOverlay, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("photo-capture-fallback-album")
                 }
             }
         }
-        .foregroundStyle(QiShiColor.cameraOverlay)
+        .foregroundStyle(AppColor.cameraOverlay)
         .frame(maxWidth: 280)
-        .padding(QiShiSpacing.large)
-        .background(QiShiColor.cameraPreview.opacity(0.76), in: RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous))
+        .padding(AppSpacing.large)
+        .background(AppColor.cameraPreview.opacity(0.76), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
-                .stroke(QiShiColor.cameraOverlay.opacity(0.14), lineWidth: QiShiBorder.hairline)
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .stroke(AppColor.cameraOverlay.opacity(0.14), lineWidth: AppBorder.hairline)
         }
-        .padding(.horizontal, QiShiSpacing.large)
+        .padding(.horizontal, AppSpacing.large)
     }
 
     private var zoomControls: some View {
@@ -629,14 +629,14 @@ struct PhotoCaptureView: View {
                     viewModel.selectZoom(factor)
                 } label: {
                     Text("\(factor, format: .number.precision(.fractionLength(factor.rounded() == factor ? 0 : 1)))×")
-                        .qiShiTypography(.caption)
-                        .foregroundStyle(QiShiColor.cameraOverlay.opacity(isSelected ? 1 : 0.8))
+                        .appTypography(.caption)
+                        .foregroundStyle(AppColor.cameraOverlay.opacity(isSelected ? 1 : 0.8))
                         .frame(minWidth: 32, minHeight: 32)
                         .background {
                             if isSelected {
                                 Circle()
-                                    .fill(QiShiColor.cameraOverlay.opacity(0.18))
-                                    .overlay(Circle().strokeBorder(QiShiColor.cameraOverlay.opacity(0.3), lineWidth: QiShiBorder.hairline))
+                                    .fill(AppColor.cameraOverlay.opacity(0.18))
+                                    .overlay(Circle().strokeBorder(AppColor.cameraOverlay.opacity(0.3), lineWidth: AppBorder.hairline))
                             }
                         }
                         .frame(minWidth: 44, minHeight: 44)
@@ -649,7 +649,7 @@ struct PhotoCaptureView: View {
                 .accessibilityIdentifier("photo-capture-zoom-\(factor)")
             }
         }
-        .background(QiShiColor.cameraPreview.opacity(0.6), in: Capsule())
+        .background(AppColor.cameraPreview.opacity(0.6), in: Capsule())
     }
 
     private func controls() -> some View {
@@ -666,7 +666,7 @@ struct PhotoCaptureView: View {
                     .accessibilityIdentifier("photo-capture-album-processing")
             }
 
-            Spacer(minLength: QiShiSpacing.regular)
+            Spacer(minLength: AppSpacing.regular)
 
             if !hasConfirmedMealSubject || (mealAnalysis?.isAnalyzing == false && mealAnalysis?.failed == false && mealAnalysis?.recognition != nil) {
             let isLiveShutter = !isConfirming && !hasConfirmedMealSubject && viewModel.result == nil
@@ -685,12 +685,12 @@ struct PhotoCaptureView: View {
                 if isConfirming || (viewModel.result != nil && !showsOriginal
                     && viewModel.reviewPhase != .review && viewModel.reviewPhase != .extractionFailed) {
                     ProgressView()
-                        .tint(QiShiColor.textInverse)
+                        .tint(AppColor.textInverse)
                         .accessibilityLabel(captureDate == nil ? Text("photoCapture.saving") : Text("photoCapture.recognizing"))
                 } else if hasConfirmedMealSubject {
-                    QiShiIconView(icon: .microphone, size: QiShiIconSize.large, isDecorative: true, tint: QiShiColor.textInverse)
+                    AppIconView(icon: .microphone, size: AppIconSize.large, isDecorative: true, tint: AppColor.textInverse)
                 } else if viewModel.result != nil {
-                    QiShiIconView(icon: .checkFat, size: QiShiIconSize.large, isDecorative: true, tint: QiShiColor.textInverse)
+                    AppIconView(icon: .checkFat, size: AppIconSize.large, isDecorative: true, tint: AppColor.textInverse)
                 } else {
                     Color.clear
                 }
@@ -712,14 +712,14 @@ struct PhotoCaptureView: View {
             .overlay(alignment: .top) {
                 if hasConfirmedMealSubject {
                     MealMicrophoneTip()
-                        .alignmentGuide(.top) { $0[.bottom] + QiShiSpacing.small }
+                        .alignmentGuide(.top) { $0[.bottom] + AppSpacing.small }
                 }
             }
             } else {
                 Color.clear.frame(width: 88, height: 88).accessibilityHidden(true)
             }
 
-            Spacer(minLength: QiShiSpacing.regular)
+            Spacer(minLength: AppSpacing.regular)
 
             if hasConfirmedMealSubject {
                 Color.clear.frame(width: Self.sideControlSize, height: Self.sideControlSize).accessibilityHidden(true)
@@ -738,7 +738,7 @@ struct PhotoCaptureView: View {
             session?.emitFeedback(.impactLight)
             if viewModel.result == nil { isPhotoPickerPresented = true }
             else {
-                QiShiLogger.notice(.photoCapture, "点击重拍按钮，当前状态=\(viewModel.reviewPhase)")
+                AppLogger.notice(.photoCapture, "点击重拍按钮，当前状态=\(viewModel.reviewPhase)")
                 Task { await viewModel.retake() }
             }
         } label: {
@@ -780,13 +780,13 @@ struct PhotoCaptureView: View {
         }
     }
 
-    private func cameraControl(_ icon: QiShiIcon) -> some View {
-        QiShiIconView(icon: icon, size: QiShiIconSize.medium, isDecorative: true, tint: QiShiColor.iconPrimary)
+    private func cameraControl(_ icon: AppIcon) -> some View {
+        AppIconView(icon: icon, size: AppIconSize.medium, isDecorative: true, tint: AppColor.iconPrimary)
             .frame(width: Self.sideControlSize, height: Self.sideControlSize)
     }
 
     private var reviewStatus: some View {
-        VStack(spacing: QiShiSpacing.small) {
+        VStack(spacing: AppSpacing.small) {
             if viewModel.reviewPhase == .extractionFailed {
                 Text(LocalizedStringKey(
                     viewModel.extractionFailure?.localizationKey ?? "photoCapture.extractionFailed"
@@ -802,10 +802,10 @@ struct PhotoCaptureView: View {
             }
         }
         .opacity(viewModel.reviewPhase == .dissolving ? 0 : 1)
-        .qiShiTypography(.body)
-        .foregroundStyle(QiShiColor.textPrimary)
-        .padding(QiShiSpacing.small)
-        .background(QiShiColor.surfaceRaised, in: RoundedRectangle(cornerRadius: QiShiRadius.controlRegular))
+        .appTypography(.body)
+        .foregroundStyle(AppColor.textPrimary)
+        .padding(AppSpacing.small)
+        .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: AppRadius.controlRegular))
     }
 
 }

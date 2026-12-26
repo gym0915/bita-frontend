@@ -38,7 +38,7 @@ struct CookingMealConfirmSheet: View {
     }
 
     var body: some View {
-        QiShiConfirmSheet(
+        AppConfirmSheet(
             title: "cookingList.mealConfirm.title",
             message: state.hasUnrecorded ? "cookingList.mealConfirm.partialMessage" : "cookingList.mealConfirm.allMessage",
             icon: .nutritionAnalysis,
@@ -46,15 +46,15 @@ struct CookingMealConfirmSheet: View {
             primaryEnabled: !selectedDishes.isEmpty,
             primaryAction: { onConfirm(selectedDishes) }
         ) {
-            QiShiSurface(role: .raised) {
+            AppSurface(role: .raised) {
                 VStack(spacing: 0) {
                     ForEach(Array(state.all.enumerated()), id: \.element.sourceRecipeID) { index, dish in
                         dishRow(dish)
                         if index < state.all.count - 1 {
                             Rectangle()
-                                .fill(QiShiColor.borderSubtle)
-                                .frame(height: QiShiBorder.hairline)
-                                .padding(.leading, QiShiSpacing.xxLarge + QiShiSpacing.regular + QiShiSpacing.regular)
+                                .fill(AppColor.borderSubtle)
+                                .frame(height: AppBorder.hairline)
+                                .padding(.leading, AppSpacing.xxLarge + AppSpacing.regular + AppSpacing.regular)
                         }
                     }
                 }
@@ -73,53 +73,53 @@ struct CookingMealConfirmSheet: View {
             }
             UISelectionFeedbackGenerator().selectionChanged()
         } label: {
-            HStack(spacing: QiShiSpacing.regular) {
+            HStack(spacing: AppSpacing.regular) {
                 RecipeArtworkView(
                     recipeID: dish.sourceRecipeID,
                     variant: .thumbnail,
                     imagePath: dish.imagePath
                 )
-                .frame(width: QiShiSpacing.xxLarge, height: QiShiSpacing.xxLarge)
+                .frame(width: AppSpacing.xxLarge, height: AppSpacing.xxLarge)
 
-                VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+                VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                     Text(dish.name)
-                        .qiShiTypography(.bodyEmphasized)
-                        .foregroundStyle(QiShiColor.textPrimary)
+                        .appTypography(.bodyEmphasized)
+                        .foregroundStyle(AppColor.textPrimary)
                         .lineLimit(1)
 
                     if isRecordedToday {
                         Text("cookingList.mealConfirm.recordedBadge")
-                            .qiShiTypography(.metadata)
-                            .foregroundStyle(QiShiColor.textMuted)
-                            .padding(.horizontal, QiShiSpacing.xSmall)
+                            .appTypography(.metadata)
+                            .foregroundStyle(AppColor.textMuted)
+                            .padding(.horizontal, AppSpacing.xSmall)
                             .padding(.vertical, 2)
-                            .background(QiShiColor.surfaceSubtle, in: Capsule())
+                            .background(AppColor.surfaceSubtle, in: Capsule())
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 ZStack {
                     Circle()
-                        .fill(isSelected ? QiShiColor.brandPrimary : Color.clear)
+                        .fill(isSelected ? AppColor.brandPrimary : Color.clear)
                         .frame(width: 24, height: 24)
                         .overlay {
                             Circle().stroke(
-                                isSelected ? QiShiColor.brandPrimary : QiShiColor.borderSubtle,
-                                lineWidth: isSelected ? 0 : QiShiBorder.standard
+                                isSelected ? AppColor.brandPrimary : AppColor.borderSubtle,
+                                lineWidth: isSelected ? 0 : AppBorder.standard
                             )
                         }
                     if isSelected {
-                        QiShiIconView(
+                        AppIconView(
                             icon: .check,
                             size: 14,
                             isDecorative: true,
-                            tint: QiShiColor.textInverse
+                            tint: AppColor.textInverse
                         )
                     }
                 }
             }
-            .padding(.horizontal, QiShiSpacing.regular)
-            .padding(.vertical, QiShiSpacing.small)
+            .padding(.horizontal, AppSpacing.regular)
+            .padding(.vertical, AppSpacing.small)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

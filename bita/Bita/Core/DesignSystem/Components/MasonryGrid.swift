@@ -1,12 +1,12 @@
 /**
  * [INPUT]: 读取数据标识、估算高度、卡片实测高度和滚动视口。
- * [OUTPUT]: 提供 QiShiMasonryLayout 和 QiShiMasonryGrid。
+ * [OUTPUT]: 提供 AppMasonryLayout 和 AppMasonryGrid。
  * [POS]: 设计系统计算列坐标，页面提供滚动容器和卡片。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
-struct QiShiMasonryLayout<ID: Hashable>: Equatable {
+struct AppMasonryLayout<ID: Hashable>: Equatable {
     struct Entry: Equatable {
         let id: ID
         let height: CGFloat
@@ -97,15 +97,15 @@ private struct MasonryColumnHistory<ID: Hashable>: Equatable {
     var assignments: [ID: Int] = [:]
 }
 
-struct QiShiMasonryGrid<Data: RandomAccessCollection, ID: Hashable, Content: View>: View {
+struct AppMasonryGrid<Data: RandomAccessCollection, ID: Hashable, Content: View>: View {
     let data: Data
     let id: KeyPath<Data.Element, ID>
     let availableWidth: CGFloat
     let viewportHeight: CGFloat
     var columns: Int = 2
     var collapsesToSingleColumnForAccessibility = true
-    var columnSpacing: CGFloat = QiShiSpacing.medium
-    var rowSpacing: CGFloat = QiShiSpacing.regular
+    var columnSpacing: CGFloat = AppSpacing.medium
+    var rowSpacing: CGFloat = AppSpacing.regular
     var pinnedIDs: Set<ID> = []
     var onReachEnd: (() -> Void)? = nil
     let estimatedHeight: (Data.Element, CGFloat) -> CGFloat
@@ -118,17 +118,17 @@ struct QiShiMasonryGrid<Data: RandomAccessCollection, ID: Hashable, Content: Vie
 
     var body: some View {
         let count = collapsesToSingleColumnForAccessibility && type.isAccessibilitySize ? 1 : max(1, columns)
-        let width = QiShiMasonryLayout<ID>.columnWidth(width: availableWidth, count: count, spacing: columnSpacing)
+        let width = AppMasonryLayout<ID>.columnWidth(width: availableWidth, count: count, spacing: columnSpacing)
         let current = MasonryMetrics(width: width, type: type)
         let valid = metrics?.matches(current) == true
         let entries = data.map { element in
             let key = element[keyPath: id]
             let h = (valid ? heights[key] : nil) ?? estimatedHeight(element, width)
-            return QiShiMasonryLayout<ID>.Entry(id: key, height: h.isFinite && h > 0 ? h : 1)
+            return AppMasonryLayout<ID>.Entry(id: key, height: h.isFinite && h > 0 ? h : 1)
         }
         let ids = entries.map(\.id)
         let preserve = history.count == count && ids.starts(with: history.ids)
-        let layout = QiShiMasonryLayout(entries: entries, width: availableWidth, columns: count,
+        let layout = AppMasonryLayout(entries: entries, width: availableWidth, columns: count,
                                         columnSpacing: columnSpacing, rowSpacing: rowSpacing,
                                         preservedColumns: preserve ? history.assignments : [:])
         let next = MasonryColumnHistory(count: count, ids: ids, assignments: layout.columnAssignments)
@@ -168,12 +168,12 @@ struct QiShiMasonryGrid<Data: RandomAccessCollection, ID: Hashable, Content: Vie
 }
 
 private struct MasonryWindow<ID: Hashable, Cell: View>: View {
-    let layout: QiShiMasonryLayout<ID>
+    let layout: AppMasonryLayout<ID>
     let width: CGFloat
     let viewportHeight: CGFloat
     let pinnedIDs: Set<ID>
     let onReachEnd: (() -> Void)?
-    @ViewBuilder let cell: (QiShiMasonryLayout<ID>.Item) -> Cell
+    @ViewBuilder let cell: (AppMasonryLayout<ID>.Item) -> Cell
     @State private var top: CGFloat = 0
     @State private var notifiedLastID: ID?
 
