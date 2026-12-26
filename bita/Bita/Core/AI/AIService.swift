@@ -8,25 +8,11 @@ import Foundation
 
 protocol RecipeDraftGenerating: Sendable {
     func generateDraft(from sourceText: String) async throws -> RecipeDraft
-    func streamDraft(from sourceText: String) async throws -> AsyncThrowingStream<RecipeDraftStreamEvent, Error>
 }
 
 protocol RecipeSnapshotGenerating: RecipeDraftGenerating {
     func snapshot(for sourceText: String) -> RecipeGenerationRequestSnapshot
     func generateDraft(snapshot: RecipeGenerationRequestSnapshot) async throws -> RecipeDraft
-    func streamDraft(snapshot: RecipeGenerationRequestSnapshot) async throws -> AsyncThrowingStream<RecipeDraftStreamEvent, Error>
-}
-
-extension RecipeSnapshotGenerating {
-    func streamDraft(snapshot: RecipeGenerationRequestSnapshot) async throws -> AsyncThrowingStream<RecipeDraftStreamEvent, Error> {
-        try await streamDraft(from: snapshot.sourceText)
-    }
-}
-
-enum RecipeDraftStreamEvent: Equatable, Sendable {
-    case contentDelta(String)
-    case reset
-    case completed(RecipeDraft)
 }
 
 protocol ObjectRecognizing: Sendable {

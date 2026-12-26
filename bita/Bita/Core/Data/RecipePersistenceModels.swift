@@ -338,38 +338,9 @@ final class RecipeIndexPersistentModel {
     }
 }
 
-enum RecipeSchemaV1: VersionedSchema {
-    static let versionIdentifier = Schema.Version(1, 0, 0)
-    static let models: [any PersistentModel.Type] = [
-        RecipePersistentModel.self,
-        RecipeItemPersistentModel.self,
-        RecipeTextPersistentModel.self,
-    ]
-}
-
-enum RecipeSchemaV2: VersionedSchema {
-    static let versionIdentifier = Schema.Version(2, 0, 0)
-    static let models: [any PersistentModel.Type] = [
-        RecipePersistentModel.self,
-        RecipeItemPersistentModel.self,
-        RecipeTextPersistentModel.self,
-        RecipeV2PersistentModel.self,
-    ]
-}
-
-enum RecipeSchemaV3: VersionedSchema {
-    static let versionIdentifier = Schema.Version(3, 0, 0)
-    static let models: [any PersistentModel.Type] = [
-        RecipePersistentModel.self,
-        RecipeItemPersistentModel.self,
-        RecipeTextPersistentModel.self,
-        RecipeV2PersistentModel.self,
-        CookingListPersistentModel.self,
-    ]
-}
-
-enum RecipeSchemaV4: VersionedSchema {
-    static let versionIdentifier = Schema.Version(4, 0, 0)
+/// 当前食谱持久化 Schema（遵循项目规范不保留历史 V1~V5 迁移链）。
+enum RecipeSchemaV6: VersionedSchema {
+    static let versionIdentifier = Schema.Version(6, 0, 0)
     static let models: [any PersistentModel.Type] = [
         RecipePersistentModel.self,
         RecipeItemPersistentModel.self,
@@ -377,92 +348,7 @@ enum RecipeSchemaV4: VersionedSchema {
         RecipeV2PersistentModel.self,
         CookingListPersistentModel.self,
         RecipeGenerationTaskPersistentModel.self,
-    ]
-}
-
-/// 物理版本只增加升级标记表；既有模型的存储属性保持不变。
-enum RecipeSchemaV5: VersionedSchema {
-    static let versionIdentifier = Schema.Version(5, 0, 0)
-    static let models: [any PersistentModel.Type] = RecipeSchemaV4.models + [RecipeDataUpgradePersistentModel.self]
-}
-
-/// 物理版本新增菜谱轻量索引表，支持数据库层分类筛选、排序与统计；V5 -> V6 纯轻量级自动迁移。
-enum RecipeSchemaV6: VersionedSchema {
-    static let versionIdentifier = Schema.Version(6, 0, 0)
-    static let models: [any PersistentModel.Type] = RecipeSchemaV5.models + [RecipeIndexPersistentModel.self]
-}
-
-@Model
-final class RecipeDataUpgradePersistentModel {
-    @Attribute(.unique) var key: String
-
-    init(key: String) { self.key = key }
-}
-
-/// 在仓储创建前执行。删除与标记一次提交，失败时下次启动仍会重试。
-@MainActor
-enum RecipeV16DataUpgrade {
-    static let markerKey = "recipe-payload-v16-reset"
-
-    static func performIfNeeded(
-        container: ModelContainer,
-        beforeSave: () throws -> Void = {}
-    ) throws {
-        let context = ModelContext(container)
-        context.autosaveEnabled = false
-        guard try !context.fetch(FetchDescriptor<RecipeDataUpgradePersistentModel>())
-            .contains(where: { $0.key == markerKey }) else { return }
-        do {
-            // 只解码任务；旧菜谱和灶单即使损坏，也可直接按记录删除。
-            for stored in try context.fetch(FetchDescriptor<RecipeGenerationTaskPersistentModel>()) {
-                var task = try JSONDecoder().decode(RecipeGenerationTaskRecord.self, from: stored.payload)
-                if task.request.promptVersion != "recipe-draft-v16", task.status.isRecoverable {
-                    task.status = .cancelled
-                    task.updatedAt = .now
-                    stored.payload = try JSONEncoder().encode(task)
-                }
-            }
-            let recipes = try context.fetch(FetchDescriptor<RecipePersistentModel>())
-            let attachedItems = Set(recipes.flatMap(\.items).map(\.persistentModelID))
-            let attachedTexts = Set(recipes.flatMap(\.textEntries).map(\.persistentModelID))
-            let orphanItems = try context.fetch(FetchDescriptor<RecipeItemPersistentModel>())
-                .filter { !attachedItems.contains($0.persistentModelID) }
-            let orphanTexts = try context.fetch(FetchDescriptor<RecipeTextPersistentModel>())
-                .filter { !attachedTexts.contains($0.persistentModelID) }
-            let payloads = try context.fetch(FetchDescriptor<RecipeV2PersistentModel>())
-            let lists = try context.fetch(FetchDescriptor<CookingListPersistentModel>())
-            // 先读取再删除；关联子项只走 cascade，避免再次读取待删项使 SwiftData 崩溃。
-            recipes.forEach(context.delete)
-            orphanItems.forEach(context.delete)
-            orphanTexts.forEach(context.delete)
-            payloads.forEach(context.delete)
-            lists.forEach(context.delete)
-            context.insert(RecipeDataUpgradePersistentModel(key: markerKey))
-            try beforeSave()
-            try context.save()
-        } catch {
-            context.rollback()
-            throw error
-        }
-    }
-}
-
-enum RecipeMigrationPlan: SchemaMigrationPlan {
-    static let schemas: [any VersionedSchema.Type] = [
-        RecipeSchemaV1.self,
-        RecipeSchemaV2.self,
-        RecipeSchemaV3.self,
-        RecipeSchemaV4.self,
-        RecipeSchemaV5.self,
-        RecipeSchemaV6.self,
-    ]
-    static let stages: [MigrationStage] = [
-        // 旧数据由 V16 启动事务清空，不再先转换为新的 payload。
-        .lightweight(fromVersion: RecipeSchemaV1.self, toVersion: RecipeSchemaV2.self),
-        .lightweight(fromVersion: RecipeSchemaV2.self, toVersion: RecipeSchemaV3.self),
-        .lightweight(fromVersion: RecipeSchemaV3.self, toVersion: RecipeSchemaV4.self),
-        .lightweight(fromVersion: RecipeSchemaV4.self, toVersion: RecipeSchemaV5.self),
-        .lightweight(fromVersion: RecipeSchemaV5.self, toVersion: RecipeSchemaV6.self),
+        RecipeIndexPersistentModel.self,
     ]
 }
 

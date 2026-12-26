@@ -41,15 +41,6 @@ actor MockRecipeDraftGenerator: RecipeDraftGenerating {
         }
     }
 
-    func streamDraft(from sourceText: String) async throws -> AsyncThrowingStream<RecipeDraftStreamEvent, Error> {
-        let draft = try await generateDraft(from: sourceText)
-        return AsyncThrowingStream { continuation in
-            continuation.yield(.contentDelta(draft.name))
-            continuation.yield(.completed(draft))
-            continuation.finish()
-        }
-    }
-
     func numberOfRequests() -> Int { requestCount }
 
     private func nextResponse() -> Response {

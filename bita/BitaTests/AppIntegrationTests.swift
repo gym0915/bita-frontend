@@ -4239,24 +4239,6 @@ struct YouPuTests {
         #expect(object["ingredients"] is [[String: Any]])
     }
 
-    @Test("历史 V1 物理 Schema 仍可读取原始字段")
-    @MainActor
-    func legacyRecipeSchemaRemainsReadable() throws {
-        let schema = Schema(versionedSchema: RecipeSchemaV1.self)
-        let container = try ModelContainer(for: schema, configurations: [
-            ModelConfiguration("LegacyPhysicalSchema", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        ])
-        let context = ModelContext(container)
-        let legacy = RecipePersistentModel(recipe: Recipe.fixtureLibrary[0])
-        legacy.summary = "旧版原始简介"
-        legacy.items[0].amount = "一碗左右"
-        context.insert(legacy)
-        try context.save()
-        let stored = try #require(context.fetch(FetchDescriptor<RecipePersistentModel>()).first)
-        #expect(stored.summary == "旧版原始简介")
-        #expect(stored.items.contains { $0.amount == "一碗左右" })
-    }
-
     @Test("保存失败保留可编辑草稿且重试不会重复创建")
     @MainActor
     func recipeEntryRetainsDraftAfterSaveFailure() async {
@@ -4710,54 +4692,6 @@ struct YouPuTests {
         #expect(!cookingList.cookingList.shoppingItems.isEmpty)
     }
 
-    @Test("Schema v2 扩表后 V16 采购勾选和快照可重启恢复")
-    @MainActor
-    func cookingListSchemaMigrationAndPersistence() throws {
-        let directory = FileManager.default.temporaryDirectory
-            .appending(path: "YouPu-M12-Migration-\(UUID().uuidString)", directoryHint: .isDirectory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: directory) }
-
-        let storeURL = directory.appending(path: "RecipeV2.store")
-        let recipe = Recipe.fixtureLibrary[0]
-        try writeVersionTwoRecipeStore(at: storeURL, recipe: recipe)
-
-        let schema = Schema(versionedSchema: RecipeSchemaV3.self)
-        let configuration = ModelConfiguration(
-            "CookingListV3MigrationFixture",
-            schema: schema,
-            url: storeURL,
-            allowsSave: true,
-            cloudKitDatabase: .none
-        )
-        do {
-            let container = try ModelContainer(
-                for: schema,
-                migrationPlan: RecipeMigrationPlan.self,
-                configurations: [configuration]
-            )
-            let recipeRepository = try SwiftDataRecipeRepository(container: container, storeURL: storeURL)
-            let cookingListRepository = SwiftDataCookingListRepository(container: container)
-            #expect(try recipeRepository.recipe(id: recipe.id) == recipe)
-            var cookingList = try cookingListRepository.load()
-            #expect(cookingList.dishes.isEmpty)
-            let added = cookingList.add(recipe: recipe)
-            #expect(added)
-            let itemID = try #require(cookingList.shoppingItems.first?.id)
-            cookingList.toggleShoppingItem(itemID)
-            try cookingListRepository.save(cookingList)
-        }
-
-        let reopenedContainer = try ModelContainer(
-            for: schema,
-            migrationPlan: RecipeMigrationPlan.self,
-            configurations: [configuration]
-        )
-        let reopened = try SwiftDataCookingListRepository(container: reopenedContainer).load()
-        #expect(reopened.dishes.map(\.sourceRecipeID) == [recipe.id])
-        #expect(reopened.completedShoppingItemIDs == Set([reopened.shoppingItems[0].id]))
-    }
-
     private func cookingRecipe(
         id: UUID,
         name: String,
@@ -4778,7 +4712,7 @@ struct YouPuTests {
 
     @MainActor
     private func makeSwiftDataRecipeRepository() throws -> SwiftDataRecipeRepository {
-        let schema = Schema(versionedSchema: RecipeSchemaV3.self)
+        let schema = Schema(versionedSchema: RecipeSchemaV6.self)
         let configuration = ModelConfiguration(
             "RecipeRepositoryTests",
             schema: schema,
@@ -4787,43 +4721,9 @@ struct YouPuTests {
         )
         let container = try ModelContainer(
             for: schema,
-            migrationPlan: RecipeMigrationPlan.self,
             configurations: [configuration]
         )
         return try SwiftDataRecipeRepository(container: container)
-    }
-
-    @MainActor
-    private func writeVersionOneRecipeStore(at url: URL, recipe: Recipe) throws {
-        let schema = Schema(versionedSchema: RecipeSchemaV1.self)
-        let configuration = ModelConfiguration(
-            "RecipeV1Fixture",
-            schema: schema,
-            url: url,
-            allowsSave: true,
-            cloudKitDatabase: .none
-        )
-        let container = try ModelContainer(for: schema, configurations: [configuration])
-        let context = ModelContext(container)
-        context.insert(RecipePersistentModel(recipe: recipe))
-        try context.save()
-    }
-
-    @MainActor
-    private func writeVersionTwoRecipeStore(at url: URL, recipe: Recipe) throws {
-        let schema = Schema(versionedSchema: RecipeSchemaV2.self)
-        let configuration = ModelConfiguration(
-            "RecipeV2Fixture",
-            schema: schema,
-            url: url,
-            allowsSave: true,
-            cloudKitDatabase: .none
-        )
-        let container = try ModelContainer(for: schema, configurations: [configuration])
-        let context = ModelContext(container)
-        let payload = try JSONEncoder().encode(RecipePersistencePayload(recipe: recipe))
-        context.insert(RecipeV2PersistentModel(recipeID: recipe.id, payload: payload))
-        try context.save()
     }
 
     @MainActor
@@ -5750,14 +5650,6 @@ private actor RecipeEntryTestGenerator: RecipeDraftGenerating {
         guard !responses.isEmpty else { throw QiShiAIError.unknown }
         return try responses[index].get()
     }
-
-    func streamDraft(from sourceText: String) async throws -> AsyncThrowingStream<RecipeDraftStreamEvent, Error> {
-        let draft = try await generateDraft(from: sourceText)
-        return AsyncThrowingStream { continuation in
-            continuation.yield(.completed(draft))
-            continuation.finish()
-        }
-    }
 }
 
 @MainActor
@@ -5998,14 +5890,6 @@ private actor ControlledQueueRecipeGenerator: RecipeDraftGenerating {
         }
     }
 
-    func streamDraft(from sourceText: String) async throws -> AsyncThrowingStream<RecipeDraftStreamEvent, Error> {
-        let draft = try await generateDraft(from: sourceText)
-        return AsyncThrowingStream { continuation in
-            continuation.yield(.completed(draft))
-            continuation.finish()
-        }
-    }
-
     func waitForStarts(_ count: Int) async {
         if startedSources.count >= count { return }
         await withCheckedContinuation { continuation in
@@ -6150,10 +6034,10 @@ extension YouPuTests {
         }
     }
 
-    @Test("SwiftData V4 持久化生成任务快照")
+    @Test("SwiftData 持久化生成任务快照")
     @MainActor
     func recipeGenerationTaskStorePersistsSnapshot() throws {
-        let schema = Schema(versionedSchema: RecipeSchemaV4.self)
+        let schema = Schema(versionedSchema: RecipeSchemaV6.self)
         let container = try ModelContainer(
             for: schema,
             configurations: [ModelConfiguration("RecipeGenerationTaskTests", schema: schema, isStoredInMemoryOnly: true)]
@@ -6641,7 +6525,7 @@ struct RecipeBackgroundPersistenceTests {
     func backgroundActorFiltersAndSortsAtDatabaseLayer() async throws {
         let schema = Schema(versionedSchema: RecipeSchemaV6.self)
         let config = ModelConfiguration("V6IndexTest-\(UUID().uuidString)", schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none)
-        let container = try ModelContainer(for: schema, migrationPlan: RecipeMigrationPlan.self, configurations: [config])
+        let container = try ModelContainer(for: schema, configurations: [config])
         let repository = try SwiftDataRecipeRepository(container: container, prefersAsyncQueries: true)
 
         let olderMeat = Recipe(name: "红烧肉", category: "meat", createdAt: Date(timeIntervalSince1970: 100))
@@ -6674,46 +6558,6 @@ struct RecipeBackgroundPersistenceTests {
         await detail.loadAsync()
         #expect(detail.phase == .content)
         #expect(detail.recipe?.name == "葱爆牛肉")
-    }
-
-    @Test("V5 老数据库轻量迁移到 V6 后后台自动回填索引表")
-    @MainActor
-    func migratesFromV5ToV6AndBackfillsIndex() async throws {
-        let storeURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("recipe-v5-to-v6-\(UUID().uuidString).store")
-        defer {
-            for suffix in ["", "-wal", "-shm"] {
-                try? FileManager.default.removeItem(atPath: storeURL.path + suffix)
-            }
-        }
-
-        let meat = Recipe(name: "回锅肉", category: "meat", createdAt: Date(timeIntervalSince1970: 300))
-        let veggie = Recipe(name: "清炒时蔬", category: "vegetables", createdAt: Date(timeIntervalSince1970: 400))
-
-        // 先用 V5 Schema 写入老数据（无索引表）
-        do {
-            let v5Schema = Schema(versionedSchema: RecipeSchemaV5.self)
-            let v5Config = ModelConfiguration("V5ToV6", schema: v5Schema, url: storeURL, cloudKitDatabase: .none)
-            let v5Container = try ModelContainer(for: v5Schema, migrationPlan: RecipeMigrationPlan.self, configurations: [v5Config])
-            let v5Repo = try SwiftDataRecipeRepository(container: v5Container)
-            try v5Repo.save(meat)
-            try v5Repo.save(veggie)
-        }
-
-        // 用 V6 Schema 打开并走后台 @ModelActor 查询，应自动回填索引并准确过滤
-        let v6Schema = Schema(versionedSchema: RecipeSchemaV6.self)
-        let v6Config = ModelConfiguration("V5ToV6", schema: v6Schema, url: storeURL, cloudKitDatabase: .none)
-        let v6Container = try ModelContainer(for: v6Schema, migrationPlan: RecipeMigrationPlan.self, configurations: [v6Config])
-        let v6Repo = try SwiftDataRecipeRepository(container: v6Container, storeURL: storeURL, prefersAsyncQueries: true)
-
-        let snapshot = try await v6Repo.fetchLibrarySnapshotAsync(category: "vegetables", sort: .newestFirst)
-        #expect(snapshot.totalRecipeCount == 2)
-        #expect(snapshot.categoryCounts == ["meat": 1, "vegetables": 1])
-        #expect(snapshot.recipes.map(\.id) == [veggie.id])
-
-        // 确认索引表已持久化回填
-        let indexCount = try ModelContext(v6Container).fetchCount(FetchDescriptor<RecipeIndexPersistentModel>())
-        #expect(indexCount == 2)
     }
 
     @Test("食谱详情顶图下拉微放、渐显顶栏与器皿色值解析满足边界约束")

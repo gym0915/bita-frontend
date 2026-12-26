@@ -2738,7 +2738,6 @@ final class YouPuUITests: XCTestCase {
         app.launchEnvironment["YOUPU_RECIPE_DRAFT_FIXTURES"] = recipeDraftFixtures
         app.launchEnvironment["YOUPU_RECIPE_SAVED_FIXTURE"] = savedRecipeFixture
         app.launchEnvironment["YOUPU_RECIPE_RESPONSES"] = recipeResponses
-        app.launchEnvironment["YOUPU_V16_UPGRADE_MODE"] = upgradeMode
         app.launchEnvironment["YOUPU_PHOTO_SAMPLE"] = photoSample
         app.launchEnvironment["YOUPU_PHOTO_SUBJECT_DIRECTORY"] = photoSubjectDirectory
         app.launch()
