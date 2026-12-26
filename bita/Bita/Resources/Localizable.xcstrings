@@ -9196,13 +9196,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparing food for plating…"
+            "value" : "Lifting out your food…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在提取可食部分…"
+            "value" : "正在取出食物…"
           }
         }
       }

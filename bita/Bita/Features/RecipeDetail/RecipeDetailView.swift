@@ -28,6 +28,7 @@ struct RecipeDetailView: View {
     @State private var platingPhoto: PhotoCaptureResult?
     @State private var platingTask: Task<Void, Never>?
     @State private var showsPlatingPreparation = false
+    @State private var platingHandoffToken = 0
     @State private var platingRequestID: UUID?
     @State private var platingImagePath: String?
     @State private var platingError = false
@@ -264,6 +265,7 @@ struct RecipeDetailView: View {
         .alert("recipeDetail.plating.error", isPresented: $platingError) {
             Button("common.done", role: .cancel) {}
         }
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: platingHandoffToken)
         .onDisappear { platingTask?.cancel(); platingTask = nil; platingRequestID = nil; showsPlatingPreparation = false }
         .alert(item: $viewModel.feedback) { feedback in
             Alert(
@@ -566,6 +568,7 @@ struct RecipeDetailView: View {
                 }
                 try Task.checkCancellation()
                 guard platingRequestID == requestID else { return }
+                if showsPlatingPreparation { platingHandoffToken += 1 }
                 platingPhoto = result
                 QiShiLogger.info(.plating, "进入选盘 请求ID=\(requestID) 初始选择=\(viewModel.savedPlateSelection.template.id)")
             } catch {

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: depends on metal_stdlib and SwiftUI/SwiftUI_Metal.h
- * [OUTPUT]: provides dissolveVertex/dissolveFragment and stitchable shaders recognitionGlare, latticeOrbit, edibleSparkleBreath, edibleLiquidRipple, walnutLacquerShutter
+ * [OUTPUT]: provides dissolveVertex/dissolveFragment and stitchable shaders recognitionGlare, latticeOrbit, edibleSparkleBreath, edibleStickerLift, edibleLiquidRipple (rollback option), walnutLacquerShutter
  * [POS]: unified GPU shader library for capture, subject extraction, and walnut lacquer shutter seal within Features/PhotoCapture
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -186,7 +186,75 @@ static float sparkleLayer(float2 pos, float cellSize, float time, float threshol
     return half4(half3(rgb * a), color.a);
 }
 
-/// 可食部分提取中（方案 1）：液态折射涟漪 + 光学微色散 + 焦外收敛（供 SwiftUI .layerEffect 调用）。
+/// 可食部分提取中（默认）：贴纸浮起轮廓描光 + 低频柔光扫过（供 SwiftUI .layerEffect 调用）。
+/// 取色位置恒等于输出位置，仅读取邻域透明度定位轮廓，食物纹理零位移、零色散。
+[[ stitchable ]] half4 edibleStickerLift(
+    float2 position,
+    SwiftUI::Layer layer,
+    float2 size,
+    float2 focusCenterNorm,
+    float time,
+    float reduceMotion
+) {
+    half4 base = layer.sample(position);
+    if (base.a <= 0.001h) { return half4(0.0h); }
+    float a = float(base.a);
+    float3 rgb = float3(base.rgb) / a;
+
+    // 1. 8 向邻域透明度：越靠近抠图外缘，最小 alpha 越低，得到内侧轮廓带
+    const float rimWidth = 2.5f;
+    const float2 dirs[8] = {
+        float2(1.0f, 0.0f), float2(0.70710678f, 0.70710678f), float2(0.0f, 1.0f), float2(-0.70710678f, 0.70710678f),
+        float2(-1.0f, 0.0f), float2(-0.70710678f, -0.70710678f), float2(0.0f, -1.0f), float2(0.70710678f, -0.70710678f)
+    };
+    float minAlpha = 1.0f;
+    for (int i = 0; i < 8; i++) {
+        minAlpha = min(minAlpha, float(layer.sample(position + dirs[i] * rimWidth).a));
+    }
+    float rim = clamp(1.0f - minAlpha, 0.0f, 1.0f);
+
+    float3 warmAmber = float3(0.930f, 0.745f, 0.455f);
+    float3 warmIvory = float3(1.000f, 0.962f, 0.888f);
+
+    if (reduceMotion > 0.5f) {
+        // 减少动态效果：静态暖金细描边，无扫光
+        rgb = mix(rgb, warmAmber, rim * 0.28f);
+        return half4(half3(rgb * a), base.a);
+    }
+
+    // 2. 轮廓彗星描光：自 12 点钟方向顺时针绕主体一圈，仅执行一次
+    float2 delta = position - focusCenterNorm * size;
+    float u = fract(atan2(delta.y, delta.x) / (2.0f * M_PI_F) + 0.25f);
+    float traceProgress = clamp(time / 1.4f, 0.0f, 1.0f);
+    float head = (1.0f - cos(M_PI_F * traceProgress)) * 0.5f * 1.25f;
+    float lag = head - u;
+    float comet = lag >= 0.0f ? exp(-(lag * lag) / 0.010f) : 0.0f;
+    float trace = rim * comet;
+    rgb = mix(rgb, warmAmber, trace * 0.55f);
+
+    // 3. 描光结束后：45° 低强度柔光每 2.8 秒扫过一次，提示仍在处理
+    float sheen = 0.0f;
+    float sheenTime = time - 1.2f;
+    if (sheenTime > 0.0f) {
+        float phase = fmod(sheenTime, 2.8f);
+        if (phase <= 1.1f) {
+            float progress = (1.0f - cos(M_PI_F * phase / 1.1f)) * 0.5f;
+            float2 dir = float2(0.70710678f, 0.70710678f);
+            float band = max(28.0f, min(size.x, size.y) * 0.34f);
+            float reach = dot(size, abs(dir)) * 0.5f + band * 0.5f;
+            float t = (dot(position - size * 0.5f, dir) - mix(-reach, reach, progress)) / band + 0.5f;
+            sheen = glareBump(t, 0.22f) + 0.30f * glareBump(t, 0.5f);
+        }
+    }
+
+    // 预乘安全的 screen 提亮：描光核心暖白 + 柔光扫过
+    float3 glow = warmIvory * (trace * 0.35f + sheen * 0.16f);
+    rgb = 1.0f - (1.0f - rgb) * (1.0f - clamp(glow, 0.0f, 0.85f));
+    return half4(half3(rgb * a), base.a);
+}
+
+/// 可食部分提取中（回滚方案）：液态折射涟漪 + 光学微色散 + 焦外收敛（供 SwiftUI .layerEffect 调用）。
+/// 切换 PlatingPreparationEffect.current 为 .liquidRipple 即可还原。
 [[ stitchable ]] half4 edibleLiquidRipple(
     float2 position,
     SwiftUI::Layer layer,

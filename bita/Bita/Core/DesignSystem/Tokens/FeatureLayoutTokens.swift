@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 CoreGraphics 的 CGFloat，以及 LayoutTokens.swift 的通用布局尺度。
- * [OUTPUT]: 提供纸纹、详情页、入谱纸张、分类控件和选盘布局 Token。
+ * [INPUT]: 依赖 CoreGraphics 的 CGFloat，LayoutTokens.swift 的通用布局尺度，以及 ShadowTokens.swift 的 QiShiShadowParameters。
+ * [OUTPUT]: 提供纸纹、详情页、入谱纸张、分类控件、选盘与提取过渡页布局 Token。
  * [POS]: 定义页面与组件专用尺度；共用尺度来自 LayoutTokens.swift。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -84,4 +84,18 @@ enum QiShiPlatePickerLayout {
     static let plateSwapTiltDegrees: Double = 8
     static let foodLiftScale: CGFloat = 1.065
     static let foodLiftOffsetY: CGFloat = -9
+
+    // 提取过渡页：主体由贴面状态浮起，状态文案贴主体下沿
+    static let preparationRestScale: CGFloat = 0.97
+    static let preparationRestOffsetY: CGFloat = 8
+    static let preparationLiftOffsetY: CGFloat = -6
+    static let preparationRestShadow = QiShiShadowParameters(opacity: 0.04, radius: 4, x: 0, y: 3)
+    static let preparationLiftShadow = QiShiShadowParameters(opacity: 0.12, radius: 22, x: 0, y: 18)
+    static let preparationStatusGap: CGFloat = QiShiSpacing.xLarge
+    static let preparationStatusHeight: CGFloat = 44
+    static let preparationProgressWidth: CGFloat = 72
+    static let preparationProgressSegment: CGFloat = 24
+    static let preparationProgressHeight: CGFloat = 2
+    static let preparationMaxSampleOffset = CGSize(width: 14, height: 14)
+    static let preparationFrameInterval: Double = 1.0 / 30
 }

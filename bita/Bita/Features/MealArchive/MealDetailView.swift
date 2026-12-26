@@ -34,6 +34,7 @@ struct MealDetailView: View {
     @State private var platingTask: Task<Void, Never>?
     @State private var platingRequestID: UUID?
     @State private var platingPreview: (url: URL, recognition: ObjectRecognition)?
+    @State private var platingHandoffToken = 0
     @State private var isLoadingPlatingAssets = false
     @State private var platingError = false
     @State private var hasReplacedPhoto = false
@@ -276,6 +277,7 @@ struct MealDetailView: View {
                     )
                 }
             }
+            .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: platingHandoffToken)
             .toolbar(liveTranscript != nil || platingPhoto != nil || platingPreview != nil ? .hidden : .automatic, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .onAppear {
@@ -453,6 +455,7 @@ struct MealDetailView: View {
                 try Task.checkCancellation()
                 guard platingRequestID == requestID else { return }
                 let (photo, display, selection) = prepared
+                if platingPreview != nil { platingHandoffToken += 1 }
                 platingDisplay = display; platingSelection = selection; platingPhoto = photo
             } catch {
                 if !Task.isCancelled && platingRequestID == requestID {

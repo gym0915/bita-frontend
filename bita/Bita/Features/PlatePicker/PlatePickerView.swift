@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、QiShiStageTrayScaffold、QiShiAssetTrayPicker、QiShiMotion 与 AppSession 触觉服务。
- * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（液态涟漪提取过渡页）。
+ * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、QiShiStageTrayScaffold、QiShiAssetTrayPicker、QiShiMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
+ * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（贴纸浮起提取过渡页，液态涟漪为回滚特效）。
  * [POS]: 食谱详情与食记详情共用的纯器皿选盘与食物提取界面。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -446,7 +446,15 @@ struct PlatePickerView: View {
     }
 }
 
-/// 食谱和食记共用的可食部分提取过渡界面：仅保留顶部左侧返回按钮与液态折射涟漪聚焦 Shader。
+/// 提取过渡页的主体特效。液态涟漪保留为回滚方案，修改 `current` 即可还原。
+enum PlatingPreparationEffect {
+    case stickerLift
+    case liquidRipple
+
+    static let current: PlatingPreparationEffect = .stickerLift
+}
+
+/// 食谱和食记共用的可食部分提取过渡界面：返回按钮、浮起的抠图主体与贴主体下沿的状态文案。
 struct PlatingPreparationView: View {
     let imageURL: URL?
     let imageWidth: Int
@@ -457,28 +465,32 @@ struct PlatingPreparationView: View {
     let onCancel: () -> Void
 
     @State private var animationStart = Date()
+    @State private var isLifted = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
-    /// 根据 LLM 返回的可食区域像素框计算 Shader 归一化中心与半径，缺失时柔和居中兜底。
-    private var focusRegion: (center: CGPoint, radius: CGFloat) {
+    private typealias Layout = QiShiPlatePickerLayout
+
+    /// LLM 返回的可食区域像素框，归一化到 0...1；坐标缺失或越界时为 nil。
+    private var subjectBox: CGRect? {
         guard coordinateSpace == "foreground_pixels_v1",
               imageWidth > 0, imageHeight > 0,
               let points = subjectPoints, points.count == 4,
-              points.allSatisfy({ $0.count == 2 }) else {
-            return (CGPoint(x: 0.5, y: 0.5), 0.38)
-        }
+              points.allSatisfy({ $0.count == 2 }) else { return nil }
         let w = CGFloat(imageWidth)
         let h = CGFloat(imageHeight)
         let x0 = CGFloat(points[0][0]) / w
         let y0 = CGFloat(points[0][1]) / h
         let x1 = CGFloat(points[2][0]) / w
         let y1 = CGFloat(points[2][1]) / h
-        guard x0 >= 0, y0 >= 0, x1 <= 1, y1 <= 1, x1 > x0, y1 > y0 else {
-            return (CGPoint(x: 0.5, y: 0.5), 0.38)
-        }
-        let center = CGPoint(x: (x0 + x1) * 0.5, y: (y0 + y1) * 0.5)
-        let radius = max(0.22, min(0.50, max(x1 - x0, y1 - y0) * 0.52))
-        return (center, radius)
+        guard x0 >= 0, y0 >= 0, x1 <= 1, y1 <= 1, x1 > x0, y1 > y0 else { return nil }
+        return CGRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+    }
+
+    /// Shader 归一化中心与半径；缺失时柔和居中兜底。
+    private var focusRegion: (center: CGPoint, radius: CGFloat) {
+        guard let box = subjectBox else { return (CGPoint(x: 0.5, y: 0.5), 0.38) }
+        return (CGPoint(x: box.midX, y: box.midY), max(0.22, min(0.50, max(box.width, box.height) * 0.52)))
     }
 
     var body: some View {
@@ -495,58 +507,150 @@ struct PlatingPreparationView: View {
             .padding(.vertical, QiShiSpacing.small)
 
             GeometryReader { geometry in
-                let focus = focusRegion
-                TimelineView(.animation(paused: reduceMotion)) { timeline in
-                    let elapsed = Float(max(0, timeline.date.timeIntervalSince(animationStart)))
-                    let breatheScale: CGFloat = reduceMotion ? 1.0 : 1.0 + 0.012 * CGFloat(sin(elapsed * 2.2))
-
-                    Group {
-                        if imageWidth > 0, imageHeight > 0 {
-                            let imageSize = CGSize(width: imageWidth, height: imageHeight)
-                            let imageRect = PhotoCaptureImageLayout.aspectFitRect(imageSize: imageSize, in: geometry.size)
-                            LocalImageView(imagePath: nil, placeholderImageName: "", fileURL: imageURL,
-                                           showsPlaceholderBackground: false, fitsTransparentImage: true,
-                                           showsTransparentImageShadow: false)
-                                .frame(width: imageRect.width, height: imageRect.height)
-                                .layerEffect(
-                                    ShaderLibrary.edibleLiquidRipple(
-                                        .float2(imageRect.size),
-                                        .float2(focus.center),
-                                        .float(focus.radius),
-                                        .float(elapsed),
-                                        .float(reduceMotion ? 1 : 0)
-                                    ),
-                                    maxSampleOffset: CGSize(width: 14, height: 14)
-                                )
-                                .scaleEffect(breatheScale)
-                                .position(x: imageRect.midX, y: imageRect.midY)
-                        } else {
-                            LocalImageView(imagePath: nil, placeholderImageName: "", fileURL: imageURL,
-                                           showsPlaceholderBackground: false, fitsTransparentImage: true,
-                                           showsTransparentImageShadow: false)
-                                .visualEffect { content, proxy in
-                                    content.layerEffect(
-                                        ShaderLibrary.edibleLiquidRipple(
-                                            .float2(proxy.size),
-                                            .float2(focus.center),
-                                            .float(focus.radius),
-                                            .float(elapsed),
-                                            .float(reduceMotion ? 1 : 0)
-                                        ),
-                                        maxSampleOffset: CGSize(width: 14, height: 14)
-                                    )
-                                }
-                                .scaleEffect(breatheScale)
-                        }
-                    }
-                }
+                stage(in: geometry.size)
             }
             .padding(.horizontal, QiShiSpacing.large)
             .padding(.bottom, QiShiSpacing.xLarge)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel("recipeDetail.plating.preparing")
             .accessibilityIdentifier("plating-preparation-canvas")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(QiShiPaperTextureBackground())
+        .onAppear {
+            animationStart = Date()
+            withAnimation(QiShiMotion.photoSubjectRise(reduceMotion: reduceMotion)) { isLifted = true }
+        }
+    }
+
+    // --------------------------------------------------
+    // 舞台：主体与状态文案作为一组在可用区域内光学居中
+    // --------------------------------------------------
+    @ViewBuilder
+    private func stage(in size: CGSize) -> some View {
+        let statusBlock = Layout.preparationStatusGap + Layout.preparationStatusHeight
+        if imageWidth > 0, imageHeight > 0 {
+            let imageSize = CGSize(width: imageWidth, height: imageHeight)
+            let fitted = PhotoCaptureImageLayout.aspectFitRect(
+                imageSize: imageSize,
+                in: CGSize(width: size.width, height: max(1, size.height - statusBlock))
+            )
+            let box = subjectBox ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+            let subjectRect = CGRect(x: fitted.minX + box.minX * fitted.width,
+                                     y: fitted.minY + box.minY * fitted.height,
+                                     width: box.width * fitted.width,
+                                     height: box.height * fitted.height)
+            // 主体 + 文案整组居中；仅平移透明留白，不让主体越出顶部
+            let targetMidY = (size.height - statusBlock) * 0.5
+            let shiftY = max(-subjectRect.minY, targetMidY - subjectRect.midY)
+            let imageRect = fitted.offsetBy(dx: 0, dy: shiftY)
+            let statusY = subjectRect.maxY + shiftY + statusBlock - Layout.preparationStatusHeight * 0.5
+
+            ZStack(alignment: .topLeading) {
+                liftedSubject(size: imageRect.size)
+                    .position(x: imageRect.midX, y: imageRect.midY)
+                statusView
+                    .frame(width: size.width, height: Layout.preparationStatusHeight)
+                    .position(x: size.width * 0.5, y: min(statusY, size.height - Layout.preparationStatusHeight * 0.5))
+            }
+            .frame(width: size.width, height: size.height)
+        } else {
+            VStack(spacing: Layout.preparationStatusGap) {
+                liftedSubject(size: nil)
+                statusView.frame(height: Layout.preparationStatusHeight)
+            }
+            .frame(width: size.width, height: size.height)
+        }
+    }
+
+    // --------------------------------------------------
+    // 主体：静态投影层在下，30fps 特效层在上，二者像素轮廓一致
+    // --------------------------------------------------
+    @ViewBuilder
+    private func liftedSubject(size: CGSize?) -> some View {
+        let shadow = isLifted ? Layout.preparationLiftShadow : Layout.preparationRestShadow
+        ZStack {
+            subjectImage
+                .shadow(color: QiShiColor.shadowPrimary.opacity(shadow.opacity),
+                        radius: shadow.radius, x: shadow.x, y: shadow.y)
+                .qiShiShadow(.imageContact)
+            TimelineView(.animation(minimumInterval: Layout.preparationFrameInterval,
+                                    paused: reduceMotion || scenePhase != .active)) { timeline in
+                let elapsed = Float(max(0, timeline.date.timeIntervalSince(animationStart)))
+                let focus = focusRegion
+                let reduce: Float = reduceMotion ? 1 : 0
+                subjectImage
+                    .visualEffect { content, proxy in
+                        content.layerEffect(
+                            Self.shader(size: proxy.size, focus: focus, elapsed: elapsed, reduceMotion: reduce),
+                            maxSampleOffset: Layout.preparationMaxSampleOffset
+                        )
+                    }
+            }
+        }
+        .frame(width: size?.width, height: size?.height)
+        .scaleEffect(isLifted ? 1 : Layout.preparationRestScale)
+        .offset(y: isLifted ? Layout.preparationLiftOffsetY : Layout.preparationRestOffsetY)
+    }
+
+    private var subjectImage: some View {
+        LocalImageView(imagePath: nil, placeholderImageName: "", fileURL: imageURL,
+                       showsPlaceholderBackground: false, fitsTransparentImage: true,
+                       showsTransparentImageShadow: false)
+    }
+
+    nonisolated private static func shader(size: CGSize, focus: (center: CGPoint, radius: CGFloat),
+                                           elapsed: Float, reduceMotion: Float) -> Shader {
+        switch PlatingPreparationEffect.current {
+        case .stickerLift:
+            return ShaderLibrary.edibleStickerLift(
+                .float2(size), .float2(focus.center), .float(elapsed), .float(reduceMotion)
+            )
+        case .liquidRipple:
+            return ShaderLibrary.edibleLiquidRipple(
+                .float2(size), .float2(focus.center), .float(focus.radius),
+                .float(elapsed), .float(reduceMotion)
+            )
+        }
+    }
+
+    // --------------------------------------------------
+    // 状态：一句话说明 + 细进度条，主体浮起后淡入
+    // --------------------------------------------------
+    private var statusView: some View {
+        VStack(spacing: QiShiSpacing.small) {
+            Text("recipeDetail.plating.preparing")
+                .qiShiTypography(.callout)
+                .foregroundStyle(QiShiColor.textSecondary)
+            PlatingPreparationProgressBar()
+        }
+        .opacity(isLifted ? 1 : 0)
+        .offset(y: isLifted ? 0 : QiShiSpacing.xxSmall)
+        .animation(QiShiMotion.platingStatusReveal(reduceMotion: reduceMotion), value: isLifted)
+    }
+}
+
+/// 不确定时长的细进度条：短段在细轨道内往复；减少动态效果时静止居中。
+private struct PlatingPreparationProgressBar: View {
+    @State private var atEnd = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private typealias Layout = QiShiPlatePickerLayout
+
+    var body: some View {
+        let travel = Layout.preparationProgressWidth - Layout.preparationProgressSegment
+        Capsule()
+            .fill(QiShiColor.borderSubtle)
+            .frame(width: Layout.preparationProgressWidth, height: Layout.preparationProgressHeight)
+            .overlay(alignment: .leading) {
+                Capsule()
+                    .fill(QiShiColor.brandPrimary)
+                    .frame(width: Layout.preparationProgressSegment, height: Layout.preparationProgressHeight)
+                    .offset(x: reduceMotion ? travel * 0.5 : (atEnd ? travel : 0))
+            }
+            .onAppear {
+                withAnimation(QiShiMotion.platingProgressShuttle(reduceMotion: reduceMotion)) { atEnd = true }
+            }
+            .accessibilityHidden(true)
     }
 }

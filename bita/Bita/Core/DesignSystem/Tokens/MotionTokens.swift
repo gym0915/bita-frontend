@@ -94,6 +94,16 @@ enum QiShiMotion {
         reduceMotion ? nil : .spring(duration: 0.5, bounce: 0)
     }
 
+    /// 提取过渡页状态文案在主体浮起后淡入。
+    static func platingStatusReveal(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: transitionDuration).delay(0.25)
+    }
+
+    /// 提取过渡页细进度条往复滑动。
+    static func platingProgressShuttle(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeInOut(duration: 1.1).repeatForever(autoreverses: true)
+    }
+
     static func photoPlateFlight(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .timingCurve(0.22, 1, 0.36, 1, duration: photoPlateFlightDuration)
     }
