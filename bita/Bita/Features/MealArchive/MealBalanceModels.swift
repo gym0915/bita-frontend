@@ -228,14 +228,6 @@ enum MealPlantBloomKind: String, CaseIterable, Identifiable, Hashable, Sendable 
     }
 }
 
-/// 单条食记用于饮食均衡与宏量营养统计的轻量输入。
-struct MealBalanceSource: Equatable, Sendable {
-    let mealID: UUID
-    let mealDate: Date
-    var mealLocalDate: String = ""
-    let snapshot: MealNutritionSnapshot
-}
-
 /// 能量与四大营养素汇总（单位：kcal / g；与服务端 computeMealNutritionTotals 同口径）。
 struct MealMacroSummary: Equatable, Sendable {
     let energyKcal: Double
