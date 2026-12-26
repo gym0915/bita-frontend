@@ -1,6 +1,6 @@
 /**
  * [INPUT]: depends on metal_stdlib and SwiftUI/SwiftUI_Metal.h
- * [OUTPUT]: provides dissolveVertex/dissolveFragment and stitchable shaders recognitionGlare, latticeOrbit, edibleSparkleBreath, edibleStickerLift, edibleLiquidRipple (rollback option), walnutLacquerShutter
+ * [OUTPUT]: provides dissolveVertex/dissolveFragment and stitchable shaders recognitionGlare, latticeOrbit, edibleSparkleBreath, edibleLiquidFlow, edibleStickerLift, edibleLiquidRipple (rollback option), walnutLacquerShutter
  * [POS]: unified GPU shader library for capture, subject extraction, and walnut lacquer shutter seal within Features/PhotoCapture
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -186,7 +186,163 @@ static float sparkleLayer(float2 pos, float cellSize, float time, float threshol
     return half4(half3(rgb * a), color.a);
 }
 
-/// 可食部分提取中（默认）：贴纸浮起轮廓描光 + 低频柔光扫过（供 SwiftUI .layerEffect 调用）。
+static float liquidHash21(float2 p) {
+    p = fract(p * float2(127.1f, 311.7f));
+    p += dot(p, p + 34.53f);
+    return fract(p.x * p.y);
+}
+
+/// C2 连续五次平滑值噪声，求旋度时无网格折痕。
+static float liquidSmoothNoise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * f * (f * (f * 6.0f - 15.0f) + 10.0f);
+    float a = liquidHash21(i);
+    float b = liquidHash21(i + float2(1.0f, 0.0f));
+    float c = liquidHash21(i + float2(0.0f, 1.0f));
+    float d = liquidHash21(i + float2(1.0f, 1.0f));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+/// 2 层旋转低频 fBm，打破轴向规律。
+static float liquidFbm(float2 p) {
+    const float2x2 rot = float2x2(0.80f, -0.60f, 0.60f, 0.80f);
+    float v = 0.68f * liquidSmoothNoise(p);
+    p = rot * p * 1.92f + float2(7.3f, 11.1f);
+    v += 0.32f * liquidSmoothNoise(p);
+    return v;
+}
+
+/// 可食部分提取中（默认）：低频域扭曲旋度液态流动 + 阻尼回弹 + 水珠透镜 + 焦外收敛（无色散，单次采样）。
+[[ stitchable ]] half4 edibleLiquidFlow(
+    float2 position,
+    SwiftUI::Layer layer,
+    float2 size,
+    float2 focusCenterNorm,
+    float focusRadiusNorm,
+    float time,
+    float reduceMotion
+) {
+    float minSide = max(1.0f, min(size.x, size.y));
+    float2 center = focusCenterNorm * size;
+    float focusRadius = max(28.0f, focusRadiusNorm * minSide);
+    float distCenter = length(position - center);
+
+    // 焦外碗沿收敛遮罩
+    float outsideMask = smoothstep(focusRadius * 0.84f, focusRadius * 1.24f, distCenter);
+    float insideMask = 1.0f - outsideMask;
+
+    if (reduceMotion > 0.5f) {
+        half4 base = layer.sample(position);
+        if (base.a <= 0.001h) { return half4(0.0h); }
+        float a = float(base.a);
+        float3 rgb = float3(base.rgb) / a;
+        float luma = dot(rgb, float3(0.299f, 0.587f, 0.114f));
+        rgb = mix(rgb, float3(luma) * 0.93f + 0.05f, outsideMask * 0.34f);
+        rgb = min(rgb + float3(1.000f, 0.970f, 0.915f) * (0.06f * insideMask), 1.0f);
+        return half4(half3(rgb * a), base.a);
+    }
+
+    // 1. 低频域扭曲噪声场 + 无散度旋度方向（波长 ~130-200pt，大块粘稠流动）
+    float t = max(time, 0.0f);
+    float wavelength = clamp(minSide * 0.52f, 130.0f, 200.0f);
+    float2 noisePos = (position - center) / wavelength;
+    float2 drift = float2(t * 0.22f, -t * 0.16f);
+    float2 warp = float2(
+        liquidFbm(noisePos + drift) - 0.5f,
+        liquidFbm(noisePos - drift * 0.85f + float2(5.2f, 1.3f)) - 0.5f
+    );
+    float2 warpedPos = noisePos + warp * 1.10f + float2(0.0f, t * 0.12f);
+    const float eps = 0.05f;
+    float ddx = (liquidFbm(warpedPos + float2(eps, 0.0f)) - liquidFbm(warpedPos - float2(eps, 0.0f))) / (2.0f * eps);
+    float ddy = (liquidFbm(warpedPos + float2(0.0f, eps)) - liquidFbm(warpedPos - float2(0.0f, eps))) / (2.0f * eps);
+    float2 curl = float2(ddy, -ddx);
+
+    // 2. 自动轮换焦点脉冲（每 2.2s 一轮，叠加当前与衰减中的上一轮，零跳变）
+    const float period = 2.2f;
+    const float2 anchors[5] = {
+        float2( 0.00f,  0.00f),
+        float2( 0.30f, -0.22f),
+        float2(-0.32f,  0.18f),
+        float2( 0.22f,  0.28f),
+        float2(-0.22f, -0.26f)
+    };
+    float pulseIdx = floor(t / period);
+    float age0 = t - pulseIdx * period;
+
+    float2 totalRadial = float2(0.0f);
+    float2 totalLens = float2(0.0f);
+    float curlEnergy = 0.0f;
+    float liquidHighlight = 0.0f;
+    const float2 lightDir = float2(-0.6f, -0.8f);
+
+    for (int j = 0; j < 2; j++) {
+        int idx = int(pulseIdx) - j;
+        if (idx < 0) { continue; }
+        float age = age0 + float(j) * period;
+        float2 pulseCenter = center + anchors[idx % 5] * focusRadius;
+        float2 dPulse = position - pulseCenter;
+        float rPulse = length(dPulse);
+        float2 rDir = rPulse > 0.001f ? (dPulse / rPulse) : float2(0.0f);
+
+        // 阻尼回弹包络：平滑起势 + 指数衰减余弦回弹
+        float attack = smoothstep(0.0f, 0.14f, age);
+        float decay = exp(-age / 0.85f);
+        float rebound = cos(age * 4.2f - 0.35f);
+
+        // 宽幅单波峰径向轻推（无高频细环）
+        float waveDist = (1.0f - exp(-age * 1.45f)) * focusRadius * 1.45f;
+        float waveSigma = max(48.0f, focusRadius * 0.58f);
+        float w = (rPulse - waveDist) / waveSigma;
+        float waveBell = exp(-w * w * 0.65f);
+        totalRadial += rDir * (attack * decay * rebound * waveBell * 8.5f);
+
+        // 激发局部粘稠旋度流动
+        float reach = exp(-(rPulse * rPulse) / (focusRadius * focusRadius * 1.35f));
+        curlEnergy += attack * decay * (0.45f + 0.55f * abs(rebound)) * reach;
+
+        // 脉冲中心凸起水珠透镜（峰值约 1.09 倍放大，~0.65s 塌平）
+        float lensEnv = smoothstep(0.0f, 0.09f, age) * exp(-age / 0.30f);
+        float lensRadius = max(38.0f, focusRadius * 0.50f);
+        float u = rPulse / lensRadius;
+        float dome = exp(-u * u * 1.85f);
+        totalLens += -dPulse * (0.115f * dome * lensEnv);
+
+        // 水珠上沿微弱无色表面张力高光
+        float2 domeSlope = -rDir * (u * dome * lensEnv);
+        liquidHighlight += max(0.0f, dot(domeSlope, lightDir)) * 0.25f;
+    }
+
+    // 3. 合成位移（峰值 ~14-22pt），外框 16pt 内平滑归零避免硬裁切，tanh 软限幅在 24pt 内
+    float2 totalCurl = curl * ((0.22f + curlEnergy * 1.15f) * 14.5f);
+    float regionWeight = mix(0.35f, 1.0f, insideMask);
+    float edgeDist = min(min(position.x, size.x - position.x), min(position.y, size.y - position.y));
+    float boxFade = smoothstep(0.0f, 16.0f, edgeDist);
+    float2 disp = (totalCurl + totalRadial + totalLens) * regionWeight * boxFade;
+
+    float dispLen = length(disp);
+    if (dispLen > 0.001f) {
+        disp *= (24.0f * tanh(dispLen / 24.0f)) / dispLen;
+    }
+
+    // 4. 单次采样，零色散，保持食物原色
+    half4 base = layer.sample(position + disp);
+    if (base.a <= 0.001h) { return half4(0.0h); }
+    float a = float(base.a);
+    float3 rgb = float3(base.rgb) / a;
+
+    // 5. 焦外碗沿柔和降饱和 + 极轻暖象牙水光（无彩虹色）
+    float luma = dot(rgb, float3(0.299f, 0.587f, 0.114f));
+    rgb = mix(rgb, float3(luma) * 0.93f + 0.05f, outsideMask * 0.34f);
+
+    float flowGloss = clamp(liquidHighlight + smoothstep(8.0f, 20.0f, dispLen) * 0.07f * insideMask, 0.0f, 0.22f);
+    float3 warmIvory = float3(1.000f, 0.970f, 0.915f);
+    rgb = 1.0f - (1.0f - rgb) * (1.0f - warmIvory * flowGloss);
+
+    return half4(half3(rgb * a), base.a);
+}
+
+/// 可食部分提取中（备选）：贴纸浮起轮廓描光 + 低频柔光扫过（供 SwiftUI .layerEffect 调用）。
 /// 取色位置恒等于输出位置，仅读取邻域透明度定位轮廓，食物纹理零位移、零色散。
 [[ stitchable ]] half4 edibleStickerLift(
     float2 position,

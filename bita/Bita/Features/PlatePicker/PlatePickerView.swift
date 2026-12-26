@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、QiShiStageTrayScaffold、QiShiAssetTrayPicker、QiShiMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
- * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（贴纸浮起提取过渡页，液态涟漪为回滚特效）。
+ * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（液态流动提取过渡页，保留贴纸描光与液态涟漪回滚）。
  * [POS]: 食谱详情与食记详情共用的纯器皿选盘与食物提取界面。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -446,12 +446,13 @@ struct PlatePickerView: View {
     }
 }
 
-/// 提取过渡页的主体特效。液态涟漪保留为回滚方案，修改 `current` 即可还原。
+/// 提取过渡页的主体特效。默认低频液态流动，保留旧版液态涟漪与贴纸描光，修改 `current` 即可随时切换回滚。
 enum PlatingPreparationEffect {
-    case stickerLift
+    case liquidFlow
     case liquidRipple
+    case stickerLift
 
-    static let current: PlatingPreparationEffect = .stickerLift
+    static let current: PlatingPreparationEffect = .liquidFlow
 }
 
 /// 食谱和食记共用的可食部分提取过渡界面：返回按钮、浮起的抠图主体与贴主体下沿的状态文案。
@@ -564,30 +565,27 @@ struct PlatingPreparationView: View {
     }
 
     // --------------------------------------------------
-    // 主体：静态投影层在下，30fps 特效层在上，二者像素轮廓一致
+    // 主体：单层特效 + 随形浮起投影（避免底层静态图产生液态重影）
     // --------------------------------------------------
     @ViewBuilder
     private func liftedSubject(size: CGSize?) -> some View {
         let shadow = isLifted ? Layout.preparationLiftShadow : Layout.preparationRestShadow
-        ZStack {
+        TimelineView(.animation(minimumInterval: Layout.preparationFrameInterval,
+                                paused: reduceMotion || scenePhase != .active)) { timeline in
+            let elapsed = Float(max(0, timeline.date.timeIntervalSince(animationStart)))
+            let focus = focusRegion
+            let reduce: Float = reduceMotion ? 1 : 0
             subjectImage
-                .shadow(color: QiShiColor.shadowPrimary.opacity(shadow.opacity),
-                        radius: shadow.radius, x: shadow.x, y: shadow.y)
-                .qiShiShadow(.imageContact)
-            TimelineView(.animation(minimumInterval: Layout.preparationFrameInterval,
-                                    paused: reduceMotion || scenePhase != .active)) { timeline in
-                let elapsed = Float(max(0, timeline.date.timeIntervalSince(animationStart)))
-                let focus = focusRegion
-                let reduce: Float = reduceMotion ? 1 : 0
-                subjectImage
-                    .visualEffect { content, proxy in
-                        content.layerEffect(
-                            Self.shader(size: proxy.size, focus: focus, elapsed: elapsed, reduceMotion: reduce),
-                            maxSampleOffset: Layout.preparationMaxSampleOffset
-                        )
-                    }
-            }
+                .visualEffect { content, proxy in
+                    content.layerEffect(
+                        Self.shader(size: proxy.size, focus: focus, elapsed: elapsed, reduceMotion: reduce),
+                        maxSampleOffset: Layout.preparationMaxSampleOffset
+                    )
+                }
         }
+        .shadow(color: QiShiColor.shadowPrimary.opacity(shadow.opacity),
+                radius: shadow.radius, x: shadow.x, y: shadow.y)
+        .qiShiShadow(.imageContact)
         .frame(width: size?.width, height: size?.height)
         .scaleEffect(isLifted ? 1 : Layout.preparationRestScale)
         .offset(y: isLifted ? Layout.preparationLiftOffsetY : Layout.preparationRestOffsetY)
@@ -602,14 +600,19 @@ struct PlatingPreparationView: View {
     nonisolated private static func shader(size: CGSize, focus: (center: CGPoint, radius: CGFloat),
                                            elapsed: Float, reduceMotion: Float) -> Shader {
         switch PlatingPreparationEffect.current {
-        case .stickerLift:
-            return ShaderLibrary.edibleStickerLift(
-                .float2(size), .float2(focus.center), .float(elapsed), .float(reduceMotion)
+        case .liquidFlow:
+            return ShaderLibrary.edibleLiquidFlow(
+                .float2(size), .float2(focus.center), .float(focus.radius),
+                .float(elapsed), .float(reduceMotion)
             )
         case .liquidRipple:
             return ShaderLibrary.edibleLiquidRipple(
                 .float2(size), .float2(focus.center), .float(focus.radius),
                 .float(elapsed), .float(reduceMotion)
+            )
+        case .stickerLift:
+            return ShaderLibrary.edibleStickerLift(
+                .float2(size), .float2(focus.center), .float(elapsed), .float(reduceMotion)
             )
         }
     }
