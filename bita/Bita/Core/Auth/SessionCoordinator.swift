@@ -107,12 +107,20 @@ final class SessionCoordinator {
     func networkDidChange(isAvailable: Bool) {
         let previous = networkAvailable
         networkAvailable = isAvailable
+        if isAvailable, loginMessage == "auth.login.offline" {
+            loginMessage = nil
+        }
         if !isAvailable, case .authenticated = state {
             state = .authenticated(isOffline: true)
             scheduledProbe?.cancel()
         } else if isAvailable, previous == false {
             scheduleProbe()
         }
+    }
+
+    func recheckNetwork() {
+        guard let monitor else { return }
+        networkDidChange(isAvailable: monitor.currentPath.status == .satisfied)
     }
 
     func handleSceneBecameActive() {

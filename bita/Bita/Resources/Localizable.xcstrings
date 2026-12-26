@@ -259,6 +259,38 @@
         }
       }
     },
+    "auth.login.offline.recheck" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recheck"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新检测"
+          }
+        }
+      }
+    },
+    "auth.login.offline.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Internet Connection"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前未连接网络"
+          }
+        }
+      }
+    },
     "auth.login.pendingSyncNotice" : {
       "localizations" : {
         "en" : {
@@ -5306,13 +5338,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not load photos"
+            "value" : "Couldn't load meals"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "照片加载失败"
+            "value" : "食记暂时加载失败"
           }
         }
       }
@@ -5323,13 +5355,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Try reloading later"
+            "value" : "Your saved records are safe. Please try again later."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请稍后重试"
+            "value" : "已保存的记录不会丢失，请稍后重试。"
           }
         }
       }
@@ -6745,6 +6777,22 @@
         }
       }
     },
+    "photoCapture.chooseFromAlbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose from Photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从相册选择照片"
+          }
+        }
+      }
+    },
     "photoCapture.denied" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6758,6 +6806,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "请允许相机权限以拍摄照片"
+          }
+        }
+      }
+    },
+    "photoCapture.denied.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera Access Needed"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要相机权限"
           }
         }
       }
@@ -7255,6 +7319,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "当前设备无法使用相机"
+          }
+        }
+      }
+    },
+    "photoCapture.unavailable.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Camera Unavailable"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前无法使用相机"
           }
         }
       }

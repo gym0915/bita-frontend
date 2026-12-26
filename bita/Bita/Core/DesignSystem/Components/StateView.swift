@@ -121,11 +121,14 @@ struct QiShiStateView: View {
                 icon: illustration?.fallbackIcon ?? kind.icon,
                 size: 26,
                 isDecorative: true,
-                tint: QiShiColor.iconSecondary,
+                tint: kind == .error ? QiShiColor.statusError : QiShiColor.iconSecondary,
                 usesExpressiveAsset: false
             )
             .frame(width: 56, height: 56)
-            .background(QiShiColor.surfaceSubtle, in: Circle())
+            .background(
+                kind == .error ? QiShiColor.statusError.opacity(0.08) : QiShiColor.surfaceSubtle,
+                in: Circle()
+            )
         }
     }
 }
