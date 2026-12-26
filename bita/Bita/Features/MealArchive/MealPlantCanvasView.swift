@@ -370,13 +370,13 @@ private struct StemBranchView: View {
             stemPath
                 .trim(from: 0, to: progress)
                 .stroke(
-                    Color(red: 0.53, green: 0.65, blue: 0.35).opacity(0.45),
+                    QiShiColor.BotanicalCanvas.stemGlow.opacity(0.45),
                     style: StrokeStyle(lineWidth: strokeWidth * 1.55, lineCap: .round)
                 )
             stemPath
                 .trim(from: 0, to: progress)
                 .stroke(
-                    Color(red: 0.34, green: 0.50, blue: 0.29),
+                    QiShiColor.BotanicalCanvas.stemCore,
                     style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round)
                 )
 
@@ -400,7 +400,7 @@ private struct StemBranchView: View {
                 .scaleEffect(x: leafSide > 0 ? 1 : -1, y: 1)
         } else {
             Capsule()
-                .fill(Color(red: 0.44, green: 0.61, blue: 0.35).opacity(0.92))
+                .fill(QiShiColor.BotanicalCanvas.leaf.opacity(0.92))
                 .frame(width: leafScale * 0.56, height: leafScale * 0.92)
         }
     }
@@ -416,25 +416,25 @@ private struct GouachePotPlaceholder: View {
             ZStack {
                 // 盆底小底座
                 RoundedRectangle(cornerRadius: w * 0.12)
-                    .fill(Color(red: 0.78, green: 0.43, blue: 0.25))
+                    .fill(QiShiColor.BotanicalCanvas.terracotta)
                     .frame(width: w * 0.56, height: h * 0.16)
                     .position(x: w * 0.5, y: h * 0.90)
 
                 // 燕麦奶白圆润盆身
                 PotBodyShape()
-                    .fill(Color(red: 0.94, green: 0.87, blue: 0.76))
+                    .fill(QiShiColor.BotanicalCanvas.potCream)
 
                 // 陶土橘波浪饰纹
                 WavyBandShape()
                     .stroke(
-                        Color(red: 0.78, green: 0.43, blue: 0.25),
+                        QiShiColor.BotanicalCanvas.terracotta,
                         style: StrokeStyle(lineWidth: max(2, h * 0.11), lineCap: .round, lineJoin: .round)
                     )
                     .clipShape(PotBodyShape())
 
                 // 盆口深炭黑泥土
                 Ellipse()
-                    .fill(Color(red: 0.16, green: 0.15, blue: 0.14))
+                    .fill(QiShiColor.BotanicalCanvas.soil)
                     .frame(width: w * 0.78, height: h * 0.18)
                     .position(x: w * 0.5, y: h * 0.16)
             }
@@ -490,18 +490,18 @@ private struct GouacheSproutPlaceholder: View {
             let h = proxy.size.height
             ZStack {
                 Capsule()
-                    .fill(Color(red: 0.36, green: 0.53, blue: 0.30))
+                    .fill(QiShiColor.BotanicalCanvas.sproutStem)
                     .frame(width: max(2.2, w * 0.10), height: h * 0.45)
                     .position(x: w * 0.5, y: h * 0.74)
 
                 Ellipse()
-                    .fill(Color(red: 0.53, green: 0.67, blue: 0.36))
+                    .fill(QiShiColor.BotanicalCanvas.sproutLeafLight)
                     .frame(width: w * 0.42, height: h * 0.28)
                     .rotationEffect(.degrees(-28))
                     .position(x: w * 0.34, y: h * 0.48)
 
                 Ellipse()
-                    .fill(Color(red: 0.37, green: 0.55, blue: 0.31))
+                    .fill(QiShiColor.BotanicalCanvas.sproutLeafDark)
                     .frame(width: w * 0.44, height: h * 0.30)
                     .rotationEffect(.degrees(26))
                     .position(x: w * 0.66, y: h * 0.46)
@@ -522,7 +522,7 @@ private struct GouacheBloomPlaceholder: View {
                     // 荷包蛋小花：暖白花瓣 + 暖金蛋黄
                     ForEach(0..<6, id: \.self) { i in
                         Circle()
-                            .fill(Color(red: 0.98, green: 0.96, blue: 0.91))
+                            .fill(QiShiColor.BotanicalCanvas.eggPetal)
                             .frame(width: d * 0.44, height: d * 0.44)
                             .offset(y: -d * 0.22)
                             .rotationEffect(.degrees(Double(i) * 60))
@@ -534,7 +534,7 @@ private struct GouacheBloomPlaceholder: View {
                 case .dairy:
                     // 复古小奶瓶风铃花
                     RoundedRectangle(cornerRadius: d * 0.22)
-                        .fill(Color(red: 0.96, green: 0.94, blue: 0.89))
+                        .fill(QiShiColor.BotanicalCanvas.milkBottle)
                         .frame(width: d * 0.56, height: d * 0.66)
                         .offset(y: d * 0.08)
                     RoundedRectangle(cornerRadius: d * 0.12)
@@ -553,7 +553,7 @@ private struct GouacheBloomPlaceholder: View {
                         .frame(width: d * 0.30, height: d * 0.34)
                         .offset(x: d * 0.28)
                     Circle()
-                        .fill(Color(red: 0.16, green: 0.15, blue: 0.14))
+                        .fill(QiShiColor.BotanicalCanvas.soil)
                         .frame(width: max(2.5, d * 0.10), height: max(2.5, d * 0.10))
                         .offset(x: -d * 0.22, y: -d * 0.04)
 
@@ -564,12 +564,12 @@ private struct GouacheBloomPlaceholder: View {
                         .frame(width: d * 0.68, height: d * 0.76)
                         .offset(y: -d * 0.04)
                     HStack(spacing: d * 0.14) {
-                        Circle().fill(Color(red: 0.96, green: 0.92, blue: 0.82)).frame(width: max(2, d * 0.08))
-                        Circle().fill(Color(red: 0.96, green: 0.92, blue: 0.82)).frame(width: max(2, d * 0.08))
+                        Circle().fill(QiShiColor.BotanicalCanvas.strawberrySeed).frame(width: max(2, d * 0.08))
+                        Circle().fill(QiShiColor.BotanicalCanvas.strawberrySeed).frame(width: max(2, d * 0.08))
                     }
                     .offset(y: -d * 0.08)
                     Capsule()
-                        .fill(Color(red: 0.44, green: 0.61, blue: 0.35))
+                        .fill(QiShiColor.BotanicalCanvas.leaf)
                         .frame(width: d * 0.44, height: d * 0.18)
                         .offset(y: d * 0.30)
 
@@ -583,7 +583,7 @@ private struct GouacheBloomPlaceholder: View {
                             .rotationEffect(.degrees(Double(i) * 72))
                     }
                     Circle()
-                        .fill(Color(red: 0.95, green: 0.88, blue: 0.70))
+                        .fill(QiShiColor.BotanicalCanvas.pollen)
                         .frame(width: d * 0.32, height: d * 0.32)
                 }
             }

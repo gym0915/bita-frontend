@@ -12,6 +12,8 @@
 - RootChromeState.swift：按路由同步顶部选中项和页面位置，保存导航外壳状态，将支持按压缩放与触感反馈的一级导航 Logo 作为当前栏目的设置入口。
 - RootOverlays.swift 装配底部浮层、入谱和拍照。食记确认启动营养分析。主体展示还启动摆盘识别。
 - RecipeCompletionToastView.swift：在前台显示新食谱。胶囊复用绑定盘面并转发打开和收起操作。
-- RootView.swift 装配账号导航、入谱提交提示、日期回填和图片下载。空闲和进入后台时维护媒体缓存。
+- RootToastCenter.swift：统一管理 5 类顶层轻提示状态、自动消失任务与顶部 Toast 叠层视图。
+- RootPushRouteHandler.swift：处理远程推送深链同步校验与前台推送防抖刷新。
+- RootView.swift：装配账号导航、日期回填、图片下载与顶层弹层入口，委托 Toast 与推送路由模块。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

@@ -62,9 +62,9 @@ struct RecipeUseAmountSheet: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text("recipeDetail.edit.amountSubtitle")
-                    .font(.system(size: 11)).foregroundStyle(QiShiColor.textMuted)
+                    .font(QiShiTypography.microLabel(size: 11, weight: .regular)).foregroundStyle(QiShiColor.textMuted)
                 Text(usage.name)
-                    .font(.system(size: 20, weight: .semibold)).foregroundStyle(QiShiColor.textPrimary)
+                    .font(QiShiTypography.numericSheetTitle).foregroundStyle(QiShiColor.textPrimary)
             }
             Spacer()
             Button { dismiss() } label: {
@@ -83,7 +83,7 @@ struct RecipeUseAmountSheet: View {
             VStack(spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     TextField("recipeDetail.edit.quantity", text: $quantity)
-                        .font(.system(size: 40, weight: .semibold)).monospacedDigit()
+                        .font(QiShiTypography.numericInputHero).monospacedDigit()
                         .multilineTextAlignment(.center).keyboardType(.decimalPad)
                         .fixedSize(horizontal: true, vertical: false)
                         .layoutPriority(1)
@@ -95,7 +95,7 @@ struct RecipeUseAmountSheet: View {
                 }
                 .frame(maxWidth: .infinity)
                 Text("recipeDetail.edit.adjustHint")
-                    .font(.system(size: 10)).foregroundStyle(QiShiColor.textMuted)
+                    .font(QiShiTypography.microLabel(size: 10, weight: .regular)).foregroundStyle(QiShiColor.textMuted)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             adjustmentButton(.plus, delta: 0.5, identifier: "recipe-edit-increase", label: "recipeDetail.edit.increase")

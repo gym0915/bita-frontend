@@ -67,7 +67,7 @@ struct LoginView: View {
         VStack(alignment: .leading, spacing: QiShiSpacing.small) {
             HStack(spacing: QiShiSpacing.xSmall) {
                 Image(systemName: "wifi.slash")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(QiShiTypography.symbolFont(14, weight: .semibold))
                     .foregroundStyle(QiShiColor.statusWarning)
                     .accessibilityHidden(true)
                 Text("auth.login.offline.title")

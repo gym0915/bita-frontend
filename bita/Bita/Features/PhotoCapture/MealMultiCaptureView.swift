@@ -255,7 +255,7 @@ struct MealMultiCaptureView: View {
     private var simulatorViewfinder: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(red: 0.14, green: 0.13, blue: 0.12), Color(red: 0.08, green: 0.08, blue: 0.08)],
+                colors: QiShiColor.cameraBackdropGradient,
                 startPoint: .top,
                 endPoint: .bottom
             )
@@ -386,7 +386,7 @@ struct MealMultiCaptureView: View {
                     HStack(spacing: 4) {
                         QiShiIconView(icon: .checkFat, size: 18, isDecorative: true, tint: QiShiColor.textInverse)
                         Text("\(viewModel.drafts.count)")
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .font(QiShiTypography.badgeCounterFont)
                             .foregroundStyle(QiShiColor.textInverse)
                     }
                     .frame(minWidth: Self.sideControlSize, minHeight: Self.sideControlSize)

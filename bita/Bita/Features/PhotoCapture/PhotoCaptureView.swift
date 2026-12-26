@@ -544,7 +544,7 @@ struct PhotoCaptureView: View {
         let isDenied = viewModel.phase == .denied
         return VStack(spacing: QiShiSpacing.regular) {
             Image(systemName: isDenied ? "camera.fill" : "video.slash.fill")
-                .font(.system(size: 22, weight: .medium))
+                .font(QiShiTypography.symbolFont(22, weight: .medium))
                 .foregroundStyle(QiShiColor.cameraOverlay)
                 .frame(width: 48, height: 48)
                 .background(QiShiColor.cameraOverlay.opacity(0.14), in: Circle())

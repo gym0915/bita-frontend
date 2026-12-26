@@ -209,7 +209,7 @@ struct RecipeEntryView: View {
             let tint = isAlert ? QiShiColor.statusError : QiShiColor.textSecondary
             HStack(spacing: QiShiSpacing.xxSmall) {
                 Image(systemName: noticeIcon(notice, isAlert: isAlert))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(QiShiTypography.symbolFont(12, weight: .semibold))
                     .accessibilityHidden(true)
                 Text(LocalizedStringKey(notice.rawValue))
                     .fontWeight(.medium)
@@ -228,7 +228,7 @@ struct RecipeEntryView: View {
             Button(action: paste) {
                 HStack(spacing: QiShiSpacing.xxSmall) {
                     Image(systemName: "doc.on.clipboard")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(QiShiTypography.symbolFont(12, weight: .semibold))
                         .accessibilityHidden(true)
                     Text("recipeEntry.footer.paste")
                         .fontWeight(.medium)

@@ -35,7 +35,7 @@ struct CookingPreparationView: View {
                                             HStack(spacing: QiShiSpacing.xxSmall) {
                                                 Text("cookingList.preparation.emptyAction")
                                                 Image(systemName: "chevron.right")
-                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .font(QiShiTypography.symbolFont(11, weight: .semibold))
                                                     .accessibilityHidden(true)
                                             }
                                             .qiShiTypography(.caption)

@@ -34,18 +34,10 @@ struct RootView: View {
     @State private var isAddingCookingMeals = false
     @State private var cookingDuplicateState: CookingMealDuplicates?
     @State private var cookingMealError = false
-    @State private var completedRecipeToast: Recipe?
-    @State private var showsCookingMealToast = false
-    @State private var recipeSubmitToastID = 0
-    @State private var showsRecipeSubmitToast = false
-    @State private var syncErrorToastID = 0
-    @State private var showsSyncErrorToast = false
-    @State private var pushRouteNoticeToast: String?
-    @State private var pushRouteNoticeToastID = 0
+    @State private var toastCenter = RootToastCenter()
     @State private var pushForegroundRefreshTask: Task<Void, Never>?
     @State private var manualRefreshTask: Task<Void, Never>?
     @State private var syncedMealReloadTask: Task<Bool, Never>?
-    @State private var cookingMealToastTask: Task<Void, Never>?
 
     @State private var failedRecipeToEdit: FailedRecipeGenerationItem?
     @State private var mealCaptureDate: Date?
@@ -138,12 +130,7 @@ struct RootView: View {
             for id in ids { mealArchive.startRecipeAnalysis(id: id) }
             await mealArchive.load(date: calendarSelection)
             session.emitFeedback(.success)
-            showsCookingMealToast = true
-            cookingMealToastTask?.cancel()
-            cookingMealToastTask = Task { @MainActor in
-                try? await Task.sleep(for: .seconds(2))
-                if !Task.isCancelled { showsCookingMealToast = false }
-            }
+            toastCenter.showCookingMealAdded()
         }
     }
 
@@ -192,47 +179,12 @@ struct RootView: View {
             )
         }
         .overlay(alignment: .top) {
-            VStack(spacing: QiShiSpacing.small) {
-                if router.presentedSheet != .recipeEntry { completionToast }
-                if showsSyncErrorToast {
-                    Text(verbatim: "网络异常，下拉刷新重试")
-                        .qiShiTypography(.bodyEmphasized)
-                        .padding(QiShiSpacing.regular)
-                        .background(.regularMaterial, in: Capsule())
-                }
-                if showsRecipeSubmitToast && router.presentedSheet != .recipeEntry {
-                    Text("整理中，请稍等")
-                        .qiShiTypography(.bodyEmphasized)
-                        .padding(QiShiSpacing.regular)
-                        .background(.regularMaterial, in: Capsule())
-                }
-                if showsCookingMealToast {
-                    Text("recipeDetail.mealAdded.toast")
-                        .qiShiTypography(.bodyEmphasized)
-                        .padding(QiShiSpacing.regular)
-                        .background(.regularMaterial, in: Capsule())
-                        .accessibilityIdentifier("cooking-list-meal-added-toast")
-                }
-            }
-            .padding(.horizontal, QiShiSpacing.regular)
-            .padding(.top, QiShiSpacing.large)
-        }
-        .task(id: recipeSubmitToastID) {
-            guard showsRecipeSubmitToast else { return }
-            try? await Task.sleep(for: .seconds(2.5))
-            if !Task.isCancelled { showsRecipeSubmitToast = false }
-        }
-        .task(id: syncErrorToastID) {
-            guard showsSyncErrorToast else { return }
-            try? await Task.sleep(for: .seconds(2.5))
-            if !Task.isCancelled { showsSyncErrorToast = false }
-        }
-        .task(id: completedRecipeToast?.id) {
-            guard let id = completedRecipeToast?.id else { return }
-            do {
-                try await Task.sleep(for: .seconds(3.5))
-                if completedRecipeToast?.id == id { dismissCompletionToast() }
-            } catch { }
+            RootTopToastOverlay(
+                center: toastCenter,
+                suppressesRecipeEntryToasts: router.presentedSheet == .recipeEntry,
+                reduceMotion: reduceMotion,
+                onOpenCompletedRecipe: openCompletedRecipe
+            )
         }
     }
 
@@ -381,12 +333,10 @@ struct RootView: View {
         .onAppear {
             dependencies.pushNotifications.onForegroundRemotePush = {
                 pushForegroundRefreshTask?.cancel()
-                pushForegroundRefreshTask = Task {
-                    try? await Task.sleep(for: .milliseconds(400))
-                    guard !Task.isCancelled else { return }
-                    try? await recipeSync?.syncNow()
-                    recipeLibrary.load()
-                }
+                pushForegroundRefreshTask = RootPushRouteHandler.makeForegroundRefreshTask(
+                    recipeSync: recipeSync,
+                    recipeLibrary: recipeLibrary
+                )
             }
         }
         .task(id: dependencies.pushNotifications.pendingRoute) {
@@ -397,6 +347,7 @@ struct RootView: View {
             manualRefreshTask?.cancel()
             syncedMealReloadTask?.cancel()
             pushForegroundRefreshTask?.cancel()
+            toastCenter.cancelAll()
             dependencies.pushNotifications.onForegroundRemotePush = nil
             UIApplication.shared.isIdleTimerDisabled = false
         }
@@ -412,9 +363,13 @@ struct RootView: View {
                 onRecipeSubmitted: submitRecipeEntry
             )
             .overlay(alignment: .top) {
-                completionToast
-                    .padding(.horizontal, QiShiSpacing.regular)
-                    .padding(.top, QiShiSpacing.small)
+                RootCompletedRecipeToastSlot(
+                    center: toastCenter,
+                    reduceMotion: reduceMotion,
+                    onOpen: openCompletedRecipe
+                )
+                .padding(.horizontal, QiShiSpacing.regular)
+                .padding(.top, QiShiSpacing.small)
             }
         }
         .fullScreenCover(isPresented: mealCaptureBinding, onDismiss: {
@@ -445,22 +400,6 @@ struct RootView: View {
                 }
             )
         }
-        .overlay(alignment: .top) {
-            if let pushRouteNoticeToast {
-                Text(pushRouteNoticeToast)
-                    .qiShiTypography(.bodyEmphasized)
-                    .padding(QiShiSpacing.regular)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(.top, QiShiSpacing.large)
-                    .allowsHitTesting(false)
-                    .accessibilityIdentifier("push-route-notice-toast")
-            }
-        }
-        .task(id: pushRouteNoticeToastID) {
-            guard pushRouteNoticeToast != nil else { return }
-            try? await Task.sleep(for: .seconds(2.5))
-            if !Task.isCancelled { pushRouteNoticeToast = nil }
-        }
         .background {
             if AppSectionNavigation.sections.contains(router.selectedSection)
                 && router.path(for: router.selectedSection).isEmpty {
@@ -479,22 +418,11 @@ struct RootView: View {
         .accessibilityIdentifier("root-view")
     }
 
-    @ViewBuilder
-    private var completionToast: some View {
-        if let recipe = completedRecipeToast {
-            RecipeCompletionToastView(
-                recipe: recipe,
-                onOpen: {
-                    dismissCompletionToast()
-                    recipeLibrary.load()
-                    router.presentedSheet = nil
-                    router.setPath([.detail(id: recipe.id)], for: .home)
-                    router.selectedSection = .home
-                },
-                onDismiss: dismissCompletionToast
-            )
-            .transition(reduceMotion ? .opacity : .offset(y: -12).combined(with: .opacity))
-        }
+    private func openCompletedRecipe(_ recipe: Recipe) {
+        recipeLibrary.load()
+        router.presentedSheet = nil
+        router.setPath([.detail(id: recipe.id)], for: .home)
+        router.selectedSection = .home
     }
 
     private func recipeDidComplete(_ id: UUID) {
@@ -503,15 +431,11 @@ struct RootView: View {
             || mealCaptureDate != nil || session.isDetailCameraPresented
         guard RecipeCompletionToastView.shouldShow(scenePhase: scenePhase, isCapturing: isCapturing),
               let recipe = try? dependencies.recipeRepository.recipe(id: id) else { return }
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-            completedRecipeToast = recipe
-        }
+        toastCenter.showCompletedRecipe(recipe, reduceMotion: reduceMotion)
     }
 
     private func dismissCompletionToast() {
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.22)) {
-            completedRecipeToast = nil
-        }
+        toastCenter.dismissCompletedRecipe(reduceMotion: reduceMotion)
     }
 
     private var mealCaptureBinding: Binding<Bool> {
@@ -546,8 +470,7 @@ struct RootView: View {
         router.selectedSection = .home
         router.setPath([], for: .home)
         router.presentedSheet = nil
-        showsRecipeSubmitToast = true
-        recipeSubmitToastID += 1
+        toastCenter.showRecipeSubmitted()
         Task { await dependencies.pushNotifications.presentPrePromptIfNeeded() }
         return result
     }
@@ -564,45 +487,17 @@ struct RootView: View {
     }
 
     private func handlePendingPushRoute() async {
-        guard let route = dependencies.pushNotifications.consumePendingRoute() else { return }
-        router.presentedSheet = nil
-        try? await recipeSync?.syncNow()
-
-        switch route.entityType {
-        case .recipe:
-            recipeLibrary.load()
-            router.selectedSection = .home
-            let recipe = try? await dependencies.recipeRepository.recipeAsync(id: route.entityId)
-            if recipe != nil {
-                router.setPath([.detail(id: route.entityId)], for: .home)
-            } else {
-                router.setPath([], for: .home)
-                pushRouteNoticeToast = "该内容已不存在"
-                pushRouteNoticeToastID += 1
-            }
-        case .meal:
-            var calendar = Calendar.current
-            calendar.timeZone = calendarTimezone
-            let targetDate: Date
-            if let localDate = route.mealLocalDate,
-               let parsed = MealLocalDateFormatter.date(fromLocalDate: localDate, in: calendar) {
-                targetDate = parsed
-                calendarSelection = parsed
-            } else {
-                targetDate = calendarSelection
-            }
-            router.selectedSection = .calendar
-            await mealArchive.load(date: targetDate, calendar: calendar)
-            let photos = (try? await dependencies.mealPhotoStore.photos(on: targetDate, calendar: calendar)) ?? []
-            if mealArchive.photos.contains(where: { $0.id == route.entityId })
-                || photos.contains(where: { $0.id == route.entityId }) {
-                router.setPath([.mealDetail(id: route.entityId)], for: .calendar)
-            } else {
-                router.setPath([], for: .calendar)
-                pushRouteNoticeToast = "该内容已不存在"
-                pushRouteNoticeToastID += 1
-            }
-        }
+        await RootPushRouteHandler.handlePendingRoute(
+            dependencies: dependencies,
+            router: router,
+            recipeSync: recipeSync,
+            recipeLibrary: recipeLibrary,
+            mealArchive: mealArchive,
+            calendarTimezone: calendarTimezone,
+            currentCalendarDate: calendarSelection,
+            updateCalendarDate: { calendarSelection = $0 },
+            onMissingContent: { toastCenter.showPushRouteNotice("该内容已不存在") }
+        )
     }
 
     private func pathBinding(for section: AppSection) -> Binding<[AppRoute]> {
@@ -613,8 +508,7 @@ struct RootView: View {
     }
 
     private func showSyncErrorToast() {
-        showsSyncErrorToast = true
-        syncErrorToastID += 1
+        toastCenter.showSyncError()
     }
 
     private func loadCalendar(_ selection: CalendarSelection) async {
