@@ -403,13 +403,13 @@ struct SettingsView: View {
 private struct MembershipCard: View {
     let name: String?
     let subtitle: String?
-    private let gold = Color(red: 0.95, green: 0.84, blue: 0.65)
+    private let gold = QiShiColor.membershipGold
 
     var body: some View {
         VStack(alignment: .leading, spacing: 30) {
             HStack {
                 Text("食不食会员")
-                    .font(.system(.title3, design: .serif, weight: .semibold))
+                    .font(QiShiTypography.membershipEditorialTitle)
                     .tracking(2)
                 Spacer()
                 Image("BrandNavigationBadge")
@@ -443,9 +443,7 @@ private struct MembershipCard: View {
         .padding(20)
         .background {
             ZStack {
-                LinearGradient(colors: [Color(red: 0.16, green: 0.12, blue: 0.10),
-                                        Color(red: 0.27, green: 0.19, blue: 0.14),
-                                        Color(red: 0.40, green: 0.29, blue: 0.19)],
+                LinearGradient(colors: QiShiColor.membershipCardGradient,
                                startPoint: .topLeading, endPoint: .bottomTrailing)
                 Canvas { context, size in
                     for index in 0..<24 {

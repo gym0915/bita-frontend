@@ -123,6 +123,29 @@ enum QiShiTypography {
         return UIFont(name: "Inter-Regular", size: size) ?? .systemFont(ofSize: size)
     }
 
+    // =========================================================================
+    // 语义化专用字体（收口 SF Symbol 尺寸、微标签、数值键盘与会员衬线标题）
+    // =========================================================================
+
+    /// SF Symbol 图标字号统一入口，避免业务视图散落 `.font(.system(size:))`。
+    static func symbolFont(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: size, weight: weight)
+    }
+
+    /// 极紧凑胶囊/下拉提示微标签字体（10~11pt）。
+    static func microLabel(size: CGFloat = 11, weight: Font.Weight = .medium) -> Font {
+        .system(size: size, weight: weight)
+    }
+
+    /// 多图连拍计数圆角数字徽标字体。
+    static let badgeCounterFont = Font.system(size: 14, weight: .semibold, design: .rounded)
+    /// 食材用量弹窗大号数字输入字体。
+    static let numericInputHero = Font.system(size: 40, weight: .semibold)
+    /// 食材用量弹窗标题字体。
+    static let numericSheetTitle = Font.system(size: 20, weight: .semibold)
+    /// 会员卡片衬线编辑体标题字体。
+    static let membershipEditorialTitle = Font.system(.title3, design: .serif, weight: .semibold)
+
     fileprivate static func specification(for style: QiShiTypographyStyle) -> TypographySpecification {
         switch style {
         case .homeNavigationTitle:

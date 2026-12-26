@@ -158,7 +158,7 @@ final class ActiveAccountScope {
                 let pendingMealIDs = Set(queue.filter { $0.entityType == .meal }.map(\.entityId))
                 let pendingRecipeIDs = Set(queue.filter { $0.entityType == .recipe }.map(\.entityId))
                 var protected = try store.protectedImageNames(pendingMealIDs: pendingMealIDs)
-                protected.formUnion(SwiftDataMealPhotoStore.activeImagePaths.map { URL(fileURLWithPath: $0).lastPathComponent })
+                protected.formUnion(store.mediaFiles.activeFileNames)
                 for recipe in try self.dependencies.recipeRepository.recipes() {
                     let synced = Set(recipe.syncedImages.map(\.role))
                     for (role, path) in ServerRecipeMapper.imagePaths(recipe) where !synced.contains(role.rawValue) || pendingRecipeIDs.contains(recipe.id) {

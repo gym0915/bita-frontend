@@ -141,7 +141,7 @@ extension SwiftDataMealPhotoStore {
         let previousDisplay = displayImage(in: meal)?.fileName ?? imageName("edible", in: meal)
         let temporary = MealRecord(id: id, mealDate: meal.mealDate)
         var written: [URL] = []
-        defer { Self.activeImagePaths.subtract(written.map(\.path)) }
+        defer { mediaFiles.endActive(written.map(\.path)) }
         do {
             let images = foreground.map { ["display": display, "platingForeground": $0] } ?? ["original": display]
             written = try await writeImages(images, meal: temporary)
@@ -204,7 +204,7 @@ extension SwiftDataMealPhotoStore {
         let images = reusesFood ? [:] : ["edible": food]
         let temporary = MealRecord(id: id, mealDate: meal.mealDate)
         var written: [URL] = []
-        defer { Self.activeImagePaths.subtract(written.map(\.path)) }
+        defer { mediaFiles.endActive(written.map(\.path)) }
         do {
             written = try await writeImages(images, meal: temporary)
             try Task.checkCancellation()
@@ -248,8 +248,8 @@ extension SwiftDataMealPhotoStore {
         let previousName = imageName("display", in: meal)
         let newName = "\(id.uuidString)-\(UUID().uuidString).display"
         let url = imageDirectory.appending(path: newName)
-        Self.activeImagePaths.insert(url.path)
-        defer { Self.activeImagePaths.remove(url.path) }
+        mediaFiles.beginActive(url.path)
+        defer { mediaFiles.endActive(url.path) }
         do {
             try await Task.detached(priority: .userInitiated) { try data.write(to: url, options: .atomic) }.value
             try Task.checkCancellation()
@@ -292,8 +292,8 @@ extension SwiftDataMealPhotoStore {
         let oldName = imageName("display", in: meal)
         let newName = "\(id.uuidString)-\(UUID().uuidString).display"
         let url = imageDirectory.appending(path: newName)
-        Self.activeImagePaths.insert(url.path)
-        defer { Self.activeImagePaths.remove(url.path) }
+        mediaFiles.beginActive(url.path)
+        defer { mediaFiles.endActive(url.path) }
         do {
             try await Task.detached(priority: .userInitiated) { try data.write(to: url, options: .atomic) }.value
             try Task.checkCancellation()

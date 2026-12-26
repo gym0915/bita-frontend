@@ -270,6 +270,11 @@
 		D809AB988BE149D78272756B /* ServerMealAnalysisJobTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E41FB814F3B744B88CABE5ED /* ServerMealAnalysisJobTests.swift */; };
 		DF6647158DF84EA78AE72047 /* MealJobAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD895FD0F52B447B8683A0F8 /* MealJobAPI.swift */; };
 		E45AF0061EC04C6E85B62C02 /* SyncRecoveryAPIContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E45AF0061EC04C6E85B62C01 /* SyncRecoveryAPIContractTests.swift */; };
+		B70500000000000000000001 /* Bita/App/RootToastCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000001 /* Bita/App/RootToastCenter.swift */; };
+		B70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift */; };
+		B70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift */; };
+		B70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift */; };
+		B70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -557,6 +562,11 @@
 		E45AF0061EC04C6E85B62C01 /* SyncRecoveryAPIContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncRecoveryAPIContractTests.swift; sourceTree = "<group>"; };
 		ECE2B3218B674C28B41E2DF9 /* Bita/Core/Data/ActiveMealJobStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/ActiveMealJobStore.swift; sourceTree = SOURCE_ROOT; };
 		EE975CB2551F41B6ABF0379D /* Bita/Core/Sync/MealAnalysisJobCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Sync/MealAnalysisJobCoordinator.swift; sourceTree = SOURCE_ROOT; };
+		C70500000000000000000001 /* Bita/App/RootToastCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/App/RootToastCenter.swift; sourceTree = SOURCE_ROOT; };
+		C70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/App/RootPushRouteHandler.swift; sourceTree = SOURCE_ROOT; };
+		C70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealArchiveStickerViews.swift; sourceTree = SOURCE_ROOT; };
+		C70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift; sourceTree = SOURCE_ROOT; };
+		C70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/MealMediaFileStore.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -620,6 +630,8 @@
 				AE7300000000000000000007 /* NotificationPrePromptSheet.swift */,
 				A63F92000000000000000001 /* CookingMealConfirmSheet.swift */,
 				C00000000000000000000002 /* RootView.swift */,
+				C70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift */,
+				C70500000000000000000001 /* Bita/App/RootToastCenter.swift */,
 				7CF67E5CA3904DAA8FAFF712 /* AppSectionView.swift */,
 				CA7D00000000000000000002 /* RecipeCompletionToastView.swift */,
 				C8A11C09AD324504A1234104 /* RootChromeState.swift */,
@@ -863,6 +875,7 @@
 			children = (
 				AE1400000000000000000034 /* Auth */,
 				C70100000000000000000001 /* Bita/Features/MealArchive/MealArchiveView.swift */,
+				C70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift */,
 				C8A11C09AD324504A1234203 /* Bita/Features/MealArchive/MealDetailView.swift */,
 				A72000000000000000000002 /* Bita/Core/Speech/MealVoiceInputController.swift */,
 				A72000000000000000000001 /* Bita/Core/Speech/MealVoiceTranscriber.swift */,
@@ -879,6 +892,7 @@
 				C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift */,
 				C8A408000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift */,
 				C70100000000000000000002 /* Bita/Core/Data/MealPhotoStore.swift */,
+				C70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift */,
 				ECE2B3218B674C28B41E2DF9 /* Bita/Core/Data/ActiveMealJobStore.swift */,
 				C8A11C09AD324504A1234208 /* Bita/Core/Data/MealPhotoStore+RevisionsAndPlating.swift */,
 				AE4500000000000000000009 /* Bita/Core/Data/MealPhotoStore+Sync.swift */,
@@ -1000,6 +1014,7 @@
 				C00000000000000000000049 /* RecipeLibraryViewModel.swift */,
 				A63F92000000000000000002 /* RecipeLibraryRowCard.swift */,
 				C00000000000000000000050 /* RecipeLibraryView.swift */,
+				C70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift */,
 				CA7C00000000000000000006 /* RecipeLibraryGenerationCardPresentation.swift */,
 				CA7C00000000000000000005 /* RecipeArtworkView.swift */,
 				CA7C00000000000000000004 /* RecipeOrganizingCardView.swift */,
@@ -1325,6 +1340,11 @@
 				B00000000000000000000028 /* AppRoute.swift in Sources */,
 				A63F91000000000000000001 /* CookingMealConfirmSheet.swift in Sources */,
 				B00000000000000000000002 /* RootView.swift in Sources */,
+				B70500000000000000000001 /* Bita/App/RootToastCenter.swift in Sources */,
+				B70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift in Sources */,
+				B70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift in Sources */,
+				B70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift in Sources */,
+				B70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift in Sources */,
 				7CF67E5CA3904DAA8FAFF711 /* AppSectionView.swift in Sources */,
 				BA7D00000000000000000002 /* RecipeCompletionToastView.swift in Sources */,
 				B8A11C09AD324504A1234104 /* RootChromeState.swift in Sources */,

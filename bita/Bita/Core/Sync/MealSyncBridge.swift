@@ -209,14 +209,14 @@ final class MealSyncBridge {
         let file = "\(id.uuidString)-\(UUID().uuidString).foreground"
         let url = store.imageDirectory.appending(path: file)
         try data.write(to: url, options: .atomic)
-        SwiftDataMealPhotoStore.activeImagePaths.insert(url.path)
+        store.mediaFiles.beginActive(url.path)
         recipeUploadFiles[id] = file
         defer {
             if recipeUploadFiles[id] == file {
                 recipeUploadFiles[id] = nil
                 upload.cancelAndPurge(for: id, ownerEntityType: .recipeAnalysis)
             }
-            SwiftDataMealPhotoStore.activeImagePaths.remove(url.path)
+            store.mediaFiles.endActive(url.path)
             try? FileManager.default.removeItem(at: url)
         }
         try upload.enqueue(ownerEntityType: .recipeAnalysis, ownerEntityId: id, role: .foreground, localFileName: file)

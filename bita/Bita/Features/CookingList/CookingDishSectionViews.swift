@@ -188,7 +188,7 @@ struct CookingStepDetailView: View {
     private func metadataLine(systemImage: String, text: AttributedString) -> some View {
         HStack(alignment: .top, spacing: QiShiSpacing.xSmall) {
             Image(systemName: systemImage)
-                .font(.system(size: 13, weight: .regular))
+                .font(QiShiTypography.symbolFont(13, weight: .regular))
                 .foregroundStyle(QiShiColor.textMuted)
                 .frame(width: 16, alignment: .center)
                 .padding(.top, 3)

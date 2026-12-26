@@ -365,7 +365,7 @@ private struct VelvetSkeletonShimmer: ViewModifier {
                         stops: [
                             .init(color: .clear, location: 0),
                             .init(color: QiShiColor.brandPrimary.opacity(0.055), location: 0.25),
-                            .init(color: Color(.sRGB, red: 1.00, green: 0.988, blue: 0.960, opacity: 0.88), location: 0.50),
+                            .init(color: QiShiColor.skeletonShimmerHighlight, location: 0.50),
                             .init(color: QiShiColor.brandPrimary.opacity(0.045), location: 0.75),
                             .init(color: .clear, location: 1)
                         ],

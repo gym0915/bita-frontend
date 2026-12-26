@@ -207,7 +207,7 @@ struct AccountDeletionResultView: View {
         VStack(spacing: QiShiSpacing.large) {
             Spacer()
             if content.icon.isEmpty { ProgressView().controlSize(.large) }
-            else { Image(systemName: content.icon).font(.system(size: QiShiIconSize.display)).foregroundStyle(QiShiColor.brandPrimary) }
+            else { Image(systemName: content.icon).font(QiShiTypography.symbolFont(QiShiIconSize.display)).foregroundStyle(QiShiColor.brandPrimary) }
             Text(content.title).qiShiTypography(.title)
             Text(content.description).qiShiTypography(.body).foregroundStyle(QiShiColor.textSecondary)
             Spacer()

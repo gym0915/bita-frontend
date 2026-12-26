@@ -221,7 +221,7 @@ struct MealIndexTabsView: View {
     private var pullHintCapsule: some View {
         let progress = min(1, max(0, (pullOffset - 14) / 16))
         return Text(thresholdReached ? "松手展开统计" : "继续下拉")
-            .font(.system(size: 10, weight: .medium))
+            .font(QiShiTypography.microLabel(size: 10, weight: .medium))
             .foregroundStyle(QiShiColor.brandPrimary)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
@@ -241,7 +241,7 @@ struct MealIndexTabsView: View {
                 .fill(isLit ? group.paletteColor : QiShiColor.borderSubtle)
                 .frame(width: 7, height: 7)
             Text(isLit ? "\(group.shortTitle) \(count)" : "\(group.shortTitle) · 未遇")
-                .font(.system(size: 11, weight: .medium))
+                .font(QiShiTypography.microLabel(size: 11, weight: .medium))
                 .monospacedDigit()
                 .foregroundStyle(QiShiColor.textPrimary)
         }

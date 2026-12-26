@@ -217,17 +217,17 @@ enum MealPlantBloomKind: String, CaseIterable, Identifiable, Hashable, Sendable 
 
     var tintColor: Color {
         switch self {
-        case .grains: Color(red: 0.56, green: 0.40, blue: 0.54)
-        case .vegetables: Color(red: 0.35, green: 0.54, blue: 0.32)
-        case .fruits: Color(red: 0.85, green: 0.36, blue: 0.42)
-        case .eggs: Color(red: 0.91, green: 0.74, blue: 0.31)
-        case .legumes: Color(red: 0.84, green: 0.72, blue: 0.42)
-        case .dairy: Color(red: 0.38, green: 0.55, blue: 0.70)
-        case .seafood: Color(red: 0.34, green: 0.52, blue: 0.68)
-        case .redMeat: Color(red: 0.74, green: 0.36, blue: 0.30)
-        case .poultry: Color(red: 0.80, green: 0.55, blue: 0.30)
-        case .nuts: Color(red: 0.62, green: 0.44, blue: 0.30)
-        case .teaCoffee: Color(red: 0.44, green: 0.34, blue: 0.28)
+        case .grains: QiShiColor.BloomPalette.grains
+        case .vegetables: QiShiColor.BloomPalette.vegetables
+        case .fruits: QiShiColor.BloomPalette.fruits
+        case .eggs: QiShiColor.BloomPalette.eggs
+        case .legumes: QiShiColor.BloomPalette.legumes
+        case .dairy: QiShiColor.BloomPalette.dairy
+        case .seafood: QiShiColor.BloomPalette.seafood
+        case .redMeat: QiShiColor.BloomPalette.redMeat
+        case .poultry: QiShiColor.BloomPalette.poultry
+        case .nuts: QiShiColor.BloomPalette.nuts
+        case .teaCoffee: QiShiColor.BloomPalette.teaCoffee
         }
     }
 }

@@ -130,6 +130,58 @@ enum QiShiColor {
     /// 8 · 谷物薯类（紫薯釉紫 #A28DBA）。
     static let mealBalanceGrains = Color(.sRGB, red: 162 / 255, green: 141 / 255, blue: 186 / 255)
 
+    // =========================================================================
+    // 扩展视觉场景令牌（骨架微光、会员卡、暗场相机背景与水粉植物画布）
+    // =========================================================================
+
+    /// 图片加载骨架屏扫光高光色。
+    static let skeletonShimmerHighlight = Color(.sRGB, red: 1.00, green: 0.988, blue: 0.960, opacity: 0.88)
+    /// 会员卡香槟金点缀色。
+    static let membershipGold = Color(.sRGB, red: 0.95, green: 0.84, blue: 0.65)
+    /// 会员卡深焙胡桃渐变色组。
+    static let membershipCardGradient: [Color] = [
+        Color(.sRGB, red: 0.16, green: 0.12, blue: 0.10),
+        Color(.sRGB, red: 0.27, green: 0.19, blue: 0.14),
+        Color(.sRGB, red: 0.40, green: 0.29, blue: 0.19),
+    ]
+    /// 相机多拍界面深色暗场背景渐变色组。
+    static let cameraBackdropGradient: [Color] = [
+        Color(.sRGB, red: 0.14, green: 0.13, blue: 0.12),
+        Color(.sRGB, red: 0.08, green: 0.08, blue: 0.08),
+    ]
+
+    /// 饮食均衡花朵种类水粉着色盘（供 MealPlantBloomKind 使用）。
+    enum BloomPalette {
+        static let grains = Color(.sRGB, red: 0.56, green: 0.40, blue: 0.54)
+        static let vegetables = Color(.sRGB, red: 0.35, green: 0.54, blue: 0.32)
+        static let fruits = Color(.sRGB, red: 0.85, green: 0.36, blue: 0.42)
+        static let eggs = Color(.sRGB, red: 0.91, green: 0.74, blue: 0.31)
+        static let legumes = Color(.sRGB, red: 0.84, green: 0.72, blue: 0.42)
+        static let dairy = Color(.sRGB, red: 0.38, green: 0.55, blue: 0.70)
+        static let seafood = Color(.sRGB, red: 0.34, green: 0.52, blue: 0.68)
+        static let redMeat = Color(.sRGB, red: 0.74, green: 0.36, blue: 0.30)
+        static let poultry = Color(.sRGB, red: 0.80, green: 0.55, blue: 0.30)
+        static let nuts = Color(.sRGB, red: 0.62, green: 0.44, blue: 0.30)
+        static let teaCoffee = Color(.sRGB, red: 0.44, green: 0.34, blue: 0.28)
+    }
+
+    /// 饮食植物插画画布水粉色盘（供 MealPlantCanvasView 茎叶、陶盆与占位花朵使用）。
+    enum BotanicalCanvas {
+        static let stemGlow = Color(.sRGB, red: 0.53, green: 0.65, blue: 0.35)
+        static let stemCore = Color(.sRGB, red: 0.34, green: 0.50, blue: 0.29)
+        static let leaf = Color(.sRGB, red: 0.44, green: 0.61, blue: 0.35)
+        static let terracotta = Color(.sRGB, red: 0.78, green: 0.43, blue: 0.25)
+        static let potCream = Color(.sRGB, red: 0.94, green: 0.87, blue: 0.76)
+        static let soil = Color(.sRGB, red: 0.16, green: 0.15, blue: 0.14)
+        static let sproutStem = Color(.sRGB, red: 0.36, green: 0.53, blue: 0.30)
+        static let sproutLeafLight = Color(.sRGB, red: 0.53, green: 0.67, blue: 0.36)
+        static let sproutLeafDark = Color(.sRGB, red: 0.37, green: 0.55, blue: 0.31)
+        static let eggPetal = Color(.sRGB, red: 0.98, green: 0.96, blue: 0.91)
+        static let milkBottle = Color(.sRGB, red: 0.96, green: 0.94, blue: 0.89)
+        static let strawberrySeed = Color(.sRGB, red: 0.96, green: 0.92, blue: 0.82)
+        static let pollen = Color(.sRGB, red: 0.95, green: 0.88, blue: 0.70)
+    }
+
     private static func lightSystemColor(_ color: UIColor) -> Color {
         Color(uiColor: UIColor { traits in
             let lightTraits = traits.modifyingTraits { $0.userInterfaceStyle = .light }

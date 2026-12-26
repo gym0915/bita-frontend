@@ -2,12 +2,12 @@
 
 > L2 | Parent: [项目规范](../../../../AGENTS.md)
 
-- MealArchiveModels.swift 定义识别进度和分类。按食记分析状态选择详情卡片与列表贴纸。
 - MealBalanceModels.swift 定义 8 大类与 18 细分饮食均衡模型、彩虹排序、整数供能比、食材别名去重与来源合并、七日营养数据与纯函数聚合器。
 - MealPegboardSupport.swift 提供 浅核桃色交错竖孔背景、模切日期贴纸、回到今日按钮与三列盘图排布与摆放层级计算。
 - MealIndexTabsView.swift 实现洞洞墙右上角顶边垂挂的 8 条手账彩纸索引贴（切日波浪伸缩、新类过冲贴签、同类呼吸、轻点/下拉阻尼呼出统计页、按住横向拨动速览与拖拽退让）。
 - MealPlantCanvasView.swift 实现程序化贝塞尔枝干、手绘 PNG 优先加载与 4 套原生 SwiftUI 物理动效盆栽。
 - MealBalanceSheetView.swift 默认半屏起跳并支持上拉全屏与点选分类自动展开，用八类环形图、食材溯源与四项营养数据呈现当日摄入和本周记录日均（本周默认显示七日能量柱图，再次点按指标恢复）。
+- MealArchiveStickerViews.swift 渲染洞洞墙单张贴纸盘图/原图转场、模切菜名标签及长按拖放 UIKit 手势桥接。
 - MealArchiveView.swift 按归属日期在洞洞墙上展示可上滑滚动、长按拖拽和旋转的盘图贴纸与右上角彩虹入口。食物图与名称共用模切外沿，就绪后依次落下。
 - MealArchiveViewModel.swift 保存账号食记视图状态和按日分页缓存。汇总饮食平衡。
 - MealDetailAnalysisCards.swift 使用通用扫光绘制营养分析骨架。提供独立的分析失败重试卡。
@@ -16,6 +16,5 @@
 - MealArchiveViewModel+Analysis.swift 提交、取消和重试营养分析任务。
 - MealArchiveViewModel+BatchSubmit.swift 编排多图连拍草稿的批量真实落库、独立营养分析与摆盘识别。
 - MealArchiveViewModel+Media.swift 按需下载展示图片。换图后更新成品请求。更换原图时取消摆盘任务。
-- MealDetailNutritionViews.swift 绘制食记营养摘要与食物行。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md
