@@ -211,6 +211,8 @@
 		B70100000000000000000003 /* Bita/Core/Domain/MealSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70100000000000000000003 /* Bita/Core/Domain/MealSnapshot.swift */; };
 		B70400000000000000000001 /* ShellCaptureButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70400000000000000000001 /* ShellCaptureButton.swift */; };
 		B70400000000000000000099 /* ConfirmSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70400000000000000000099 /* ConfirmSheet.swift */; };
+		B7040000000000000000009A /* ProgressiveSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7040000000000000000009A /* ProgressiveSheet.swift */; };
+		B7040000000000000000009B /* ProgressiveSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7040000000000000000009B /* ProgressiveSheetTests.swift */; };
 		B8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift */; };
 		B8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift */; };
 		B8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift */; };
@@ -498,6 +500,8 @@
 		C70100000000000000000003 /* Bita/Core/Domain/MealSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Domain/MealSnapshot.swift; sourceTree = SOURCE_ROOT; };
 		C70400000000000000000001 /* ShellCaptureButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellCaptureButton.swift; sourceTree = "<group>"; };
 		C70400000000000000000099 /* ConfirmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmSheet.swift; sourceTree = "<group>"; };
+		C7040000000000000000009A /* ProgressiveSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressiveSheet.swift; sourceTree = "<group>"; };
+		C7040000000000000000009B /* ProgressiveSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressiveSheetTests.swift; sourceTree = "<group>"; };
 		C8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/FoodMaskCleaner.swift; sourceTree = SOURCE_ROOT; };
@@ -665,6 +669,7 @@
 				AE6600000000000000000006 /* MediaPipelineTestFixtures.swift */,
 				AE2400000000000000000041 /* ServerRecipeJobTests.swift */,
 				C62600000000000000000003 /* WeeklyCalendarDatesTests.swift */,
+				C7040000000000000000009B /* ProgressiveSheetTests.swift */,
 				C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */,
 				C92A00000000000000000003 /* MasonryLayoutTests.swift */,
 				C93000000000000000000001 /* MealArchivePerformanceTests.swift */,
@@ -813,6 +818,7 @@
 				C00000000000000000000058 /* ToolbarIconButton.swift */,
 				C00000000000000000000028 /* Surface.swift */,
 				C70400000000000000000099 /* ConfirmSheet.swift */,
+				C7040000000000000000009A /* ProgressiveSheet.swift */,
 				C70400000000000000000001 /* ShellCaptureButton.swift */,
 				C00000000000000000000029 /* NavigationBar.swift */,
 				C00000000000000000000030 /* FilterTabs.swift */,
@@ -1477,6 +1483,7 @@
 				B00000000000000000000053 /* ToolbarIconButton.swift in Sources */,
 				B00000000000000000000022 /* Surface.swift in Sources */,
 				B70400000000000000000099 /* ConfirmSheet.swift in Sources */,
+				B7040000000000000000009A /* ProgressiveSheet.swift in Sources */,
 				B70400000000000000000001 /* ShellCaptureButton.swift in Sources */,
 				B00000000000000000000023 /* NavigationBar.swift in Sources */,
 				B62600000000000000000001 /* WeeklyCalendarDates.swift in Sources */,
@@ -1530,6 +1537,7 @@
 				AE6600000000000000000106 /* MediaPipelineTestFixtures.swift in Sources */,
 				AE2400000000000000000042 /* ServerRecipeJobTests.swift in Sources */,
 				B62600000000000000000003 /* WeeklyCalendarDatesTests.swift in Sources */,
+				B7040000000000000000009B /* ProgressiveSheetTests.swift in Sources */,
 				B8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift in Sources */,
 				B92A00000000000000000003 /* MasonryLayoutTests.swift in Sources */,
 				B93000000000000000000001 /* MealArchivePerformanceTests.swift in Sources */,

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 XCTest 和 YouPu 调试启动配置。
- * [OUTPUT]: 验证应用导航、食记盘图手势与菜单、设置页、注销确认和入谱状态卡。
+ * [OUTPUT]: 验证应用导航、食记盘图手势与菜单、一级导航 Logo 设置入口、注销确认和入谱状态卡。
  * [POS]: YouPuUITests 的端到端界面测试入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -95,7 +95,8 @@ final class YouPuUITests: XCTestCase {
         XCTAssertTrue(homeTitle.waitForExistence(timeout: 5))
         XCTAssertTrue(settings.exists)
         let homeTitleCenter = CGPoint(x: homeTitle.frame.midX, y: homeTitle.frame.midY)
-        let homeButtonCenter = CGPoint(x: settings.frame.midX, y: settings.frame.midY)
+        let settingsCenter = CGPoint(x: settings.frame.midX, y: settings.frame.midY)
+        XCTAssertLessThan(settingsCenter.x, homeTitleCenter.x)
 
         app.buttons["app-section-cookingList"].tap()
         let cookingTitle = app.buttons["app-section-cookingList"]
@@ -104,8 +105,8 @@ final class YouPuUITests: XCTestCase {
         XCTAssertTrue(textSize.waitForExistence(timeout: 5))
         XCTAssertEqual(cookingTitle.frame.midX, homeTitleCenter.x, accuracy: 2)
         XCTAssertEqual(cookingTitle.frame.midY, homeTitleCenter.y, accuracy: 2)
-        XCTAssertEqual(textSize.frame.midX, homeButtonCenter.x, accuracy: 2)
-        XCTAssertEqual(textSize.frame.midY, homeButtonCenter.y, accuracy: 2)
+        XCTAssertGreaterThan(textSize.frame.midX, cookingTitle.frame.midX)
+        XCTAssertEqual(textSize.frame.midY, settingsCenter.y, accuracy: 2)
     }
 
     @MainActor
@@ -116,7 +117,9 @@ final class YouPuUITests: XCTestCase {
         settings.name = "账号设置"
         settings.lifetime = .keepAlways
         add(settings)
-        element("settings-delete-account", in: app).tap()
+        let deletion = element("settings-delete-account", in: app)
+        if !deletion.isHittable { app.swipeUp() }
+        deletion.tap()
         let submit = element("deletion-submit", in: app)
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
         XCTAssertFalse(submit.isEnabled)
@@ -136,13 +139,35 @@ final class YouPuUITests: XCTestCase {
     @MainActor
     func testOpensSettingsFromHomeAndReturns() {
         let app = launchUITestApp()
+        let logo = app.buttons["home-settings"]
+        XCTAssertTrue(logo.waitForExistence(timeout: 5))
+        XCTAssertLessThan(logo.frame.midX, app.buttons["app-section-calendar"].frame.midX)
         openSettings(in: app)
+        XCTAssertTrue(app.staticTexts["settings-membership-status"].exists)
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(element("section-home", in: app).waitForExistence(timeout: 2))
     }
 
     @MainActor
-    func testSettingsPreferencesApplyAndPersistAfterRelaunch() {
+    func testOpensSettingsFromDefaultCalendarAndCookingList() {
+        let app = launchUITestApp(initialSection: nil)
+        XCTAssertTrue(element("section-calendar", in: app).waitForExistence(timeout: 5))
+
+        openSettings(in: app)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(element("section-calendar", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["app-section-calendar"].isSelected)
+
+        app.buttons["app-section-cookingList"].tap()
+        XCTAssertTrue(element("section-cookingList", in: app).waitForExistence(timeout: 5))
+        openSettings(in: app)
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(element("section-cookingList", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["app-section-cookingList"].isSelected)
+    }
+
+    @MainActor
+    func testSettingsStorageSummaryPersistsAfterRelaunch() {
         let app = launchUITestApp(fixture: "standard")
         openSettings(in: app)
 
@@ -151,6 +176,16 @@ final class YouPuUITests: XCTestCase {
         XCTAssertTrue(recipeCount.label.contains("3"))
         XCTAssertFalse(databaseSize.label.contains("暂不可用"))
 
+        app.terminate()
+        let relaunched = launchUITestApp(resetsStore: false, resetsPreferences: false)
+        openSettings(in: relaunched)
+        XCTAssertTrue(relaunched.staticTexts["settings-storage-recipe-count"].label.contains("3"))
+    }
+
+    @MainActor
+    func testSettingsPreferencesApplyAndPersistAfterRelaunch() {
+        let app = launchUITestApp(fixture: "standard")
+        openSettings(in: app)
         XCTAssertFalse(element("settings-appearance-row", in: app).exists)
         XCTAssertFalse(element("settings-language-row", in: app).exists)
         let keepScreenAwake = app.switches["settings-keep-screen-awake"]
@@ -170,7 +205,7 @@ final class YouPuUITests: XCTestCase {
         let relaunched = launchUITestApp(resetsStore: false, resetsPreferences: false)
         XCTAssertTrue(relaunched.buttons["home-settings"].waitForExistence(timeout: 5))
         openSettings(in: relaunched)
-        XCTAssertTrue(relaunched.staticTexts["settings-storage-recipe-count"].label.contains("3"))
+
 
         XCTAssertEqual(relaunched.switches["settings-keep-screen-awake"].value as? String, "0")
         XCTAssertEqual(relaunched.switches["settings-haptics"].value as? String, "0")
@@ -1346,9 +1381,14 @@ final class YouPuUITests: XCTestCase {
         let rainbow = app.buttons["meal-archive-rainbow-sticker"]
         XCTAssertTrue(rainbow.waitForExistence(timeout: 10))
         rainbow.tap()
-        let weekButton = app.buttons["本周"]
+        let sheet = app.otherElements["meal-balance-sheet"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        let dayButton = app.buttons["meal-balance-scope-day"]
+        let weekButton = app.buttons["meal-balance-scope-week"]
+        XCTAssertTrue(dayButton.waitForExistence(timeout: 5))
         XCTAssertTrue(weekButton.waitForExistence(timeout: 5))
         XCTAssertGreaterThan(weekButton.frame.minY, app.frame.height * 0.4)
+        XCTAssertLessThan(weekButton.frame.minY, app.frame.height * 0.65)
         XCTAssertTrue(app.staticTexts["营养估算"].waitForExistence(timeout: 5))
         attachScreenshot("balance-day", from: app)
         let nuts = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "坚果种子")).firstMatch
@@ -2848,10 +2888,12 @@ final class YouPuUITests: XCTestCase {
 
     @MainActor
     private func openSettings(in app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["home-settings"].waitForExistence(timeout: 5))
-        app.buttons["home-settings"].tap()
+        let logo = app.buttons["home-settings"]
+        XCTAssertTrue(logo.waitForExistence(timeout: 5))
+        XCTAssertTrue(logo.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        logo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
-        XCTAssertTrue(element("settings-screen", in: app).waitForExistence(timeout: 2))
+        XCTAssertTrue(element("settings-screen", in: app).waitForExistence(timeout: 5))
     }
 
     @MainActor

@@ -236,7 +236,9 @@ struct ServerMealAnalysisJobTests {
         let id = try await fixture.capture()
         fixture.coordinator.startMeal(id)
         try await eventually {
-            try fixture.jobs.loadAll().contains { $0.jobType == .mealImageAnalysis && $0.serverJobId != nil }
+            let records = try fixture.jobs.loadAll()
+            return records.contains { $0.jobType == .mealImageAnalysis && $0.serverJobId != nil } &&
+                records.allSatisfy { $0.serverJobId != nil }
         }
         let accepted = try #require(try fixture.jobs.loadAll().first { $0.jobType == .mealImageAnalysis })
         fixture.coordinator.close()

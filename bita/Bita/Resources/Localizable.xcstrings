@@ -1,15 +1,33 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
-    "" : {},
-    " —" : {},
-    " %@ g" : {},
-    " → " : {},
-    "—" : {},
-    "— kcal" : {},
-    "— 未记录" : {},
-    "·" : {},
-    "%@ " : {},
+    "" : {
+
+    },
+    " —" : {
+
+    },
+    " %@ g" : {
+
+    },
+    " → " : {
+
+    },
+    "—" : {
+
+    },
+    "— kcal" : {
+
+    },
+    "— 未记录" : {
+
+    },
+    "·" : {
+
+    },
+    "%@ " : {
+
+    },
     "%@ · %lld 种" : {
       "localizations" : {
         "zh-Hans" : {
@@ -20,7 +38,9 @@
         }
       }
     },
-    "%@ · 未遇" : {},
+    "%@ · 未遇" : {
+
+    },
     "%@ %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -61,8 +81,12 @@
         }
       }
     },
-    "%@ g" : {},
-    "%@ kcal" : {},
+    "%@ g" : {
+
+    },
+    "%@ kcal" : {
+
+    },
     "%@, %@ %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -93,10 +117,18 @@
         }
       }
     },
-    "%@×" : {},
-    "%lld" : {},
-    "%lld 天" : {},
-    "%lld 种" : {},
+    "%@×" : {
+
+    },
+    "%lld" : {
+
+    },
+    "%lld 天" : {
+
+    },
+    "%lld 种" : {
+
+    },
     "%lld 类 · %lld 种食材" : {
       "localizations" : {
         "zh-Hans" : {
@@ -107,7 +139,9 @@
         }
       }
     },
-    "≈%@ g" : {},
+    "≈%@ g" : {
+
+    },
     "action.mealCapture" : {
       "localizations" : {
         "en" : {
@@ -156,7 +190,9 @@
         }
       }
     },
-    "AI 整理通常需要几十秒，开启通知后可以先去忙别的，好了第一时间叫你。" : {},
+    "AI 整理通常需要几十秒，开启通知后可以先去忙别的，好了第一时间叫你。" : {
+
+    },
     "app.launch.success" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -5216,6 +5252,7 @@
       }
     },
     "mealArchive.empty" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6694,6 +6731,22 @@
         }
       }
     },
+    "photoCapture.chooseFromAlbum" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose from Photos"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "从相册选择照片"
+          }
+        }
+      }
+    },
     "photoCapture.closeAndSave" : {
       "localizations" : {
         "en" : {
@@ -6777,22 +6830,6 @@
         }
       }
     },
-    "photoCapture.chooseFromAlbum" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose from Photos"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "从相册选择照片"
-          }
-        }
-      }
-    },
     "photoCapture.denied" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6811,6 +6848,7 @@
       }
     },
     "photoCapture.denied.title" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7324,6 +7362,7 @@
       }
     },
     "photoCapture.unavailable.title" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7899,13 +7938,27 @@
         }
       }
     },
-    "QiShiFilterTabs · iconUnderline" : {},
-    "QiShiFilterTabs · softRelief" : {},
-    "QiShiFilterTabs · stackedIconUnderline" : {},
-    "QiShiPaperTexture" : {},
-    "QiShiSectionNavigationBar" : {},
-    "QiShiShellCaptureFace" : {},
-    "QiShiToolbarIconButton / QiShiCountBadge" : {},
+    "QiShiFilterTabs · iconUnderline" : {
+
+    },
+    "QiShiFilterTabs · softRelief" : {
+
+    },
+    "QiShiFilterTabs · stackedIconUnderline" : {
+
+    },
+    "QiShiPaperTexture" : {
+
+    },
+    "QiShiSectionNavigationBar" : {
+
+    },
+    "QiShiShellCaptureFace" : {
+
+    },
+    "QiShiToolbarIconButton / QiShiCountBadge" : {
+
+    },
     "recipeDetail.action.addToCookingList" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -9090,22 +9143,6 @@
         }
       }
     },
-    "recipeDetail.plate.tapToPlate" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tap to plate"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点击装盘"
-          }
-        }
-      }
-    },
     "recipeDetail.platable.result" : {
       "localizations" : {
         "en" : {
@@ -9118,6 +9155,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "装盘"
+          }
+        }
+      }
+    },
+    "recipeDetail.plate.tapToPlate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to plate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击装盘"
           }
         }
       }
@@ -10265,6 +10318,7 @@
       }
     },
     "recipeEntry.samples.scallionBeef.text" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10281,6 +10335,7 @@
       }
     },
     "recipeEntry.samples.scallionBeef.title" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10297,6 +10352,7 @@
       }
     },
     "recipeEntry.samples.tomatoEgg.text" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10313,6 +10369,7 @@
       }
     },
     "recipeEntry.samples.tomatoEgg.title" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11970,6 +12027,7 @@
       }
     },
     "recipeLibrary.plate.awaitingCooking" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12323,6 +12381,7 @@
       }
     },
     "settings.information.title" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12456,6 +12515,7 @@
       }
     },
     "settings.preferences.title" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -12854,7 +12914,9 @@
         }
       }
     },
-    "syncCursor" : {},
+    "syncCursor" : {
+
+    },
     "unit.serving" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12940,10 +13002,18 @@
         }
       }
     },
-    "一" : {},
-    "三" : {},
-    "上滑取消" : {},
-    "主料与辅料去重统计，不含调味料" : {},
+    "一" : {
+
+    },
+    "三" : {
+
+    },
+    "上滑取消" : {
+
+    },
+    "主料与辅料去重统计，不含调味料" : {
+
+    },
     "主菜" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12978,10 +13048,18 @@
         }
       }
     },
-    "二" : {},
-    "五" : {},
-    "从相册选择照片" : {},
-    "任务完成提醒" : {},
+    "二" : {
+
+    },
+    "五" : {
+
+    },
+    "从相册选择照片" : {
+
+    },
+    "任务完成提醒" : {
+
+    },
     "保健品" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12999,10 +13077,24 @@
         }
       }
     },
-    "修改" : {},
-    "六" : {},
-    "关闭" : {},
-    "关闭相机" : {},
+    "修改" : {
+
+    },
+    "偏好" : {
+
+    },
+    "六" : {
+
+    },
+    "关于" : {
+
+    },
+    "关闭" : {
+
+    },
+    "关闭相机" : {
+
+    },
     "其他" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13020,13 +13112,33 @@
         }
       }
     },
-    "最近同步冲突" : {},
-    "去设置" : {},
-    "去选择 ›" : {},
-    "发现 %lld 道食谱" : {},
-    "取消整理" : {},
-    "取消" : {},
-    "四" : {},
+    "最近同步冲突" : {
+
+    },
+    "去设置" : {
+
+    },
+    "去选择 ›" : {
+
+    },
+    "发现 %lld 道食谱" : {
+
+    },
+    "取消" : {
+
+    },
+    "取消整理" : {
+
+    },
+    "同步与提醒" : {
+
+    },
+    "同步诊断 · DEBUG" : {
+
+    },
+    "四" : {
+
+    },
     "基础制作" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13061,7 +13173,9 @@
         }
       }
     },
-    "完成" : {},
+    "完成" : {
+
+    },
     "家常菜" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13079,7 +13193,9 @@
         }
       }
     },
-    "密码" : {},
+    "密码" : {
+
+    },
     "小吃" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13131,8 +13247,12 @@
         }
       }
     },
-    "已勾选" : {},
-    "已开启" : {},
+    "已勾选" : {
+
+    },
+    "已开启" : {
+
+    },
     "已点亮 %lld 类，共 %lld 种食材" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13143,29 +13263,78 @@
         }
       }
     },
-    "已记录 %lld 天" : {},
-    "开发测试账号登录" : {},
-    "开启提醒" : {},
-    "开始整理（已选 %lld 道）" : {},
-    "当前已有 5 道菜正在整理中，请稍后再试" : {},
-    "待同步队列" : {},
-    "打开相册" : {},
-    "拍摄食物照片" : {},
-    "按住说分量" : {},
-    "按住说这是什么" : {},
-    "整理中，请稍等" : {},
-    "整理完成后通知你？" : {},
-    "无法访问相机，可从相册多选照片" : {},
-    "日" : {},
-    "暂不需要" : {},
-    "暂无可统计的食材" : {},
-    "未勾选" : {},
-    "未开启" : {},
-    "松开取消" : {},
-    "松手展开统计" : {},
-    "查看营养统计" : {},
-    "正在准备语音模型…" : {},
-    "正在更新数据…" : {},
+    "已记录 %lld 天" : {
+
+    },
+    "开发测试账号登录" : {
+
+    },
+    "开启提醒" : {
+
+    },
+    "开始整理（已选 %lld 道）" : {
+
+    },
+    "当前已有 5 道菜正在整理中，请稍后再试" : {
+
+    },
+    "待同步队列" : {
+
+    },
+    "待掌勺" : {
+
+    },
+    "打开相册" : {
+
+    },
+    "拍摄食物照片" : {
+
+    },
+    "按住说分量" : {
+
+    },
+    "按住说这是什么" : {
+
+    },
+    "整理中，请稍等" : {
+
+    },
+    "整理完成后通知你？" : {
+
+    },
+    "无法访问相机，可从相册多选照片" : {
+
+    },
+    "日" : {
+
+    },
+    "暂不需要" : {
+
+    },
+    "暂无可统计的食材" : {
+
+    },
+    "未勾选" : {
+
+    },
+    "未开启" : {
+
+    },
+    "松开取消" : {
+
+    },
+    "松手展开统计" : {
+
+    },
+    "查看营养统计" : {
+
+    },
+    "正在准备语音模型…" : {
+
+    },
+    "正在更新数据…" : {
+
+    },
     "水" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13200,8 +13369,12 @@
         }
       }
     },
-    "永久注销" : {},
-    "永久注销这个测试账号？" : {},
+    "永久注销" : {
+
+    },
+    "永久注销这个测试账号？" : {
+
+    },
     "汤羹" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13236,8 +13409,12 @@
         }
       }
     },
-    "注销提示" : {},
-    "注销账号" : {},
+    "注销提示" : {
+
+    },
+    "注销账号" : {
+
+    },
     "海鲜" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13271,6 +13448,9 @@
           }
         }
       }
+    },
+    "点击装盘" : {
+
     },
     "烘焙与甜点" : {
       "extractionState" : "stale",
@@ -13323,9 +13503,15 @@
         }
       }
     },
-    "登录" : {},
-    "登录即表示你同意《用户协议》和《隐私政策》" : {},
-    "知道了" : {},
+    "登录" : {
+
+    },
+    "登录即表示你同意《用户协议》和《隐私政策》" : {
+
+    },
+    "知道了" : {
+
+    },
     "禽类" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13343,9 +13529,15 @@
         }
       }
     },
-    "种数" : {},
-    "移除这张照片" : {},
-    "管理 Apple 订阅" : {},
+    "种数" : {
+
+    },
+    "移除这张照片" : {
+
+    },
+    "管理 Apple 订阅" : {
+
+    },
     "米饭与谷薯物" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13363,9 +13555,15 @@
         }
       }
     },
-    "继续下拉" : {},
-    "编辑这张照片" : {},
-    "网络状态" : {},
+    "继续下拉" : {
+
+    },
+    "编辑这张照片" : {
+
+    },
+    "网络状态" : {
+
+    },
     "肉类" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13400,7 +13598,9 @@
         }
       }
     },
-    "营养估算" : {},
+    "营养估算" : {
+
+    },
     "蔬菜" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13452,7 +13652,15 @@
         }
       }
     },
-    "记录日均值" : {},
+    "订阅暂未开放" : {
+
+    },
+    "记录日均值" : {
+
+    },
+    "试着按住下方说：「这是一杯无糖美式」" : {
+
+    },
     "调味品" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13470,7 +13678,9 @@
         }
       }
     },
-    "调整记录" : {},
+    "调整记录" : {
+
+    },
     "豆类与豆制品" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13488,13 +13698,27 @@
         }
       }
     },
-    "账号" : {},
-    "轻点或向下拉展开今日与本周营养统计" : {},
-    "还可说 %lld 秒" : {},
-    "还有 %lld 项改动尚未同步。退出后会保留在本机，重新登录同一账号后继续同步。" : {},
-    "还有 %lld 项改动未同步，注销后也会删除。" : {},
-    "连拍多道菜品，自动抠出食物贴纸" : {},
-    "退出后将停止同步和烹饪计时。本机和云端数据都会保留。" : {},
+    "账号" : {
+
+    },
+    "轻点或向下拉展开今日与本周营养统计" : {
+
+    },
+    "还可说 %lld 秒" : {
+
+    },
+    "还有 %lld 项改动尚未同步。退出后会保留在本机，重新登录同一账号后继续同步。" : {
+
+    },
+    "还有 %lld 项改动未同步，注销后也会删除。" : {
+
+    },
+    "连拍多道菜品，自动抠出食物贴纸" : {
+
+    },
+    "退出后将停止同步和烹饪计时。本机和云端数据都会保留。" : {
+
+    },
     "酱料与调味" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13512,10 +13736,18 @@
         }
       }
     },
-    "重新清理" : {},
-    "重置游标并重新全量拉取" : {},
-    "重试" : {},
-    "需要麦克风权限才能通过语音调整分量" : {},
+    "重新清理" : {
+
+    },
+    "重置游标并重新全量拉取" : {
+
+    },
+    "重试" : {
+
+    },
+    "需要麦克风权限才能通过语音调整分量" : {
+
+    },
     "面食" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13550,9 +13782,18 @@
         }
       }
     },
-    "食不食" : {},
-    "食谱整理或食记分析完成后推送提醒，点击可前往系统设置管理" : {},
-    "食谱整理或食记分析完成后推送提醒，点击开启" : {},
+    "食不食" : {
+
+    },
+    "食不食会员" : {
+
+    },
+    "食谱整理或食记分析完成后推送提醒，点击可前往系统设置管理" : {
+
+    },
+    "食谱整理或食记分析完成后推送提醒，点击开启" : {
+
+    },
     "饮品" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13570,7 +13811,9 @@
         }
       }
     },
-    "验证身份并永久注销" : {}
+    "验证身份并永久注销" : {
+
+    }
   },
   "version" : "1.0"
 }

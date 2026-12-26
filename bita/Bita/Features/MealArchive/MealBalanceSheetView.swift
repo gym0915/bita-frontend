@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 MealBalanceSummary、WeeklyCalendarDates、MealLocalDateFormatter、Swift Charts 与设计系统令牌。
- * [OUTPUT]: 提供 MealBalanceSheetView，默认半屏起跳、支持上拉全屏与点选分类自动展开，以八类环形图、食材明细和交互式周图展示摄入与食材来源。
+ * [INPUT]: 依赖 MealBalanceSummary、WeeklyCalendarDates、MealLocalDateFormatter、Swift Charts、ProgressiveSheet 与设计系统令牌。
+ * [OUTPUT]: 提供 MealBalanceSheetView，遵循渐进披露抽屉规范，以八类环形图、食材明细和交互式周图展示摄入与食材来源。
  * [POS]: 洞洞墙手账索引贴呼出的营养统计面板。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -18,7 +18,7 @@ struct MealBalanceSheetView: View {
     let dailySummary: MealBalanceSummary
     let loadWeeklySummary: () -> MealBalanceSummary
 
-    @State private var detent: PresentationDetent = .medium
+    @State private var sheetStage: ProgressiveSheetStage = .peek
     @State private var metric: MealNutritionMetric?
     @State private var scope: Scope = .day
     @State private var weeklySummary: MealBalanceSummary?
@@ -108,7 +108,8 @@ struct MealBalanceSheetView: View {
             resetSelection()
             weeklySummary = scope == .week ? loadWeeklySummary() : nil
         }
-        .presentationDetents([.medium, .large], selection: $detent)
+        .progressiveSheet(stage: $sheetStage)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("meal-balance-sheet")
     }
 
@@ -176,7 +177,7 @@ struct MealBalanceSheetView: View {
             selectedGroup = selectedGroup == group ? nil : group
             expandedItem = nil
             if selectedGroup != nil {
-                detent = .large
+                sheetStage = .expanded
             }
         }
     }

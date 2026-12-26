@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、共用导航图标和账号同步状态。
  * [OUTPUT]: 提供 RootChromeState 和根导航视图。
- * [POS]: 顶部选中项与页面位置共用路由栏目。首页设置按钮汇总记录与图片的未同步状态。
+ * [POS]: 顶部选中项与页面位置共用路由栏目。一级导航的品牌入口按压缩放，点击时提供触感反馈并打开当前栏目的设置页，并汇总记录与图片的未同步状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -120,6 +120,8 @@ struct RootSectionNavigationBar: View {
             let visibleHeight = QiShiSectionHeaderLayout.height - collapseDistance
             // 纸纹由下方导航占位区和分类栏的共同底板提供。
             QiShiSectionNavigationBar(backgroundStyle: .clear) {
+                settingsBrandButton
+            } center: {
                 AppSectionNavigation(selectedSection: section,
                                      cookingListCount: cookingList.cookingList.dishes.count,
                                      cookingListAdditionCount: cookingList.additionCount) { destination in
@@ -130,29 +132,7 @@ struct RootSectionNavigationBar: View {
                     router.selectedSection = destination
                 }
             } trailing: {
-                if section == .home {
-                    QiShiSectionNavigationActions {
-                        Button { router.navigate(to: .settings, in: .home) } label: {
-                            PikaIcon("settings03-stroke-1-5", size: 20, color: QiShiColor.iconPrimary)
-                                .accessibilityHidden(true)
-                        }
-                        .accessibilityLabel("home.more.settings")
-                        .accessibilityIdentifier("home-settings")
-                    }
-                    .overlay(alignment: .topTrailing) {
-                        if recipeSync?.hasAnyUnsyncedChanges == true || mediaUpload?.hasPendingOrFailedUploads == true {
-                            Circle()
-                                .fill(QiShiColor.statusWarning)
-                                .frame(width: 12, height: 12)
-                                .overlay(Circle().stroke(QiShiColor.surfaceCanvas, lineWidth: 2))
-                                .offset(x: 1, y: -1)
-                                .allowsHitTesting(false)
-                                .accessibilityElement()
-                                .accessibilityLabel(Text("settings.sync.pending"))
-                                .accessibilityIdentifier("library-settings-unsynced-badge")
-                        }
-                    }
-                } else if section == .cookingList && cookingList.phase == .content {
+                if section == .cookingList && cookingList.phase == .content {
                     QiShiSectionNavigationActions { readingSizeButton }
                 }
             }
@@ -166,6 +146,33 @@ struct RootSectionNavigationBar: View {
             .accessibilityHidden(visibleHeight == 0)
             .allowsHitTesting(visibleHeight > 0)
             .animation(QiShiMotion.navigationEntrance(reduceMotion: reduceMotion), value: collapseDistance)
+        }
+    }
+
+    private var settingsBrandButton: some View {
+        Button {
+            guard router.selectedSection == section, router.path(for: section).isEmpty else { return }
+            session.emitFeedback(.selection)
+            router.navigate(to: .settings, in: section)
+        } label: {
+            QiShiSectionBrandBadge()
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(BrandPressStyle())
+        .accessibilityLabel("home.more.settings")
+        .accessibilityIdentifier("home-settings")
+        .overlay(alignment: .topTrailing) {
+            if recipeSync?.hasAnyUnsyncedChanges == true || mediaUpload?.hasPendingOrFailedUploads == true {
+                Circle()
+                    .fill(QiShiColor.statusWarning)
+                    .frame(width: 12, height: 12)
+                    .overlay(Circle().stroke(QiShiColor.surfaceCanvas, lineWidth: 2))
+                    .offset(x: 1, y: -1)
+                    .allowsHitTesting(false)
+                    .accessibilityElement()
+                    .accessibilityLabel(Text("settings.sync.pending"))
+                    .accessibilityIdentifier("library-settings-unsynced-badge")
+            }
         }
     }
 
@@ -186,6 +193,18 @@ struct RootSectionNavigationBar: View {
         )))
         .accessibilityValue(Text(LocalizedStringKey(chromeState.readingSizeLabelKey)))
         .accessibilityIdentifier("cooking-list-text-size-toggle")
+    }
+}
+
+private struct BrandPressStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.86 : 1)
+            .opacity(configuration.isPressed ? 0.78 : 1)
+            .animation(reduceMotion ? nil : .spring(response: configuration.isPressed ? 0.15 : 0.3,
+                                                    dampingFraction: 0.72), value: configuration.isPressed)
     }
 }
 

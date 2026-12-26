@@ -45,6 +45,19 @@ enum OrganizingPlateBloomPhase {
     case completing(startedAt: Date?, contentStartedAt: Date?, completedAt: Date)
 
     static let completionDuration: TimeInterval = 1.25
+    // 思考阶段灰纹的时间常数。低档思考约 40 秒，此时扩散量约 0.75。
+    static let thinkingTimeConstant: TimeInterval = 30
+    static let thinkingEaseIn: TimeInterval = 0.9
+
+    private static func smoothstep(_ x: Double) -> Double {
+        let t = min(1, max(0, x))
+        return t * t * (3 - 2 * t)
+    }
+
+    private static func thinkingSpread(elapsed: TimeInterval) -> Double {
+        let t = max(0, elapsed)
+        return 0.93 * (1 - exp(-t / thinkingTimeConstant)) * smoothstep(t / thinkingEaseIn)
+    }
 
     func state(at date: Date, reduceMotion: Bool) -> OrganizingPlateBloomState {
         switch self {
@@ -52,13 +65,14 @@ enum OrganizingPlateBloomPhase {
         case .monochrome: return .init(spread: 1, chroma: 0)
         case let .blooming(start, output):
             if reduceMotion { return .init(spread: 1, chroma: output == nil ? 0 : 0.72) }
-            let gray = start.map { 0.93 * (1 - exp(-max(0, (output ?? date).timeIntervalSince($0)) / 8)) } ?? 1
+            let gray = start.map { Self.thinkingSpread(elapsed: (output ?? date).timeIntervalSince($0)) } ?? 1
             guard let output else { return .init(spread: gray, chroma: 0) }
             let elapsed = max(0, date.timeIntervalSince(output))
-            let delay = start == nil ? 0 : 0.25 + 0.55 * (1 - gray)
+            // 剩余灰纹越多，正文到达后补满越从容。
+            let delay = start == nil ? 0 : 0.4 + 1.0 * (1 - gray)
             if elapsed == 0 { return .init(spread: gray, chroma: 0) }
-            let remaining = delay == 0 ? 0 : pow(max(0, 1 - elapsed / delay), 2)
-            return .init(spread: 1 - (1 - gray) * remaining,
+            let fill = delay == 0 ? 1 : Self.smoothstep(elapsed / delay)
+            return .init(spread: 1 - (1 - gray) * (1 - fill),
                          chroma: 0.93 * (1 - exp(-max(0, elapsed - delay) / 12)))
         case let .completing(start, output, end):
             if reduceMotion { return .init(spread: 1, chroma: 1) }
@@ -77,6 +91,16 @@ struct RecipeInkBloomPlateView: View {
     let plate: RecipeOrganizingPlateSpec
     let phase: OrganizingPlateBloomPhase
     let isActive: Bool
+    var recipeID: UUID?
+
+    // 墨源种子按食谱 UUID 稳定取值，同一任务重启后布局不变。
+    private var inkSeed: Float {
+        guard let recipeID else { return 3.7 }
+        let bytes = recipeID.uuid
+        let folded = [bytes.0, bytes.3, bytes.6, bytes.9, bytes.12, bytes.15]
+            .reduce(UInt32(17)) { $0 &* 31 &+ UInt32($1) }
+        return Float(folded % 9_973) / 97.0
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -131,7 +155,7 @@ struct RecipeInkBloomPlateView: View {
     }
 
     private func pattern(subjectSide: CGFloat) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: pausesClock)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: pausesClock)) { context in
             let state = phase.state(at: context.date, reduceMotion: reduceMotion)
             let time = pausesClock ? 0 : context.date.timeIntervalSinceReferenceDate
                 .truncatingRemainder(dividingBy: 3_600)
@@ -145,8 +169,9 @@ struct RecipeInkBloomPlateView: View {
                         .float(time),
                         .float(state.spread),
                         .float(state.chroma),
-                        .float(0.22),
-                        .float(pausesClock ? 1 : 0)
+                        .float(1),
+                        .float(pausesClock ? 1 : 0),
+                        .float(inkSeed)
                     ),
                     isEnabled: state.spread < 0.995 || state.chroma < 0.995
                 )
@@ -420,7 +445,8 @@ struct RecipeOrganizingDeckCardView: View {
                 RecipeInkBloomPlateView(
                     plate: RecipeOrganizingPlateCatalog.plate(for: recipeID),
                     phase: bloom,
-                    isActive: isActive
+                    isActive: isActive,
+                    recipeID: recipeID
                 )
                 .id(recipeID)
                 .frame(width: plateSize, height: plateSize)

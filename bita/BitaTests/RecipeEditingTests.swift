@@ -240,6 +240,30 @@ struct RecipeOrganizingBloomTests {
         #expect(direct.state(at: start.addingTimeInterval(1), reduceMotion: false).chroma > 0)
     }
 
+    @Test("思考阶段缓入，40 秒时仍未铺满")
+    func thinkingPace() {
+        let phase = OrganizingPlateBloomPhase.blooming(startedAt: start, contentStartedAt: nil)
+        let early = phase.state(at: start.addingTimeInterval(0.2), reduceMotion: false).spread
+        #expect(early > 0 && early < 0.005)
+        let fourteen = phase.state(at: start.addingTimeInterval(14), reduceMotion: false).spread
+        #expect(fourteen < 0.5)
+        let forty = phase.state(at: start.addingTimeInterval(40), reduceMotion: false).spread
+        #expect(forty > 0.65 && forty < 0.85)
+    }
+
+    @Test("正文到达后灰纹平滑补满")
+    func contentFillIsMonotonic() {
+        let contentStart = start.addingTimeInterval(4)
+        let writing = OrganizingPlateBloomPhase.blooming(startedAt: start, contentStartedAt: contentStart)
+        var previous = writing.state(at: contentStart, reduceMotion: false).spread
+        for step in 1...40 {
+            let spread = writing.state(at: contentStart.addingTimeInterval(Double(step) * 0.05), reduceMotion: false).spread
+            #expect(spread >= previous && spread - previous < 0.07)
+            previous = spread
+        }
+        #expect(previous == 1)
+    }
+
     @Test("正文到达瞬间保持连续，后续按时钟扩散和显色")
     func contentBloom() {
         let contentStart = start.addingTimeInterval(30)

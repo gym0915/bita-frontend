@@ -144,7 +144,6 @@ struct MealArchiveCanvas: View {
                 dailySummary: dailyBalance,
                 loadWeeklySummary: onLoadWeeklyBalance
             )
-            .presentationDragIndicator(.visible)
         }
     }
 
