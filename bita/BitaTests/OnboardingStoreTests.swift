@@ -48,4 +48,25 @@ final class OnboardingStoreTests: XCTestCase {
     func testOnboardingContainsThreeOrderedPages() {
         XCTAssertEqual(OnboardingPage.allCases, [.mealWall, .recipeEntry, .cookingList])
     }
+
+    func testFreshInstallDetectionDistinguishesReinstallFromInPlaceUpgrade() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "OnboardingFreshInstallTests.\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let store = OnboardingStore(defaults: defaults)
+        // 空沙盒 + 未完成引导 -> 判定为全新安装/卸载重装
+        XCTAssertTrue(store.isFreshInstall(applicationSupport: tempRoot))
+
+        // 存在历史 Accounts 目录 -> 判定为覆盖升级，不误清旧会话
+        let accountsDir = tempRoot.appending(path: "Accounts", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: accountsDir, withIntermediateDirectories: true)
+        XCTAssertFalse(store.isFreshInstall(applicationSupport: tempRoot))
+
+        // 移除目录但已标记完成引导 -> 非全新安装
+        try FileManager.default.removeItem(at: accountsDir)
+        store.markCompleted()
+        XCTAssertFalse(store.isFreshInstall(applicationSupport: tempRoot))
+    }
 }

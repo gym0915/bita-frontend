@@ -169,6 +169,10 @@ struct AppDependencies {
 
     private static func makeLiveSession() -> SessionCoordinator {
         let store = KeychainAuthSessionStore()
+        // iOS 卸载不会清空 Keychain；识别到全新安装/卸载重装时清除旧会话，确保先进入新客引导与登录页。
+        if OnboardingStore().isFreshInstall() {
+            try? store.clearSession()
+        }
         let client = BackendAPIClient(baseURL: BackendConfiguration.current.baseURL, store: store)
         return SessionCoordinator(store: store, client: client)
     }

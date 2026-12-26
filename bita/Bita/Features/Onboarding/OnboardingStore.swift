@@ -20,6 +20,13 @@ struct OnboardingStore {
         defaults.bool(forKey: Self.storageKey)
     }
 
+    /// 识别全新安装或卸载重装（未完成引导且沙盒无历史账号目录），用于区分覆盖升级与卸载重装。
+    func isFreshInstall(applicationSupport: URL = .applicationSupportDirectory) -> Bool {
+        guard !hasCompleted else { return false }
+        let accountsDirectory = applicationSupport.appending(path: "Accounts", directoryHint: .isDirectory)
+        return !FileManager.default.fileExists(atPath: accountsDirectory.path)
+    }
+
     func markCompleted() {
         defaults.set(true, forKey: Self.storageKey)
     }
