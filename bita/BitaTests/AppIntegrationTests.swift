@@ -6657,7 +6657,7 @@ struct RecipeStreamProgressTests {
             ("recipeEntry.footer.clipboardEmpty", "剪贴板暂无文字", "Clipboard is empty"),
             ("recipeEntry.footer.tooShort", "再多写几个字吧（至少 3 字）", "Add a bit more (at least 3 characters)"),
             ("recipeEntry.footer.tooLong", "内容不能超过 20,000 字", "Keep within 20,000 characters"),
-            ("recipeEntry.footer.duplicateActive", "这份菜谱已在整理中", "Already organizing this recipe"),
+            ("recipeEntry.footer.duplicateActive", "这份食谱已在整理中", "Already organizing this recipe"),
             ("recipeEntry.footer.duplicateFailed", "已有相同原文待重试", "Same recipe is waiting to retry"),
         ]
         for (key, chinese, english) in entries {
