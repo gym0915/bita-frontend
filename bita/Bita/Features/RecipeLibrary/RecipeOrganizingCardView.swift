@@ -276,7 +276,7 @@ struct RecipeOrganizingDeckCardView: View {
                 VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
                     ZStack(alignment: .leading) {
                         Text(verbatim: title ?? String(
-                            localized: "recipeGeneration.card.organizingTitle", defaultValue: "新菜谱整理中", locale: locale
+                            localized: "recipeGeneration.card.organizingTitle", defaultValue: "新食谱整理中", locale: locale
                         ))
                         .qiShiTypography(.recipeCardTitle)
                         .lineLimit(1)

@@ -1,33 +1,15 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
-    "" : {
-
-    },
-    " —" : {
-
-    },
-    " %@ g" : {
-
-    },
-    " → " : {
-
-    },
-    "—" : {
-
-    },
-    "— kcal" : {
-
-    },
-    "— 未记录" : {
-
-    },
-    "·" : {
-
-    },
-    "%@ " : {
-
-    },
+    "" : {},
+    " —" : {},
+    " %@ g" : {},
+    " → " : {},
+    "—" : {},
+    "— kcal" : {},
+    "— 未记录" : {},
+    "·" : {},
+    "%@ " : {},
     "%@ · %lld 种" : {
       "localizations" : {
         "zh-Hans" : {
@@ -38,9 +20,7 @@
         }
       }
     },
-    "%@ · 未遇" : {
-
-    },
+    "%@ · 未遇" : {},
     "%@ %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -81,12 +61,8 @@
         }
       }
     },
-    "%@ g" : {
-
-    },
-    "%@ kcal" : {
-
-    },
+    "%@ g" : {},
+    "%@ kcal" : {},
     "%@, %@ %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -117,18 +93,10 @@
         }
       }
     },
-    "%@×" : {
-
-    },
-    "%lld" : {
-
-    },
-    "%lld 天" : {
-
-    },
-    "%lld 种" : {
-
-    },
+    "%@×" : {},
+    "%lld" : {},
+    "%lld 天" : {},
+    "%lld 种" : {},
     "%lld 类 · %lld 种食材" : {
       "localizations" : {
         "zh-Hans" : {
@@ -139,9 +107,7 @@
         }
       }
     },
-    "≈%@ g" : {
-
-    },
+    "≈%@ g" : {},
     "action.mealCapture" : {
       "localizations" : {
         "en" : {
@@ -190,9 +156,7 @@
         }
       }
     },
-    "AI 整理通常需要几十秒，开启通知后可以先去忙别的，好了第一时间叫你。" : {
-
-    },
+    "AI 整理通常需要几十秒，开启通知后可以先去忙别的，好了第一时间叫你。" : {},
     "app.launch.success" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -897,7 +861,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份菜谱已经在备餐中，没有重复添加。"
+            "value" : "这份食谱已经在灶单中，没有重复添加。"
           }
         }
       }
@@ -913,7 +877,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已在备餐"
+            "value" : "已在灶单"
           }
         }
       }
@@ -929,7 +893,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂时无法保存到备餐，请重试。"
+            "value" : "暂时无法保存到灶单，请重试。"
           }
         }
       }
@@ -961,7 +925,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份菜谱已不可用，请返回菜谱库后重试。"
+            "value" : "这份食谱已不可用，请返回食谱库后重试。"
           }
         }
       }
@@ -977,7 +941,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱不可用"
+            "value" : "食谱不可用"
           }
         }
       }
@@ -993,7 +957,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "食材、备菜和烹饪步骤已加入备餐。"
+            "value" : "食材、备菜和烹饪步骤已加入灶单。"
           }
         }
       }
@@ -1009,7 +973,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已加入备餐"
+            "value" : "已加入灶单"
           }
         }
       }
@@ -1025,7 +989,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份菜谱没有烹饪步骤。"
+            "value" : "这份食谱没有烹饪步骤。"
           }
         }
       }
@@ -1175,7 +1139,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂时读不到备餐，请重试。"
+            "value" : "暂时读不到灶单，请重试。"
           }
         }
       }
@@ -1207,7 +1171,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "备餐暂不可用"
+            "value" : "灶单暂不可用"
           }
         }
       }
@@ -1223,7 +1187,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些菜谱没有可采购的食材。"
+            "value" : "这些食谱没有可采购的食材。"
           }
         }
       }
@@ -1501,7 +1465,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份菜谱没有备菜事项。"
+            "value" : "这份食谱没有备菜事项。"
           }
         }
       }
@@ -1550,7 +1514,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂时无法从备餐中移除，请重试。"
+            "value" : "暂时无法从灶单中移除，请重试。"
           }
         }
       }
@@ -1870,7 +1834,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "原菜谱已删除，仍显示加入备餐时保存的内容。"
+            "value" : "原食谱已删除，仍显示加入灶单时保存的内容。"
           }
         }
       }
@@ -2158,7 +2122,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "前往备餐中的对应步骤"
+            "value" : "前往灶单中的对应步骤"
           }
         }
       }
@@ -2265,40 +2229,6 @@
         }
       }
     },
-    "cookingList.tips.empty" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No tips provided for this recipe."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这份菜谱暂未提供技巧。"
-          }
-        }
-      }
-    },
-    "detail.message" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recipe details will be implemented in M09."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "菜谱详情将在 M09 实现。"
-          }
-        }
-      }
-    },
     "detail.title" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2311,7 +2241,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱详情"
+            "value" : "食谱详情"
           }
         }
       }
@@ -2765,7 +2695,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "添加第一份菜谱，从这里开始。"
+            "value" : "添加第一份食谱，从这里开始。"
           }
         }
       }
@@ -2781,7 +2711,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "还没有菜谱"
+            "value" : "还没有食谱"
           }
         }
       }
@@ -3407,7 +3337,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有找到菜谱"
+            "value" : "没有找到食谱"
           }
         }
       }
@@ -3440,7 +3370,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "添加到备餐"
+            "value" : "添加到灶单"
           }
         }
       }
@@ -7665,7 +7595,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "确认选盘并更新菜谱图片"
+            "value" : "确认选盘并更新食谱图片"
           }
         }
       }
@@ -7857,27 +7787,13 @@
         }
       }
     },
-    "QiShiFilterTabs · iconUnderline" : {
-
-    },
-    "QiShiFilterTabs · softRelief" : {
-
-    },
-    "QiShiFilterTabs · stackedIconUnderline" : {
-
-    },
-    "QiShiPaperTexture" : {
-
-    },
-    "QiShiSectionNavigationBar" : {
-
-    },
-    "QiShiShellCaptureFace" : {
-
-    },
-    "QiShiToolbarIconButton / QiShiCountBadge" : {
-
-    },
+    "QiShiFilterTabs · iconUnderline" : {},
+    "QiShiFilterTabs · softRelief" : {},
+    "QiShiFilterTabs · stackedIconUnderline" : {},
+    "QiShiPaperTexture" : {},
+    "QiShiSectionNavigationBar" : {},
+    "QiShiShellCaptureFace" : {},
+    "QiShiToolbarIconButton / QiShiCountBadge" : {},
     "recipeDetail.action.addToCookingList" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7891,23 +7807,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "灶单"
-          }
-        }
-      }
-    },
-    "recipeDetail.action.alreadyInCookingList" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On cooking list"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已在备餐"
           }
         }
       }
@@ -8156,7 +8055,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱仍保留在库中，请重试。"
+            "value" : "食谱仍保留在库中，请重试。"
           }
         }
       }
@@ -8172,7 +8071,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未能删除菜谱"
+            "value" : "未能删除食谱"
           }
         }
       }
@@ -8540,7 +8439,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请重新读取已保存的菜谱。"
+            "value" : "请重新读取已保存的食谱。"
           }
         }
       }
@@ -8572,7 +8471,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂时读不到菜谱"
+            "value" : "暂时读不到食谱"
           }
         }
       }
@@ -8923,7 +8822,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱详情"
+            "value" : "食谱详情"
           }
         }
       }
@@ -8972,7 +8871,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "找不到这份菜谱"
+            "value" : "找不到这份食谱"
           }
         }
       }
@@ -9058,23 +8957,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "蛋白质"
-          }
-        }
-      }
-    },
-    "recipeDetail.nutrition.unavailable" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No nutrition estimate is saved for this recipe."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这份菜谱没有保存营养估算。"
           }
         }
       }
@@ -9495,23 +9377,6 @@
         }
       }
     },
-    "recipeDetail.unavailable.cookingList" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adding recipes to the cooking list will be available in a later milestone. Nothing was changed."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "加入备餐将在后续版本开放，本次不会更改任何数据。"
-          }
-        }
-      }
-    },
     "recipeDetail.unavailable.mealRecord" : {
       "localizations" : {
         "en" : {
@@ -9607,7 +9472,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "服务端没有返回菜谱内容。"
+            "value" : "服务端没有返回食谱内容。"
           }
         }
       }
@@ -9624,7 +9489,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "服务端返回的菜谱无法解析。"
+            "value" : "服务端返回的食谱无法解析。"
           }
         }
       }
@@ -9777,7 +9642,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱名称"
+            "value" : "食谱名称"
           }
         }
       }
@@ -9896,7 +9761,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份菜谱已在整理中"
+            "value" : "这份食谱已在整理中"
           }
         }
       }
@@ -10031,7 +9896,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先输入菜谱文字。"
+            "value" : "请先输入食谱文字。"
           }
         }
       }
@@ -10080,7 +9945,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱原文"
+            "value" : "食谱原文"
           }
         }
       }
@@ -10097,7 +9962,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱原文"
+            "value" : "食谱原文"
           }
         }
       }
@@ -10267,7 +10132,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱保存失败，当前编辑已保留，请重试。"
+            "value" : "食谱保存失败，当前编辑已保留，请重试。"
           }
         }
       }
@@ -10420,7 +10285,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在整理菜谱…"
+            "value" : "正在整理食谱…"
           }
         }
       }
@@ -10454,23 +10319,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "打开bita查看"
-          }
-        }
-      }
-    },
-    "recipeGeneration.background.completed.title" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recipe is ready"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "菜谱整理好了"
           }
         }
       }
@@ -10538,7 +10386,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在整理菜谱"
+            "value" : "正在整理食谱"
           }
         }
       }
@@ -10555,7 +10403,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在整理菜谱(%lld/%lld)"
+            "value" : "正在整理食谱(%lld/%lld)"
           }
         }
       }
@@ -10768,7 +10616,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新菜谱整理中"
+            "value" : "新食谱整理中"
           }
         }
       }
@@ -11245,7 +11093,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在整理 %lld 份菜谱中的 1 份"
+            "value" : "正在整理 %lld 份食谱中的 1 份"
           }
         }
       }
@@ -11263,23 +11111,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "继续"
-          }
-        }
-      }
-    },
-    "recipeGeneration.home.deleteUnfinished" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Delete unfinished recipes"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "删除未完成菜谱"
           }
         }
       }
@@ -11415,7 +11246,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你有 %lld 份未完成菜谱"
+            "value" : "你有 %lld 份未完成食谱"
           }
         }
       }
@@ -11480,7 +11311,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱整理好了"
+            "value" : "食谱整理好了"
           }
         }
       }
@@ -11512,7 +11343,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱整理未完成"
+            "value" : "食谱整理未完成"
           }
         }
       }
@@ -11580,7 +11411,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你有一份未完成的菜谱"
+            "value" : "你有一份未完成的食谱"
           }
         }
       }
@@ -11614,7 +11445,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在保存菜谱…"
+            "value" : "正在保存食谱…"
           }
         }
       }
@@ -11744,7 +11575,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开菜谱详情"
+            "value" : "打开食谱详情"
           }
         }
       }
@@ -11891,7 +11722,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "暂时读不到菜谱"
+            "value" : "暂时读不到食谱"
           }
         }
       }
@@ -12060,24 +11891,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "备餐"
-          }
-        }
-      }
-    },
-    "section.home.message" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your recipes and new cooking ideas will live here."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的菜谱与新的烹饪灵感将汇集在这里。"
+            "value" : "灶单"
           }
         }
       }
@@ -12510,7 +12324,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "菜谱数量"
+            "value" : "食谱数量"
           }
         }
       }
@@ -12543,7 +12357,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "统计已保存的菜谱数量和 SwiftData 主数据库文件大小；不含 WAL 临时日志、内存缓存和其他应用数据。"
+            "value" : "统计已保存的食谱数量和 SwiftData 主数据库文件大小；不含 WAL 临时日志、内存缓存和其他应用数据。"
           }
         }
       }
@@ -12832,9 +12646,7 @@
         }
       }
     },
-    "syncCursor" : {
-
-    },
+    "syncCursor" : {},
     "unit.serving" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12920,18 +12732,10 @@
         }
       }
     },
-    "一" : {
-
-    },
-    "三" : {
-
-    },
-    "上滑取消" : {
-
-    },
-    "主料与辅料去重统计，不含调味料" : {
-
-    },
+    "一" : {},
+    "三" : {},
+    "上滑取消" : {},
+    "主料与辅料去重统计，不含调味料" : {},
     "主菜" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12966,18 +12770,10 @@
         }
       }
     },
-    "二" : {
-
-    },
-    "五" : {
-
-    },
-    "从相册选择照片" : {
-
-    },
-    "任务完成提醒" : {
-
-    },
+    "二" : {},
+    "五" : {},
+    "从相册选择照片" : {},
+    "任务完成提醒" : {},
     "保健品" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -12995,18 +12791,10 @@
         }
       }
     },
-    "修改" : {
-
-    },
-    "六" : {
-
-    },
-    "关闭" : {
-
-    },
-    "关闭相机" : {
-
-    },
+    "修改" : {},
+    "六" : {},
+    "关闭" : {},
+    "关闭相机" : {},
     "其他" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13024,27 +12812,13 @@
         }
       }
     },
-    "最近同步冲突" : {
-
-    },
-    "去设置" : {
-
-    },
-    "去选择 ›" : {
-
-    },
-    "发现 %lld 道食谱" : {
-
-    },
-    "取消整理" : {
-
-    },
-    "取消" : {
-
-    },
-    "四" : {
-
-    },
+    "最近同步冲突" : {},
+    "去设置" : {},
+    "去选择 ›" : {},
+    "发现 %lld 道食谱" : {},
+    "取消整理" : {},
+    "取消" : {},
+    "四" : {},
     "基础制作" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13079,9 +12853,7 @@
         }
       }
     },
-    "完成" : {
-
-    },
+    "完成" : {},
     "家常菜" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13099,9 +12871,7 @@
         }
       }
     },
-    "密码" : {
-
-    },
+    "密码" : {},
     "小吃" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13153,12 +12923,8 @@
         }
       }
     },
-    "已勾选" : {
-
-    },
-    "已开启" : {
-
-    },
+    "已勾选" : {},
+    "已开启" : {},
     "已点亮 %lld 类，共 %lld 种食材" : {
       "localizations" : {
         "zh-Hans" : {
@@ -13169,75 +12935,29 @@
         }
       }
     },
-    "已记录 %lld 天" : {
-
-    },
-    "开发测试账号登录" : {
-
-    },
-    "开启提醒" : {
-
-    },
-    "开始整理（已选 %lld 道）" : {
-
-    },
-    "当前已有 5 道菜正在整理中，请稍后再试" : {
-
-    },
-    "待同步队列" : {
-
-    },
-    "打开相册" : {
-
-    },
-    "拍摄食物照片" : {
-
-    },
-    "按住说分量" : {
-
-    },
-    "按住说这是什么" : {
-
-    },
-    "整理中，请稍等" : {
-
-    },
-    "整理完成后通知你？" : {
-
-    },
-    "无法访问相机，可从相册多选照片" : {
-
-    },
-    "日" : {
-
-    },
-    "暂不需要" : {
-
-    },
-    "暂无可统计的食材" : {
-
-    },
-    "未勾选" : {
-
-    },
-    "未开启" : {
-
-    },
-    "松开取消" : {
-
-    },
-    "松手展开统计" : {
-
-    },
-    "查看营养统计" : {
-
-    },
-    "正在准备语音模型…" : {
-
-    },
-    "正在更新数据…" : {
-
-    },
+    "已记录 %lld 天" : {},
+    "开发测试账号登录" : {},
+    "开启提醒" : {},
+    "开始整理（已选 %lld 道）" : {},
+    "当前已有 5 道菜正在整理中，请稍后再试" : {},
+    "待同步队列" : {},
+    "打开相册" : {},
+    "拍摄食物照片" : {},
+    "按住说分量" : {},
+    "按住说这是什么" : {},
+    "整理中，请稍等" : {},
+    "整理完成后通知你？" : {},
+    "无法访问相机，可从相册多选照片" : {},
+    "日" : {},
+    "暂不需要" : {},
+    "暂无可统计的食材" : {},
+    "未勾选" : {},
+    "未开启" : {},
+    "松开取消" : {},
+    "松手展开统计" : {},
+    "查看营养统计" : {},
+    "正在准备语音模型…" : {},
+    "正在更新数据…" : {},
     "水" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13272,12 +12992,8 @@
         }
       }
     },
-    "永久注销" : {
-
-    },
-    "永久注销这个测试账号？" : {
-
-    },
+    "永久注销" : {},
+    "永久注销这个测试账号？" : {},
     "汤羹" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13312,12 +13028,8 @@
         }
       }
     },
-    "注销提示" : {
-
-    },
-    "注销账号" : {
-
-    },
+    "注销提示" : {},
+    "注销账号" : {},
     "海鲜" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13403,15 +13115,9 @@
         }
       }
     },
-    "登录" : {
-
-    },
-    "登录即表示你同意《用户协议》和《隐私政策》" : {
-
-    },
-    "知道了" : {
-
-    },
+    "登录" : {},
+    "登录即表示你同意《用户协议》和《隐私政策》" : {},
+    "知道了" : {},
     "禽类" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13429,15 +13135,9 @@
         }
       }
     },
-    "种数" : {
-
-    },
-    "移除这张照片" : {
-
-    },
-    "管理 Apple 订阅" : {
-
-    },
+    "种数" : {},
+    "移除这张照片" : {},
+    "管理 Apple 订阅" : {},
     "米饭与谷薯物" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13455,15 +13155,9 @@
         }
       }
     },
-    "继续下拉" : {
-
-    },
-    "编辑这张照片" : {
-
-    },
-    "网络状态" : {
-
-    },
+    "继续下拉" : {},
+    "编辑这张照片" : {},
+    "网络状态" : {},
     "肉类" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13498,9 +13192,7 @@
         }
       }
     },
-    "营养估算" : {
-
-    },
+    "营养估算" : {},
     "蔬菜" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13552,9 +13244,7 @@
         }
       }
     },
-    "记录日均值" : {
-
-    },
+    "记录日均值" : {},
     "调味品" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13572,9 +13262,7 @@
         }
       }
     },
-    "调整记录" : {
-
-    },
+    "调整记录" : {},
     "豆类与豆制品" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13592,27 +13280,13 @@
         }
       }
     },
-    "账号" : {
-
-    },
-    "轻点或向下拉展开今日与本周营养统计" : {
-
-    },
-    "还可说 %lld 秒" : {
-
-    },
-    "还有 %lld 项改动尚未同步。退出后会保留在本机，重新登录同一账号后继续同步。" : {
-
-    },
-    "还有 %lld 项改动未同步，注销后也会删除。" : {
-
-    },
-    "连拍多道菜品，自动抠出食物贴纸" : {
-
-    },
-    "退出后将停止同步和烹饪计时。本机和云端数据都会保留。" : {
-
-    },
+    "账号" : {},
+    "轻点或向下拉展开今日与本周营养统计" : {},
+    "还可说 %lld 秒" : {},
+    "还有 %lld 项改动尚未同步。退出后会保留在本机，重新登录同一账号后继续同步。" : {},
+    "还有 %lld 项改动未同步，注销后也会删除。" : {},
+    "连拍多道菜品，自动抠出食物贴纸" : {},
+    "退出后将停止同步和烹饪计时。本机和云端数据都会保留。" : {},
     "酱料与调味" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13630,18 +13304,10 @@
         }
       }
     },
-    "重新清理" : {
-
-    },
-    "重置游标并重新全量拉取" : {
-
-    },
-    "重试" : {
-
-    },
-    "需要麦克风权限才能通过语音调整分量" : {
-
-    },
+    "重新清理" : {},
+    "重置游标并重新全量拉取" : {},
+    "重试" : {},
+    "需要麦克风权限才能通过语音调整分量" : {},
     "面食" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -13676,15 +13342,9 @@
         }
       }
     },
-    "食不食" : {
-
-    },
-    "食谱整理或食记分析完成后推送提醒，点击可前往系统设置管理" : {
-
-    },
-    "食谱整理或食记分析完成后推送提醒，点击开启" : {
-
-    },
+    "食不食" : {},
+    "食谱整理或食记分析完成后推送提醒，点击可前往系统设置管理" : {},
+    "食谱整理或食记分析完成后推送提醒，点击开启" : {},
     "饮品" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13702,9 +13362,7 @@
         }
       }
     },
-    "验证身份并永久注销" : {
-
-    }
+    "验证身份并永久注销" : {}
   },
   "version" : "1.0"
 }
