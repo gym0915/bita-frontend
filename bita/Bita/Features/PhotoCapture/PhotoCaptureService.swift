@@ -1,13 +1,35 @@
 /**
- * [INPUT]: 依赖 AVFoundation、Photos、UIKit 和 CoreImage。
- * [OUTPUT]: 提供相机预览、拍照、对焦、变焦和 Debug 测试照片。
- * [POS]: 拍照审核使用相机服务。Debug 测试在缺少样本时生成照片。
+ * [INPUT]: 依赖 AVFoundation、Photos、UIKit、CoreImage 和 os。
+ * [OUTPUT]: 提供相机预览、拍照、对焦、变焦、一次性续体守卫和 Debug 测试照片。
+ * [POS]: 拍照审核使用相机服务。相册缩略图受单次恢复守卫保护并在后台编码。Debug 测试在缺少样本时生成照片。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 @preconcurrency import AVFoundation
 @preconcurrency import Photos
 import UIKit
 import CoreImage
+import os
+
+/// 一次性异步续体守卫：防止系统回调多次或并发触发时二次 resume 导致崩溃。
+final class OneShotContinuation<Value: Sendable>: Sendable {
+    private let state: OSAllocatedUnfairLock<CheckedContinuation<Value, Never>?>
+
+    init(_ continuation: CheckedContinuation<Value, Never>) {
+        state = OSAllocatedUnfairLock(initialState: continuation)
+    }
+
+    @discardableResult
+    func resume(returning value: Value) -> Bool {
+        let continuation = state.withLock { stored -> CheckedContinuation<Value, Never>? in
+            let current = stored
+            stored = nil
+            return current
+        }
+        guard let continuation else { return false }
+        continuation.resume(returning: value)
+        return true
+    }
+}
 
 enum PhotoCaptureError: Error {
     case denied, unavailable, failed
@@ -336,7 +358,8 @@ final class LivePhotoCaptureService: NSObject, PhotoCaptureService, AVCapturePho
         var photos: [Data] = []
         for index in 0..<assets.count {
             guard !Task.isCancelled else { break }
-            let data: Data? = await withCheckedContinuation { continuation in
+            let image: UIImage? = await withCheckedContinuation { continuation in
+                let gate = OneShotContinuation(continuation)
                 let request = PHImageRequestOptions()
                 request.deliveryMode = .highQualityFormat
                 request.resizeMode = .exact
@@ -347,13 +370,25 @@ final class LivePhotoCaptureService: NSObject, PhotoCaptureService, AVCapturePho
                     contentMode: .aspectFill,
                     options: request
                 ) { image, info in
-                    if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
-                    continuation.resume(returning: image?.jpegData(compressionQuality: 0.85))
+                    let isDegraded = (info?[PHImageResultIsDegradedKey] as? Bool) == true
+                    let isCancelled = (info?[PHImageCancelledKey] as? Bool) == true
+                    let hasError = info?[PHImageErrorKey] != nil
+                    if isDegraded && !isCancelled && !hasError { return }
+                    gate.resume(returning: image)
                 }
             }
-            if let data { photos.append(data) }
+            guard !Task.isCancelled else { break }
+            if let image, let data = await Self.encodeThumbnailJPEG(image) {
+                photos.append(data)
+            }
         }
         return photos
+    }
+
+    private nonisolated static func encodeThumbnailJPEG(_ image: UIImage) async -> Data? {
+        await Task.detached(priority: .userInitiated) {
+            image.jpegData(compressionQuality: 0.85)
+        }.value
     }
 }
 

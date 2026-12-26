@@ -16,10 +16,22 @@ protocol BackgroundTaskControlling {
 
 @MainActor
 struct SystemBackgroundTaskController: BackgroundTaskControlling {
-    func begin(expirationHandler: @escaping @MainActor @Sendable () -> Void) -> UIBackgroundTaskIdentifier {
-        UIApplication.shared.beginBackgroundTask(withName: "MediaUpload") {
-            MainActor.assumeIsolated { expirationHandler() }
+    /// 将系统可能在非主线程触发的过期回调安全切回主隔离区，避免运行时主线程断言崩溃。
+    nonisolated static func makeExpirationBridge(
+        _ expirationHandler: @escaping @MainActor @Sendable () -> Void
+    ) -> @Sendable () -> Void {
+        {
+            Task { @MainActor in
+                expirationHandler()
+            }
         }
+    }
+
+    func begin(expirationHandler: @escaping @MainActor @Sendable () -> Void) -> UIBackgroundTaskIdentifier {
+        UIApplication.shared.beginBackgroundTask(
+            withName: "MediaUpload",
+            expirationHandler: Self.makeExpirationBridge(expirationHandler)
+        )
     }
 
     func end(_ id: UIBackgroundTaskIdentifier) {

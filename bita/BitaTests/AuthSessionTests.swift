@@ -502,6 +502,50 @@ struct AuthSessionTests {
         #expect(store.loadSession() == testSession)
     }
 
+    @Test func backendConfigurationEnforcesReleaseHTTPSAndDebugFallback() {
+        let releaseValid = BackendConfiguration.resolve(
+            devURL: "http://127.0.0.1:8000",
+            releaseURL: "https://api.bita.net.cn",
+            allowInsecureDevURL: false
+        )
+        #expect(releaseValid.baseURL?.absoluteString == "https://api.bita.net.cn")
+
+        let releaseHTTP = BackendConfiguration.resolve(
+            devURL: "http://127.0.0.1:8000",
+            releaseURL: "http://api.bita.net.cn",
+            allowInsecureDevURL: false
+        )
+        #expect(releaseHTTP.baseURL == nil)
+
+        let releaseUnexpanded = BackendConfiguration.resolve(
+            devURL: nil,
+            releaseURL: "$(BACKEND_URL)",
+            allowInsecureDevURL: false
+        )
+        #expect(releaseUnexpanded.baseURL == nil)
+
+        let releaseWithQuery = BackendConfiguration.resolve(
+            devURL: nil,
+            releaseURL: "https://api.bita.net.cn?token=leak",
+            allowInsecureDevURL: false
+        )
+        #expect(releaseWithQuery.baseURL == nil)
+
+        let debugLocal = BackendConfiguration.resolve(
+            devURL: "http://127.0.0.1:8000",
+            releaseURL: "https://api.bita.net.cn",
+            allowInsecureDevURL: true
+        )
+        #expect(debugLocal.baseURL?.absoluteString == "http://127.0.0.1:8000")
+
+        let debugFallback = BackendConfiguration.resolve(
+            devURL: nil,
+            releaseURL: "https://api.bita.net.cn",
+            allowInsecureDevURL: true
+        )
+        #expect(debugFallback.baseURL?.absoluteString == "https://api.bita.net.cn")
+    }
+
 }
 
 private actor RefreshTransport {

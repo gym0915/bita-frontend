@@ -1623,7 +1623,7 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
-				YOUPU_DEV_BACKEND_HOST = 192.168.1.148;
+				YOUPU_DEV_BACKEND_HOST = 127.0.0.1;
 				YOUPU_DEV_BACKEND_PORT = 8000;
 			};
 			name = Debug;
@@ -1632,6 +1632,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				BACKEND_URL = "https://api.bita.net.cn";
 				CODE_SIGN_ENTITLEMENTS = Bita/Bita.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
