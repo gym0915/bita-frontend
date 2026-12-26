@@ -180,3 +180,11 @@ extension MealSnapshot {
         return text
     }
 }
+
+/// 单条食记用于饮食均衡与宏量营养统计的轻量输入。
+struct MealBalanceSource: Equatable, Sendable {
+    let mealID: UUID
+    let mealDate: Date
+    var mealLocalDate: String = ""
+    let snapshot: MealNutritionSnapshot
+}

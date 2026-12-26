@@ -8,20 +8,6 @@ import SwiftUI
 
 // MARK: - 盘面
 
-struct RecipeEmptyPlateArtworkView: View {
-    let recipeID: UUID
-    var showsAwaitingTag = true
-
-    var body: some View {
-        RecipeOrganizingPlateArtwork(assetName: RecipeOrganizingPlateCatalog.plate(for: recipeID).compositeAssetName)
-            .overlay {
-                if showsAwaitingTag {
-                    RecipeAwaitingCookingTag()
-                }
-            }
-    }
-}
-
 struct OrganizingPlateBloomState: Equatable {
     let spread: Double
     let chroma: Double
@@ -143,78 +129,6 @@ struct RecipeInkBloomPlateView: View {
     }
 }
 
-private struct RecipeOrganizingPlateArtwork: View {
-    let assetName: String
-
-    var body: some View {
-        GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
-            let subjectSide = side / (1 + 2 * StickerStyle.paddingFraction)
-            StickerView(
-                size: CGSize(width: side, height: side),
-                appearance: .foodDieCut,
-                cacheKey: "recipe-organizing-plate-\(assetName)"
-            ) {
-                Image(assetName)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: subjectSide, height: subjectSide)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct RecipeAwaitingCookingTag: View {
-    @Environment(\.locale) private var locale
-
-    var body: some View {
-        let label = String(localized: "recipeLibrary.plate.awaitingCooking", defaultValue: "待掌勺", locale: locale)
-        let glyphs = Array(label)
-        GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
-            let scale = side / 136
-            let plateRadius = (side / (1 + 2 * StickerStyle.paddingFraction)) / 2
-            let radius = plateRadius - 1 * scale
-            let step = min(12.5 / 54, (.pi / 3.2) / Double(max(glyphs.count - 1, 1)))
-            let centerAngle = Double.pi / 4
-            let startAngle = centerAngle + step * Double(max(glyphs.count - 1, 0)) / 2
-            let fontSize = min(11, CGFloat(step) * 54 * 0.90) * scale
-
-            StickerView(
-                size: CGSize(width: side, height: side),
-                ringWidth: 4.0 * scale,
-                appearance: .labelDieCut,
-                cacheKey: "recipe-awaiting-cooking-arc-\(label)"
-            ) {
-                ZStack {
-                    ForEach(Array(glyphs.enumerated()), id: \.offset) { index, glyph in
-                        if glyph != " " {
-                            let angle = startAngle - step * Double(index)
-                            Text(verbatim: String(glyph))
-                                .font(QiShiTypography.font(.caption, locale: locale, scaledSize: fontSize))
-                                .fontWeight(.semibold)
-                                .foregroundStyle(QiShiColor.brandPrimary)
-                                .fixedSize()
-                                .rotationEffect(.radians(angle - .pi / 2))
-                                .position(
-                                    x: side / 2 + radius * CGFloat(cos(angle)),
-                                    y: side / 2 + radius * CGFloat(sin(angle))
-                                )
-                        }
-                    }
-                }
-                .frame(width: side, height: side)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-        .allowsHitTesting(false)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: label))
-    }
-}
 
 // MARK: - 状态卡
 
