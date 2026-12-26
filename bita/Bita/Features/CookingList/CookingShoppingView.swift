@@ -46,6 +46,7 @@ private struct ShoppingCheckmark: Shape {
 
 struct CookingShoppingView: View {
     @Bindable var viewModel: CookingListViewModel
+    var onOpenPreparation: (() -> Void)? = nil
 
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -59,9 +60,26 @@ struct CookingShoppingView: View {
         LazyVStack(alignment: .leading, spacing: QiShiSpacing.small) {
             let groups = shoppingGroups
             if groups.isEmpty {
-                Text("cookingList.ingredients.empty")
-                    .qiShiTypography(.body)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                    Text("cookingList.ingredients.empty")
+                        .qiShiTypography(.body)
+                        .foregroundStyle(QiShiColor.textSecondary)
+                    if let onOpenPreparation {
+                        Button(action: onOpenPreparation) {
+                            HStack(spacing: QiShiSpacing.xxSmall) {
+                                Text("cookingList.ingredients.emptyAction")
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .accessibilityHidden(true)
+                            }
+                            .qiShiTypography(.caption)
+                            .fontWeight(.medium)
+                            .foregroundStyle(QiShiColor.brandPrimary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("cooking-shopping-empty-action")
+                    }
+                }
             } else {
                 ForEach(groups) { group in
                     VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {

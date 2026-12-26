@@ -497,6 +497,9 @@ struct MealDetailView: View {
             Text(reason + "认错了？用语音告诉我。")
                 .qiShiTypography(.caption)
                 .foregroundStyle(QiShiColor.textSecondary)
+            Text("试着按住下方说：「这是一杯无糖美式」")
+                .qiShiTypography(.caption)
+                .foregroundStyle(QiShiColor.textMuted)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding(QiShiSpacing.regular)

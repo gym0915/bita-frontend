@@ -9,6 +9,7 @@ import SwiftUI
 struct CookingPreparationView: View {
     @Bindable var viewModel: CookingListViewModel
     let countdownStore: CookingCountdownStore
+    var onOpenCooking: (() -> Void)? = nil
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: QiShiSpacing.small) {
@@ -25,9 +26,26 @@ struct CookingPreparationView: View {
                     ) {
                         VStack(alignment: .leading, spacing: QiShiSpacing.medium) {
                             if dish.preparation.isEmpty {
-                                Text("cookingList.preparation.empty")
-                                    .qiShiTypography(.body)
-                                    .foregroundStyle(QiShiColor.textSecondary)
+                                VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                                    Text("cookingList.preparation.empty")
+                                        .qiShiTypography(.body)
+                                        .foregroundStyle(QiShiColor.textSecondary)
+                                    if let onOpenCooking {
+                                        Button(action: onOpenCooking) {
+                                            HStack(spacing: QiShiSpacing.xxSmall) {
+                                                Text("cookingList.preparation.emptyAction")
+                                                Image(systemName: "chevron.right")
+                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .accessibilityHidden(true)
+                                            }
+                                            .qiShiTypography(.caption)
+                                            .fontWeight(.medium)
+                                            .foregroundStyle(QiShiColor.brandPrimary)
+                                        }
+                                        .buttonStyle(.plain)
+                                        .accessibilityIdentifier("cooking-preparation-empty-action")
+                                    }
+                                }
                             }
 
                             ForEach(Array(dish.preparation.enumerated()), id: \.element.id) { taskIndex, item in

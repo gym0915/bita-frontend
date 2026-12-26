@@ -330,9 +330,15 @@ struct CookingListView: View {
             Group {
                 switch selectedTab {
                 case .ingredients:
-                    CookingShoppingView(viewModel: viewModel)
+                    CookingShoppingView(viewModel: viewModel) {
+                        selectedTab = .preparation
+                        session.emitFeedback(.selection)
+                    }
                 case .preparation:
-                    CookingPreparationView(viewModel: viewModel, countdownStore: countdownStore)
+                    CookingPreparationView(viewModel: viewModel, countdownStore: countdownStore) {
+                        selectedTab = .cooking
+                        session.emitFeedback(.selection)
+                    }
                 case .cooking:
                     CookingStepsView(viewModel: viewModel, countdownStore: countdownStore)
                 }

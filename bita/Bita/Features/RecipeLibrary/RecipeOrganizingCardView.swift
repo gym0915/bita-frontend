@@ -11,12 +11,19 @@ import SwiftUI
 struct RecipeEmptyPlateArtworkView: View {
     let recipeID: UUID
     var showsAwaitingTag = true
+    var tagLocalizationKey: StaticString = "recipeLibrary.plate.awaitingCooking"
+    var tagDefaultValue: String.LocalizationValue = "待掌勺"
 
     var body: some View {
         let asset = RecipeOrganizingPlateCatalog.plate(for: recipeID).compositeAssetName
         if showsAwaitingTag {
             RecipeOrganizingPlateArtwork(assetName: asset, appearance: .foodDieCut.withoutRim)
-                .overlay { RecipeAwaitingCookingTag() }
+                .overlay {
+                    RecipeAwaitingCookingTag(
+                        localizationKey: tagLocalizationKey,
+                        defaultValue: tagDefaultValue
+                    )
+                }
                 .combinedStickerContour()
         } else {
             RecipeOrganizingPlateArtwork(assetName: asset)
@@ -172,9 +179,11 @@ private struct RecipeOrganizingPlateArtwork: View {
 
 private struct RecipeAwaitingCookingTag: View {
     @Environment(\.locale) private var locale
+    var localizationKey: StaticString = "recipeLibrary.plate.awaitingCooking"
+    var defaultValue: String.LocalizationValue = "待掌勺"
 
     var body: some View {
-        let label = String(localized: "recipeLibrary.plate.awaitingCooking", defaultValue: "待掌勺", locale: locale)
+        let label = String(localized: localizationKey, defaultValue: defaultValue, locale: locale)
         let glyphs = Array(label)
         GeometryReader { proxy in
             let side = min(proxy.size.width, proxy.size.height)

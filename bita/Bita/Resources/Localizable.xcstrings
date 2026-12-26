@@ -1181,13 +1181,29 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "These recipes have no shopping ingredients."
+            "value" : "No ingredients to shop for."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这些食谱没有可采购的食材。"
+            "value" : "暂无需要采购的食材"
+          }
+        }
+      }
+    },
+    "cookingList.ingredients.emptyAction" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Go to Prep"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "去「准备」看看"
           }
         }
       }
@@ -1459,13 +1475,29 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No prep tasks in this recipe."
+            "value" : "No prep needed for this recipe."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这份食谱没有备菜事项。"
+            "value" : "这道食谱无需提前备菜"
+          }
+        }
+      }
+    },
+    "cookingList.preparation.emptyAction" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start Cooking"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接开始制作"
           }
         }
       }
@@ -8974,6 +9006,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 人"
+          }
+        }
+      }
+    },
+    "recipeDetail.plate.tapToPlate" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to plate"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击装盘"
           }
         }
       }
