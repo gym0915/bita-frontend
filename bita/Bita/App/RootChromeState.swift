@@ -371,11 +371,10 @@ struct AppSectionPageSwitcher<Content: View>: View {
             let index = sections.firstIndex(of: section) ?? 0
             ZStack {
                 ForEach(Array(sections.enumerated()), id: \.element) { position, page in
-                    Group {
+                    // 使用具名容器承载懒挂载内容，保证首次切入时容器身份连续并沿既有 offset 平滑滑入。
+                    ZStack {
                         if mountedSections.contains(page) || page == section {
                             content(page)
-                        } else {
-                            Color.clear
                         }
                     }
                     .frame(width: geometry.size.width, height: geometry.size.height)
