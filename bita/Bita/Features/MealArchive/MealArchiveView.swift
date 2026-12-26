@@ -205,13 +205,14 @@ struct MealArchiveCanvas: View {
             }
             .frame(height: 48)
             .padding(.leading, mondayCenter - QiShiSpacing.xSmall)
-            .padding(.trailing, hasRainbow ? 98 : calendarInset)
+            .padding(.trailing, hasRainbow ? 176 : calendarInset)
             .zIndex(top + 3)
 
             if hasRainbow {
-                MealRainbowCornerSticker(
+                MealIndexTabsView(
                     summary: dailyBalance,
-                    dateKey: selectedDateKey
+                    dateKey: selectedDateKey,
+                    isReceding: liftedMealID != nil
                 ) {
                     landActiveSticker(animated: true)
                     session.emitFeedback(.selection)
@@ -219,7 +220,7 @@ struct MealArchiveCanvas: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .topTrailing)
                 .zIndex(top + 4)
-                .transition(.scale(scale: 0.82, anchor: .topTrailing).combined(with: .opacity))
+                .transition(.move(edge: .top).combined(with: .opacity))
             }
 
             // 洞洞墙盘图贴纸层（按摆放顺序堆叠，支持长按揭起、拖放、旋转、点击详情）

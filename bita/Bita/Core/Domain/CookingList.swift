@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Recipe 快照与 Foundation 值类型。
- * [OUTPUT]: 提供灶单、采购项及用量汇总模型。
+ * [OUTPUT]: 提供灶单、采购项、可替代食材及用量汇总模型。
  * [POS]: 灶单持久化与展示共用的领域模型。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -93,6 +93,7 @@ struct CookingList: Codable, Equatable, Sendable {
         let recipeName: String
         let ingredientID: UUID
         let category: String
+        let substitutes: [String]
         let quantities: [Recipe.Quantity]
 
         var id: String { recipeID.uuidString + ":" + ingredientID.uuidString }
@@ -119,6 +120,17 @@ struct CookingList: Codable, Equatable, Sendable {
 
         var quantities: [Recipe.Quantity] {
             Self.quantities(from: sources)
+        }
+
+        var substitutes: [String] {
+            var seen = Set<String>()
+            var result: [String] = []
+            for raw in sources.flatMap(\.substitutes) {
+                let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty, seen.insert(trimmed.lowercased()).inserted else { continue }
+                result.append(trimmed)
+            }
+            return result
         }
 
         static func quantities(from sources: [ShoppingSource]) -> [Recipe.Quantity] {
@@ -187,6 +199,7 @@ struct CookingList: Codable, Equatable, Sendable {
                     recipeName: dish.name,
                     ingredientID: ingredient.id,
                     category: ingredient.category,
+                    substitutes: ingredient.substitutes,
                     quantities: ingredient.quantities
                 )
 

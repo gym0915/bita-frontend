@@ -1,13 +1,13 @@
 /**
  * [INPUT]: 依赖 MealNutritionSnapshot、MealIngredientCategory 与 Foundation/SwiftUI 基础类型。
- * [OUTPUT]: 提供 7 大类与 18 细分饮食均衡模型、彩虹排序、营养素汇总、整数供能占比、来源合并、七日营养数据与纯函数聚合器 MealBalanceAggregator。
+ * [OUTPUT]: 提供 8 大类与 18 细分饮食均衡模型、彩虹排序、营养素汇总、整数供能占比、食材去重和来源合并、七日营养数据与纯函数聚合器 MealBalanceAggregator。
  * [POS]: 食记页角落彩虹贴纸与现代营养统计 Sheet 的领域数据层，不持有任何视图状态或存储实现。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
 import SwiftUI
 
-/// 7 大核心饮食均衡分类（两层结构：表面 7 大类，展开看 18 细分）。
+/// 8 大核心饮食均衡分类（两层结构：表面 8 大类，展开看 18 细分）。
 enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
     case grainsTubers
     case vegetablesMushrooms
@@ -15,6 +15,7 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
     case meatPoultrySeafood
     case eggs
     case legumesSoy
+    case nutsSeeds
     case dairy
 
     var id: String { rawValue }
@@ -27,6 +28,7 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .meatPoultrySeafood: "肉禽水产"
         case .eggs: "蛋类"
         case .legumesSoy: "豆类及豆制品"
+        case .nutsSeeds: "坚果种子"
         case .dairy: "乳制品"
         }
     }
@@ -39,11 +41,12 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .meatPoultrySeafood: "肉水产"
         case .eggs: "蛋"
         case .legumesSoy: "豆制品"
+        case .nutsSeeds: "坚果种子"
         case .dairy: "乳制品"
         }
     }
 
-    /// 彩虹从外到内排序：1 水果 → 2 肉禽水产 → 3 蛋类 → 4 豆类及豆制品 → 5 蔬菜菌菇 → 6 乳制品 → 7 谷物薯类。
+    /// 彩虹从外到内排序：1 水果 → 2 肉禽水产 → 3 蛋类 → 4 豆类及豆制品 → 5 蔬菜菌菇 → 6 乳制品 → 7 坚果种子 → 8 谷物薯类。
     var rainbowOrder: Int {
         switch self {
         case .fruits: 1
@@ -51,8 +54,9 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .eggs: 3
         case .legumesSoy: 4
         case .vegetablesMushrooms: 5
+        case .nutsSeeds: 7
         case .dairy: 6
-        case .grainsTubers: 7
+        case .grainsTubers: 8
         }
     }
 
@@ -68,11 +72,12 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .meatPoultrySeafood: "🐟"
         case .eggs: "🍳"
         case .legumesSoy: "🫛"
+        case .nutsSeeds: "🌰"
         case .dairy: "🥛"
         }
     }
 
-    /// 7 大类饮食色谱颜色，统一消费 `QiShiColor` 设计令牌。
+    /// 8 大类饮食色谱颜色，统一消费 `QiShiColor` 设计令牌。
     var paletteColor: Color {
         switch self {
         case .grainsTubers: QiShiColor.mealBalanceGrains
@@ -81,6 +86,7 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .meatPoultrySeafood: QiShiColor.mealBalanceMeat
         case .eggs: QiShiColor.mealBalanceEggs
         case .legumesSoy: QiShiColor.mealBalanceLegumes
+        case .nutsSeeds: QiShiColor.mealBalanceNuts
         case .dairy: QiShiColor.mealBalanceDairy
         }
     }
@@ -94,6 +100,7 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .meatPoultrySeafood: ["red_meat", "poultry", "seafood"]
         case .eggs: ["eggs"]
         case .legumesSoy: ["legumes_soy"]
+        case .nutsSeeds: ["nuts_seeds"]
         case .dairy: ["dairy"]
         }
     }
@@ -106,6 +113,7 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
         case "red_meat", "poultry", "seafood": .meatPoultrySeafood
         case "eggs": .eggs
         case "legumes_soy": .legumesSoy
+        case "nuts_seeds": .nutsSeeds
         case "dairy": .dairy
         default: nil
         }
@@ -114,35 +122,30 @@ enum MealBalanceGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
 
 /// 吃了才展示的彩蛋品类（不作为缺口提醒）。
 enum MealBonusGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case nutsSeeds
     case teaCoffee
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .nutsSeeds: "坚果种子"
         case .teaCoffee: "茶咖"
         }
     }
 
     var emoji: String {
         switch self {
-        case .nutsSeeds: "🌰"
         case .teaCoffee: "☕"
         }
     }
 
     var ingredientCategoryCode: String {
         switch self {
-        case .nutsSeeds: "nuts_seeds"
         case .teaCoffee: "tea_coffee_cocoa"
         }
     }
 
     static func bonus(forIngredientCategory code: String) -> MealBonusGroup? {
         switch code {
-        case "nuts_seeds": .nutsSeeds
         case "tea_coffee_cocoa": .teaCoffee
         default: nil
         }
@@ -197,7 +200,7 @@ enum MealPlantBloomKind: String, CaseIterable, Identifiable, Hashable, Sendable 
         }
     }
 
-    /// 对应的 7 大类（彩蛋花朵为 nil）。
+    /// 对应的 8 大类（彩蛋花朵为 nil）。
     var balanceGroup: MealBalanceGroup? {
         switch self {
         case .grains: .grainsTubers
@@ -207,7 +210,8 @@ enum MealPlantBloomKind: String, CaseIterable, Identifiable, Hashable, Sendable 
         case .legumes: .legumesSoy
         case .dairy: .dairy
         case .seafood, .redMeat, .poultry: .meatPoultrySeafood
-        case .nuts, .teaCoffee: nil
+        case .nuts: .nutsSeeds
+        case .teaCoffee: nil
         }
     }
 
@@ -296,6 +300,7 @@ enum MealNutritionMetric: String {
     case protein = "蛋白质"
     case carbs = "碳水"
     case fat = "脂肪"
+    case fiber = "膳食纤维"
 }
 
 struct MealDailyDiversityPoint: Identifiable, Equatable, Sendable {
@@ -313,6 +318,12 @@ struct MealBalanceIngredientEntry: Identifiable, Equatable, Hashable, Sendable {
     let ingredientName: String
     let emoji: String
     var dishNames: [String]
+    struct Source: Hashable, Sendable {
+        let date: String
+        let dish: String
+        let grams: Double?
+    }
+    var sources: [Source] = []
     var occurrences: Int = 1
 
     static func grouped(_ entries: [Self]) -> [Self] {
@@ -321,7 +332,8 @@ struct MealBalanceIngredientEntry: Identifiable, Equatable, Hashable, Sendable {
         for entry in entries {
             let key = entry.ingredientName.lowercased()
             if let index = indices[key] {
-                result[index].occurrences += 1
+                result[index].occurrences += entry.occurrences
+                result[index].sources += entry.sources
                 for dish in entry.dishNames where !result[index].dishNames.contains(dish) {
                     result[index].dishNames.append(dish)
                 }
@@ -345,7 +357,7 @@ struct MealBalanceSubcategoryStat: Identifiable, Equatable, Sendable {
     var id: String { code }
 }
 
-/// 7 大类单组统计结果。
+/// 8 大类单组统计结果。
 struct MealBalanceGroupStat: Identifiable, Equatable, Sendable {
     let group: MealBalanceGroup
     let dishCount: Int
@@ -431,7 +443,6 @@ enum MealIngredientCategoryTitle {
 /// 纯函数饮食均衡聚合器：仅计入未删除、已吃、且角色为 main/supporting 的食材，并按菜去重。
 enum MealBalanceAggregator {
     private static let excludedFoodCategories: Set<String> = ["sauces_seasonings", "basics"]
-    private static let coatings: Set<String> = ["面包糠", "面包屑", "裹粉", "炸粉", "裹炸粉", "脆炸粉"]
     private static let countedRoles: Set<String> = ["main", "supporting"]
 
     static func summarize(_ sources: [MealBalanceSource]) -> MealBalanceSummary {
@@ -443,7 +454,6 @@ enum MealBalanceAggregator {
         var subcategoryEntries: [String: [MealBalanceIngredientEntry]] = [:]
         var bonusDishKeys: [MealBonusGroup: Set<String>] = [:]
         var bonusEntries: [MealBonusGroup: [MealBalanceIngredientEntry]] = [:]
-        var allUniqueIngredients: Set<String> = []
         var activeMealIDs: Set<UUID> = []
         var totalEnergy: Double = 0
         var totalProtein: Double = 0
@@ -486,7 +496,7 @@ enum MealBalanceAggregator {
                 let fat = resolveMacro(food: food, keyPath: \.fatG)
                 let carbs = resolveMacro(food: food, keyPath: \.carbsG)
                 let fiber = resolveMacro(food: food, keyPath: \.fiberG)
-                if energy != nil || protein != nil || fat != nil || carbs != nil {
+                if energy != nil || protein != nil || fat != nil || carbs != nil || fiber != nil {
                     hasNutritionData = true
                     recordedDays.insert(dayKey)
                     activeMealIDs.insert(source.mealID)
@@ -509,6 +519,7 @@ enum MealBalanceAggregator {
                 }
                 if let fiber {
                     totalFiber += fiber
+                    dayNutrients[dayKey, default: [:]][.fiber, default: 0] += fiber
                 }
 
                 if let foodCategory = food.category, excludedFoodCategories.contains(foodCategory) {
@@ -524,9 +535,6 @@ enum MealBalanceAggregator {
                     guard let code = ingredient.category, !code.isEmpty else { continue }
 
                     let normalizedName = ingredient.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if ingredient.role == "supporting", code == "grains_tubers", coatings.contains(normalizedName) {
-                        continue
-                    }
                     guard !normalizedName.isEmpty,
                           seenIngredients.insert(code + "|" + normalizedName.lowercased()).inserted else { continue }
                     let emoji = ingredient.emoji?.isEmpty == false
@@ -537,7 +545,9 @@ enum MealBalanceAggregator {
                         id: "\(dishKey)#\(ingredient.id.uuidString)",
                         ingredientName: normalizedName,
                         emoji: emoji,
-                        dishNames: [dishName.isEmpty ? source.snapshot.name : dishName]
+                        dishNames: [dishName.isEmpty ? source.snapshot.name : dishName],
+                        sources: [.init(date: dayKey, dish: dishName.isEmpty ? source.snapshot.name : dishName,
+                                        grams: ingredient.estimatedEatenGrams)]
                     )
 
                     if let group = MealBalanceGroup.group(forIngredientCategory: code) {
@@ -547,16 +557,13 @@ enum MealBalanceAggregator {
                         groupIngredientNames[group, default: []].insert(normalizedName.lowercased())
                         subcategoryDishKeys[code, default: []].insert(dishKey)
                         subcategoryEntries[code, default: []].append(entry)
-                        allUniqueIngredients.insert(normalizedName.lowercased())
-                        dayIngredients[dayKey, default: []].insert(normalizedName.lowercased())
+                        dayIngredients[dayKey, default: []].insert(group.rawValue + "|" + normalizedName.lowercased())
                         dayGroups[dayKey, default: []].insert(group)
                     } else if let bonus = MealBonusGroup.bonus(forIngredientCategory: code) {
                         activeMealIDs.insert(source.mealID)
                         recordedDays.insert(dayKey)
                         bonusDishKeys[bonus, default: []].insert(dishKey)
                         bonusEntries[bonus, default: []].append(entry)
-                        allUniqueIngredients.insert(normalizedName.lowercased())
-                        dayIngredients[dayKey, default: []].insert(normalizedName.lowercased())
                     }
                 }
             }
@@ -603,7 +610,7 @@ enum MealBalanceAggregator {
         if (groupDishKeys[.fruits]?.count ?? 0) > 0 { blooms.append(.fruits) }
         if (groupDishKeys[.legumesSoy]?.count ?? 0) > 0 { blooms.append(.legumes) }
         if (groupDishKeys[.dairy]?.count ?? 0) > 0 { blooms.append(.dairy) }
-        if (bonusDishKeys[.nutsSeeds]?.count ?? 0) > 0 { blooms.append(.nuts) }
+        if (groupDishKeys[.nutsSeeds]?.count ?? 0) > 0 { blooms.append(.nuts) }
         if (bonusDishKeys[.teaCoffee]?.count ?? 0) > 0 { blooms.append(.teaCoffee) }
 
         let macros = MealMacroSummary(
@@ -630,7 +637,7 @@ enum MealBalanceAggregator {
             bonusStats: bonusStats,
             blooms: blooms,
             coveredGroupCount: groupStats.filter(\.isCovered).count,
-            uniqueIngredientCount: allUniqueIngredients.count,
+            uniqueIngredientCount: groupStats.reduce(0) { $0 + $1.uniqueIngredientCount },
             mealCount: activeMealIDs.count,
             macros: macros,
             dailyPoints: dailyPoints

@@ -49,6 +49,13 @@ struct RecipeV16DetailPresentationTests {
         #expect(RecipeDisplayFormat.ingredientAmount(stated, locale: chinese) == "2 勺 + 5 g")
     }
 
+    @Test("可替代食材格式化支持中英文并去重清洗空白")
+    func ingredientSubstitutesFormatting() {
+        #expect(RecipeDisplayFormat.ingredientSubstitutes([" 牛肋条 ", "", "牛腩", "牛肋条"], locale: chinese) == "可替代：牛肋条、牛腩")
+        #expect(RecipeDisplayFormat.ingredientSubstitutes(["Short rib", "brisket", "Brisket", "  "], locale: english) == "Substitute: Short rib, brisket")
+        #expect(RecipeDisplayFormat.ingredientSubstitutes([" ", ""], locale: chinese) == nil)
+    }
+
     @Test("原文时长不重复插入，未写入正文的计时保持只读展示")
     func timersDoNotRepeatBody() {
         let inBody = Recipe.Timer(label: "腌制", seconds: 600, text: "10分钟")
@@ -285,6 +292,33 @@ struct RecipeV18ContractTests {
         #expect(salt.category == "其他")
         #expect(salt.sourceRecipeIDs.count == 2)
         #expect(Recipe.Ingredient.normalizedCategory("未知类别") == "其他")
+    }
+
+    @Test("灶单采购项汇总并去重食谱中的可替代食材")
+    func shoppingItemsAggregateSubstitutes() throws {
+        var list = CookingList()
+        let stew = Recipe(name: "法式炖牛肉", ingredients: [
+            .init(name: "牛肩肉", category: "肉类", substitutes: ["牛肋条", "牛腩"]),
+            .init(name: "新鲜百里香", category: "调味品", substitutes: [" 干百里香 ", ""]),
+            .init(name: "白洋葱", category: "蔬菜"),
+        ])
+        let curry = Recipe(name: "咖喱牛肉", ingredients: [
+            .init(name: "牛肩肉", category: "肉类", substitutes: ["牛腩", "牛腱"]),
+        ])
+        let addedStew = list.add(recipe: stew)
+        let addedCurry = list.add(recipe: curry)
+        #expect(addedStew)
+        #expect(addedCurry)
+
+        let beef = try #require(list.shoppingItems.first { $0.name == "牛肩肉" })
+        // 后加入的食谱位于 dishes 首位，保留按来源出现顺序去重后的可替代食材。
+        #expect(beef.substitutes == ["牛腩", "牛腱", "牛肋条"])
+
+        let thyme = try #require(list.shoppingItems.first { $0.name == "新鲜百里香" })
+        #expect(thyme.substitutes == ["干百里香"])
+
+        let onion = try #require(list.shoppingItems.first { $0.name == "白洋葱" })
+        #expect(onion.substitutes.isEmpty)
     }
 
     @Test("食谱样本可解码并保存食材 emoji")

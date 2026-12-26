@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖菜谱库模型、任务状态、共用折叠导航和原生刷新。
- * [OUTPUT]: 提供菜谱库、分诊提示、候选选择、叠牌任务卡和媒体下载入口。
+ * [INPUT]: 依赖食谱库模型、任务状态、共用折叠导航和原生刷新。
+ * [OUTPUT]: 提供食谱库、分诊提示、候选选择、叠牌任务卡和媒体下载入口。
  * [POS]: 展示分诊结果和叠牌任务卡，保留原有折叠与完成过渡动画。仅在食谱页可见时自动打开候选。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -185,7 +185,7 @@ struct RecipeLibraryView: View {
         if let record = generation.pendingSelection, let result = record.triageResult {
             Button { openTriageSelection() } label: {
                 HStack {
-                    Text("发现 \(result.candidates.count) 道菜谱")
+                    Text("发现 \(result.candidates.count) 道食谱")
                     Spacer()
                     Text("去选择 ›")
                 }
@@ -231,9 +231,11 @@ struct RecipeLibraryView: View {
     private func triageSheet(record: ActiveRecipeJobRecord, result: RecipeTriageResult) -> some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
-                Text("发现 \(result.candidates.count) 道菜谱").font(.title2.bold())
-                Text(result.remainingSlots == 0 ? "当前已有 5 道菜正在整理中，请稍后再试" : "每次最多同时整理 5 道，当前可选 \(result.remainingSlots) 道")
-                    .foregroundStyle(QiShiColor.textSecondary)
+                Text("发现 \(result.candidates.count) 道食谱").font(.title2.bold())
+                if result.remainingSlots == 0 {
+                    Text("当前已有 5 道菜正在整理中，请稍后再试")
+                        .foregroundStyle(QiShiColor.textSecondary)
+                }
                 ScrollView {
                     LazyVStack(spacing: QiShiSpacing.small) {
                         ForEach(result.candidates) { candidate in
@@ -259,6 +261,7 @@ struct RecipeLibraryView: View {
                         }
                     }
                 }
+                .scrollIndicators(.hidden)
                 if let error = generation.confirmationError { Text(error).foregroundStyle(QiShiColor.statusWarning) }
                 Button("开始整理（已选 \(selectedCandidates.count) 道）") {
                     Task {
@@ -272,6 +275,17 @@ struct RecipeLibraryView: View {
                 .foregroundStyle(QiShiColor.textInverse)
                 .background(QiShiColor.brandPrimary, in: RoundedRectangle(cornerRadius: 12))
                 .disabled(selectedCandidates.isEmpty || (record.confirmation == nil && selectedCandidates.count > result.remainingSlots) || generation.isConfirming)
+                Button("取消整理") {
+                    if generation.cancelSelection(id: record.localID) {
+                        selectedCandidates.removeAll()
+                        showsTriageSelection = false
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(QiShiColor.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .disabled(generation.isConfirming)
+                .accessibilityIdentifier("recipe-triage-cancel")
             }
             .padding(QiShiSpacing.large)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { showsTriageSelection = false } } }

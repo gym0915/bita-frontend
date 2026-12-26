@@ -1342,27 +1342,33 @@ final class YouPuUITests: XCTestCase {
 
     @MainActor
     func testMealBalanceDayAndWeek() {
-        let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
+        let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true, balanceIngredients: true)
         let rainbow = app.buttons["meal-archive-rainbow-sticker"]
         XCTAssertTrue(rainbow.waitForExistence(timeout: 10))
         rainbow.tap()
-        XCTAssertTrue(app.staticTexts["今日记录 1 道"].waitForExistence(timeout: 5))
-        app.staticTexts["今日摄入能量"].swipeUp()
+        let weekButton = app.buttons["本周"]
+        XCTAssertTrue(weekButton.waitForExistence(timeout: 5))
+        XCTAssertGreaterThan(weekButton.frame.minY, app.frame.height * 0.4)
+        XCTAssertTrue(app.staticTexts["营养估算"].waitForExistence(timeout: 5))
         attachScreenshot("balance-day", from: app)
-        app.buttons["本周"].tap()
-        let energy = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "本周日均能量")).firstMatch
+        let nuts = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "坚果种子")).firstMatch
+        nuts.tap()
+        XCTAssertLessThan(weekButton.frame.minY, app.frame.height * 0.25)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "核桃")).firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["约 10 g"].waitForExistence(timeout: 3))
+        nuts.tap()
+        weekButton.tap()
+        let energy = app.staticTexts["每日热量（kcal）"]
         XCTAssertTrue(energy.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["累计 1 天 · 1 道"].exists)
-        XCTAssertFalse(app.staticTexts["每日食材种数"].exists)
-        energy.tap()
-        XCTAssertTrue(app.staticTexts["每日能量（kcal）"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "膳食纤维")).firstMatch.exists)
-        let protein = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "蛋白质")).firstMatch
+        let protein = app.buttons["meal-metric-protein"]
+        if !protein.isHittable { app.swipeUp() }
         protein.tap()
         XCTAssertTrue(app.staticTexts["每日蛋白质（g）"].waitForExistence(timeout: 3))
         attachScreenshot("balance-week", from: app)
         protein.tap()
-        XCTAssertTrue(app.staticTexts["每日蛋白质（g）"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(energy.waitForExistence(timeout: 3))
+        app.buttons["meal-metric-fiber"].tap()
+        XCTAssertTrue(app.staticTexts["每日膳食纤维（g）"].waitForExistence(timeout: 3))
     }
 
     @MainActor
@@ -2770,6 +2776,7 @@ final class YouPuUITests: XCTestCase {
         recipeMealFailOnce: Bool = false,
         mealFoodLayoutFixture: Bool = false,
         mealDetailFixture: Bool = false,
+        balanceIngredients: Bool = false,
         resetMealMicrophoneTip: Bool = false,
         inMemoryTimers: Bool = false,
         recipeDraftFixtures: String? = nil,
@@ -2801,6 +2808,7 @@ final class YouPuUITests: XCTestCase {
         if slowMealAnalysis { app.launchArguments.append("--meal-analysis-slow") }
         if recipeMealFailOnce { app.launchArguments.append("--recipe-meal-fail-once") }
         if mealFoodLayoutFixture { app.launchArguments.append("--meal-food-layout-fixture") }
+        if balanceIngredients { app.launchArguments.append("--balance-ingredients") }
         if mealDetailFixture { app.launchArguments.append("--meal-detail-fixture") }
         if resetMealMicrophoneTip { app.launchArguments.append("--reset-meal-microphone-tip") }
         if photoUsesLiveVision { app.launchArguments.append("--photo-use-live-vision") }

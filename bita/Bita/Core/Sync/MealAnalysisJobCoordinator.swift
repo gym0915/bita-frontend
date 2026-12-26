@@ -165,7 +165,8 @@ final class MealAnalysisJobCoordinator {
         guard !closed, sessionActive(), preparingMeals[id] == nil,
               let meal = try? store.record(for: id) else { return }
         let nutritionType: MealJobType = meal.sourceKind == "recipe" ? .recipeNutrition : .mealImageAnalysis
-        let requestsNutrition = !platingOnly && meal.currentSnapshotID == nil && meal.edible != false
+        let requestsNutrition = !platingOnly && (meal.currentSnapshotID == nil ||
+            (nutritionType == .mealImageAnalysis && meal.edible == false))
         if requestsNutrition && records.contains(where: {
             $0.targetType == .meal && $0.targetID == id && $0.jobType == nutritionType && $0.status != .failed
         }) { return }
@@ -303,11 +304,15 @@ final class MealAnalysisJobCoordinator {
         do {
             switch record.jobType {
             case .mealImageAnalysis:
-                guard let asset = payload.images.first(where: { $0.role == payload.recognitionInputRole })?.assetId else {
+                let meal = try store.record(for: mealID)
+                let replacing = meal?.edible == false
+                let role = replacing && payload.recognitionInputRole != "original" ? "plating_foreground" : payload.recognitionInputRole
+                guard let asset = payload.images.first(where: { $0.role == role })?.assetId else {
                     throw BackendAPIError.invalidResponse
                 }
                 result = try await api.submitMealImageAnalysis(.init(mealId: mealID, imageAssetId: asset,
-                    clientRequestId: record.clientRequestId, retryOfJobId: record.retryOfJobId), deadline: deadline)
+                    clientRequestId: record.clientRequestId, retryOfJobId: record.retryOfJobId,
+                    replaceSnapshotId: replacing ? meal?.currentSnapshotID : nil), deadline: deadline)
             case .recipeNutrition:
                 guard let input = payload.initialInput else { throw BackendAPIError.invalidResponse }
                 result = try await api.submitRecipeNutrition(.init(mealId: mealID, mealSnapshot: input,
@@ -471,7 +476,7 @@ final class MealAnalysisJobCoordinator {
             try await pull()
             try checkActive()
             guard let meal = try store.record(for: record.targetID) else { return }
-            if meal.edible == false || (meal.currentSnapshotID != nil &&
+            if (meal.edible == false && snapshotID == nil) || (meal.currentSnapshotID != nil &&
                 (snapshotID == nil || meal.nutritionAnalyses.contains { $0.id == snapshotID })) {
                 try store.setServerAnalysisState("succeeded", blocksSync: false, for: record.targetID)
                 if try store.platingRecord(for: record.targetID)?.recognition?.isPlatable == false {

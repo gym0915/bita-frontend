@@ -9,7 +9,7 @@
 - AppSectionView.swift：装配食谱库、灶单和食记首页。传入日历日期索引、回填和可见图下载回调。
 - CookingMealConfirmSheet.swift：显示已记录菜品列表，返回用户为本次食记选择的菜品。
 - App.swift 持有账号媒体缓存和任务。关闭时释放账号内存和合成任务。成品落盘后按队列保护条件维护媒体配额。
-- RootChromeState.swift：保存导航外壳状态并汇总记录与图片状态，绘制首页设置按钮的未同步徽标。
+- RootChromeState.swift：按路由同步顶部选中项和页面位置，保存导航外壳状态并汇总记录与图片状态，绘制首页设置按钮的未同步徽标。
 - RootOverlays.swift 装配底部浮层、入谱和拍照。食记确认启动营养分析。主体展示还启动摆盘识别。
 - RecipeCompletionToastView.swift：在前台显示新食谱。胶囊复用绑定盘面并转发打开和收起操作。
 - RootView.swift 装配账号导航、入谱提交提示、日期回填和图片下载。空闲和进入后台时维护媒体缓存。

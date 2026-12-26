@@ -223,8 +223,7 @@ private struct RecipeAwaitingCookingTag: View {
 
 struct RecipeOrganizingDeckCardView: View {
     enum Mode {
-        // stackIndex 使用界面序号，从 1 开始。
-        case organizing(title: String?, subtitle: String?, status: String, pulses: Bool, bloom: OrganizingPlateBloomPhase, recipeID: UUID, stackIndex: Int, stackTotal: Int)
+        case organizing(title: String?, subtitle: String?, status: String, pulses: Bool, bloom: OrganizingPlateBloomPhase, recipeID: UUID, backCount: Int, activeCount: Int)
         case failed(
             recipeID: UUID,
             sourceText: String,
@@ -272,8 +271,8 @@ struct RecipeOrganizingDeckCardView: View {
     @ViewBuilder
     private func card(for mode: Mode) -> some View {
         switch mode {
-        case let .organizing(title, subtitle, statusText, pulses, bloom, recipeID, index, total):
-            cardShell(recipeID: recipeID, bloom: bloom, backCount: total - index) {
+        case let .organizing(title, subtitle, statusText, pulses, bloom, recipeID, backCount, activeCount):
+            cardShell(recipeID: recipeID, bloom: bloom, backCount: backCount) {
                 VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
                     ZStack(alignment: .leading) {
                         Text(verbatim: title ?? String(
@@ -291,25 +290,15 @@ struct RecipeOrganizingDeckCardView: View {
                     status(statusText, pulses: pulses, maxLines: 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Spacer(minLength: 0)
-                    if total > 1 {
-                        HStack(spacing: 4) {
-                            if total <= 7 {
-                                ForEach(1...total, id: \.self) { position in
-                                    Capsule()
-                                        .fill(QiShiColor.brandPrimary)
-                                        .opacity(position == index ? 0.85 : 0.2)
-                                        .frame(width: position == index ? 12 : 4, height: 4)
-                                }
-                            } else {
-                                Text(verbatim: "第 \(index) 道，共 \(total) 道")
-                                    .qiShiTypography(.caption, lineSpacing: 0)
-                                    .foregroundStyle(QiShiColor.textSecondary)
-                            }
+                    HStack(spacing: 4) {
+                        ForEach(0..<activeCount, id: \.self) { _ in
+                            Circle()
+                                .fill(QiShiColor.brandPrimary.opacity(0.72))
+                                .frame(width: 5, height: 5)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 12, alignment: .trailing)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(verbatim: "第 \(index) 道，共 \(total) 道"))
                     }
+                    .frame(maxWidth: .infinity, minHeight: 12, alignment: .trailing)
+                    .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
             }
@@ -493,7 +482,7 @@ struct RecipeOrganizingDeckCardView: View {
         RecipeOrganizingDeckCardView(
             mode: .organizing(
                 title: "葱爆牛肉", subtitle: "离开或关闭 App 也会继续整理", status: "后台整理中", pulses: true,
-                bloom: .blooming(startedAt: .now, contentStartedAt: nil), recipeID: UUID(), stackIndex: 1, stackTotal: 3
+                bloom: .blooming(startedAt: .now, contentStartedAt: nil), recipeID: UUID(), backCount: 2, activeCount: 3
             ),
             isSectionActive: true
         )

@@ -3,7 +3,7 @@
 > L2 | Parent: [项目规范](../../../../../AGENTS.md)
 
 - StickerPeelEffect.swift 在贴纸局部坐标内形变，再应用旋转、悬浮和投影。
-- StickerPeel.metal 按触点方向计算纸面弯曲和高光。
+- StickerPeel.metal 合并食记和待掌勺盘图的模切外轮廓，按触点方向计算纸面弯曲和高光。
 - LocalImageView.swift 按文件 URL 或食谱引用加载图片。同时提供食物图片尺寸与加载骨架。
 - AssetTrayPicker.swift 提供品牌色分类胶囊栏与固定多行可视窗纵向物料网格。
 - Button.swift 定义按钮角色、尺寸和按压样式。

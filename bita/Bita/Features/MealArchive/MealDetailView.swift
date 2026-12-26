@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖食记分析状态、记录时区、图片交接、选盘视图和派生成品缓存。
- * [OUTPUT]: 提供营养卡、语音调整、失败重试与摆盘入口。换图时传入当前食记名。
+ * [OUTPUT]: 提供营养卡、录音遮罩和逐字转写、语音调整、失败重试与摆盘入口。换图时传入当前食记名。
  * [POS]: 原图和盘图使用同一个成品显示门控。图片与分析各用独立骨架。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -38,6 +38,7 @@ struct MealDetailView: View {
     @State private var platingError = false
     @State private var hasReplacedPhoto = false
     @State private var replacementScrollPosition = ScrollPosition()
+    @State private var liveTranscript: MealRecordingFeedback?
     @Namespace private var cameraPresentationNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showDeleteError = false
@@ -172,7 +173,11 @@ struct MealDetailView: View {
                                 .accessibilityLabel(Text("mealArchive.progress.0.4"))
                                 .accessibilityIdentifier("meal-analysis-loading")
                         case .inedible:
-                            EmptyView()
+                            recognitionNote
+                            MealAdjustmentLogView(
+                                items: viewModel.editChats[id] ?? [],
+                                onRetry: { viewModel.retryMealEdit(id: id, editID: $0) }
+                            )
                         case .completed:
                             if let result = viewModel.nutritionSnapshots[id] {
                                 snapshotNutrition(result)
@@ -211,21 +216,6 @@ struct MealDetailView: View {
                     withAnimation { proxy.scrollTo("meal-detail-content-end", anchor: .bottom) }
                 }
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if nutritionPresentation == .completed {
-                    MealEditComposer(
-                        isProcessing: (viewModel.editChats[id] ?? []).contains { $0.status == .processing },
-                        items: viewModel.editChats[id] ?? [],
-                        onSubmit: { viewModel.submitMealEdit(id: id, text: $0) },
-                        onCamera: {
-                            isEditFocused = false
-                            session?.isDetailCameraPresented = true
-                            isPhotoCapturePresented = true
-                        },
-                        cameraPresentationNamespace: cameraPresentationNamespace
-                    )
-                }
-            }
             .scrollIndicators(.hidden)
             .scrollEdgeEffectHidden(true, for: .top)
             .background(QiShiPaperTextureBackground())
@@ -237,6 +227,30 @@ struct MealDetailView: View {
             .overlay(alignment: .top) {
                 if platingPhoto == nil && platingPreview == nil {
                     QiShiTopNavigationBackdrop(topInset: navigationTopInset, opacity: isNavigationPinned ? 1 : 0)
+                }
+            }
+            .overlay {
+                if let liveTranscript {
+                    MealTranscriptOverlay(feedback: liveTranscript)
+                        .transition(.opacity)
+                }
+            }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: liveTranscript != nil)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if nutritionPresentation == .completed || nutritionPresentation == .inedible {
+                    MealEditComposer(
+                        isCorrection: nutritionPresentation == .inedible,
+                        isProcessing: (viewModel.editChats[id] ?? []).contains { $0.status == .processing },
+                        items: viewModel.editChats[id] ?? [],
+                        onSubmit: { viewModel.submitMealEdit(id: id, text: $0) },
+                        onCamera: {
+                            isEditFocused = false
+                            session?.isDetailCameraPresented = true
+                            isPhotoCapturePresented = true
+                        },
+                        cameraPresentationNamespace: cameraPresentationNamespace,
+                        liveTranscript: $liveTranscript
+                    )
                 }
             }
             }
@@ -262,7 +276,7 @@ struct MealDetailView: View {
                     )
                 }
             }
-            .toolbar(platingPhoto != nil || platingPreview != nil ? .hidden : .automatic, for: .navigationBar)
+            .toolbar(liveTranscript != nil || platingPhoto != nil || platingPreview != nil ? .hidden : .automatic, for: .navigationBar)
             .toolbarBackground(.hidden, for: .navigationBar)
             .onAppear {
                 QiShiLogger.mealEditTrace("detail.appear meal=\(id) owner=\(ObjectIdentifier(viewModel))")
@@ -466,6 +480,33 @@ struct MealDetailView: View {
         .foregroundStyle(QiShiColor.textPrimary)
     }
 
+    private var recognitionNote: some View {
+        let snapshot = viewModel.nutritionSnapshots[id]
+        let name = snapshot?.name ?? photo?.name ?? ""
+        let fallback = name.isEmpty || name == "未识别" ? "这次我没能看清你拍的是什么。" : "看起来像是「\(name)」。"
+        let reason: String = switch snapshot?.exclusionReason {
+        case "supplement": "保健品暂不计入营养统计。"
+        case "medicine": "药品不计入营养统计。"
+        default: "这次先不计入营养统计。"
+        }
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(snapshot?.imageSummary ?? fallback)
+                .qiShiTypography(.body)
+                .foregroundStyle(QiShiColor.textPrimary)
+                .lineSpacing(4)
+            Text(reason + "认错了？用语音告诉我。")
+                .qiShiTypography(.caption)
+                .foregroundStyle(QiShiColor.textSecondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(QiShiSpacing.regular)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(QiShiColor.surfaceRaised)
+        .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card))
+        .qiShiShadow(.surfaceFloating)
+        .accessibilityIdentifier("meal-recognition-note")
+    }
+
     @ViewBuilder
     private func snapshotNutrition(_ result: MealNutritionSnapshot) -> some View {
         let visibleFoods = result.foods.filter { !$0.isDeleted }
@@ -562,3 +603,73 @@ private struct MealImageTransition: ViewModifier {
     }
 }
 
+
+struct MealRecordingFeedback: Equatable {
+    let text: String
+    let cancelling: Bool
+    let secondsRemaining: Int
+}
+
+private struct MealTranscriptOverlay: View {
+    let feedback: MealRecordingFeedback
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var displayed = ""
+
+    private func reveal(_ text: String) async {
+        guard !Task.isCancelled else { return }
+        let prefix = displayed.commonPrefix(with: text)
+        var result = prefix
+        let remaining = text.dropFirst(prefix.count)
+        let interval = min(65, max(12, 360 / max(1, remaining.count)))
+        displayed = prefix
+        for character in remaining {
+            guard !Task.isCancelled else { return }
+            result.append(character)
+            displayed = result
+            do { try await Task.sleep(for: .milliseconds(interval)) }
+            catch { return }
+        }
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                LinearGradient(
+                    colors: [QiShiColor.brandPrimary.opacity(0.64), QiShiColor.brandPrimary.opacity(0.78), .black.opacity(0.82)],
+                    startPoint: .top, endPoint: .bottom
+                )
+                .overlay(Color.black.opacity(0.38))
+                VStack(spacing: 20) {
+                    let transcript = reduceMotion ? feedback.text : displayed
+                    Text(transcript.isEmpty ? "正在听…" : transcript)
+                        .font(.title.weight(.medium))
+                        .foregroundStyle(.white.opacity(transcript.isEmpty ? 0.85 : 1))
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(7)
+                        .lineLimit(5)
+                        .truncationMode(.head)
+                        .accessibilityLabel(feedback.text.isEmpty ? "正在听" : feedback.text)
+                    HStack(spacing: 6) {
+                        Image(systemName: feedback.cancelling ? "xmark" : "arrow.up")
+                            .accessibilityHidden(true)
+                        Text(feedback.cancelling ? "松开取消" : "上滑取消")
+                        if !feedback.cancelling && feedback.secondsRemaining <= 5 {
+                            Text("还可说 \(feedback.secondsRemaining) 秒")
+                                .monospacedDigit()
+                        }
+                    }
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .layoutPriority(1)
+                }
+                .frame(maxHeight: geometry.size.height * 0.6)
+                .padding(.horizontal, 32)
+                .position(x: geometry.size.width / 2, y: geometry.size.height * 0.42)
+            }
+        }
+        .ignoresSafeArea()
+        .task(id: feedback.text) {
+            await reveal(feedback.text)
+        }
+    }
+}

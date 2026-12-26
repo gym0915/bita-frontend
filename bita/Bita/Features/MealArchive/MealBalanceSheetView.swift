@@ -1,78 +1,11 @@
 /**
- * [INPUT]: 依赖 MealBalanceSummary、WeeklyCalendarDates、QiShiIconView 与设计系统令牌。
- * [OUTPUT]: 提供 CeramicSwatchBead、CeramicSwatchStack 与 MealBalanceSheetView（当日摄入、记录日均、七类覆盖、每日营养趋势与食材来源）。
- * [POS]: 洞洞墙彩虹入口的营养统计面板。
+ * [INPUT]: 依赖 MealBalanceSummary、WeeklyCalendarDates、MealLocalDateFormatter、Swift Charts 与设计系统令牌。
+ * [OUTPUT]: 提供 MealBalanceSheetView，默认半屏起跳、支持上拉全屏与点选分类自动展开，以八类环形图、食材明细和交互式周图展示摄入与食材来源。
+ * [POS]: 洞洞墙手账索引贴呼出的营养统计面板。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
-
-/// 瓷釉微光色珠（白边 + 顶部高光 + 柔影，与食记白边贴纸保持视觉同构）。
-struct CeramicSwatchBead: View {
-    let color: Color
-    var size: CGFloat = 14
-    var borderWidth: CGFloat = 1.6
-
-    var body: some View {
-        ZStack {
-            Circle()
-                .fill(color)
-
-            Circle()
-                .fill(
-                    LinearGradient(
-                        colors: [.clear, Color.black.opacity(0.12)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-
-            Ellipse()
-                .fill(
-                    LinearGradient(
-                        colors: [Color.white.opacity(0.58), Color.white.opacity(0.05)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .frame(width: size * 0.64, height: size * 0.44)
-                .offset(y: -size * 0.16)
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay {
-            Circle()
-                .stroke(QiShiColor.surfaceRaised, lineWidth: borderWidth)
-        }
-        .shadow(color: QiShiColor.shadowPrimary.opacity(0.14), radius: 2, x: 0, y: 1)
-    }
-}
-
-/// 叠色瓷釉色珠队列。
-struct CeramicSwatchStack: View {
-    let groups: [MealBalanceGroup]
-    var beadSize: CGFloat = 15
-    var overlap: CGFloat = -4
-    var borderWidth: CGFloat = 1.6
-
-    var body: some View {
-        HStack(spacing: overlap) {
-            ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
-                CeramicSwatchBead(
-                    color: group.paletteColor,
-                    size: beadSize,
-                    borderWidth: borderWidth
-                )
-                .zIndex(Double(groups.count - index))
-            }
-            ForEach(groups.count..<MealBalanceGroup.allCases.count, id: \.self) { _ in
-                Circle()
-                    .fill(QiShiColor.borderSubtle)
-                    .frame(width: beadSize, height: beadSize)
-                    .overlay(Circle().stroke(QiShiColor.surfaceRaised, lineWidth: borderWidth))
-            }
-        }
-    }
-}
+import Charts
 
 struct MealBalanceSheetView: View {
     enum Scope: String, CaseIterable, Identifiable {
@@ -89,7 +22,8 @@ struct MealBalanceSheetView: View {
     @State private var metric: MealNutritionMetric?
     @State private var scope: Scope = .day
     @State private var weeklySummary: MealBalanceSummary?
-    @State private var expandedGroups: Set<MealBalanceGroup> = []
+    @State private var selectedGroup: MealBalanceGroup?
+    @State private var expandedItem: String?
     @Namespace private var scopeNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -97,15 +31,6 @@ struct MealBalanceSheetView: View {
         switch scope {
         case .day: dailySummary
         case .week: weeklySummary ?? dailySummary
-        }
-    }
-
-    private var scopeTitlePrefix: String {
-        switch scope {
-        case .day:
-            Calendar.autoupdatingCurrent.isDateInToday(selectedDate) ? "今日" : "当日"
-        case .week:
-            "本周"
         }
     }
 
@@ -124,15 +49,6 @@ struct MealBalanceSheetView: View {
         }
     }
 
-    private var headerSubtitle: String {
-        let mealCount = activeSummary.mealCount
-        if scope == .day {
-            return mealCount > 0 ? "\(scopeTitlePrefix)记录 \(mealCount) 道" : "\(scopeTitlePrefix)暂无营养记录"
-        }
-        let days = max(activeSummary.macros.recordedDayCount, activeSummary.dailyPoints.count)
-        return mealCount > 0 ? "累计 \(days) 天 · \(mealCount) 道" : "本周暂无营养记录"
-    }
-
     private static let monthDayFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "zh_CN")
@@ -146,26 +62,28 @@ struct MealBalanceSheetView: View {
 
             ScrollView {
                 VStack(spacing: QiShiSpacing.regular) {
-                    if activeSummary.isEmpty {
-                        emptyCard
+                    if !activeSummary.coveredGroups.isEmpty {
+                        diversity
+                        if let selectedGroup, let stat = activeSummary.coveredGroups.first(where: { $0.group == selectedGroup }) {
+                            details(stat)
+                        }
+                        if !activeSummary.missingGroups.isEmpty {
+                            let prefix = scope == .day ? "今日还没遇到：" : "本周还没遇到："
+                            Text(prefix + activeSummary.missingGroups.map(\.shortTitle).joined(separator: "、"))
+                                .font(.subheadline).foregroundStyle(.primary)
+                                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                                .background(QiShiColor.mealBalanceVegetables.opacity(0.13), in: RoundedRectangle(cornerRadius: 16))
+                        }
                     } else {
-                        macroSpotlightSection
-                        rainbowDiversityCard
-
-                        if !activeSummary.rainbowCoveredGroups.isEmpty {
-                            coveredGroupsSection
-                        }
-
-                        if !activeSummary.bonusStats.isEmpty {
-                            bonusSection
-                        }
-
+                        Text("暂无可统计的食材").foregroundStyle(.secondary).padding()
                     }
+                    if activeSummary.macros.hasNutritionData { nutrition }
                 }
                 .padding(.horizontal, QiShiSpacing.medium)
                 .padding(.top, QiShiSpacing.xSmall)
                 .padding(.bottom, QiShiSpacing.xLarge)
             }
+            .id(scope)
             .scrollIndicators(.hidden)
         }
         .background(QiShiColor.surfaceCanvas.ignoresSafeArea())
@@ -187,6 +105,7 @@ struct MealBalanceSheetView: View {
             }
         }
         .onChange(of: selectedDate) { _, _ in
+            resetSelection()
             weeklySummary = scope == .week ? loadWeeklySummary() : nil
         }
         .presentationDetents([.medium, .large], selection: $detent)
@@ -206,9 +125,6 @@ struct MealBalanceSheetView: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
 
-                Text(verbatim: headerSubtitle)
-                    .qiShiTypography(.caption, lineSpacing: 0)
-                    .foregroundStyle(QiShiColor.textMuted)
             }
 
             Spacer(minLength: QiShiSpacing.xSmall)
@@ -218,25 +134,25 @@ struct MealBalanceSheetView: View {
                     let isSelected = scope == item
                     Button {
                         withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.8)) {
-                            if scope != item { metric = nil }
+                            if scope != item { resetSelection() }
                             scope = item
                         }
                     } label: {
                         Text(item.rawValue)
-                            .font(.subheadline.weight(isSelected ? .semibold : .medium))
-                            .foregroundStyle(isSelected ? QiShiColor.textPrimary : QiShiColor.textSecondary)
+                            .qiShiTypography(.controlLabel, lineSpacing: 0)
+                            .foregroundStyle(isSelected ? QiShiColor.textInverse : QiShiColor.textSecondary)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
                             .background {
                                 if isSelected {
                                     Capsule()
-                                        .fill(QiShiColor.surfaceRaised)
-                                        .shadow(color: QiShiColor.shadowPrimary.opacity(0.08), radius: 3, x: 0, y: 1)
+                                        .fill(QiShiColor.brandPrimary)
                                         .matchedGeometryEffect(id: "scope-pill", in: scopeNamespace)
                                 }
                             }
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                     .accessibilityIdentifier("meal-balance-scope-\(item == .day ? "day" : "week")")
                 }
             }
@@ -249,653 +165,208 @@ struct MealBalanceSheetView: View {
         .background(QiShiColor.surfaceCanvas)
     }
 
-    // =========================================================================
-    // 能量、供能比例与三大营养素。周均值按记录天数计算。
-    // =========================================================================
+    private func resetSelection() {
+        metric = nil
+        selectedGroup = nil
+        expandedItem = nil
+    }
 
-    private var macroSpotlightSection: some View {
-        let macros = activeSummary.macros
-        let isWeek = scope == .week
-        let divisor = isWeek ? Double(max(1, macros.recordedDayCount)) : 1
-
-        func nutrient(_ kind: MealNutritionMetric, total: Double) -> some View {
-            selectable(kind) {
-                MacroBentoCard(
-                    title: kind.rawValue,
-                    value: macros.hasNutritionData ? formattedGrams(total / divisor) : "—",
-                    accentColor: kind.tint,
-                    weeklyTotal: isWeek && macros.hasNutritionData ? formattedGrams(total) : nil
-                )
-            }
-        }
-
-        return VStack(alignment: .leading, spacing: 12) {
-            selectable(.energy) {
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack(spacing: 5) {
-                                QiShiIconView(icon: .calorieLog, size: 15, isDecorative: true, tint: QiShiColor.brandPrimary)
-                                Text(isWeek ? "本周日均能量" : "\(scopeTitlePrefix)摄入能量")
-                                    .font(.footnote.weight(.medium))
-                                    .foregroundStyle(QiShiColor.textSecondary)
-                            }
-
-                            HStack(alignment: .firstTextBaseline, spacing: 5) {
-                                Text(macros.hasNutritionData ? formattedEnergy(macros.energyKcal / divisor) : "—")
-                                    .font(QiShiTypography.font(.displayMedium, locale: Locale(identifier: "zh-Hans"), scaledSize: 34).weight(.semibold))
-                                    .monospacedDigit()
-                                    .foregroundStyle(QiShiColor.textPrimary)
-                                    .contentTransition(.numericText())
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                                Text("kcal")
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(QiShiColor.textMuted)
-                            }
-                        }
-
-                        Spacer(minLength: 0)
-                    }
-
-                    MacroEnergyRatioBar(macros: macros)
-                }
-                .padding(16)
-                .background(
-                    LinearGradient(
-                        colors: [
-                            Color(red: 0.992, green: 0.986, blue: 0.976),
-                            QiShiColor.reliefFace
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    in: RoundedRectangle(cornerRadius: 22, style: .continuous)
-                )
-                .overlay {
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
-                }
-            }
-
-            let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: 3)
-            LazyVGrid(columns: columns, spacing: 10) {
-                nutrient(.protein, total: macros.proteinG)
-                nutrient(.carbs, total: macros.carbsG)
-                nutrient(.fat, total: macros.fatG)
-            }
-            if isWeek, let metric {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("每日\(metric.rawValue)（\(metric == .energy ? "kcal" : "g")）")
-                        .font(.footnote.weight(.medium))
-                    WeeklyNutritionStrip(selectedDate: selectedDate, points: activeSummary.dailyPoints, metric: metric)
-                }
-                .padding(16)
-                .background(QiShiColor.reliefFace, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .top)))
+    private func toggle(_ group: MealBalanceGroup) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+            selectedGroup = selectedGroup == group ? nil : group
+            expandedItem = nil
+            if selectedGroup != nil {
+                detent = .large
             }
         }
     }
 
-    @ViewBuilder
-    private func selectable<Content: View>(_ kind: MealNutritionMetric, @ViewBuilder content: () -> Content) -> some View {
-        if scope == .week {
-            Button {
-                withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.86)) {
-                    metric = metric == kind ? nil : kind
-                    if metric != nil { detent = .large }
-                }
-            } label: {
-                content()
-                    .contentShape(Rectangle())
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 22, style: .continuous)
-                            .stroke(kind.tint.opacity(metric == kind ? 0.85 : 0), lineWidth: 1.5)
-                    }
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(metric == kind ? .isSelected : [])
-            .accessibilityHint(metric == kind ? "收起每日数值" : "查看每日数值")
-        } else {
-            content()
-        }
-    }
-
-    // =========================================================================
-    // 重点数据区 2：彩虹饮食色谱摘要卡
-    // =========================================================================
-
-    private var rainbowDiversityCard: some View {
-        let ordered = activeSummary.rainbowCoveredGroups
-
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(activeSummary.coveredGroupCount)/\(MealBalanceGroup.allCases.count)")
-                            .font(QiShiTypography.font(.titleEditorial, locale: Locale(identifier: "zh-Hans"), scaledSize: 24).weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(QiShiColor.textPrimary)
-                            .contentTransition(.numericText())
-                        Text("类 ·")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(QiShiColor.textSecondary)
-                        Text("\(activeSummary.uniqueIngredientCount)")
-                            .font(QiShiTypography.font(.titleEditorial, locale: Locale(identifier: "zh-Hans"), scaledSize: 24).weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(QiShiColor.textPrimary)
-                            .contentTransition(.numericText())
-                        Text("种食材")
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(QiShiColor.textSecondary)
-                    }
-
-                }
-
-                Spacer(minLength: 0)
-
-                CeramicSwatchStack(groups: ordered.map(\.group))
-                    .accessibilityHidden(true)
-            }
-
-            if !ordered.isEmpty {
-                RainbowSpectrumRibbon(stats: ordered)
-            }
-
-            if !activeSummary.missingGroups.isEmpty {
-                missingHint
-            }
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(QiShiColor.reliefFace, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
-        }
-    }
-
-    // =========================================================================
-    // 7 大类 → 18 细分可展开食材溯源列表（按彩虹从外到内排序）
-    // =========================================================================
-
-    private var coveredGroupsSection: some View {
-        let ordered = activeSummary.rainbowCoveredGroups
-
+    private var diversity: some View {
+        let summary = activeSummary
+        let groups = summary.coveredGroups
+        let current = groups.first { $0.group == selectedGroup }
         return VStack(alignment: .leading, spacing: 8) {
-            Text("食材色谱明细")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(QiShiColor.textMuted)
-                .padding(.horizontal, 4)
-
-            VStack(spacing: 0) {
-                ForEach(Array(ordered.enumerated()), id: \.element.id) { index, stat in
-                    let isExpanded = expandedGroups.contains(stat.group)
-                    let previewText = uniqueIngredientPreview(for: stat)
-
-                    VStack(alignment: .leading, spacing: 0) {
-                        Button {
-                            withAnimation(reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.8)) {
-                                if isExpanded {
-                                    expandedGroups.remove(stat.group)
-                                } else {
-                                    expandedGroups.insert(stat.group)
-                                }
-                            }
-                        } label: {
-                            HStack(spacing: 12) {
-                                CeramicSwatchBead(
-                                    color: stat.group.paletteColor,
-                                    size: 13,
-                                    borderWidth: 1.5
-                                )
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(stat.group.title)
-                                        .font(.subheadline.weight(.medium))
-                                        .foregroundStyle(QiShiColor.textPrimary)
-
-                                    if !previewText.isEmpty {
-                                        Text(previewText)
-                                            .font(.caption)
-                                            .foregroundStyle(QiShiColor.textMuted)
-                                            .lineLimit(1)
-                                    }
-                                }
-
-                                Spacer(minLength: 8)
-
-                                Text("\(stat.uniqueIngredientCount) 种")
-                                    .font(.footnote.weight(.medium))
-                                    .monospacedDigit()
-                                    .foregroundStyle(QiShiColor.textSecondary)
-
-                                QiShiIconView(
-                                    icon: .disclosure,
-                                    size: 14,
-                                    isDecorative: true,
-                                    tint: QiShiColor.textMuted
-                                )
-                                .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 13)
-                            .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-
-                        if isExpanded {
-                            VStack(alignment: .leading, spacing: 10) {
-                                ForEach(stat.subcategories) { sub in
-                                    VStack(alignment: .leading, spacing: 6) {
-                                        if stat.subcategories.count > 1 {
-                                            HStack(spacing: 6) {
-                                                Text(sub.emoji)
-                                                    .font(.caption)
-                                                Text(sub.title)
-                                                    .font(.caption.weight(.medium))
-                                                    .foregroundStyle(QiShiColor.textSecondary)
-                                                Spacer(minLength: 0)
-                                                Text("\(sub.dishCount) 道")
-                                                    .font(.caption2)
-                                                    .monospacedDigit()
-                                                    .foregroundStyle(QiShiColor.textMuted)
-                                            }
-                                        }
-
-                                        FlowIngredientTags(entries: sub.ingredients)
-                                    }
-                                }
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.bottom, 14)
-                        }
-
-                        if index < ordered.count - 1 {
-                            Divider()
-                                .overlay(QiShiColor.borderSubtle)
-                                .padding(.leading, 41)
-                                .padding(.trailing, 16)
-                        }
-                    }
+            HStack {
+                Text("\(summary.coveredGroupCount) 类 · \(summary.uniqueIngredientCount) 种食材").font(.headline)
+                Spacer()
+                if scope == .week {
+                    Text("已记录 \(summary.dailyPoints.count) 天").font(.caption).foregroundStyle(.secondary)
                 }
             }
-            .background(QiShiColor.surfaceRaised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
-            }
-            .qiShiShadow(.surfaceFloating)
-        }
-    }
-
-    // =========================================================================
-    // 餐桌小点缀 & 温和未遇到提示 & 空状态
-    // =========================================================================
-
-    private var bonusSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("餐桌小点缀")
-                .font(.footnote.weight(.medium))
-                .foregroundStyle(QiShiColor.textMuted)
-                .padding(.horizontal, 4)
-
-            HStack(spacing: 8) {
-                ForEach(activeSummary.bonusStats) { item in
-                    HStack(spacing: 6) {
-                        Text(item.bonus.emoji)
-                        Text(item.bonus.title)
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(QiShiColor.textPrimary)
-                        Text("×\(item.dishCount)")
-                            .font(.caption)
-                            .monospacedDigit()
-                            .foregroundStyle(QiShiColor.textMuted)
-                    }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 8)
-                    .background(QiShiColor.surfaceRaised, in: Capsule())
-                    .overlay {
-                        Capsule().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        }
-    }
-
-    private var missingHint: some View {
-        let names = activeSummary.missingGroups
-            .sorted { $0.rainbowOrder < $1.rainbowOrder }
-            .map(\.shortTitle)
-            .joined(separator: " · ")
-
-        return Text("\(scopeTitlePrefix)还没遇到：\(names)")
-            .font(.caption)
-            .foregroundStyle(QiShiColor.textSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var emptyCard: some View {
-        VStack(spacing: 8) {
-            Text(scope == .day ? "这一天还没有营养记录" : "这一周还没有营养记录")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(QiShiColor.textPrimary)
-            Text("拍下一餐并完成识别后，这里会呈现三大营养素与彩虹饮食色谱。")
-                .font(.caption)
-                .foregroundStyle(QiShiColor.textMuted)
-                .multilineTextAlignment(.center)
-        }
-        .padding(.vertical, 36)
-        .padding(.horizontal, 24)
-        .frame(maxWidth: .infinity)
-        .background(QiShiColor.reliefFace, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
-        }
-    }
-
-    // =========================================================================
-    // 格式化辅助
-    // =========================================================================
-
-    private func uniqueIngredientPreview(for stat: MealBalanceGroupStat) -> String {
-        var seen: Set<String> = []
-        var names: [String] = []
-        for sub in stat.subcategories {
-            for entry in sub.ingredients {
-                let key = entry.ingredientName.lowercased()
-                if seen.insert(key).inserted {
-                    names.append(entry.ingredientName)
-                }
-            }
-        }
-        return names.joined(separator: "、")
-    }
-
-    private func formattedEnergy(_ value: Double) -> String {
-        Int(value.rounded()).formatted(.number)
-    }
-
-    private func formattedGrams(_ value: Double) -> String {
-        if value >= 100 || abs(value.rounded() - value) < 0.05 {
-            return Int(value.rounded()).formatted(.number)
-        }
-        return value.formatted(.number.precision(.fractionLength(1)))
-    }
-
-}
-
-// =========================================================================
-// 子组件：三大供能比例色带、Bento 营养卡、彩虹分段色谱条、7 日节奏柱
-// =========================================================================
-
-private struct MacroEnergyRatioBar: View {
-    let macros: MealMacroSummary
-
-    private struct Segment: Identifiable {
-        let label: String
-        let percent: Int
-        let color: Color
-
-        var id: String { label }
-    }
-
-    var body: some View {
-        let percentages = macros.energyPercentages
-        if percentages.count == 3 {
-            let segments = [
-                Segment(label: "蛋白质", percent: percentages[0], color: QiShiColor.mealBalanceMeat),
-                Segment(label: "碳水", percent: percentages[1], color: QiShiColor.mealBalanceGrains),
-                Segment(label: "脂肪", percent: percentages[2], color: QiShiColor.mealBalanceEggs)
-            ]
-            ratioBar(segments)
-        }
-    }
-
-    private func ratioBar(_ segments: [Segment]) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
-            GeometryReader { proxy in
-                let gap: CGFloat = 3
-                let activeSegments = segments.filter { $0.percent > 0 }
-                let totalGap = CGFloat(max(0, activeSegments.count - 1)) * gap
-                let usableWidth = max(0, proxy.size.width - totalGap)
-
-                HStack(spacing: gap) {
-                    ForEach(activeSegments) { seg in
-                        Capsule()
-                            .fill(seg.color)
-                            .overlay(alignment: .top) {
-                                Capsule()
-                                    .fill(Color.white.opacity(0.28))
-                                    .frame(height: 3)
-                            }
-                            .frame(width: usableWidth * CGFloat(seg.percent) / 100)
-                    }
-                }
-            }
-            .frame(height: 8)
-            .clipShape(Capsule())
-
+            Text("主料与辅料去重统计，不含调味料").font(.caption).foregroundStyle(.secondary)
             HStack(spacing: 14) {
-                ForEach(segments) { seg in
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(seg.color)
-                            .frame(width: 6.5, height: 6.5)
-                        Text(seg.label)
-                            .foregroundStyle(QiShiColor.textSecondary)
-                        Text("\(seg.percent)%")
-                            .monospacedDigit()
-                            .fontWeight(.medium)
-                            .foregroundStyle(QiShiColor.textPrimary)
-                    }
-                    .font(.caption2)
+                Chart(groups) { stat in
+                    SectorMark(angle: .value("种数", stat.uniqueIngredientCount),
+                               innerRadius: .ratio(0.62), angularInset: groups.count > 1 ? 1 : 0)
+                        .cornerRadius(2)
+                        .foregroundStyle(stat.group.paletteColor)
+                        .opacity(selectedGroup == nil || stat.group == selectedGroup ? 1 : 0.38)
                 }
-                Spacer(minLength: 0)
-            }
-        }
-    }
-}
-
-private struct MacroBentoCard: View {
-    let title: String
-    let value: String
-    let accentColor: Color
-    let weeklyTotal: String?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 4) {
-                Circle()
-                    .fill(accentColor)
-                    .frame(width: 8, height: 8)
-                Text(title)
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(QiShiColor.textSecondary)
-                Spacer(minLength: 0)
-                if weeklyTotal != nil {
-                    Text("日均")
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(accentColor)
-                        .padding(.horizontal, 4)
-                        .padding(.vertical, 2)
-                        .background(accentColor.opacity(0.13), in: Capsule())
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    VStack(spacing: 2) {
+                        Text("\(current?.uniqueIngredientCount ?? summary.uniqueIngredientCount)").font(.title2.weight(.medium))
+                        Text(current?.group.shortTitle ?? "种食材").font(.caption2).foregroundStyle(.secondary)
+                    }.allowsHitTesting(false)
                 }
-            }
-
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(value)
-                    .font(QiShiTypography.font(.titleEditorial, locale: Locale(identifier: "zh-Hans"), scaledSize: 22).weight(.semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(QiShiColor.textPrimary)
-                    .contentTransition(.numericText())
-                Text("g")
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(QiShiColor.textMuted)
-            }
-
-            if let weeklyTotal {
-                Text("累计 \(weeklyTotal) g")
-                    .font(.caption2)
-                    .monospacedDigit()
-                    .foregroundStyle(QiShiColor.textMuted)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-            }
-        }
-        .lineLimit(1)
-        .minimumScaleFactor(0.75)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 13)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(QiShiColor.surfaceRaised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
-        }
-        .qiShiShadow(.surfaceFloating)
-    }
-}
-
-/// 模仿右上角彩虹贴纸配色的多色分段条，段宽按食材种数动态加权。
-private struct RainbowSpectrumRibbon: View {
-    let stats: [MealBalanceGroupStat]
-
-    var body: some View {
-        let totalWeight = max(1, stats.reduce(0) { $0 + max(1, $1.uniqueIngredientCount) })
-
-        GeometryReader { proxy in
-            let gap: CGFloat = 3.5
-            let totalGap = CGFloat(max(0, stats.count - 1)) * gap
-            let usableWidth = max(0, proxy.size.width - totalGap)
-
-            HStack(spacing: gap) {
-                ForEach(stats) { stat in
-                    let ratio = CGFloat(max(1, stat.uniqueIngredientCount)) / CGFloat(totalWeight)
-                    Capsule()
-                        .fill(stat.group.paletteColor)
-                        .overlay(alignment: .top) {
-                            Capsule()
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color.white.opacity(0.38), .clear],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                                .frame(height: 4)
+                .overlay {
+                    GeometryReader { proxy in
+                        Color.clear.contentShape(Circle()).onTapGesture { point in
+                            let radius = min(proxy.size.width, proxy.size.height) / 2
+                            let dx = point.x - proxy.size.width / 2
+                            let dy = point.y - proxy.size.height / 2
+                            guard hypot(dx, dy) >= radius * 0.62 else { return }
+                            let turn = atan2(Double(dx), -Double(dy)) / (2 * Double.pi)
+                            let position = (turn < 0 ? turn + 1 : turn) * Double(summary.uniqueIngredientCount)
+                            var end = 0
+                            for stat in groups {
+                                end += stat.uniqueIngredientCount
+                                if position < Double(end) { toggle(stat.group); break }
+                            }
                         }
-                        .frame(width: max(12, usableWidth * ratio))
+                    }
+                }
+                VStack(spacing: 0) {
+                    ForEach(groups) { stat in
+                        Button { toggle(stat.group) } label: {
+                            HStack(spacing: 6) {
+                                Circle().fill(stat.group.paletteColor).frame(width: 10, height: 10)
+                                Text(stat.group.title).lineLimit(1).minimumScaleFactor(0.75)
+                                Spacer(minLength: 1)
+                                Text("\(stat.uniqueIngredientCount) 种").foregroundStyle(.secondary)
+                            }
+                            .font(.footnote).padding(.horizontal, 5).frame(minHeight: 32)
+                            .background(QiShiColor.surfaceCanvas.opacity(selectedGroup == stat.group ? 1 : 0),
+                                        in: RoundedRectangle(cornerRadius: 10))
+                            .contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityAddTraits(selectedGroup == stat.group ? .isSelected : [])
+                    }
+                }.frame(maxWidth: .infinity)
+            }
+        }
+        .padding(16).background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 20))
+    }
+
+    private func details(_ stat: MealBalanceGroupStat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("\(stat.group.title) · \(stat.uniqueIngredientCount) 种").font(.headline)
+            ForEach(stat.subcategories) { sub in
+                if stat.group == .meatPoultrySeafood {
+                    Text(sub.title).font(.caption).foregroundStyle(.secondary).padding(.top, 4)
+                }
+                ForEach(sub.ingredients) { entry in
+                    VStack(spacing: 0) {
+                        Button {
+                            expandedItem = expandedItem == entry.id ? nil : entry.id
+                        } label: {
+                            HStack {
+                                Text(entry.emoji + " " + entry.ingredientName)
+                                if scope == .week {
+                                    Text("\(Set(entry.sources.map(\.date)).count) 天").foregroundStyle(.secondary)
+                                } else if let dish = entry.dishNames.first, !dish.contains(entry.ingredientName) {
+                                    Text(dish).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                Image(systemName: expandedItem == entry.id ? "chevron.up" : "chevron.down")
+                                    .font(.caption2).foregroundStyle(.secondary)
+                            }.frame(minHeight: 44).contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                        if expandedItem == entry.id {
+                            ForEach(Array(entry.sources.sorted { $0.date < $1.date }.enumerated()), id: \.offset) { _, source in
+                                HStack {
+                                    Text(String(source.date.suffix(5)) + " · " + source.dish)
+                                    Spacer()
+                                    if let grams = source.grams {
+                                        Text("约 " + number(grams) + " g")
+                                    }
+                                }.font(.caption).foregroundStyle(.secondary).padding(.bottom, 10)
+                            }
+                        }
+                    }.font(.subheadline).padding(.horizontal, 12)
+                        .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
                 }
             }
         }
-        .frame(height: 10)
-        .clipShape(Capsule())
-        .animation(.spring(response: 0.34, dampingFraction: 0.8), value: stats.map(\.uniqueIngredientCount))
     }
-}
 
-private extension MealNutritionMetric {
-    var tint: Color {
-        switch self {
-        case .energy: QiShiColor.brandPrimary
-        case .protein: QiShiColor.mealBalanceMeat
-        case .carbs: QiShiColor.mealBalanceGrains
-        case .fat: QiShiColor.mealBalanceEggs
-        }
+    private func number(_ value: Double) -> String {
+        value.formatted(.number.precision(.fractionLength(0...1)))
     }
-}
 
-private struct WeeklyNutritionStrip: View {
-    let selectedDate: Date
-    let points: [MealDailyDiversityPoint]
-    let metric: MealNutritionMetric
+    private func average(_ key: MealNutritionMetric) -> String {
+        let values = activeSummary.dailyPoints.compactMap { $0.nutrients[key] }
+        guard !values.isEmpty else { return "—" }
+        let mean = values.reduce(0, +) / Double(values.count)
+        return key == .energy ? "约 " + number(mean.rounded()) + " kcal" : number(mean) + " g"
+    }
 
-    private static let weekdayLabels = ["一", "二", "三", "四", "五", "六", "日"]
+    private var nutrition: some View {
+        let week = scope == .week
+        let brand = QiShiColor.brandPrimary
+        let keys: [MealNutritionMetric] = [.protein, .carbs, .fat, .fiber]
+        return VStack(spacing: 12) {
+            HStack {
+                Text(week ? "记录日均值" : "营养估算").font(.headline)
+                Spacer()
+                Button { if week { metric = nil } } label: {
+                    Text(average(.energy)).font(.subheadline.weight(.medium)).foregroundStyle(brand)
+                        .padding(8).background(brand.opacity(week && metric == nil ? 0.08 : 0), in: Capsule())
+                }.buttonStyle(.plain).allowsHitTesting(week)
+            }
+            HStack(spacing: 3) {
+                ForEach(keys, id: \.self) { key in
+                    Button { if week { metric = metric == key ? nil : key } } label: {
+                        VStack(spacing: 6) {
+                            Text(key.rawValue).font(.caption).foregroundStyle(.secondary)
+                            Text(average(key)).font(.body).foregroundStyle(metric == key ? brand : QiShiColor.textPrimary)
+                        }.lineLimit(1).minimumScaleFactor(0.7).padding(.vertical, 9).frame(maxWidth: .infinity)
+                            .background(brand.opacity(metric == key ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 12))
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain).allowsHitTesting(week).accessibilityAddTraits(metric == key ? .isSelected : [])
+                    .accessibilityIdentifier("meal-metric-\(String(describing: key))")
+                }
+            }
+            if week {
+                Divider()
+                weeklyChart(metric ?? .energy)
+            }
+        }.padding(16).overlay(RoundedRectangle(cornerRadius: 20).stroke(QiShiColor.borderSubtle))
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: metric)
+    }
 
-    private var weekDays: [(label: String, key: String, value: Double?, isSelected: Bool)] {
+    private func weeklyChart(_ key: MealNutritionMetric) -> some View {
         var cal = Calendar.autoupdatingCurrent
         cal.firstWeekday = 2
         let dates = WeeklyCalendarDates(calendar: cal)
         let start = dates.week(selectedDate)
-        let selectedKey = MealLocalDateFormatter.localDateString(from: selectedDate, in: cal)
-        let map = Dictionary(uniqueKeysWithValues: points.map { ($0.localDate, $0) })
-
-        return (0..<7).map { offset in
-            let day = dates.adding(offset, to: start)
-            let key = MealLocalDateFormatter.localDateString(from: day, in: cal)
-            return (
-                label: Self.weekdayLabels[offset],
-                key: key,
-                value: map[key]?.nutrients[metric],
-                isSelected: key == selectedKey
-            )
+        let values: [Double?] = (0..<7).map { index in
+            let day = MealLocalDateFormatter.localDateString(from: dates.adding(index, to: start), in: cal)
+            return activeSummary.dailyPoints.first { $0.localDate == day }?.nutrients[key]
         }
-    }
-
-    var body: some View {
-        let items = weekDays
-        let peak = items.compactMap(\.value).max() ?? 0
-
-        HStack(alignment: .bottom, spacing: 8) {
-            ForEach(items, id: \.key) { item in
-                let fraction = peak > 0 ? (item.value ?? 0) / peak : 0
-                VStack(spacing: 5) {
-                    Text(item.value.map { $0.formatted(.number.precision(.fractionLength(0...1))) } ?? "—")
-                        .font(.caption2.weight(.medium))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.6)
-                        .contentTransition(.numericText())
-                        .foregroundStyle(item.value == nil ? QiShiColor.textMuted : QiShiColor.textPrimary)
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(item.value == nil ? QiShiColor.borderSubtle : metric.tint.opacity(item.isSelected ? 1 : 0.65))
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 3 + 36 * CGFloat(fraction))
-
-                    Text(item.label)
-                        .font(.system(size: 10.5, weight: item.isSelected ? .semibold : .regular))
-                        .foregroundStyle(item.isSelected ? QiShiColor.brandPrimary : QiShiColor.textMuted)
-                }
+        let peak = max(1, values.compactMap { $0 }.max() ?? 0)
+        let title = key == .energy ? "每日热量（kcal）" : "每日" + key.rawValue + "（g）"
+        return VStack(spacing: 10) {
+            HStack {
+                Text(title).font(.subheadline.weight(.medium))
+                Spacer()
+                Text("— 未记录").font(.caption).foregroundStyle(.secondary)
             }
-        }
-        .frame(minHeight: 72, alignment: .bottom)
-    }
-}
-
-/// 轻量的食材溯源标签列表（食材名 + 来自某道菜）。
-private struct FlowIngredientTags: View {
-    let entries: [MealBalanceIngredientEntry]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(entries) { entry in
-                HStack(spacing: 6) {
-                    Text(entry.emoji)
-                        .font(.caption)
-                    Text(entry.ingredientName)
-                        .font(.subheadline)
-                        .foregroundStyle(QiShiColor.textPrimary)
-                    if entry.occurrences > 1 {
-                        Text("×\(entry.occurrences)")
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(QiShiColor.textSecondary)
-                    }
-                    Text("·")
-                        .font(.caption)
-                        .foregroundStyle(QiShiColor.textMuted)
-                    Text(entry.dishNames.joined(separator: "、"))
-                        .font(.caption)
-                        .foregroundStyle(QiShiColor.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(0..<7, id: \.self) { i in
+                    VStack(spacing: 5) {
+                        if let value = values[i] {
+                            Text(number(key == .energy ? value.rounded() : value)).lineLimit(1).minimumScaleFactor(0.65)
+                            UnevenRoundedRectangle(topLeadingRadius: 5, topTrailingRadius: 5)
+                                .fill(QiShiColor.brandPrimary.opacity(0.72))
+                                .frame(width: 15, height: CGFloat(value / peak) * 72)
+                        } else {
+                            Text("—").foregroundStyle(.secondary)
+                        }
+                        Divider()
+                        Text(["一","二","三","四","五","六","日"][i]).foregroundStyle(.secondary)
+                    }.font(.caption2).frame(maxWidth: .infinity)
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: QiShiRadius.controlSmall, style: .continuous))
-            }
+            }.frame(height: 116, alignment: .bottom)
         }
     }
 }

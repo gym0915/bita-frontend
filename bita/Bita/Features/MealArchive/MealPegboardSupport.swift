@@ -158,8 +158,8 @@ enum MealWallLayoutEngine {
 
     static let horizontalPadding: CGFloat = 14
     static let topDateKeepOutBottom: CGFloat = 68
-    static let topRainbowKeepOutWidth: CGFloat = 104
-    static let topRainbowKeepOutHeight: CGFloat = 102
+    static let topRainbowKeepOutWidth: CGFloat = 176
+    static let topRainbowKeepOutHeight: CGFloat = 48
     static let stickerExtraBottomHeight: CGFloat = 34
     static let bottomBoardPadding: CGFloat = 128
 

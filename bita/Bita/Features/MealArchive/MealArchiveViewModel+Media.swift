@@ -281,7 +281,10 @@ extension MealArchiveViewModel {
         if let selectedDate {
             invalidateDayCache(for: selectedDate, calendar: selectedCalendar)
         }
-        if usesOriginal {
+        if usesServerAnalysis, photos.first(where: { $0.id == id })?.edible == false {
+            mealJobs?.cancel(targetID: id, targetType: .meal, jobType: .platingRecognition)
+            mealJobs?.startMeal(id)
+        } else if usesOriginal {
             mealJobs?.cancel(targetID: id, targetType: .meal, jobType: .platingRecognition)
         } else {
             startPlatingRecognition(id: id, force: true)
