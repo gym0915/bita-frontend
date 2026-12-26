@@ -54,96 +54,119 @@ struct RecipeLibraryView: View {
         generation.isActive || !generation.failedTasks.isEmpty || viewModel.finishingGeneration != nil
     }
 
+    private var isFixedEmptyState: Bool {
+        viewModel.phase == .empty
+            && !isBootstrapping
+            && !showsGenerationCard
+            && generation.pendingSelection == nil
+            && generation.rejectedEntry == nil
+    }
+
     private var displayedRecipes: [Recipe] {
         viewModel.visibleRecipes.filter { $0.id != viewModel.finishingGeneration?.recipeID }
     }
 
     var body: some View {
-        QiShiCollapsingNavigation(collapseDistance: headerCollapseDistance, showsTabs: showsLibraryControls,
-                                  onTopChange: onPinnedTabTopChange) {
-            navigationHeader
-        } tabs: {
-            categoryTabs
-        } content: { headerInset in
-            GeometryReader { geometry in
-                ScrollViewReader { proxy in
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            triageBanners
-                            generationCard
-                            libraryContent(width: geometry.size.width, viewportHeight: geometry.size.height)
-                            if hasMoreRecipes && !displayedRecipes.isEmpty {
-                                Color.clear
-                                    .frame(height: 1)
-                                    .accessibilityHidden(true)
-                                    .onScrollVisibilityChange(threshold: 0.01) { isTailVisible = $0 }
-                                    .onDisappear { isTailVisible = false }
-                                    .task(id: PaginationRequest(
-                                        isActive: isSectionActive && scenePhase == .active && isTailVisible,
-                                        recipeCount: displayedRecipes.count
-                                    )) {
-                                        guard isSectionActive, scenePhase == .active, isTailVisible else { return }
-                                        await onLoadMore()
+        Group {
+            if isFixedEmptyState {
+                VStack(spacing: 0) {
+                    navigationHeader
+                    emptyLibraryStateView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .onAppear {
+                    headerCollapseDistance = 0
+                    onPinnedTabTopChange(nil)
+                    onBottomNavigationVisibilityChange(true)
+                }
+            } else {
+                QiShiCollapsingNavigation(collapseDistance: headerCollapseDistance, showsTabs: showsLibraryControls,
+                                          onTopChange: onPinnedTabTopChange) {
+                    navigationHeader
+                } tabs: {
+                    categoryTabs
+                } content: { headerInset in
+                    GeometryReader { geometry in
+                        ScrollViewReader { proxy in
+                            ScrollView {
+                                VStack(alignment: .leading, spacing: 0) {
+                                    triageBanners
+                                    generationCard
+                                    libraryContent(width: geometry.size.width, viewportHeight: geometry.size.height)
+                                    if hasMoreRecipes && !displayedRecipes.isEmpty {
+                                        Color.clear
+                                            .frame(height: 1)
+                                            .accessibilityHidden(true)
+                                            .onScrollVisibilityChange(threshold: 0.01) { isTailVisible = $0 }
+                                            .onDisappear { isTailVisible = false }
+                                            .task(id: PaginationRequest(
+                                                isActive: isSectionActive && scenePhase == .active && isTailVisible,
+                                                recipeCount: displayedRecipes.count
+                                            )) {
+                                                guard isSectionActive, scenePhase == .active, isTailVisible else { return }
+                                                await onLoadMore()
+                                            }
                                     }
+                                }
+                                .frame(maxWidth: .infinity,
+                                       minHeight: showsLibraryControls ? max(0, geometry.size.height - headerInset) : 0,
+                                       alignment: .top)
+                                .padding(.bottom, headerCollapseDistance)
+                                .qiShiCollapsingScrollContent()
                             }
-                        }
-                        .frame(maxWidth: .infinity,
-                               minHeight: showsLibraryControls ? max(0, geometry.size.height - headerInset) : 0,
-                               alignment: .top)
-                        .padding(.bottom, headerCollapseDistance)
-                        .qiShiCollapsingScrollContent()
-                    }
-                    .qiShiStaggerContainer(active: isLibraryTabSelected, interrupted: entranceInterrupted, replay: entranceReplay)
-                    .onScrollPhaseChange { _, phase in
-                        if phase == .interacting { entranceInterrupted = true }
-                    }
-                    .qiShiCollapsingRefresh(topInset: headerInset,
-                                           collapseDistance: $headerCollapseDistance,
-                                           contentSelection: viewModel.selectedCategory.map { AnyHashable($0) },
-                                           action: {
-                                               await onRefresh()
-                                               if !Task.isCancelled { mediaRefresh += 1 }
-                                           })
-                    .modifier(BottomNavigationScrollObserver(onChange: onBottomNavigationVisibilityChange))
-                    .scrollIndicators(.hidden)
-                    .scrollPosition($scrollPosition)
-                    .scrollDismissesKeyboard(.interactively)
-                    .onScrollGeometryChange(for: Bool.self) { geometry in
-                        geometry.contentOffset.y + geometry.contentInsets.top >= QiShiSpacing.xSmall
-                    } action: { _, isNearNavigation in
-                        onSearchButtonVisibilityChanged(showsLibraryControls && isNearNavigation)
-                    }
-                    .accessibilityIdentifier("recipe-library-scroll")
-                    .onChange(of: viewModel.phase) { _, phase in
-                        guard phase == .empty else { return }
-                        searchIsFocused = false
-                        onSearchButtonVisibilityChanged(false)
-                    }
-                    .onChange(of: showsLibraryControls) { _, visible in
-                        guard !visible else { return }
-                        headerCollapseDistance = 0
-                        scrollPosition.scrollTo(edge: .top)
-                        onBottomNavigationVisibilityChange(true)
-                    }
-                    .onChange(of: searchFocusRequest) { _, _ in
-                        headerCollapseDistance = 0
-                        proxy.scrollTo("library-search", anchor: .top)
-                        searchIsFocused = true
-                    }
-                    .onChange(of: viewModel.selectedCategory) { _, category in
-                        let collapseDistance = headerCollapseDistance
-                        Task { @MainActor in
-                            await Task.yield()
-                            guard viewModel.selectedCategory == category else { return }
-                            if collapseDistance > 0 {
-                                scrollPosition.scrollTo(y: collapseDistance)
-                            } else {
+                            .qiShiStaggerContainer(active: isLibraryTabSelected, interrupted: entranceInterrupted, replay: entranceReplay)
+                            .onScrollPhaseChange { _, phase in
+                                if phase == .interacting { entranceInterrupted = true }
+                            }
+                            .qiShiCollapsingRefresh(topInset: headerInset,
+                                                   collapseDistance: $headerCollapseDistance,
+                                                   contentSelection: viewModel.selectedCategory.map { AnyHashable($0) },
+                                                   action: {
+                                                       await onRefresh()
+                                                       if !Task.isCancelled { mediaRefresh += 1 }
+                                                   })
+                            .modifier(BottomNavigationScrollObserver(onChange: onBottomNavigationVisibilityChange))
+                            .scrollIndicators(.hidden)
+                            .scrollPosition($scrollPosition)
+                            .scrollDismissesKeyboard(.interactively)
+                            .onScrollGeometryChange(for: Bool.self) { geometry in
+                                geometry.contentOffset.y + geometry.contentInsets.top >= QiShiSpacing.xSmall
+                            } action: { _, isNearNavigation in
+                                onSearchButtonVisibilityChanged(showsLibraryControls && isNearNavigation)
+                            }
+                            .accessibilityIdentifier("recipe-library-scroll")
+                            .onChange(of: viewModel.phase) { _, phase in
+                                guard phase == .empty else { return }
+                                searchIsFocused = false
+                                onSearchButtonVisibilityChanged(false)
+                            }
+                            .onChange(of: showsLibraryControls) { _, visible in
+                                guard !visible else { return }
+                                headerCollapseDistance = 0
                                 scrollPosition.scrollTo(edge: .top)
+                                onBottomNavigationVisibilityChange(true)
                             }
-                            await Task.yield()
-                            guard viewModel.selectedCategory == category, isSectionActive else { return }
-                            entranceInterrupted = false
-                            entranceReplay += 1
+                            .onChange(of: searchFocusRequest) { _, _ in
+                                headerCollapseDistance = 0
+                                proxy.scrollTo("library-search", anchor: .top)
+                                searchIsFocused = true
+                            }
+                            .onChange(of: viewModel.selectedCategory) { _, category in
+                                let collapseDistance = headerCollapseDistance
+                                Task { @MainActor in
+                                    await Task.yield()
+                                    guard viewModel.selectedCategory == category else { return }
+                                    if collapseDistance > 0 {
+                                        scrollPosition.scrollTo(y: collapseDistance)
+                                    } else {
+                                        scrollPosition.scrollTo(edge: .top)
+                                    }
+                                    await Task.yield()
+                                    guard viewModel.selectedCategory == category, isSectionActive else { return }
+                                    entranceInterrupted = false
+                                    entranceReplay += 1
+                                }
+                            }
                         }
                     }
                 }
@@ -482,22 +505,8 @@ struct RecipeLibraryView: View {
         case .empty where showsGenerationCard:
             EmptyView()
         case .empty:
-            QiShiStateView(
-                kind: .empty,
-                illustration: .emptyRecipes,
-                title: "recipeLibrary.empty.title",
-                message: "recipeLibrary.empty.message",
-                actionTitle: onAddRecipe == nil ? nil : "recipeLibrary.empty.action",
-                actionAccessibilityIdentifier: "recipe-library-empty-action",
-                action: onAddRecipe.map { add in
-                    {
-                        session.emitFeedback(.selection)
-                        add()
-                    }
-                }
-            )
-            .frame(minHeight: viewportHeight, alignment: .center)
-            .accessibilityIdentifier("recipe-library-empty")
+            emptyLibraryStateView
+                .frame(minHeight: viewportHeight, alignment: .center)
         case .failure:
             QiShiStateView(
                 kind: .error,
@@ -509,6 +518,24 @@ struct RecipeLibraryView: View {
             .frame(maxHeight: .infinity)
             .accessibilityIdentifier("recipe-library-error")
         }
+    }
+
+    private var emptyLibraryStateView: some View {
+        QiShiStateView(
+            kind: .empty,
+            illustration: .emptyRecipes,
+            title: "recipeLibrary.empty.title",
+            message: "recipeLibrary.empty.message",
+            actionTitle: onAddRecipe == nil ? nil : "recipeLibrary.empty.action",
+            actionAccessibilityIdentifier: "recipe-library-empty-action",
+            action: onAddRecipe.map { add in
+                {
+                    session.emitFeedback(.selection)
+                    add()
+                }
+            }
+        )
+        .accessibilityIdentifier("recipe-library-empty")
     }
 
     private var singleColumnContent: some View {
