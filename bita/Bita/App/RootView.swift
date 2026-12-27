@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖账号作用域、同步、媒体下载和业务视图模型。
+ * [INPUT]: 依赖共享缩放转场。依赖账号作用域、同步、媒体下载和业务视图模型。
  * [OUTPUT]: 提供应用根视图 RootView。
- * [POS]: 装配首页与账号导航，显示入谱提交提示并维护媒体缓存。
+ * [POS]: 装配首页与设置页缩放转场，显示入谱提交提示并维护媒体缓存。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -45,6 +45,7 @@ struct RootView: View {
     @State private var mealArchive: MealArchiveViewModel
     @State private var mealLanding: PhotoLanding?
     @State private var mealStickerRevealTask: Task<Void, Never>?
+    @Namespace private var settingsNamespace
     @Namespace private var cameraPresentationNamespace
     @Namespace private var mealLandingNamespace
 
@@ -372,7 +373,8 @@ struct RootView: View {
                 .padding(.top, AppSpacing.small)
             }
         }
-        .fullScreenCover(isPresented: mealCaptureBinding, onDismiss: {
+        .zoomFullScreenCover(in: cameraPresentationNamespace, isPresented: presentationBinding(for: .mealCapture),
+                             interactiveDismissDisabled: true, onDismiss: {
             mealCaptureDate = nil
         }) {
             RootMealCaptureFlowView(
@@ -387,8 +389,6 @@ struct RootView: View {
                 },
                 onDismiss: { router.presentedSheet = nil }
             )
-            .navigationTransition(.zoom(sourceID: "meal-camera", in: cameraPresentationNamespace))
-            .interactiveDismissDisabled()
         }
         .sheet(isPresented: pushPrePromptBinding) {
             NotificationPrePromptSheet(
@@ -438,10 +438,10 @@ struct RootView: View {
         toastCenter.dismissCompletedRecipe(reduceMotion: reduceMotion)
     }
 
-    private var mealCaptureBinding: Binding<Bool> {
+    private func presentationBinding(for sheet: AppSheet) -> Binding<Bool> {
         Binding(
-            get: { router.presentedSheet == .mealCapture },
-            set: { if !$0 { router.presentedSheet = nil } }
+            get: { router.presentedSheet == sheet },
+            set: { if !$0 && router.presentedSheet == sheet { router.presentedSheet = nil } }
         )
     }
 
@@ -681,6 +681,7 @@ struct RootView: View {
                 // 固定顶栏位于栏目切换区域外，由首页容器持续持有。
                 .overlay(alignment: .top) {
                     RootSectionNavigationBar(
+                        settingsNamespace: settingsNamespace,
                         section: section,
                         router: router,
                         chromeState: chromeState,
@@ -691,6 +692,17 @@ struct RootView: View {
                 }
                 .background(AppPaperTextureBackground())
                 .containerBackground(.clear, for: .navigation)
+            }
+            .zoomFullScreenCover(in: settingsNamespace, isPresented: presentationBinding(for: .settings)) {
+                NavigationStack {
+                    SettingsView(
+                        dependencies: dependencies,
+                        recipeSync: recipeSync,
+                        mediaUpload: mediaUpload,
+                        onRetryMealSync: { accountScope?.retryMealSync() },
+                        onBack: { router.presentedSheet = nil }
+                    )
+                }
             }
             .scrollEdgeEffectHidden(section == .home || section == .cookingList || section == .calendar, for: [.top, .bottom])
             .environment(session)
@@ -737,16 +749,6 @@ struct RootView: View {
                                    onDisplayDownloadFailure: showSyncErrorToast,
                                    onRefresh: refreshDetail,
                                    onBack: { router.pop(in: section) })
-                case .settings:
-                    NavigationStack {
-                        SettingsView(
-                            dependencies: dependencies,
-                            recipeSync: recipeSync,
-                            mediaUpload: mediaUpload,
-                            onRetryMealSync: { accountScope?.retryMealSync() },
-                            onBack: { router.pop(in: section) }
-                        )
-                    }
                 }
             }
             .environment(session)

@@ -56,6 +56,10 @@ struct CookingShoppingView: View {
     @State private var shoppingSortOverrides: [CookingList.ShoppingItemID: Bool] = [:]
     @State private var shoppingSortTasks: [CookingList.ShoppingItemID: Task<Void, Never>] = [:]
 
+    private static let leadingColumnWidth = AppTouchTarget.minimum
+    private static let trailingControlWidth = AppLibraryControls.touchMinimumHeight
+    private static let rowColumnSpacing = AppSpacing.xSmall
+
     var body: some View {
         LazyVStack(alignment: .leading, spacing: AppSpacing.small) {
             let groups = shoppingGroups
@@ -136,13 +140,13 @@ struct CookingShoppingView: View {
         let checkboxVerticalInset = (AppTouchTarget.minimum - AppIconSize.medium) / 2
 
         return VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
-            HStack(alignment: .top, spacing: AppSpacing.xSmall) {
+            HStack(alignment: .top, spacing: Self.rowColumnSpacing) {
                 Button {
                     toggleShoppingItem(item, isChecked: isChecked)
                 } label: {
-                    HStack(alignment: .top, spacing: AppSpacing.xSmall) {
+                    HStack(alignment: .top, spacing: Self.rowColumnSpacing) {
                         shoppingCheckbox(isChecked)
-                            .frame(width: AppTouchTarget.minimum, height: AppIconSize.medium)
+                            .frame(width: Self.leadingColumnWidth, height: AppIconSize.medium)
 
                         VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                             ViewThatFits(in: .horizontal) {
@@ -206,13 +210,15 @@ struct CookingShoppingView: View {
                         }
                     }
                 }
-                .padding(.leading, AppSpacing.xLarge)
+                .padding(.leading, Self.leadingColumnWidth + Self.rowColumnSpacing)
+                .padding(.trailing, Self.trailingControlWidth + Self.rowColumnSpacing)
                 .overlay(alignment: .leading) {
                     Rectangle()
                         .fill(AppColor.borderSubtle)
                         .frame(width: AppBorder.hairline)
+                        .frame(width: Self.leadingColumnWidth, alignment: .center)
+                        .accessibilityHidden(true)
                 }
-                .padding(.leading, AppSpacing.xSmall)
                 .accessibilityIdentifier("cooking-shopping-source-list-" + shoppingItemSuffix(item))
             }
         }
@@ -306,8 +312,7 @@ struct CookingShoppingView: View {
             Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                 .font(.caption2)
                 .foregroundStyle(AppColor.textSecondary)
-                .frame(width: AppLibraryControls.touchMinimumHeight,
-                       height: AppLibraryControls.touchMinimumHeight)
+                .frame(width: Self.trailingControlWidth, height: Self.trailingControlWidth)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -324,13 +329,17 @@ struct CookingShoppingView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let amount {
                     Text(amount)
+                        .monospacedDigit()
                         .fixedSize()
                 }
             }
 
             VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
                 Text(recipeName)
-                if let amount { Text(amount) }
+                if let amount {
+                    Text(amount)
+                        .monospacedDigit()
+                }
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)

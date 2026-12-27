@@ -34,7 +34,7 @@ struct MealTimezoneAndMetadataTests {
                                                            emoji: nil, estimatedRetainedGrams: nil,
                                                            estimatedEatenGrams: nil, eaten: true, isDeleted: false,
                                                            nutrition: .unknown, assumption: nil, role: "main")
-        let food = MealNutritionSnapshot.Food(id: UUID(), name: "番茄", category: "vegetables",
+        let food = MealNutritionSnapshot.Food(id: UUID(), name: "番茄",
                                               emoji: nil, quantityText: nil, estimatedGrams: nil,
                                               estimatedEatenGrams: nil, eaten: true, isDeleted: false,
                                               ingredients: [ingredient], nutrition: .unknown, assumption: nil)

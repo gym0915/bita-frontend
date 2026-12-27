@@ -7,6 +7,7 @@
 - LocalImageView.swift 按文件 URL 或食谱引用加载图片。同时提供食物图片尺寸与加载骨架。
 - AssetTrayPicker.swift 提供品牌色分类胶囊栏与固定多行可视窗纵向物料网格。
 - Button.swift 定义按钮角色、尺寸和按压样式。
+- ZoomTransition.swift 使用同一命名空间匹配入口与全屏页面，统一缩放和返回行为。
 - CircularNavigationControl.swift 绘制圆形导航控件。
 - ConfirmSheet.swift 提供暖纸风格通用底部确认与提示抽屉，替代系统 Alert。
 - ProgressiveSheet.swift 定义渐进披露抽屉阶段、跨屏半屏起跳策略与 progressiveSheet 修饰器，统一概览半屏到详情全屏交互。

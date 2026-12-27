@@ -245,7 +245,7 @@ extension AppDependencies {
         let date = Date()
         let calendar = Calendar.autoupdatingCurrent
         let totals = MealNutritionSnapshot.Nutrition(energyKcal: 100, proteinG: 3, fatG: 1, carbsG: 20, fiberG: 1)
-        var food = MealNutritionSnapshot.Food(id: UUID(), name: "米饭", category: "grains_tubers",
+        var food = MealNutritionSnapshot.Food(id: UUID(), name: "米饭",
             emoji: nil, quantityText: "一碗", estimatedGrams: 100, estimatedEatenGrams: 100,
             eaten: true, isDeleted: false, ingredients: [], nutrition: totals, assumption: nil)
         if ProcessInfo.processInfo.arguments.contains("--balance-ingredients") {
@@ -359,9 +359,9 @@ private struct MealFoodLayoutFixture: ObjectRecognizing, MealEditing {
     func streamMealAnalysis(in image: Data) async throws -> AsyncThrowingStream<MealAnalysisEvent, Error> {
         let nutrition = ObjectRecognition.Food.Nutrition(energyKcal: 1, carbsG: 1, proteinG: 1, fatG: 0, fiberG: 0)
         let foods = [
-            ObjectRecognition.Food(name: "番茄鸡蛋汤", category: "soup", emoji: "🥣", structuredQuantity: .init(value: 1, unit: "pot", size: "large"), servingG: 100,
+            ObjectRecognition.Food(name: "番茄鸡蛋汤", emoji: "🥣", structuredQuantity: .init(value: 1, unit: "pot", size: "large"), servingG: 100,
                 ingredients: [.init(name: "番茄", category: "vegetables", emoji: "🍅", estimatedGrams: 50)], nutrition: nutrition, cookingMethod: "boil"),
-            ObjectRecognition.Food(name: "米饭", category: "staple", emoji: "🍚", structuredQuantity: .init(value: 1, unit: "bowl", size: nil), servingG: 100,
+            ObjectRecognition.Food(name: "米饭", emoji: "🍚", structuredQuantity: .init(value: 1, unit: "bowl", size: nil), servingG: 100,
                 ingredients: [.init(name: "大米", category: "grains_tubers", emoji: "🍚", estimatedGrams: 100)], nutrition: nutrition, cookingMethod: "steam")
         ]
         var recognition = ObjectRecognition(name: "一餐", edible: true)

@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、AppStageTrayScaffold、AppAssetTrayPicker、AppMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
- * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（物理因果水波折射与微色散提取过渡页，保留旧版涟漪、液态流动与贴纸描光备选）。
+ * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（清透物理水面光学提取过渡页，保留旧版涟漪、液态流动与贴纸描光备选）。
  * [POS]: 食谱详情与食记详情共用的纯器皿选盘与食物提取界面。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -446,7 +446,7 @@ struct PlatePickerView: View {
     }
 }
 
-/// 提取过渡页的主体特效。默认物理因果水波折射与比例微色散，保留原版液态涟漪、低频液态流动与贴纸描光，修改 `current` 即可随时切换。
+/// 提取过渡页的主体特效。默认清透物理水面光学（Snell 折射、视差焦散与天光高光），保留原版液态涟漪、低频液态流动与贴纸描光，修改 `current` 即可随时切换。
 enum PlatingPreparationEffect {
     case causalRipple
     case liquidRipple

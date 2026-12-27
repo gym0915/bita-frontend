@@ -1,6 +1,6 @@
 /**
  * [INPUT]: depends on metal_stdlib and SwiftUI/SwiftUI_Metal.h
- * [OUTPUT]: provides dissolveVertex/dissolveFragment and stitchable shaders recognitionGlare, latticeOrbit, edibleSparkleBreath, edibleCausalRipple, edibleLiquidFlow, edibleStickerLift, edibleLiquidRipple (rollback option), walnutLacquerShutter
+ * [OUTPUT]: provides dissolveVertex/dissolveFragment and stitchable shaders recognitionGlare, latticeOrbit, edibleCausalRipple, edibleLiquidFlow, edibleStickerLift, edibleLiquidRipple (rollback option), walnutLacquerShutter
  * [POS]: unified GPU shader library for capture, subject extraction, and walnut lacquer shutter seal within Features/PhotoCapture
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -110,83 +110,83 @@ static float sparkleLayer(float2 pos, float cellSize, float time, float threshol
     return core * twinkle;
 }
 
-/// 可食部分提取中：流光星尘 + 呼吸柔光（纯 .colorEffect，预乘 Alpha 安全，透明区零发灰）。
-[[ stitchable ]] half4 edibleSparkleBreath(
-    float2 position,
-    half4 color,
-    float2 size,
-    float2 focusCenterNorm,
-    float focusRadiusNorm,
-    float time,
-    float reduceMotion
+// -------------------------------------------------------------------------
+// 可食部分提取水波高度场：多波列毛细重力波 + 域扰动微澜，全平面 C∞ 连续
+// -------------------------------------------------------------------------
+static float edibleWaterHeight(
+    float2 pos,
+    float2 center,
+    float focusRadius,
+    float minSide,
+    float time
 ) {
-    if (color.a <= 0.001h) { return half4(0.0h); }
+    // 起始相位略微前移，首帧即呈现自然晕开的清透涟漪
+    float t = max(time, 0.0f) + 0.62f;
 
-    float a = float(color.a);
-    float3 rgb = float3(color.rgb) / a;
+    // 1. 重叠因果水滴波列（3 组交错落点，波列相互干涉，全程无静止空窗）
+    const float period = 1.28f;
+    const float2 dropOffsets[5] = {
+        float2( 0.00f,  0.00f),
+        float2( 0.22f, -0.15f),
+        float2(-0.20f,  0.15f),
+        float2( 0.16f,  0.20f),
+        float2(-0.16f, -0.18f)
+    };
+    float wavelength = clamp(minSide * 0.108f, 26.0f, 38.0f);
+    float k = 6.2831853f / wavelength;
+    float speed = focusRadius * 0.88f;
 
-    float minSide = max(1.0f, min(size.x, size.y));
-    float2 center = focusCenterNorm * size;
-    float focusRadius = max(24.0f, focusRadiusNorm * minSide);
-    float2 delta = position - center;
-    float dist = length(delta);
+    float pulseIdx = floor(t / period);
+    float age0 = t - pulseIdx * period;
 
-    // 1. 焦外碗沿轻柔退后，突出碗内可食部分
-    float outsideMask = smoothstep(focusRadius * 0.85f, focusRadius * 1.28f, dist);
-    float insideMask = 1.0f - outsideMask;
-    float luma = dot(rgb, float3(0.299f, 0.587f, 0.114f));
-    rgb = mix(rgb, float3(luma) * 0.94f + 0.05f, outsideMask * 0.28f);
+    float h = 0.0f;
+    for (int j = 0; j < 3; j++) {
+        int idx = int(pulseIdx) - j;
+        if (idx < 0) { continue; }
+        float age = age0 + float(j) * period;
+        float2 dropCenter = center + dropOffsets[idx % 5] * focusRadius;
+        float2 d = pos - dropCenter;
 
-    if (reduceMotion > 0.5f) {
-        // 减少动态效果时保持静态柔和暖光聚焦
-        rgb = min(rgb + float3(1.0f, 0.97f, 0.91f) * (0.08f * insideMask), 1.0f);
-        return half4(half3(rgb * a), color.a);
+        // 双曲平滑半径确保圆心处梯度归零，消除中心针孔伪影
+        float r2 = dot(d, d);
+        float r = sqrt(r2 + 25.0f) - 5.0f;
+        float2 u = d / sqrt(r2 + 4.0f);
+
+        // 轻度流体相位扰动，使波环自然柔和而非机械同心圆
+        float organic = (2.6f * (u.x * u.x - u.y * u.y) * sin(t * 0.62f + float(idx) * 1.9f)
+                       + 2.2f * (2.0f * u.x * u.y) * cos(t * 0.48f - float(idx) * 2.3f))
+                       * smoothstep(10.0f, 46.0f, r);
+        float distBehind = speed * age - max(0.0f, r + organic);
+
+        // C2 平滑行波包络：波前柔顺过渡，波后携带 3-4 道水环，随后圆心自然归于平静
+        float leadEnv = smoothstep(-10.0f, 16.0f, distBehind);
+        if (leadEnv <= 0.001f) { continue; }
+        float tailDist = max(0.0f, distBehind - 12.0f);
+        float packetWidth = wavelength * 2.15f;
+        float tailEnv = exp(-(tailDist * tailDist) / (packetWidth * packetWidth));
+        float timeFade = smoothstep(0.0f, 0.14f, age) * exp(-age * 0.56f);
+        float radialSpread = rsqrt(1.0f + r / (focusRadius * 0.62f));
+
+        // 二阶 Stokes 波形（波峰紧致、波谷圆润）+ 轻度毛细色散
+        float phase = k * distBehind * (1.0f + 0.08f * exp(-tailDist / (wavelength * 1.3f)));
+        float stokes = sin(phase) + 0.24f * sin(2.0f * phase - 0.30f);
+        float dropCenterSoft = 1.0f - 0.22f * exp(-r2 / 140.0f);
+        h += stokes * leadEnv * tailEnv * timeFade * radialSpread * dropCenterSoft;
     }
 
-    // 2. 呼吸柔光（柔和由中心向外起伏的暖象牙金光晕）
-    float radialPhase = (dist / focusRadius) * 1.5f;
-    float breath = 0.5f + 0.5f * sin(time * 2.4f - radialPhase);
-    float softAura = (0.05f + 0.11f * breath) * insideMask * (1.0f - smoothstep(0.0f, focusRadius * 1.25f, dist) * 0.35f);
-    float3 warmAuraColor = float3(1.00f, 0.97f, 0.90f);
+    // 2. 持续流动的相位耦合微澜（打破网格规律，保持整片水膜灵动通透）
+    float2 p = pos - center;
+    float s1 = sin(dot(p, float2( 0.092f,  0.046f)) - t * 1.85f);
+    float s2 = sin(dot(p, float2(-0.064f,  0.114f)) - t * 2.25f + 1.3f);
+    float s3 = sin(dot(p, float2( 0.132f, -0.096f)) - t * 2.75f + 2.7f + 0.65f * s1);
+    float s4 = sin(dot(p, float2(-0.148f, -0.084f)) - t * 3.15f + 4.2f + 0.65f * s2);
+    float ambient = s1 * 0.34f + s2 * 0.28f + s3 * 0.22f + s4 * 0.16f + 0.18f * (s1 * s2 - s3 * s4);
+    float ambientMask = mix(0.55f, 1.0f, 1.0f - smoothstep(focusRadius * 0.85f, focusRadius * 1.38f, length(p)));
 
-    // 3. 45° 丝绒流光扫过（每 2.1 秒一轮，柔亮通透）
-    float interval = 2.1f;
-    float sweepDuration = 1.35f;
-    float phase = fmod(max(time, 0.0f), interval);
-    float sweepIntensity = 0.0f;
-    if (phase <= sweepDuration) {
-        float progress = (1.0f - cos(M_PI_F * clamp(phase / sweepDuration, 0.0f, 1.0f))) * 0.5f;
-        float2 dir = float2(0.70710678f, 0.70710678f);
-        float band = max(28.0f, minSide * 0.34f);
-        float reach = dot(size, abs(dir)) * 0.5f + band * 0.5f;
-        float t = (dot(position - size * 0.5f, dir) - mix(-reach, reach, progress)) / band + 0.5f;
-        sweepIntensity = (glareBump(t, 0.22f) + 0.36f * glareBump(t, 0.5f)) * (0.35f + 0.65f * insideMask);
-    }
-    float angle = atan2(delta.y, delta.x);
-    float3 velvetShimmer = float3(
-        1.00f,
-        0.96f + 0.04f * sin(angle * 2.0f + time * 1.8f),
-        0.89f + 0.09f * cos(angle * 2.0f - time * 1.5f)
-    );
-
-    // 4. 双尺度轻盈星尘微粒（缓慢向上微浮，流光扫过时顺势点亮）
-    float2 driftFine = position + float2(sin(time * 0.6f) * 3.0f, time * 7.5f);
-    float2 driftStar = position + float2(-cos(time * 0.45f) * 4.0f, time * 5.0f);
-    float fineSparkle = sparkleLayer(driftFine, 13.0f, time, 0.78f, false);
-    float starSparkle = sparkleLayer(driftStar, 24.0f, time + 1.7f, 0.86f, true);
-    float sparkleMask = insideMask * (0.42f + 0.58f * breath + 0.95f * sweepIntensity);
-    float sparkleTotal = (fineSparkle * 0.75f + starSparkle * 1.15f) * sparkleMask;
-
-    // 合成柔光 + 流光 + 星尘，使用柔和 screen 提亮避免过曝死白
-    float3 glow = warmAuraColor * softAura
-                + velvetShimmer * (sweepIntensity * 0.34f)
-                + float3(1.00f, 0.98f, 0.92f) * min(sparkleTotal * 0.82f, 0.92f);
-    rgb = 1.0f - (1.0f - rgb) * (1.0f - clamp(glow, 0.0f, 0.92f));
-
-    return half4(half3(rgb * a), color.a);
+    return h + ambient * (0.34f * ambientMask);
 }
 
-/// 可食部分提取中（默认）：物理因果阻尼水波折射 + 波高明暗浮雕 + 光学比例微色散（≤1.05pt，零油斑）。
+/// 可食部分提取中（默认）：清透物理水面光学——Snell 梯度折射 + 视差水下焦散 + 天光镜面高光 + 菲涅尔水膜。
 [[ stitchable ]] half4 edibleCausalRipple(
     float2 position,
     SwiftUI::Layer layer,
@@ -199,12 +199,10 @@ static float sparkleLayer(float2 pos, float cellSize, float time, float threshol
     float minSide = max(1.0f, min(size.x, size.y));
     float2 center = focusCenterNorm * size;
     float focusRadius = max(32.0f, focusRadiusNorm * minSide);
-    float2 delta = position - center;
-    float dist = length(delta);
-    float2 dir = dist > 0.001f ? (delta / dist) : float2(0.0f);
+    float distCenter = length(position - center);
 
-    // 焦外碗沿收敛遮罩
-    float outsideMask = smoothstep(focusRadius * 0.86f, focusRadius * 1.28f, dist);
+    // 焦外器皿沿平滑遮罩
+    float outsideMask = smoothstep(focusRadius * 0.88f, focusRadius * 1.36f, distCenter);
     float insideMask = 1.0f - outsideMask;
 
     if (reduceMotion > 0.5f) {
@@ -213,41 +211,27 @@ static float sparkleLayer(float2 pos, float cellSize, float time, float threshol
         float a = float(base.a);
         float3 rgb = float3(base.rgb) / a;
         float luma = dot(rgb, float3(0.299f, 0.587f, 0.114f));
-        rgb = mix(rgb, float3(luma) * 0.94f + 0.04f, outsideMask * 0.26f);
-        rgb = min(rgb + float3(1.000f, 0.972f, 0.922f) * (0.06f * insideMask), 1.0f);
+        rgb = mix(rgb, float3(luma) * 0.96f + 0.02f, outsideMask * 0.18f);
+        rgb = min(rgb + float3(0.985f, 0.996f, 0.985f) * (0.05f * insideMask), 1.0f);
         return half4(half3(rgb * a), base.a);
     }
 
-    // 1. 因果阻尼水波：每 2.3s 自动落一滴水（双波重叠消除循环跳变，波散后留 ~0.5s 静谧期）
-    const float period = 2.3f;
-    const float frequency = 14.0f;
-    const float decay = 3.2f;
-    float speed = focusRadius * 2.4f;
+    // 1. 中心差分 5 点采样获取精确水面坡度（统一驱动 Snell 折射与表面法线）
+    const float eps = 1.35f;
+    float hR = edibleWaterHeight(position + float2(eps, 0.0f), center, focusRadius, minSide, time);
+    float hL = edibleWaterHeight(position - float2(eps, 0.0f), center, focusRadius, minSide, time);
+    float hD = edibleWaterHeight(position + float2(0.0f, eps), center, focusRadius, minSide, time);
+    float hU = edibleWaterHeight(position - float2(0.0f, eps), center, focusRadius, minSide, time);
+    float2 grad = float2(hR - hL, hD - hU) / (2.0f * eps);
+    float slopeMag = length(grad);
+    float3 N = normalize(float3(-grad.x * 3.25f, -grad.y * 3.25f, 1.0f));
 
-    float t = max(time, 0.0f);
-    float pulseIdx = floor(t / period);
-    float age0 = t - pulseIdx * period;
-    float delay = dist / speed;
-
-    float waveHeight = 0.0f;
-    for (int j = 0; j < 2; j++) {
-        int idx = int(pulseIdx) - j;
-        if (idx < 0) { continue; }
-        float age = age0 + float(j) * period;
-        float localTime = age - delay;
-        if (localTime <= 0.0f) { continue; }
-        float onset = smoothstep(0.0f, 0.025f, localTime);
-        waveHeight += sin(frequency * localTime) * exp(-decay * localTime) * onset;
-    }
-
-    // 2. 空间衰减 + 圆心平滑过零 + 外框 12pt 防硬切
-    float centerSmooth = smoothstep(0.0f, 10.0f, dist);
-    float spatialDecay = exp(-dist / (focusRadius * 1.75f));
+    // 2. Snell 折射位移（沿负梯度聚散，外沿与容器边界平滑收敛避免器皿剪影凹凸或硬切）
     float edgeDist = min(min(position.x, size.x - position.x), min(position.y, size.y - position.y));
-    float boxFade = smoothstep(0.0f, 12.0f, edgeDist);
-
-    float shapedWave = waveHeight * spatialDecay * centerSmooth * boxFade;
-    float2 disp = dir * (shapedWave * 13.5f);
+    float boxFade = smoothstep(0.0f, 16.0f, edgeDist);
+    float2 rawDisp = -grad * (44.0f * mix(0.18f, 1.0f, insideMask) * boxFade);
+    float rawLen = length(rawDisp);
+    float2 disp = rawLen > 0.0001f ? rawDisp * ((12.5f * tanh(rawLen / 12.5f)) / rawLen) : float2(0.0f);
     float2 sampleG = position + disp;
 
     half4 base = layer.sample(sampleG);
@@ -255,28 +239,59 @@ static float sparkleLayer(float2 pos, float cellSize, float time, float threshol
     float a = float(base.a);
     float3 rgb = float3(base.rgb) / a;
 
-    // 3. 光学比例微色散：严格随折射位移比例展开（静止区自动归零，上限 1.05pt，外缘零溢色）
+    // 3. 清水光学比例微色散（仅在陡峭水波斜坡展开，外缘零溢色）
     float dispLen = length(disp);
-    float chromaPx = min(dispLen * 0.10f * mix(0.35f, 1.0f, insideMask), 1.05f);
+    float chromaPx = min(dispLen * 0.11f * mix(0.25f, 1.0f, insideMask), 1.0f);
     if (chromaPx > 0.08f) {
         float2 chromaVec = (disp / dispLen) * chromaPx;
         half4 cR = layer.sample(sampleG + chromaVec);
         half4 cB = layer.sample(sampleG - chromaVec);
-        if (cR.a > 0.35h) { rgb.r = mix(rgb.r, float(cR.r) / float(cR.a), 0.72f); }
-        if (cB.a > 0.35h) { rgb.b = mix(rgb.b, float(cB.b) / float(cB.a), 0.72f); }
+        if (cR.a > 0.50h) { rgb.r = mix(rgb.r, float(cR.r) / float(cR.a), 0.65f); }
+        if (cB.a > 0.50h) { rgb.b = mix(rgb.b, float(cB.b) / float(cB.a), 0.65f); }
     }
 
-    // 4. 真实波高明暗浮雕：波峰暖象牙清透提亮（白瓷不过曝）+ 波谷克制凹陷阴影
-    float crestNorm = clamp(shapedWave, -1.0f, 1.0f);
-    float crestLight = max(0.0f, crestNorm) * 0.17f * mix(0.45f, 1.0f, insideMask);
-    float troughShade = max(0.0f, -crestNorm) * 0.085f * mix(0.40f, 1.0f, insideMask);
-    float3 warmIvory = float3(1.000f, 0.972f, 0.922f);
-    rgb = 1.0f - (1.0f - rgb) * (1.0f - warmIvory * crestLight);
-    rgb *= (1.0f - troughShade);
+    // 4. 视差水下焦散（沿光线偏移评估水面曲率 Laplacian，凸峰聚光在食材底面形成跃动光丝）
+    float3 L1 = normalize(float3(-0.46f, -0.58f, 0.67f));
+    float3 L2 = normalize(float3( 0.46f,  0.40f, 0.79f));
+    float3 V  = float3(0.0f, 0.0f, 1.0f);
 
-    // 5. 柔和焦外碗沿收敛
+    float2 pCaustic = position + L1.xy * 5.8f;
+    float cC = edibleWaterHeight(pCaustic, center, focusRadius, minSide, time);
+    float cR = edibleWaterHeight(pCaustic + float2(eps, 0.0f), center, focusRadius, minSide, time);
+    float cL = edibleWaterHeight(pCaustic - float2(eps, 0.0f), center, focusRadius, minSide, time);
+    float cD = edibleWaterHeight(pCaustic + float2(0.0f, eps), center, focusRadius, minSide, time);
+    float cU = edibleWaterHeight(pCaustic - float2(0.0f, eps), center, focusRadius, minSide, time);
+    float laplacian = (cR + cL + cD + cU - 4.0f * cC) / (eps * eps);
+
+    float caustic = pow(clamp(-laplacian * 36.0f, 0.0f, 1.0f), 1.40f);
+    float divShade = clamp(laplacian * 28.0f, 0.0f, 1.0f);
+    float causticWeight = mix(0.45f, 1.0f, insideMask);
+    rgb *= (1.0f + caustic * 0.28f * causticWeight - divShade * 0.10f * causticWeight);
+    float3 causticGlow = float3(0.985f, 0.996f, 0.982f) * (caustic * 0.125f * causticWeight);
+    rgb = 1.0f - (1.0f - clamp(rgb, 0.0f, 1.0f)) * (1.0f - causticGlow);
+
+    // 5. 水面天光反射 + 双峰液态镜面高光 + 背光微阴影 + Schlick 菲涅尔（静止区零发灰）
+    float3 H1 = normalize(L1 + V);
+    float3 H2 = normalize(L2 + V);
+    float slopeMask = smoothstep(0.012f, 0.075f, slopeMag);
+
+    float3 R = reflect(-V, N);
+    float windowAlign = dot(R.xy, normalize(float2(-0.62f, -0.78f)));
+    float studioStrip = exp(-pow((windowAlign - 0.56f) / 0.16f, 2.0f)) * slopeMask * 0.36f;
+    float specSharp = pow(clamp(dot(N, H1), 0.0f, 1.0f), 80.0f) * 0.84f * slopeMask;
+    float specFill  = pow(clamp(dot(N, H2), 0.0f, 1.0f), 34.0f) * 0.26f * slopeMask;
+
+    float backSlope = clamp((L1.z - dot(N, L1)) * 1.50f, 0.0f, 1.0f) * slopeMask;
+    rgb = mix(rgb, rgb * float3(0.92f, 0.96f, 0.99f) * 0.85f, backSlope * mix(0.55f, 0.78f, insideMask));
+
+    float fresnel = pow(max(0.0f, 1.0f - clamp(N.z, 0.0f, 1.0f)), 1.95f);
+    float3 surfaceLight = float3(1.00f, 0.996f, 0.986f) * (specSharp + studioStrip + specFill)
+                        + float3(0.90f, 0.972f, 1.00f) * (fresnel * 0.46f);
+    rgb = 1.0f - (1.0f - clamp(rgb, 0.0f, 1.0f)) * (1.0f - clamp(surfaceLight, 0.0f, 0.92f));
+
+    // 6. 极轻器皿外沿焦外收敛
     float luma = dot(rgb, float3(0.299f, 0.587f, 0.114f));
-    rgb = mix(rgb, float3(luma) * 0.94f + 0.04f, outsideMask * 0.26f);
+    rgb = mix(rgb, float3(luma) * 0.96f + 0.02f, outsideMask * 0.08f);
 
     return half4(half3(clamp(rgb, 0.0f, 1.0f) * a), base.a);
 }
@@ -663,7 +678,7 @@ static float lacquerNoise(float2 p) {
     float3 walnutDeep  = float3(0.178f, 0.138f, 0.112f);
     float3 walnutBrand = float3(0.341f, 0.275f, 0.227f); // #57463A
     float3 walnutAmber = float3(0.485f, 0.376f, 0.288f);
-    float3 warmIvory   = float3(1.000f, 0.962f, 0.888f); // 与 edibleSparkleBreath 同源暖象牙光
+    float3 warmIvory   = float3(1.000f, 0.962f, 0.888f); // 暖象牙高光色
 
     float microGrain = lacquerNoise(p * 18.0f + float2(0.0f, r * 6.0f));
     float latheRings = 0.5f + 0.5f * sin(r * 86.0f + microGrain * 3.8f);

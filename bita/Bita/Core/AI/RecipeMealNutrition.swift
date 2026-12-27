@@ -78,7 +78,6 @@ struct RecipeMealNutritionResult: Codable, Equatable, Sendable {
     }
     struct Food: Codable, Equatable, Sendable {
         let name: String
-        let category: String?
         let quantity: Quantity
         let servingG: Int?
         let ingredients: [Ingredient]
@@ -87,7 +86,7 @@ struct RecipeMealNutritionResult: Codable, Equatable, Sendable {
         let weightAdjustmentReason: String
         let nutrition: Nutrition
         enum CodingKeys: String, CodingKey {
-            case name, category, quantity, ingredients, nutrition
+            case name, quantity, ingredients, nutrition
             case servingG = "serving_g", ingredientAnalysis = "ingredient_analysis"
             case weightAdjustmentG = "weight_adjustment_g", weightAdjustmentReason = "weight_adjustment_reason"
         }
@@ -100,7 +99,7 @@ struct RecipeMealNutritionResult: Codable, Equatable, Sendable {
 private struct RecipeMealNutritionInput: Decodable {
     struct Amount: Decodable { let id: String }
     struct Ingredient: Decodable { let id: String; let name: String; let category: String?; let amounts: [Amount] }
-    struct Food: Decodable { let name: String; let category: String?; let sourceKind: String; let ingredients: [Ingredient] }
+    struct Food: Decodable { let name: String; let sourceKind: String; let ingredients: [Ingredient] }
     let foods: [Food]
 }
 
@@ -113,7 +112,7 @@ enum RecipeMealNutritionParser {
               requiredKeys(root, ["name", "edible", "foods"]),
               let foods = root["foods"] as? [[String: Any]], foods.count == 1,
               let food = foods.first,
-              requiredKeys(food, ["name", "category", "quantity", "serving_g", "ingredients", "ingredient_analysis", "weight_adjustment_g", "weight_adjustment_reason", "nutrition"]),
+              requiredKeys(food, ["name", "quantity", "serving_g", "ingredients", "ingredient_analysis", "weight_adjustment_g", "weight_adjustment_reason", "nutrition"]),
               let quantity = food["quantity"] as? [String: Any], requiredKeys(quantity, ["value", "unit", "size"]),
               let ingredients = food["ingredients"] as? [[String: Any]],
               ingredients.allSatisfy({ requiredKeys($0, ["name", "category"]) }),
@@ -124,7 +123,7 @@ enum RecipeMealNutritionParser {
         let result = try JSONDecoder().decode(RecipeMealNutritionResult.self, from: data)
         let output = result.foods[0]
         guard !result.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              result.name == source.name, output.name == source.name, output.category == source.category,
+              result.name == source.name, output.name == source.name,
               output.quantity.value == 1, output.quantity.unit == "portion", output.quantity.size == nil,
               output.servingG.map({ $0 >= 0 }) ?? true,
               output.nutrition.valid,
@@ -177,7 +176,7 @@ extension FixtureObjectRecognizer: RecipeMealNutritionAnalyzing {
                 amounts: ingredient.amounts.map { .init(amountID: $0.id, estimatedInputG: nil, estimatedRetainedG: nil, assumption: "") },
                 nutritionBasis: .init(weightG: nil, foodState: "", referencePer100g: unknownReference, explanation: ""), nutrition: unknown)
         }
-        let food = RecipeMealNutritionResult.Food(name: source.name, category: source.category,
+        let food = RecipeMealNutritionResult.Food(name: source.name,
             quantity: .init(value: 1, unit: "portion", size: nil), servingG: nil,
             ingredients: source.ingredients.map { .init(name: $0.name, category: $0.category) },
             ingredientAnalysis: analyses, weightAdjustmentG: nil, weightAdjustmentReason: "", nutrition: unknown)

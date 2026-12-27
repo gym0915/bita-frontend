@@ -50,7 +50,6 @@ struct MealFoodNutrition {
 struct MealFoodRow: View {
     let name: String
     let quantity: String
-    let category: String?
     let emoji: String?
     let ingredients: [MealFoodIngredient]
     var nutrition: MealFoodNutrition? = nil
@@ -148,10 +147,17 @@ struct MealFoodRow: View {
             .foregroundStyle(AppColor.textSecondary)
     }
 
+    private var displayEmoji: String? {
+        if let emoji, !emoji.isEmpty { return emoji }
+        let lead = ingredients.first(where: { $0.role == "main" }) ?? ingredients.first
+        if let ingredientEmoji = lead?.emoji, !ingredientEmoji.isEmpty { return ingredientEmoji }
+        return lead?.category.flatMap { MealIngredientCategory.emoji(for: $0) }
+    }
+
     private var title: some View {
         VStack(alignment: .leading, spacing: AppSpacing.small) {
             HStack(alignment: .firstTextBaseline) {
-                if let symbol = emoji.flatMap({ $0.isEmpty ? nil : $0 }) ?? category.flatMap({ MealFoodCategory.emoji(for: $0) }) {
+                if let symbol = displayEmoji {
                     Text(verbatim: symbol).accessibilityHidden(true)
                 }
                 Text(verbatim: isUneaten ? name : quantity.trimmingCharacters(in: .whitespacesAndNewlines) + name)

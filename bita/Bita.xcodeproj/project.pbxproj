@@ -148,6 +148,7 @@
 		BA9E00000000000000000000 /* StickerPeelEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9E00000000000000000000 /* StickerPeelEffect.swift */; };
 		B00000000000000000000060 /* NavigationBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000060 /* NavigationBackdrop.swift */; };
 		B00000000000000000000061 /* CircularNavigationControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000061 /* CircularNavigationControl.swift */; };
+		B0FADE000000000000000061 /* ZoomTransition.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FADE000000000000000061 /* ZoomTransition.swift */; };
 		B00000000000000000000062 /* UINavigationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000062 /* UINavigationController.swift */; };
 		B00000000000000000000063 /* RecipeGenerationTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000063 /* RecipeGenerationTask.swift */; };
 		B00000000000000000000064 /* RecipeGenerationTaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000064 /* RecipeGenerationTaskStore.swift */; };
@@ -235,7 +236,6 @@
 		B8A11C09AD324504A1234209 /* AppDependencies+Debug.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234209 /* AppDependencies+Debug.swift */; };
 		B8A11C09AD324504A123420A /* FlowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A123420A /* FlowLayout.swift */; };
 		B8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift */; };
-		B8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift */; };
 		B8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */; };
 		B8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */; };
 		B8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift */; };
@@ -450,6 +450,7 @@
 		CA9E00000000000000000000 /* StickerPeelEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickerPeelEffect.swift; sourceTree = "<group>"; };
 		C00000000000000000000060 /* NavigationBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBackdrop.swift; sourceTree = "<group>"; };
 		C00000000000000000000061 /* CircularNavigationControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CircularNavigationControl.swift; sourceTree = "<group>"; };
+		C0FADE000000000000000061 /* ZoomTransition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomTransition.swift; sourceTree = "<group>"; };
 		C00000000000000000000062 /* UINavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UINavigationController.swift; sourceTree = "<group>"; };
 		C00000000000000000000063 /* RecipeGenerationTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeGenerationTask.swift; sourceTree = "<group>"; };
 		C00000000000000000000064 /* RecipeGenerationTaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeGenerationTaskStore.swift; sourceTree = "<group>"; };
@@ -534,7 +535,6 @@
 		C8A11C09AD324504A1234209 /* AppDependencies+Debug.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppDependencies+Debug.swift"; sourceTree = "<group>"; };
 		C8A11C09AD324504A123420A /* FlowLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowLayout.swift; sourceTree = "<group>"; };
 		C8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealBalanceModels.swift; sourceTree = SOURCE_ROOT; };
-		C8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealPlantCanvasView.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealBalanceSheetView.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealPegboardSupport.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealIndexTabsView.swift; sourceTree = SOURCE_ROOT; };
@@ -853,6 +853,7 @@
 				CA9E00000000000000000000 /* StickerPeelEffect.swift */,
 				C00000000000000000000060 /* NavigationBackdrop.swift */,
 				C00000000000000000000061 /* CircularNavigationControl.swift */,
+				C0FADE000000000000000061 /* ZoomTransition.swift */,
 				C50000000000000000000001 /* PaperTextureBackground.swift */,
 			);
 			path = Components;
@@ -898,7 +899,6 @@
 				AE6600000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+Media.swift */,
 				C8A11C09AD324504A1234201 /* Bita/Core/DesignSystem/Components/MealArchiveModels.swift */,
 				C8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift */,
-				C8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift */,
 				C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */,
 				C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */,
 				C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift */,
@@ -1387,7 +1387,6 @@
 				AE6600000000000000000104 /* Bita/Features/MealArchive/MealArchiveViewModel+Media.swift in Sources */,
 				B8A11C09AD324504A1234201 /* Bita/Core/DesignSystem/Components/MealArchiveModels.swift in Sources */,
 				B8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift in Sources */,
-				B8A11C09AD324504A1239902 /* Bita/Features/MealArchive/MealPlantCanvasView.swift in Sources */,
 				B8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift in Sources */,
 				B8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift in Sources */,
 				B8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift in Sources */,
@@ -1547,6 +1546,7 @@
 				BA9E00000000000000000000 /* StickerPeelEffect.swift in Sources */,
 				B00000000000000000000060 /* NavigationBackdrop.swift in Sources */,
 				B00000000000000000000061 /* CircularNavigationControl.swift in Sources */,
+				B0FADE000000000000000061 /* ZoomTransition.swift in Sources */,
 				B50000000000000000000001 /* PaperTextureBackground.swift in Sources */,
 				B00000000000000000000062 /* UINavigationController.swift in Sources */,
 				B00000000000000000000063 /* RecipeGenerationTask.swift in Sources */,
