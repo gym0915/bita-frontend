@@ -6,12 +6,12 @@
  */
 import SwiftUI
 
-enum QiShiButtonRole: CaseIterable, Equatable {
+enum AppButtonRole: CaseIterable, Equatable {
     case primary, secondary, destructive
 
     var systemRole: ButtonRole? { self == .destructive ? .destructive : nil }
 
-    var defaultBackground: QiShiButtonBackground {
+    var defaultBackground: AppButtonBackground {
         switch self {
         case .primary: .filled
         case .secondary: .paper
@@ -20,28 +20,28 @@ enum QiShiButtonRole: CaseIterable, Equatable {
     }
 }
 
-enum QiShiButtonBackground {
+enum AppButtonBackground {
     case glass, paper, filled, brand, clear
     case color(Color)
 }
 
-enum QiShiButtonSize: Equatable {
+enum AppButtonSize: Equatable {
     case icon, iconLarge, label
 }
 
-struct QiShiButton<Label: View>: View {
-    let role: QiShiButtonRole
-    let background: QiShiButtonBackground
-    let size: QiShiButtonSize
+struct AppButton<Label: View>: View {
+    let role: AppButtonRole
+    let background: AppButtonBackground
+    let size: AppButtonSize
     let isLoading: Bool
     let fillsWidth: Bool
     let action: () -> Void
     @ViewBuilder let label: Label
 
     init(
-        role: QiShiButtonRole = .primary,
-        background: QiShiButtonBackground? = nil,
-        size: QiShiButtonSize = .label,
+        role: AppButtonRole = .primary,
+        background: AppButtonBackground? = nil,
+        size: AppButtonSize = .label,
         isLoading: Bool = false,
         fillsWidth: Bool = true,
         action: @escaping () -> Void,
@@ -64,63 +64,63 @@ struct QiShiButton<Label: View>: View {
             }
             .frame(maxWidth: fillsWidth && size == .label ? .infinity : nil)
         }
-        .buttonStyle(QiShiButtonStyle(role: role, background: background, size: size))
+        .buttonStyle(AppButtonStyle(role: role, background: background, size: size))
         .disabled(isLoading)
         .accessibilityValue(isLoading ? Text("common.loading") : Text(verbatim: ""))
     }
 }
 
-struct QiShiButtonStyle: ButtonStyle {
+struct AppButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
-    let role: QiShiButtonRole
-    let background: QiShiButtonBackground
-    let size: QiShiButtonSize
+    let role: AppButtonRole
+    let background: AppButtonBackground
+    let size: AppButtonSize
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .qiShiTypography(.buttonLabel)
+            .appTypography(.buttonLabel)
             .foregroundStyle(foregroundColor)
-            .modifier(QiShiButtonLayout(size: size))
-            .qiShiButtonSurface(background)
+            .modifier(AppButtonLayout(size: size))
+            .appButtonSurface(background)
             .opacity(isEnabled ? (configuration.isPressed ? 0.72 : 1) : 0.38)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
-            .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: configuration.isPressed)
+            .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 
     private var foregroundColor: Color {
-        if role == .destructive { return QiShiColor.statusError }
-        if case .filled = background { return QiShiColor.textInverse }
-        if case .brand = background { return QiShiColor.textInverse }
-        return QiShiColor.textPrimary
+        if role == .destructive { return AppColor.statusError }
+        if case .filled = background { return AppColor.textInverse }
+        if case .brand = background { return AppColor.textInverse }
+        return AppColor.textPrimary
     }
 }
 
-private struct QiShiButtonLayout: ViewModifier {
-    let size: QiShiButtonSize
+private struct AppButtonLayout: ViewModifier {
+    let size: AppButtonSize
     @ViewBuilder func body(content: Content) -> some View {
         switch size {
         case .icon: content.frame(width: 44, height: 44)
         case .iconLarge: content.frame(width: 56, height: 56)
-        case .label: content.padding(.horizontal, QiShiSpacing.medium).frame(minHeight: 48)
+        case .label: content.padding(.horizontal, AppSpacing.medium).frame(minHeight: 48)
         }
     }
 }
 
 extension View {
     @ViewBuilder
-    func qiShiButtonSurface(_ background: QiShiButtonBackground) -> some View {
+    func appButtonSurface(_ background: AppButtonBackground) -> some View {
         switch background {
         case .glass:
             self.glassEffect(.regular.interactive(), in: Capsule()).contentShape(Capsule())
         case .paper:
-            self.background(QiShiColor.surfaceCanvas.opacity(0.9), in: Capsule())
-                .overlay { Capsule().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline) }
+            self.background(AppColor.surfaceCanvas.opacity(0.9), in: Capsule())
+                .overlay { Capsule().stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline) }
                 .contentShape(Capsule())
         case .filled:
-            self.background(QiShiColor.textPrimary, in: Capsule()).contentShape(Capsule())
+            self.background(AppColor.textPrimary, in: Capsule()).contentShape(Capsule())
         case .brand:
-            self.background(QiShiColor.brandPrimary, in: Capsule()).contentShape(Capsule())
+            self.background(AppColor.brandPrimary, in: Capsule()).contentShape(Capsule())
         case .clear:
             self.contentShape(Capsule())
         case .color(let color):

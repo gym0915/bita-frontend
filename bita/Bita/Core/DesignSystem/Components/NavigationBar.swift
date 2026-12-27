@@ -1,12 +1,12 @@
 /**
- * [INPUT]: 使用 BrandNavigationBadge、SwiftUI、QiShiColor、QiShiSpacing、QiShiMotion、QiShiButtonStyle、QiShiSurface 和 QiShiPaperTexture
+ * [INPUT]: 使用 BrandNavigationBadge、SwiftUI、AppColor、AppSpacing、AppMotion、AppButtonStyle、AppSurface 和 AppPaperTexture
  * [OUTPUT]: 提供共用导航栏、折叠滚动和原生下拉刷新。
  * [POS]: 折叠容器测量顶栏。原生刷新页滚回顶端时展开顶栏。根导航栏支持自定义品牌入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
-final class QiShiCollapsingScrollTracking {
+final class AppCollapsingScrollTracking {
     static let threshold: CGFloat = 200
     private var directionalDistance: CGFloat = 0
     var isUserScrolling = false
@@ -26,18 +26,18 @@ final class QiShiCollapsingScrollTracking {
     func applyMovement(_ movement: CGFloat, collapseDistance: CGFloat) -> CGFloat {
         if directionalDistance * movement < 0 { directionalDistance = 0 }
         directionalDistance += movement
-        if directionalDistance >= Self.threshold { return QiShiSectionHeaderLayout.height }
+        if directionalDistance >= Self.threshold { return AppSectionHeaderLayout.height }
         if directionalDistance <= -Self.threshold { return 0 }
         return collapseDistance
     }
 }
 
-private struct QiShiCollapsingScrollObserver: ViewModifier {
+private struct AppCollapsingScrollObserver: ViewModifier {
     @Binding var collapseDistance: CGFloat
     let contentSelection: AnyHashable?
     let allowsPullFromRest: Bool
     var restoresHeaderAtTop = false
-    @State private var tracking = QiShiCollapsingScrollTracking()
+    @State private var tracking = AppCollapsingScrollTracking()
     @GestureState private var pullDistance: CGFloat?
 
     func body(content: Content) -> some View {
@@ -83,7 +83,7 @@ private struct QiShiCollapsingScrollObserver: ViewModifier {
 }
 
 extension View {
-    func qiShiCollapsingRefresh(
+    func appCollapsingRefresh(
         topInset: CGFloat,
         collapseDistance: Binding<CGFloat>,
         contentSelection: AnyHashable?,
@@ -97,28 +97,28 @@ extension View {
                 guard collapseDistance.wrappedValue == 0 else { return }
                 await action()
             }
-            .modifier(QiShiCollapsingScrollObserver(collapseDistance: collapseDistance,
+            .modifier(AppCollapsingScrollObserver(collapseDistance: collapseDistance,
                                                   contentSelection: contentSelection,
                                                   allowsPullFromRest: allowsPullFromRest,
                                                   restoresHeaderAtTop: true))
     }
 
-    func qiShiCollapsingScrollContent() -> some View {
-        background(QiShiScrollBounceDisabler(decelerationRate: .normal, enablesVerticalBounce: true))
+    func appCollapsingScrollContent() -> some View {
+        background(AppScrollBounceDisabler(decelerationRate: .normal, enablesVerticalBounce: true))
     }
 
-    func qiShiCollapsingScroll(
+    func appCollapsingScroll(
         collapseDistance: Binding<CGFloat>,
         contentSelection: AnyHashable? = nil,
         allowsPullFromRest: Bool = false
     ) -> some View {
-        modifier(QiShiCollapsingScrollObserver(collapseDistance: collapseDistance,
+        modifier(AppCollapsingScrollObserver(collapseDistance: collapseDistance,
                                               contentSelection: contentSelection,
                                               allowsPullFromRest: allowsPullFromRest))
     }
 }
 
-struct QiShiCollapsingNavigation<Header: View, Tabs: View, Content: View>: View {
+struct AppCollapsingNavigation<Header: View, Tabs: View, Content: View>: View {
     let collapseDistance: CGFloat
     var showsTabs = true
     let onTopChange: (CGFloat?) -> Void
@@ -131,7 +131,7 @@ struct QiShiCollapsingNavigation<Header: View, Tabs: View, Content: View>: View 
 
     var body: some View {
         let visibleTabsHeight = showsTabs ? tabsHeight : 0
-        let navigationHeight = QiShiSectionHeaderLayout.height
+        let navigationHeight = AppSectionHeaderLayout.height
         let visibleHeight = navigationHeight - collapseDistance
         ZStack(alignment: .top) {
             content(navigationHeight + visibleTabsHeight)
@@ -146,55 +146,55 @@ struct QiShiCollapsingNavigation<Header: View, Tabs: View, Content: View>: View 
                     }
                 if showsTabs {
                     tabs()
-                        .padding(.top, QiShiSectionHeaderLayout.tabTopSpacing)
+                        .padding(.top, AppSectionHeaderLayout.tabTopSpacing)
                         .frame(maxWidth: .infinity)
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tabsHeight = $0 }
                 }
             }
             // 收起过程中，导航占位区和标签栏共同遮住滚动内容。
-            .background { QiShiColor.surfaceCanvas.overlay { QiShiPaperTexture() } }
-            .animation(QiShiMotion.navigationEntrance(reduceMotion: reduceMotion), value: collapseDistance)
+            .background { AppColor.surfaceCanvas.overlay { AppPaperTexture() } }
+            .animation(AppMotion.navigationEntrance(reduceMotion: reduceMotion), value: collapseDistance)
         }
         .onAppear { onTopChange(navigationTop) }
     }
 }
 
-enum QiShiSectionHeaderLayout {
+enum AppSectionHeaderLayout {
     static let rowHeight: CGFloat = 44
     static let brandBadgeSize = rowHeight
-    static let height = rowHeight + 2 * QiShiSpacing.xxSmall
-    static let tabTopSpacing = QiShiSpacing.xSmall
+    static let height = rowHeight + 2 * AppSpacing.xxSmall
+    static let tabTopSpacing = AppSpacing.xSmall
 }
 
-enum QiShiSectionNavigationBackgroundStyle: Equatable {
+enum AppSectionNavigationBackgroundStyle: Equatable {
     case clear
     case paper
 }
 
-struct QiShiSectionBrandBadge: View {
+struct AppSectionBrandBadge: View {
     var body: some View {
         Image("BrandNavigationBadge")
             .resizable()
             .scaledToFit()
             .frame(
-                width: QiShiSectionHeaderLayout.brandBadgeSize,
-                height: QiShiSectionHeaderLayout.brandBadgeSize
+                width: AppSectionHeaderLayout.brandBadgeSize,
+                height: AppSectionHeaderLayout.brandBadgeSize
             )
             .accessibilityHidden(true)
     }
 }
 
 /// 根页面共用的顶部坐标。中央内容按屏幕中线对齐。
-struct QiShiSectionNavigationBar<Brand: View, Center: View, Trailing: View>: View {
+struct AppSectionNavigationBar<Brand: View, Center: View, Trailing: View>: View {
     @ViewBuilder let brand: Brand
     @ViewBuilder let center: Center
-    let backgroundStyle: QiShiSectionNavigationBackgroundStyle
+    let backgroundStyle: AppSectionNavigationBackgroundStyle
     @ViewBuilder let trailing: Trailing
     @State private var barWidth: CGFloat = 0
     @State private var centerWidth: CGFloat = 178
 
     init(
-        backgroundStyle: QiShiSectionNavigationBackgroundStyle,
+        backgroundStyle: AppSectionNavigationBackgroundStyle,
         @ViewBuilder brand: () -> Brand,
         @ViewBuilder center: () -> Center,
         @ViewBuilder trailing: () -> Trailing
@@ -209,47 +209,47 @@ struct QiShiSectionNavigationBar<Brand: View, Center: View, Trailing: View>: Vie
         HStack {
             brand
                 .frame(
-                    maxWidth: max(QiShiSectionHeaderLayout.brandBadgeSize, (barWidth - centerWidth) / 2),
+                    maxWidth: max(AppSectionHeaderLayout.brandBadgeSize, (barWidth - centerWidth) / 2),
                     alignment: .leading
                 )
             Spacer(minLength: 0)
             trailing
         }
-        .frame(height: QiShiSectionHeaderLayout.rowHeight)
+        .frame(height: AppSectionHeaderLayout.rowHeight)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { barWidth = $0 }
         .overlay {
             center
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { centerWidth = $0 }
         }
-        .padding(.horizontal, QiShiSpacing.large)
-        .padding(.vertical, QiShiSpacing.xxSmall)
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.vertical, AppSpacing.xxSmall)
         .background {
             if backgroundStyle == .paper {
-                QiShiColor.surfaceCanvas
-                    .overlay { QiShiPaperTexture() }
+                AppColor.surfaceCanvas
+                    .overlay { AppPaperTexture() }
             }
         }
     }
 
 }
 
-extension QiShiSectionNavigationBar where Brand == QiShiSectionBrandBadge {
+extension AppSectionNavigationBar where Brand == AppSectionBrandBadge {
     init(
-        backgroundStyle: QiShiSectionNavigationBackgroundStyle,
+        backgroundStyle: AppSectionNavigationBackgroundStyle,
         @ViewBuilder center: () -> Center,
         @ViewBuilder trailing: () -> Trailing
     ) {
-        self.init(backgroundStyle: backgroundStyle, brand: { QiShiSectionBrandBadge() },
+        self.init(backgroundStyle: backgroundStyle, brand: { AppSectionBrandBadge() },
                   center: center, trailing: trailing)
     }
 }
 
 /// 顶部右侧或底部悬浮的一到两个操作按钮，共用玻璃外形（支持可选品牌染色）和按压反馈。
-struct QiShiSectionNavigationActions<First: View, Second: View>: View {
+struct AppSectionNavigationActions<First: View, Second: View>: View {
     @ViewBuilder let first: First
     @ViewBuilder let second: Second
     private let targetWidth: CGFloat
-    private let buttonSize: QiShiButtonSize
+    private let buttonSize: AppButtonSize
     private let glassTint: Color?
     private let isInteractive: Bool
 
@@ -276,8 +276,8 @@ struct QiShiSectionNavigationActions<First: View, Second: View>: View {
         }
         .frame(width: targetWidth, alignment: .trailing)
         .clipped()
-        .buttonStyle(QiShiButtonStyle(role: .secondary, background: .clear, size: buttonSize))
-        .qiShiGlassSurface(
+        .buttonStyle(AppButtonStyle(role: .secondary, background: .clear, size: buttonSize))
+        .appGlassSurface(
             in: Capsule(),
             tint: glassTint,
             interactive: isInteractive,
@@ -287,7 +287,7 @@ struct QiShiSectionNavigationActions<First: View, Second: View>: View {
     }
 }
 
-extension QiShiSectionNavigationActions where Second == EmptyView {
+extension AppSectionNavigationActions where Second == EmptyView {
     init(
         large: Bool = false,
         tint: Color? = nil,
@@ -303,7 +303,7 @@ extension QiShiSectionNavigationActions where Second == EmptyView {
     }
 }
 
-struct QiShiNavigationBar<Leading: View, Trailing: View>: View {
+struct AppNavigationBar<Leading: View, Trailing: View>: View {
     let title: LocalizedStringKey
     @ViewBuilder let leading: Leading
     @ViewBuilder let trailing: Trailing
@@ -319,44 +319,44 @@ struct QiShiNavigationBar<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
-        QiShiSurface(role: .floating) {
-            HStack(spacing: QiShiSpacing.small) {
+        AppSurface(role: .floating) {
+            HStack(spacing: AppSpacing.small) {
                 leading
                     .frame(minWidth: 44, alignment: .leading)
-                Spacer(minLength: QiShiSpacing.small)
+                Spacer(minLength: AppSpacing.small)
                 trailing
                     .frame(minWidth: 44, alignment: .trailing)
             }
             .overlay {
                 Text(title)
-                    .qiShiTypography(.title)
+                    .appTypography(.title)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .padding(.horizontal, 52)
             }
             .frame(minHeight: 56)
-            .padding(.horizontal, QiShiSpacing.xSmall)
+            .padding(.horizontal, AppSpacing.xSmall)
         }
     }
 }
 
-extension QiShiNavigationBar where Leading == EmptyView, Trailing == EmptyView {
+extension AppNavigationBar where Leading == EmptyView, Trailing == EmptyView {
     init(title: LocalizedStringKey) {
         self.init(title: title, leading: { EmptyView() }, trailing: { EmptyView() })
     }
 }
 
 #if DEBUG
-#Preview("QiShiNavigationBar · Slots") {
-    VStack(spacing: QiShiSpacing.large) {
-        QiShiNavigationBar(title: "gallery.components.navigation.title")
-        QiShiNavigationBar(title: "gallery.components.navigation.title") {
-            QiShiIconButton(icon: .back, action: {})
+#Preview("AppNavigationBar · Slots") {
+    VStack(spacing: AppSpacing.large) {
+        AppNavigationBar(title: "gallery.components.navigation.title")
+        AppNavigationBar(title: "gallery.components.navigation.title") {
+            AppIconButton(icon: .back, action: {})
         } trailing: {
-            QiShiIconButton(icon: .more, action: {})
+            AppIconButton(icon: .more, action: {})
         }
     }
     .padding()
-    .background(QiShiColor.surfaceCanvas)
+    .background(AppColor.surfaceCanvas)
 }
 #endif

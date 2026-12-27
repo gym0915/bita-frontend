@@ -177,7 +177,7 @@ struct AuthSessionTests {
     }
 
     @Test func keychainAndMemoryKeepInstallationIDAfterClearingSession() throws {
-        let service = "com.youpu.auth.tests.\(UUID().uuidString)"
+        let service = "app.auth.tests.\(UUID().uuidString)"
         defer {
             SecItemDelete([
                 kSecClass as String: kSecClassGenericPassword,

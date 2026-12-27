@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 使用账号任务文件、食记仓储、媒体上传、同步协调器、共用摆盘映射与食记任务 API及 QiShiLogger。
+ * [INPUT]: 使用账号任务文件、食记仓储、媒体上传、同步协调器、共用摆盘映射与食记任务 API及 AppLogger。
  * [OUTPUT]: 提交食记营养、摆盘与分量修改任务，恢复已受理的轮询，并回写食谱摆盘坐标。
  * [POS]: 原图只用于营养分析。摆盘临时绑定识别前景。保留可恢复的服务端任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -71,7 +71,7 @@ final class MealAnalysisJobCoordinator {
                 )
                 restored = true
             } catch {
-                QiShiLogger.error(.mealArchive, "mealJobs.restoreFailed error=\(QiShiLogger.describe(error))")
+                AppLogger.error(.mealArchive, "mealJobs.restoreFailed error=\(AppLogger.describe(error))")
                 return
             }
         }
@@ -558,7 +558,7 @@ final class MealAnalysisJobCoordinator {
     private func traceEdit(_ record: ActiveMealJobRecord, _ stage: @autoclosure () -> String) {
 #if DEBUG
         guard record.jobType == .mealEdit else { return }
-        QiShiLogger.mealEditTrace("\(stage()) meal=\(record.targetID) request=\(record.clientRequestId) localEdit=\(record.localID) job=\(record.serverJobId?.uuidString ?? "-") serverEdit=\(record.serverEditId?.uuidString ?? "-")")
+        AppLogger.mealEditTrace("\(stage()) meal=\(record.targetID) request=\(record.clientRequestId) localEdit=\(record.localID) job=\(record.serverJobId?.uuidString ?? "-") serverEdit=\(record.serverEditId?.uuidString ?? "-")")
 #endif
     }
 
@@ -600,14 +600,14 @@ final class MealAnalysisJobCoordinator {
 
     private func logFailure(_ error: Error, record: ActiveMealJobRecord) {
         guard record.jobType != .mealEdit else { return }
-        QiShiLogger.error(.mealJob, "\(record.jobType.rawValue).failed itemId=\(record.localID) " +
-            "state=\(record.status.rawValue) \(QiShiLogger.diagnosticFields(error))")
+        AppLogger.error(.mealJob, "\(record.jobType.rawValue).failed itemId=\(record.localID) " +
+            "state=\(record.status.rawValue) \(AppLogger.diagnosticFields(error))")
     }
 
     private func errorCode(_ error: Error) -> String { String(describing: error) }
 
     private func log(_ error: Error) {
-        QiShiLogger.error(.mealArchive, "mealJobs.saveFailed error=\(QiShiLogger.describe(error))")
+        AppLogger.error(.mealArchive, "mealJobs.saveFailed error=\(AppLogger.describe(error))")
     }
 
     private func recordFor(_ id: UUID) -> ActiveMealJobRecord? { records.first { $0.localID == id } }

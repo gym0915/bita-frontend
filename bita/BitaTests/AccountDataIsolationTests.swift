@@ -49,7 +49,7 @@ struct AccountDataIsolationTests {
         let support = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: support, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: support) }
-        let legacyRecipe = support.appending(path: "YouPuMobileSAM.store")
+        let legacyRecipe = support.appending(path: "recipes.store")
         let legacyMeal = support.appending(path: "MealRecords-v4.store")
         let legacy = Data("history".utf8)
         try legacy.write(to: legacyRecipe)

@@ -55,7 +55,7 @@ struct MealFoodRow: View {
     let ingredients: [MealFoodIngredient]
     var nutrition: MealFoodNutrition? = nil
     let identifier: String
-    let titleStyle: QiShiTypographyStyle
+    let titleStyle: AppTypographyStyle
     var usesCompactNutrition = false
     var showsNutritionSummary = true
     var isUneaten = false
@@ -66,7 +66,7 @@ struct MealFoodRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.regular) {
+        VStack(alignment: .leading, spacing: AppSpacing.regular) {
             if !canExpand {
                 title
             } else {
@@ -76,10 +76,10 @@ struct MealFoodRow: View {
                     } else {
                         HStack {
                             title
-                            Spacer(minLength: QiShiSpacing.small)
+                            Spacer(minLength: AppSpacing.small)
                             Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                                 .font(.caption)
-                                .foregroundStyle(QiShiColor.textSecondary)
+                                .foregroundStyle(AppColor.textSecondary)
                                 .accessibilityHidden(true)
                         }
                         .contentShape(Rectangle())
@@ -108,13 +108,13 @@ struct MealFoodRow: View {
                             } else {
                                 Text(ingredient.intakeGrams.map { "≈\(formattedGrams($0)) g" } ?? "—")
                                     .contentTransition(.numericText())
-                                    .qiShiTypography(usesCompactNutrition ? .quantity : .body)
-                                    .foregroundStyle(QiShiColor.textSecondary)
+                                    .appTypography(usesCompactNutrition ? .quantity : .body)
+                                    .foregroundStyle(AppColor.textSecondary)
                             }
                         }
                     }
-                    .qiShiTypography(.body)
-                    .padding(.leading, QiShiSpacing.large)
+                    .appTypography(.body)
+                    .padding(.leading, AppSpacing.large)
                     .accessibilityIdentifier("\(identifier)-ingredient-\(index)")
                 }
             }
@@ -130,11 +130,11 @@ struct MealFoodRow: View {
 
     private func badge(_ key: LocalizedStringKey) -> some View {
         Text(key)
-            .qiShiTypography(.caption)
-            .foregroundStyle(QiShiColor.textSecondary)
-            .padding(.horizontal, QiShiSpacing.small)
-            .padding(.vertical, QiShiSpacing.xxSmall)
-            .background(QiShiColor.surfaceSubtle, in: Capsule())
+            .appTypography(.caption)
+            .foregroundStyle(AppColor.textSecondary)
+            .padding(.horizontal, AppSpacing.small)
+            .padding(.vertical, AppSpacing.xxSmall)
+            .background(AppColor.surfaceSubtle, in: Capsule())
             .fixedSize()
     }
 
@@ -144,71 +144,71 @@ struct MealFoodRow: View {
 
     private func preparedWeight(_ grams: Double) -> some View {
         Text("mealDetail.preparedWeight \(formattedGrams(grams))")
-            .qiShiTypography(.caption)
-            .foregroundStyle(QiShiColor.textSecondary)
+            .appTypography(.caption)
+            .foregroundStyle(AppColor.textSecondary)
     }
 
     private var title: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.small) {
+        VStack(alignment: .leading, spacing: AppSpacing.small) {
             HStack(alignment: .firstTextBaseline) {
                 if let symbol = emoji.flatMap({ $0.isEmpty ? nil : $0 }) ?? category.flatMap({ MealFoodCategory.emoji(for: $0) }) {
                     Text(verbatim: symbol).accessibilityHidden(true)
                 }
                 Text(verbatim: isUneaten ? name : quantity.trimmingCharacters(in: .whitespacesAndNewlines) + name)
-                    .qiShiTypography(titleStyle)
+                    .appTypography(titleStyle)
                 if isUneaten { uneatenBadge }
-                Spacer(minLength: QiShiSpacing.small)
+                Spacer(minLength: AppSpacing.small)
                 if let nutrition, showsNutritionSummary {
                     Text(nutrition.energy.map { "\($0.formatted(.number.precision(.fractionLength(0)))) kcal" } ?? "— kcal")
                         .contentTransition(.numericText())
-                        .qiShiTypography(usesCompactNutrition ? .quantity : .body)
-                        .foregroundStyle(usesCompactNutrition ? QiShiColor.textSecondary : QiShiColor.textPrimary)
+                        .appTypography(usesCompactNutrition ? .quantity : .body)
+                        .foregroundStyle(usesCompactNutrition ? AppColor.textSecondary : AppColor.textPrimary)
                 }
                 if usesCompactNutrition && canExpand {
                     Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                         .font(.caption)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .foregroundStyle(AppColor.textSecondary)
                         .accessibilityHidden(true)
                 }
             }
             if let nutrition, showsNutritionSummary, !isUneaten || isExpanded {
                 if usesCompactNutrition {
-                    HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                    HStack(alignment: .top, spacing: AppSpacing.small) {
                         compactNutrient("mealDetail.protein", nutrition.protein)
                         compactNutrient("mealDetail.fat", nutrition.fat)
                         compactNutrient("mealDetail.carbs", nutrition.carbs)
                         compactNutrient("mealDetail.fiber", nutrition.fiber)
                     }
                 } else {
-                    HStack(spacing: QiShiSpacing.small) {
+                    HStack(spacing: AppSpacing.small) {
                         nutrientLabel("mealDetail.protein", nutrition.protein)
                         nutrientLabel("mealDetail.fat", nutrition.fat)
                         nutrientLabel("mealDetail.carbs", nutrition.carbs)
                         nutrientLabel("mealDetail.fiber", nutrition.fiber)
                     }
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .foregroundStyle(AppColor.textSecondary)
                 }
             }
         }
     }
 
     private func compactNutrient(_ title: LocalizedStringKey, _ value: Double?) -> some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
+        VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
             Text(title)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .foregroundStyle(AppColor.textSecondary)
             Text(value.map { "\($0.formatted(.number.precision(.fractionLength(0)))) g" } ?? "—")
                 .contentTransition(.numericText())
-                .qiShiTypography(.quantity)
-                .foregroundStyle(QiShiColor.textPrimary)
+                .appTypography(.quantity)
+                .foregroundStyle(AppColor.textPrimary)
         }
-        .qiShiTypography(.caption)
+        .appTypography(.caption)
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 
     private func nutrientLabel(_ title: LocalizedStringKey, _ value: Double?) -> some View {
         Text("\(Text(title))\(Text(value.map { " \($0.formatted(.number.precision(.fractionLength(0)))) g" } ?? " —"))")
-            .qiShiTypography(.detailStepNumber)
+            .appTypography(.detailStepNumber)
             .fixedSize(horizontal: false, vertical: true)
     }
 }

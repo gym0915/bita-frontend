@@ -46,13 +46,13 @@ final class MealSyncBridge {
             self.timedOut.remove(id); self.lastPayload.removeValue(forKey: id)
             self.sync.endMealStaging(id)
             do { try self.sync.recordMealDelete(entityId: id, baseRevision: revision) }
-            catch { QiShiLogger.error(.recipeSync, "meal.deleteEnqueueFailed error=\(QiShiLogger.describe(error))") }
+            catch { AppLogger.error(.recipeSync, "meal.deleteEnqueueFailed error=\(AppLogger.describe(error))") }
         }
         upload.onEntityReadyForSync = { [weak self] id in self?.scheduleMealSync(id) }
         upload.onLocalFileNormalized = { [weak self] id, role, file in
             guard let self else { return }
             do { try self.store.updateNormalizedImage(mealID: id, role: role.rawValue, file: file) }
-            catch { QiShiLogger.error(.recipeSync, "meal.normalizationSaveFailed error=\(QiShiLogger.describe(error))") }
+            catch { AppLogger.error(.recipeSync, "meal.normalizationSaveFailed error=\(AppLogger.describe(error))") }
         }
         for id in Set(upload.items.filter { $0.ownerEntityType == .recipeAnalysis }.map(\.ownerEntityId)) {
             upload.cancelAndPurge(for: id, ownerEntityType: .recipeAnalysis)
@@ -72,7 +72,7 @@ final class MealSyncBridge {
     func scheduleMealSync(_ id: UUID, base: MealMergeSnapshot? = nil, isLocalChange: Bool = false) {
         guard canSync(id), !explicitPreparations.contains(id) else { return }
         do { _ = try stage(id, waitsForSticker: true, base: base, isLocalChange: isLocalChange) }
-        catch { QiShiLogger.error(.recipeSync, "meal.enqueueFailed error=\(QiShiLogger.describe(error))") }
+        catch { AppLogger.error(.recipeSync, "meal.enqueueFailed error=\(AppLogger.describe(error))") }
     }
 
     private func stage(_ id: UUID, waitsForSticker: Bool, base: MealMergeSnapshot? = nil,
@@ -209,14 +209,14 @@ final class MealSyncBridge {
         let file = "\(id.uuidString)-\(UUID().uuidString).foreground"
         let url = store.imageDirectory.appending(path: file)
         try data.write(to: url, options: .atomic)
-        SwiftDataMealPhotoStore.activeImagePaths.insert(url.path)
+        store.mediaFiles.beginActive(url.path)
         recipeUploadFiles[id] = file
         defer {
             if recipeUploadFiles[id] == file {
                 recipeUploadFiles[id] = nil
                 upload.cancelAndPurge(for: id, ownerEntityType: .recipeAnalysis)
             }
-            SwiftDataMealPhotoStore.activeImagePaths.remove(url.path)
+            store.mediaFiles.endActive(url.path)
             try? FileManager.default.removeItem(at: url)
         }
         try upload.enqueue(ownerEntityType: .recipeAnalysis, ownerEntityId: id, role: .foreground, localFileName: file)

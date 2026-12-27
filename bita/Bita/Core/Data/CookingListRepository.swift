@@ -72,7 +72,7 @@ final class SwiftDataCookingListRepository: CookingListRepository {
             guard let model = try persistentModel() else { return CookingList() }
             return try JSONDecoder().decode(CookingList.self, from: model.payload)
         } catch {
-            QiShiLogger.error(.recipeGeneration, "cookingListStore.loadFailed error=\(QiShiLogger.describe(error))")
+            AppLogger.error(.recipeGeneration, "cookingListStore.loadFailed error=\(AppLogger.describe(error))")
             throw CookingListRepositoryError.readFailed
         }
     }

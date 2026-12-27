@@ -132,7 +132,7 @@ struct RecipeDetailMediaEditingTests {
         #expect(saved.syncedImages == retained)
         #expect(snapshot.images == retained.filter { $0.role == "edible" }.map(\.binding))
         #expect(snapshot.plating?.placement?.plateAngle == 45)
-        #expect(QiShiImagePipeline.shared.cachedImage(
+        #expect(AppImagePipeline.shared.cachedImage(
             for: newURL, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension
         ) != nil)
         let savedArtwork = try #require(PlatedArtworkRequest(recipe: saved))
@@ -169,13 +169,13 @@ struct RecipeDetailMediaEditingTests {
         var snapshot = try makeSyncedRecipe()
         let file = FileManager.default.temporaryDirectory.appending(path: "\(UUID().uuidString)-hero-test.png")
         defer {
-            QiShiImagePipeline.shared.invalidate(url: file)
+            AppImagePipeline.shared.invalidate(url: file)
             try? FileManager.default.removeItem(at: file)
         }
         try #require(testComposite().pngData()).write(to: file)
         snapshot.imagePath = file.path
         let displayURL = try #require(snapshot.displayImageURL)
-        _ = try #require(await QiShiImagePipeline.shared.load(
+        _ = try #require(await AppImagePipeline.shared.load(
             url: displayURL, maxPixelDimension: RecipeArtworkVariant.card.maxPixelDimension
         ))
 

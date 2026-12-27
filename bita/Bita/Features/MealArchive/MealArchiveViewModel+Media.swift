@@ -38,7 +38,7 @@ extension MealArchiveViewModel {
                 guard try platingStore.savePlatingRecognition(result, foregroundID: foregroundID, for: id) else { return }
                 platingRecords[id] = try platingStore.platingRecord(for: id)
             } catch {
-                if !Task.isCancelled { QiShiLogger.error(.plating, "食记摆盘识别失败 id=\(id) error=\(QiShiLogger.describe(error))") }
+                if !Task.isCancelled { AppLogger.error(.plating, "食记摆盘识别失败 id=\(id) error=\(AppLogger.describe(error))") }
             }
         }
     }
@@ -139,7 +139,7 @@ extension MealArchiveViewModel {
         } catch is CancellationError {
             throw CancellationError()
         } catch {
-            QiShiLogger.warning(.plating, "摆盘成品下载失败，改用前景图 meal=\(id) error=\(QiShiLogger.describe(error))")
+            AppLogger.warning(.plating, "摆盘成品下载失败，改用前景图 meal=\(id) error=\(AppLogger.describe(error))")
             return nil
         }
         let (display, food) = try await store.platingAssets(for: id)
@@ -338,7 +338,7 @@ extension MealArchiveViewModel {
             } catch {
                 if !Task.isCancelled {
                     setStickerState(.failed, for: id)
-                    QiShiLogger.error(.mealArchive, "sticker.failed mealID=\(id) error=\(QiShiLogger.describe(error))")
+                    AppLogger.error(.mealArchive, "sticker.failed mealID=\(id) error=\(AppLogger.describe(error))")
                 }
             }
         }
@@ -355,23 +355,23 @@ extension MealArchiveViewModel {
 
     func save(_ result: PhotoCaptureResult, date: Date, language: String) async throws {
         let calendar = Calendar.autoupdatingCurrent
-        QiShiLogger.info(.mealArchive, "确认保存 id=\(result.id) 食记日期=\(QiShiLogger.dateDescription(date, calendar: calendar)) 时区=\(calendar.timeZone.identifier)")
+        AppLogger.info(.mealArchive, "确认保存 id=\(result.id) 食记日期=\(AppLogger.dateDescription(date, calendar: calendar)) 时区=\(calendar.timeZone.identifier)")
         if result.usesOriginalDisplay {
             try await saveImmediately(result, date: date)
             startAnalysis(result)
             return
         }
-        guard let image = result.recognitionImage else { throw QiShiAIError.validationFailed }
+        guard let image = result.recognitionImage else { throw AppAIError.validationFailed }
         var recognizedPhoto = result
         do {
             let recognition = try await recognizer.recognizeForeground(image, language: language, source: "食记", recordID: result.id)
             recognizedPhoto.recognition = recognition
         } catch is CancellationError {
-            QiShiLogger.info(.mealArchive, "食记主体识别取消 id=\(result.id)")
+            AppLogger.info(.mealArchive, "食记主体识别取消 id=\(result.id)")
             throw CancellationError()
         } catch {
             if Task.isCancelled { throw CancellationError() }
-            QiShiLogger.error(.mealArchive, "食记主体识别失败，显示失败提示 id=\(result.id) 错误=\(QiShiLogger.describe(error))")
+            AppLogger.error(.mealArchive, "食记主体识别失败，显示失败提示 id=\(result.id) 错误=\(AppLogger.describe(error))")
             throw MealRecognitionError.failed
         }
         try Task.checkCancellation()

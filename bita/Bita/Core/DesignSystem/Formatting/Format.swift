@@ -6,7 +6,7 @@
  */
 import Foundation
 
-enum QiShiFormat {
+enum AppFormat {
     /// 按 60 分钟/小时、24 小时/天、7 天/周、30 天/月和 365 天/年换算。
     static func duration(minutes: Double, locale: Locale = .autoupdatingCurrent) -> String {
         let formatKey: String

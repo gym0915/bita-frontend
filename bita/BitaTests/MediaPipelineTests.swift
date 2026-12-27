@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖媒体管线、可控 API、对象传输、临时账号目录、os 与 QiShiLogger。
+ * [INPUT]: 依赖媒体管线、可控 API、对象传输、临时账号目录、os 与 AppLogger。
  * [OUTPUT]: 验证预处理、上传断点、下载校验、不可用资产记忆、会话失效、后台过期主线程桥接与单次续体并发守卫。
  * [POS]: 使用本地生成的图像和可控传输验证端侧管线与并发安全边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -18,11 +18,11 @@ import UniformTypeIdentifiers
 struct MediaPipelineTests {
     @Test func diagnosticFieldsExcludeCredentialsAndMessages() {
         let takeover = BackendAPIError.takeoverRequired(takeoverToken: "secret", expiresIn: 60)
-        #expect(!QiShiLogger.diagnosticFields(takeover).contains("secret"))
+        #expect(!AppLogger.diagnosticFields(takeover).contains("secret"))
         let invalid = BackendAPIError.validationError(message: "https://example.org/?signature=secret")
-        #expect(QiShiLogger.diagnosticFields(invalid) == "errorType=BackendAPIError errorCode=validationError")
+        #expect(AppLogger.diagnosticFields(invalid) == "errorType=BackendAPIError errorCode=validationError")
         let denied = ObjectStorageTransferError.nonRetryableHTTPStatus(400)
-        #expect(QiShiLogger.diagnosticFields(denied) == "errorType=ObjectStorageTransferError httpStatusCode=400")
+        #expect(AppLogger.diagnosticFields(denied) == "errorType=ObjectStorageTransferError httpStatusCode=400")
     }
 
     @Test func originalUsesOrientedPixelsAndOverwritesWithJPEG() async throws {
@@ -30,7 +30,7 @@ struct MediaPipelineTests {
         let file = fixture.layout.mealImages.appending(path: "capture.jpg")
         try writeImage(at: file, type: .jpeg, width: 3_000, height: 2_000, orientation: 6)
         let initial = try Data(contentsOf: file)
-        let cached = try #require(await QiShiImagePipeline.shared.load(url: file))
+        let cached = try #require(await AppImagePipeline.shared.load(url: file))
         #expect(cached.originalPixelSize == CGSize(width: 2_000, height: 3_000))
         let result = try MediaUploadPreparer(temporaryDirectory: fixture.layout.mediaTempDirectory)
             .prepare(fileURL: file, role: .original)
@@ -45,8 +45,8 @@ struct MediaPipelineTests {
         #expect(written != initial)
         #expect(result.byteSize == written.count)
         #expect(result.sha256 == digest(written))
-        #expect(QiShiImagePipeline.shared.cachedImage(for: file) == nil)
-        let refreshed = try #require(await QiShiImagePipeline.shared.load(url: file))
+        #expect(AppImagePipeline.shared.cachedImage(for: file) == nil)
+        let refreshed = try #require(await AppImagePipeline.shared.load(url: file))
         #expect(refreshed.originalPixelSize == CGSize(width: result.width, height: result.height))
     }
 

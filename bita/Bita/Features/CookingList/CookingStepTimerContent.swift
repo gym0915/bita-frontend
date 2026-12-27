@@ -2,7 +2,7 @@ import SwiftUI
 
 struct CookingStepTimerContent: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.qiShiReadingSize) private var readingSize
+    @Environment(\.appReadingSize) private var readingSize
     let details: String
     let timers: [Recipe.Timer]
     let highlights: [String]
@@ -12,7 +12,7 @@ struct CookingStepTimerContent: View {
     @ScaledMetric(relativeTo: .body) private var baseControlHeight: CGFloat = 28
 
     var body: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+        VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
             ForEach(Array(CookingTimerSentence.make(details: details, timers: timers).enumerated()), id: \.offset) { _, sentence in
                 sentenceContent(sentence)
             }
@@ -34,12 +34,12 @@ struct CookingStepTimerContent: View {
                 highlights: highlights
             )
             CookingTimerFlowLayout(
-                controlSpacing: QiShiSpacing.xSmall,
-                lineSpacing: QiShiTypography.multilineLineSpacing
+                controlSpacing: AppSpacing.xSmall,
+                lineSpacing: AppTypography.multilineLineSpacing
             ) {
                 ForEach(Array(highlightedTokens.enumerated()), id: \.offset) { index, token in
                     Text(token)
-                        .qiShiTypography(.body)
+                        .appTypography(.body)
                         .accessibilityLabel(index == 0 ? Text(sentence.text) : Text(""))
                         .accessibilityHidden(index != 0)
                 }
@@ -50,18 +50,18 @@ struct CookingStepTimerContent: View {
 
     private func sentenceText(_ text: String) -> some View {
         Text(RecipeStepPresentation.highlightedText(text, highlights: highlights))
-            .qiShiTypography(.body)
+            .appTypography(.body)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private func timerControls(_ indices: [Int]) -> some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: QiShiSpacing.xSmall) {
+            HStack(spacing: AppSpacing.xSmall) {
                 ForEach(indices, id: \.self) { index in
                     timerControl(timers[index], index: index)
                 }
             }
-            VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+            VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                 ForEach(indices, id: \.self) { index in
                     timerControl(timers[index], index: index)
                 }
@@ -87,11 +87,11 @@ struct CookingStepTimerContent: View {
 
             let isWarmHighlight = entry == nil || isRunning
             let capsuleFill = isWarmHighlight
-                ? QiShiColor.brandPrimary.opacity(0.08)
-                : QiShiColor.surfaceSubtle
+                ? AppColor.brandPrimary.opacity(0.08)
+                : AppColor.surfaceSubtle
             let capsuleBorder = isWarmHighlight
-                ? QiShiColor.brandPrimary.opacity(isRunning ? 0.38 : 0.22)
-                : QiShiColor.borderSubtle
+                ? AppColor.brandPrimary.opacity(isRunning ? 0.38 : 0.22)
+                : AppColor.borderSubtle
 
             HStack(spacing: 0) {
                 if entry == nil {
@@ -101,16 +101,16 @@ struct CookingStepTimerContent: View {
                                                     destination: destination)
                         }
                     } label: {
-                        HStack(spacing: QiShiSpacing.xxSmall) {
-                            QiShiIconView(icon: .recipeTime, size: controlHeight * 0.54,
-                                          isDecorative: true, tint: QiShiColor.brandPrimary)
+                        HStack(spacing: AppSpacing.xxSmall) {
+                            AppIconView(icon: .recipeTime, size: controlHeight * 0.54,
+                                          isDecorative: true, tint: AppColor.brandPrimary)
                             Text(clockText(timer.seconds))
                                 .monospacedDigit()
-                                .qiShiTypography(.callout, lineSpacing: 0)
+                                .appTypography(.callout, lineSpacing: 0)
                                 .fontWeight(.medium)
-                                .foregroundStyle(QiShiColor.brandPrimary)
+                                .foregroundStyle(AppColor.brandPrimary)
                         }
-                        .padding(.horizontal, QiShiSpacing.small)
+                        .padding(.horizontal, AppSpacing.small)
                         .frame(height: controlHeight)
                         .transition(.opacity.combined(with: .scale(scale: 0.88)))
                     }
@@ -129,8 +129,8 @@ struct CookingStepTimerContent: View {
                         Label {
                             Text("cookingList.timer.close")
                         } icon: {
-                            QiShiIconView(icon: .close, size: controlHeight * 0.5, isDecorative: true,
-                                          tint: QiShiColor.textPrimary)
+                            AppIconView(icon: .close, size: controlHeight * 0.5, isDecorative: true,
+                                          tint: AppColor.textPrimary)
                         }
                         .labelStyle(.iconOnly)
                         .frame(width: controlHeight, height: controlHeight)
@@ -152,10 +152,10 @@ struct CookingStepTimerContent: View {
                     } label: {
                         Text(clockText(seconds))
                             .monospacedDigit()
-                            .qiShiTypography(.callout, lineSpacing: 0)
+                            .appTypography(.callout, lineSpacing: 0)
                             .fontWeight(isRunning ? .medium : .regular)
-                            .foregroundStyle(isRunning ? QiShiColor.brandPrimary : QiShiColor.textPrimary)
-                            .padding(.horizontal, QiShiSpacing.small)
+                            .foregroundStyle(isRunning ? AppColor.brandPrimary : AppColor.textPrimary)
+                            .padding(.horizontal, AppSpacing.small)
                             .frame(height: controlHeight)
                             .contentShape(Rectangle())
                     }
@@ -178,8 +178,8 @@ struct CookingStepTimerContent: View {
                         Label {
                             Text("cookingList.timer.reset")
                         } icon: {
-                            QiShiIconView(icon: .timerReset, size: controlHeight * 0.5, isDecorative: true,
-                                          tint: QiShiColor.textSecondary)
+                            AppIconView(icon: .timerReset, size: controlHeight * 0.5, isDecorative: true,
+                                          tint: AppColor.textSecondary)
                         }
                         .labelStyle(.iconOnly)
                         .frame(width: controlHeight, height: controlHeight)
@@ -196,16 +196,16 @@ struct CookingStepTimerContent: View {
             .frame(height: controlHeight)
             .background(capsuleFill, in: Capsule())
             .overlay {
-                Capsule().stroke(capsuleBorder, lineWidth: QiShiBorder.standard)
+                Capsule().stroke(capsuleBorder, lineWidth: AppBorder.standard)
             }
-            .animation(QiShiMotion.emphasis(reduceMotion: reduceMotion), value: entry != nil)
+            .animation(AppMotion.emphasis(reduceMotion: reduceMotion), value: entry != nil)
         }
     }
 
     private var timerDivider: some View {
         Rectangle()
-            .fill(QiShiColor.borderSubtle)
-            .frame(width: QiShiBorder.hairline,
+            .fill(AppColor.borderSubtle)
+            .frame(width: AppBorder.hairline,
                    height: baseControlHeight * readingSize.multiplier(for: .callout) * 0.58)
             .accessibilityHidden(true)
             .transition(.opacity)

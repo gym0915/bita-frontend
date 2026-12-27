@@ -1,24 +1,24 @@
 /**
- * [INPUT]: depends on QiShiIconView, QiShiButton, QiShiColor, QiShiTypography, QiShiSpacing from Core/DesignSystem; depends on UIKit Asset Catalog lookup for optional empty-state 3D illustrations
- * [OUTPUT]: exports QiShiStateKind, QiShiStateIllustration, and QiShiStateView unified empty/error presentation
+ * [INPUT]: depends on AppIconView, AppButton, AppColor, AppTypography, AppSpacing from Core/DesignSystem; depends on UIKit Asset Catalog lookup for optional empty-state 3D illustrations
+ * [OUTPUT]: exports AppStateKind, AppStateIllustration, and AppStateView unified empty/error presentation
  * [POS]: shared empty and error screen layout across RecipeLibrary, CookingList, MealArchive, and RecipeDetail
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 import UIKit
 
-enum QiShiStateKind: CaseIterable, Equatable {
+enum AppStateKind: CaseIterable, Equatable {
     case empty
     case error
 
-    var icon: QiShiIcon {
+    var icon: AppIcon {
         switch self {
         case .empty: .recipes
         case .error: .error
         }
     }
 
-    var defaultIllustration: QiShiStateIllustration {
+    var defaultIllustration: AppStateIllustration {
         switch self {
         case .empty: .emptyRecipes
         case .error: .error
@@ -27,7 +27,7 @@ enum QiShiStateKind: CaseIterable, Equatable {
 }
 
 /// 空状态与异常页的微立体插画槽位；将 Figma 导出的 120×120pt PNG 放入 Assets.xcassets 后自动启用。
-enum QiShiStateIllustration: String, CaseIterable, Equatable {
+enum AppStateIllustration: String, CaseIterable, Equatable {
     case emptyRecipes = "illustration_empty_recipes"
     case emptySearch = "illustration_empty_search"
     case emptyCookingList = "illustration_empty_cooking_list"
@@ -36,7 +36,7 @@ enum QiShiStateIllustration: String, CaseIterable, Equatable {
 
     var assetName: String { rawValue }
 
-    var fallbackIcon: QiShiIcon {
+    var fallbackIcon: AppIcon {
         switch self {
         case .emptyRecipes: .recipes
         case .emptySearch: .search
@@ -47,9 +47,9 @@ enum QiShiStateIllustration: String, CaseIterable, Equatable {
     }
 }
 
-struct QiShiStateView: View {
-    let kind: QiShiStateKind
-    let illustration: QiShiStateIllustration?
+struct AppStateView: View {
+    let kind: AppStateKind
+    let illustration: AppStateIllustration?
     let title: LocalizedStringKey
     let message: LocalizedStringKey
     let actionTitle: LocalizedStringKey?
@@ -57,8 +57,8 @@ struct QiShiStateView: View {
     let action: (() -> Void)?
 
     init(
-        kind: QiShiStateKind,
-        illustration: QiShiStateIllustration? = nil,
+        kind: AppStateKind,
+        illustration: AppStateIllustration? = nil,
         title: LocalizedStringKey,
         message: LocalizedStringKey,
         actionTitle: LocalizedStringKey? = nil,
@@ -74,36 +74,36 @@ struct QiShiStateView: View {
         self.action = action
     }
 
-    private var resolvedIllustration: QiShiStateIllustration {
+    private var resolvedIllustration: AppStateIllustration {
         illustration ?? kind.defaultIllustration
     }
 
     var body: some View {
-        VStack(spacing: QiShiSpacing.medium) {
+        VStack(spacing: AppSpacing.medium) {
             stateVisual
 
-            VStack(spacing: QiShiSpacing.xSmall) {
+            VStack(spacing: AppSpacing.xSmall) {
                 Text(title)
-                    .qiShiTypography(.title)
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .appTypography(.title)
+                    .foregroundStyle(AppColor.textPrimary)
                     .multilineTextAlignment(.center)
                 Text(message)
-                    .qiShiTypography(.callout)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.callout)
+                    .foregroundStyle(AppColor.textSecondary)
                     .multilineTextAlignment(.center)
             }
             .frame(maxWidth: 280)
 
             if let actionTitle, let action {
-                QiShiButton(role: .primary, background: .filled, fillsWidth: false, action: action) {
+                AppButton(role: .primary, background: .filled, fillsWidth: false, action: action) {
                     Text(actionTitle)
                 }
                 .accessibilityIdentifier(actionAccessibilityIdentifier ?? "")
-                .padding(.top, QiShiSpacing.xxSmall)
+                .padding(.top, AppSpacing.xxSmall)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(QiShiSpacing.xLarge)
+        .padding(AppSpacing.xLarge)
         .accessibilityElement(children: .contain)
     }
 
@@ -117,16 +117,16 @@ struct QiShiStateView: View {
                 .frame(width: 112, height: 112)
                 .accessibilityHidden(true)
         } else {
-            QiShiIconView(
+            AppIconView(
                 icon: illustration?.fallbackIcon ?? kind.icon,
                 size: 26,
                 isDecorative: true,
-                tint: kind == .error ? QiShiColor.statusError : QiShiColor.iconSecondary,
+                tint: kind == .error ? AppColor.statusError : AppColor.iconSecondary,
                 usesExpressiveAsset: false
             )
             .frame(width: 56, height: 56)
             .background(
-                kind == .error ? QiShiColor.statusError.opacity(0.08) : QiShiColor.surfaceSubtle,
+                kind == .error ? AppColor.statusError.opacity(0.08) : AppColor.surfaceSubtle,
                 in: Circle()
             )
         }
@@ -134,16 +134,16 @@ struct QiShiStateView: View {
 }
 
 #if DEBUG
-#Preview("QiShiStateView · Empty and Error") {
+#Preview("AppStateView · Empty and Error") {
     ScrollView {
-        VStack(spacing: QiShiSpacing.large) {
-            QiShiStateView(
+        VStack(spacing: AppSpacing.large) {
+            AppStateView(
                 kind: .empty,
                 illustration: .emptyRecipes,
                 title: "gallery.components.state.empty.title",
                 message: "gallery.components.state.empty.message"
             )
-            QiShiStateView(
+            AppStateView(
                 kind: .error,
                 illustration: .error,
                 title: "gallery.components.state.error.title",
@@ -153,6 +153,6 @@ struct QiShiStateView: View {
             )
         }
     }
-    .background(QiShiColor.surfaceCanvas)
+    .background(AppColor.surfaceCanvas)
 }
 #endif

@@ -75,7 +75,7 @@
       </BuildableProductRunnable>
       <EnvironmentVariables>
          <EnvironmentVariable
-            key = "YOUPU_LOGGING_ENABLED"
+            key = "APP_LOGGING_ENABLED"
             value = "1"
             isEnabled = "YES">
          </EnvironmentVariable>

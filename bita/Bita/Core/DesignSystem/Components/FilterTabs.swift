@@ -1,37 +1,37 @@
 /**
- * [INPUT]: 依赖通用布局 Token； depends on SwiftUI, UIKit, QiShiColor, QiShiBorder, QiShiReliefShadow, QiShiSpacing, QiShiLibraryControls, QiShiMotion, QiShiIconView
- * [OUTPUT]: exports QiShiFilterTab, QiShiFilterTabsStyle, QiShiFilterTabs, ReliefTabButtonStyle, and GlassReliefButtonStyle
+ * [INPUT]: 依赖通用布局 Token； depends on SwiftUI, UIKit, AppColor, AppBorder, AppReliefShadow, AppSpacing, AppLibraryControls, AppMotion, AppIconView
+ * [OUTPUT]: exports AppFilterTab, AppFilterTabsStyle, AppFilterTabs, ReliefTabButtonStyle, and GlassReliefButtonStyle
  * [POS]: shared filter tab strip and tactile relief button styles in Core/DesignSystem/Components
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 import UIKit
 
-struct QiShiFilterTab<Value: Hashable>: Identifiable {
+struct AppFilterTab<Value: Hashable>: Identifiable {
     let value: Value
     let label: LocalizedStringKey
-    var icon: QiShiIcon? = nil
+    var icon: AppIcon? = nil
     var count: Int? = nil
     var accessibilityIdentifier: String = ""
 
     var id: Value { value }
 }
 
-enum QiShiFilterTabsStyle {
+enum AppFilterTabsStyle {
     case softRelief
     case underline
     case iconUnderline
     case stackedIconUnderline
 }
 
-struct QiShiFilterTabs<Value: Hashable>: View {
+struct AppFilterTabs<Value: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var underlineNamespace
     @Binding private var selection: Value
-    let tabs: [QiShiFilterTab<Value>]
+    let tabs: [AppFilterTab<Value>]
     let alignContentToTop: Bool
     let animatesSelectionUnderline: Bool
-    let style: QiShiFilterTabsStyle
+    let style: AppFilterTabsStyle
     let showsIcons: Bool
     let showsCounts: Bool
     let horizontalContentInset: CGFloat
@@ -40,15 +40,15 @@ struct QiShiFilterTabs<Value: Hashable>: View {
 
     init(
         selection: Binding<Value>,
-        tabs: [QiShiFilterTab<Value>],
+        tabs: [AppFilterTab<Value>],
         alignContentToTop: Bool = false,
         animatesSelectionUnderline: Bool = false,
-        style: QiShiFilterTabsStyle = .underline,
+        style: AppFilterTabsStyle = .underline,
         showsIcons: Bool = true,
         showsCounts: Bool = true,
-        horizontalContentInset: CGFloat = QiShiSpacing.xxSmall,
+        horizontalContentInset: CGFloat = AppSpacing.xxSmall,
         minimumContentWidth: CGFloat = 0,
-        minimumIconTabHeight: CGFloat = QiShiTouchTarget.minimum
+        minimumIconTabHeight: CGFloat = AppTouchTarget.minimum
     ) {
         _selection = selection
         self.tabs = tabs
@@ -65,7 +65,7 @@ struct QiShiFilterTabs<Value: Hashable>: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                HStack(spacing: style == .iconUnderline || style == .stackedIconUnderline ? QiShiSpacing.regular : QiShiSpacing.small) {
+                HStack(spacing: style == .iconUnderline || style == .stackedIconUnderline ? AppSpacing.regular : AppSpacing.small) {
                     ForEach(tabs) { tab in
                         tabButton(tab)
                             .id(tab.id)
@@ -73,20 +73,20 @@ struct QiShiFilterTabs<Value: Hashable>: View {
                 }
                 .frame(minWidth: minimumContentWidth)
                 .padding(.horizontal, horizontalContentInset)
-                .padding(.vertical, style == .softRelief ? QiShiSpacing.small : 0)
-                .background(QiShiScrollBounceDisabler())
+                .padding(.vertical, style == .softRelief ? AppSpacing.small : 0)
+                .background(AppScrollBounceDisabler())
             }
             .scrollIndicators(.hidden)
-            .animation(style == .iconUnderline || style == .stackedIconUnderline ? QiShiMotion.transition(reduceMotion: reduceMotion) : nil, value: selection)
+            .animation(style == .iconUnderline || style == .stackedIconUnderline ? AppMotion.transition(reduceMotion: reduceMotion) : nil, value: selection)
             .onChange(of: selection) { _, newValue in
-                withAnimation(QiShiMotion.transition(reduceMotion: reduceMotion)) {
+                withAnimation(AppMotion.transition(reduceMotion: reduceMotion)) {
                     proxy.scrollTo(newValue, anchor: .center)
                 }
             }
         }
     }
 
-    private func tabButton(_ tab: QiShiFilterTab<Value>) -> some View {
+    private func tabButton(_ tab: AppFilterTab<Value>) -> some View {
         let isSelected = tab.value == selection
         let hasIcon = showsIcons && tab.icon != nil
 
@@ -94,76 +94,76 @@ struct QiShiFilterTabs<Value: Hashable>: View {
             selection = tab.value
         } label: {
             if style == .softRelief {
-                HStack(spacing: hasIcon ? QiShiSpacing.xSmall : QiShiSpacing.xxSmall) {
+                HStack(spacing: hasIcon ? AppSpacing.xSmall : AppSpacing.xxSmall) {
                     if showsIcons, let icon = tab.icon {
-                        QiShiIconView(icon: icon, size: QiShiLibraryControls.categoryIconSize, isDecorative: true, tint: QiShiColor.textPrimary)
+                        AppIconView(icon: icon, size: AppLibraryControls.categoryIconSize, isDecorative: true, tint: AppColor.textPrimary)
                     }
                     Text(tab.label)
                     if showsCounts, let count = tab.count {
                         Text(count, format: .number)
-                            .qiShiTypography(.metadata)
-                            .foregroundStyle(QiShiColor.textSecondary)
+                            .appTypography(.metadata)
+                            .foregroundStyle(AppColor.textSecondary)
                     }
                 }
-                .qiShiTypography(hasIcon ? .controlLabel : .caption)
-                .foregroundStyle(QiShiColor.textPrimary)
+                .appTypography(hasIcon ? .controlLabel : .caption)
+                .foregroundStyle(AppColor.textPrimary)
                 .fixedSize(horizontal: true, vertical: false)
-                .padding(.horizontal, hasIcon ? QiShiSpacing.regular : QiShiSpacing.small)
-                .padding(.vertical, hasIcon ? QiShiSpacing.xSmall : QiShiSpacing.xxSmall)
-                .frame(minHeight: hasIcon ? QiShiTouchTarget.minimum : QiShiLibraryControls.categoryVisualHeight)
+                .padding(.horizontal, hasIcon ? AppSpacing.regular : AppSpacing.small)
+                .padding(.vertical, hasIcon ? AppSpacing.xSmall : AppSpacing.xxSmall)
+                .frame(minHeight: hasIcon ? AppTouchTarget.minimum : AppLibraryControls.categoryVisualHeight)
                 .contentShape(Capsule())
             } else if style == .stackedIconUnderline {
                 VStack(spacing: 0) {
-                    VStack(spacing: QiShiSpacing.xxSmall) {
+                    VStack(spacing: AppSpacing.xxSmall) {
                         if showsIcons, let icon = tab.icon {
-                            QiShiIconView(icon: icon, size: QiShiLibraryControls.categoryIconSize,
+                            AppIconView(icon: icon, size: AppLibraryControls.categoryIconSize,
                                           isDecorative: true,
-                                          tint: isSelected ? QiShiColor.textPrimary : QiShiColor.textSecondary)
+                                          tint: isSelected ? AppColor.textPrimary : AppColor.textSecondary)
                         }
                         Text(tab.label)
-                            .qiShiTypography(.controlLabel)
+                            .appTypography(.controlLabel)
                             .fontWeight(isSelected ? .semibold : .regular)
                     }
-                    .foregroundStyle(isSelected ? QiShiColor.textPrimary : QiShiColor.textSecondary)
+                    .foregroundStyle(isSelected ? AppColor.textPrimary : AppColor.textSecondary)
                     .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, QiShiSpacing.xSmall)
-                    .padding(.vertical, QiShiSpacing.xSmall)
-                    .frame(minWidth: QiShiTouchTarget.minimum, minHeight: QiShiTouchTarget.minimum)
+                    .padding(.horizontal, AppSpacing.xSmall)
+                    .padding(.vertical, AppSpacing.xSmall)
+                    .frame(minWidth: AppTouchTarget.minimum, minHeight: AppTouchTarget.minimum)
 
                     if isSelected {
                         Capsule()
-                            .fill(QiShiColor.textPrimary)
-                            .frame(width: 36, height: QiShiBorder.emphasized)
+                            .fill(AppColor.textPrimary)
+                            .frame(width: 36, height: AppBorder.emphasized)
                             .matchedGeometryEffect(id: "stacked-tab-underline", in: underlineNamespace)
                     } else {
-                        Color.clear.frame(width: 36, height: QiShiBorder.emphasized)
+                        Color.clear.frame(width: 36, height: AppBorder.emphasized)
                     }
                 }
                 .contentShape(Rectangle())
             } else if style == .iconUnderline {
-                VStack(spacing: QiShiSpacing.xSmall) {
-                    HStack(spacing: QiShiSpacing.xSmall) {
+                VStack(spacing: AppSpacing.xSmall) {
+                    HStack(spacing: AppSpacing.xSmall) {
                         if showsIcons, let icon = tab.icon {
-                            QiShiIconView(icon: icon, size: QiShiLibraryControls.categoryIconSize,
+                            AppIconView(icon: icon, size: AppLibraryControls.categoryIconSize,
                                           isDecorative: true,
-                                          tint: isSelected ? QiShiColor.brandPrimary : QiShiColor.textSecondary)
+                                          tint: isSelected ? AppColor.brandPrimary : AppColor.textSecondary)
                                 .opacity(isSelected ? 1 : 0.62)
                         }
                         Text(tab.label)
                     }
-                    .qiShiTypography(.controlLabel)
+                    .appTypography(.controlLabel)
                     .fontWeight(isSelected ? .semibold : .regular)
-                    .foregroundStyle(isSelected ? QiShiColor.brandPrimary : QiShiColor.textSecondary)
+                    .foregroundStyle(isSelected ? AppColor.brandPrimary : AppColor.textSecondary)
                     .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, QiShiSpacing.xSmall)
+                    .padding(.horizontal, AppSpacing.xSmall)
 
                     if isSelected {
                         Capsule()
-                            .fill(QiShiColor.brandPrimary)
-                            .frame(width: 44, height: QiShiBorder.emphasized)
+                            .fill(AppColor.brandPrimary)
+                            .frame(width: 44, height: AppBorder.emphasized)
                             .matchedGeometryEffect(id: "cooking-list-tab-underline", in: underlineNamespace)
                     } else {
-                        Color.clear.frame(width: 44, height: QiShiBorder.emphasized)
+                        Color.clear.frame(width: 44, height: AppBorder.emphasized)
                     }
                 }
                 .frame(minHeight: minimumIconTabHeight, alignment: .bottom)
@@ -171,9 +171,9 @@ struct QiShiFilterTabs<Value: Hashable>: View {
             } else {
                 VStack(spacing: 0) {
                     Text(tab.label)
-                        .qiShiTypography(.controlLabel)
-                        .foregroundStyle(isSelected ? QiShiColor.textPrimary : QiShiColor.textSecondary)
-                        .padding(.horizontal, QiShiSpacing.small)
+                        .appTypography(.controlLabel)
+                        .foregroundStyle(isSelected ? AppColor.textPrimary : AppColor.textSecondary)
+                        .padding(.horizontal, AppSpacing.small)
                         .frame(minHeight: alignContentToTop ? 32 : 42, alignment: alignContentToTop ? .top : .center)
 
                     selectionUnderline(isSelected: isSelected)
@@ -193,7 +193,7 @@ struct QiShiFilterTabs<Value: Hashable>: View {
     private func selectionUnderline(isSelected: Bool) -> some View {
         if animatesSelectionUnderline {
             underline(isSelected: isSelected)
-                .animation(QiShiMotion.transition(reduceMotion: reduceMotion), value: isSelected)
+                .animation(AppMotion.transition(reduceMotion: reduceMotion), value: isSelected)
         } else {
             underline(isSelected: isSelected)
         }
@@ -203,12 +203,12 @@ struct QiShiFilterTabs<Value: Hashable>: View {
     private func underline(isSelected: Bool) -> some View {
         if animatesSelectionUnderline && isSelected {
             Capsule()
-                .fill(QiShiColor.textPrimary)
+                .fill(AppColor.textPrimary)
                 .frame(width: 28, height: 2)
                 .matchedGeometryEffect(id: "selected-underline", in: underlineNamespace)
         } else {
             Capsule()
-                .fill(isSelected ? QiShiColor.textPrimary : .clear)
+                .fill(isSelected ? AppColor.textPrimary : .clear)
                 .frame(width: 28, height: 2)
         }
     }
@@ -223,12 +223,12 @@ struct ReliefTabButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = isSelected || configuration.isPressed
-        let face = backgroundColor ?? QiShiColor.reliefFace
-        let pressedFace = backgroundColor ?? QiShiColor.reliefFace
-        let innerTop = pressed ? QiShiReliefShadow.pressedInnerDeep : QiShiReliefShadow.restingInnerHighlight
-        let innerBottom = pressed ? QiShiReliefShadow.pressedInnerSoft : QiShiReliefShadow.restingInnerShade
-        let outerEdge = pressed ? QiShiReliefShadow.pressedOuterHighlight : QiShiReliefShadow.restingOuterEdge
-        let outerDrop = QiShiReliefShadow.restingOuterDrop
+        let face = backgroundColor ?? AppColor.reliefFace
+        let pressedFace = backgroundColor ?? AppColor.reliefFace
+        let innerTop = pressed ? AppReliefShadow.pressedInnerDeep : AppReliefShadow.restingInnerHighlight
+        let innerBottom = pressed ? AppReliefShadow.pressedInnerSoft : AppReliefShadow.restingInnerShade
+        let outerEdge = pressed ? AppReliefShadow.pressedOuterHighlight : AppReliefShadow.restingOuterEdge
+        let outerDrop = AppReliefShadow.restingOuterDrop
         if enabled {
             configuration.label
                 .background {
@@ -236,33 +236,33 @@ struct ReliefTabButtonStyle: ButtonStyle {
                         .fill(LinearGradient(
                             colors: pressed
                                 ? [pressedFace, pressedFace]
-                                : [face, backgroundColor ?? face.mix(with: .black, by: QiShiReliefShadow.restingFaceGradientMix)],
+                                : [face, backgroundColor ?? face.mix(with: .black, by: AppReliefShadow.restingFaceGradientMix)],
                             startPoint: .top, endPoint: .bottom
                         )
                         .shadow(.inner(
-                            color: pressed ? QiShiColor.reliefDeepShade : QiShiColor.reliefLight,
+                            color: pressed ? AppColor.reliefDeepShade : AppColor.reliefLight,
                             radius: innerTop.radius, x: innerTop.x, y: innerTop.y
                         ))
                         .shadow(.inner(
-                            color: pressed ? QiShiColor.reliefShade : QiShiColor.shadowPrimary.opacity(innerBottom.opacity),
+                            color: pressed ? AppColor.reliefShade : AppColor.shadowPrimary.opacity(innerBottom.opacity),
                             radius: innerBottom.radius, x: innerBottom.x, y: innerBottom.y
                         )))
                         .overlay {
                             Capsule()
-                                .strokeBorder(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                                .strokeBorder(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
                         }
                         .shadow(
-                            color: pressed ? QiShiColor.reliefLight : QiShiColor.shadowPrimary.opacity(outerEdge.opacity),
+                            color: pressed ? AppColor.reliefLight : AppColor.shadowPrimary.opacity(outerEdge.opacity),
                             radius: outerEdge.radius, x: outerEdge.x, y: outerEdge.y
                         )
                         .shadow(
-                            color: pressed ? .clear : QiShiColor.reliefShade,
+                            color: pressed ? .clear : AppColor.reliefShade,
                             radius: outerDrop.radius, x: outerDrop.x, y: outerDrop.y
                         )
                 }
                 .offset(y: pressed ? 1 : 0)
-                .animation(reduceMotion ? nil : .easeInOut(duration: QiShiMotion.reliefDuration), value: pressed)
-                .frame(minHeight: QiShiTouchTarget.minimum)
+                .animation(reduceMotion ? nil : .easeInOut(duration: AppMotion.reliefDuration), value: pressed)
+                .frame(minHeight: AppTouchTarget.minimum)
                 .contentShape(Rectangle())
         } else {
             configuration.label
@@ -279,7 +279,7 @@ struct GlassReliefButtonStyle: ButtonStyle {
         let pressed = isSelected || configuration.isPressed
         ZStack {
             Color.clear
-                .qiShiCircularNavigationSurface(interactive: true)
+                .appCircularNavigationSurface(interactive: true)
 
             // 使用独立于底色透明度的描边模糊+裁切构造真实内阴影，避免 SwiftUI .shadow(.inner) 被低 alpha 填充衰减。
             ZStack {
@@ -287,8 +287,8 @@ struct GlassReliefButtonStyle: ButtonStyle {
                     .fill(
                         LinearGradient(
                             colors: [
-                                QiShiColor.shadowPrimary.opacity(0.09),
-                                QiShiColor.brandPrimary.opacity(isSelected ? 0.06 : 0.03),
+                                AppColor.shadowPrimary.opacity(0.09),
+                                AppColor.brandPrimary.opacity(isSelected ? 0.06 : 0.03),
                                 Color.white.opacity(0.10)
                             ],
                             startPoint: .top,
@@ -297,12 +297,12 @@ struct GlassReliefButtonStyle: ButtonStyle {
                     )
                 // 顶部柔光主内阴影（模拟顶光落入凹槽）
                 Circle()
-                    .stroke(QiShiColor.shadowPrimary.opacity(0.32), lineWidth: 5)
+                    .stroke(AppColor.shadowPrimary.opacity(0.32), lineWidth: 5)
                     .blur(radius: 2.8)
                     .offset(y: 2.5)
                 // 顶部近缘接触内影（勾勒凹槽上沿深度）
                 Circle()
-                    .stroke(QiShiColor.shadowPrimary.opacity(0.22), lineWidth: 1.5)
+                    .stroke(AppColor.shadowPrimary.opacity(0.22), lineWidth: 1.5)
                     .blur(radius: 0.7)
                     .offset(y: 0.9)
                 // 底部受光内缘高光（形成上暗下亮的凹面纵深）
@@ -318,15 +318,15 @@ struct GlassReliefButtonStyle: ButtonStyle {
             configuration.label
                 .offset(y: pressed ? 0.5 : 0)
         }
-        .frame(width: QiShiTouchTarget.minimum, height: QiShiTouchTarget.minimum)
+        .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
         .scaleEffect(pressed ? 0.96 : 1)
         .offset(y: pressed ? 1 : 0)
-        .animation(reduceMotion ? nil : .easeInOut(duration: QiShiMotion.reliefDuration), value: pressed)
+        .animation(reduceMotion ? nil : .easeInOut(duration: AppMotion.reliefDuration), value: pressed)
         .contentShape(Circle())
     }
 }
 
-struct QiShiScrollBounceDisabler: UIViewRepresentable {
+struct AppScrollBounceDisabler: UIViewRepresentable {
     var decelerationRate: UIScrollView.DecelerationRate? = nil
     var enablesVerticalBounce = false
 
@@ -379,13 +379,13 @@ private enum PreviewFilter: Hashable {
     case quick
 }
 
-private struct QiShiFilterTabsPreview: View {
+private struct AppFilterTabsPreview: View {
     @State private var selection = PreviewFilter.all
-    var style: QiShiFilterTabsStyle = .underline
+    var style: AppFilterTabsStyle = .underline
     var showsIcons = true
 
     var body: some View {
-        QiShiFilterTabs(
+        AppFilterTabs(
             selection: $selection,
             tabs: [
                 .init(value: .all, label: "gallery.components.filter.all", icon: .categoryAll, count: 6),
@@ -396,20 +396,20 @@ private struct QiShiFilterTabsPreview: View {
             showsIcons: showsIcons
         )
         .padding()
-        .background(QiShiColor.surfaceCanvas)
+        .background(AppColor.surfaceCanvas)
     }
 }
 
-#Preview("QiShiFilterTabs · Selected") {
-    QiShiFilterTabsPreview()
+#Preview("AppFilterTabs · Selected") {
+    AppFilterTabsPreview()
 }
-#Preview("QiShiFilterTabs · Soft Relief") {
+#Preview("AppFilterTabs · Soft Relief") {
     VStack {
-        QiShiFilterTabsPreview(style: .softRelief)
-        QiShiFilterTabsPreview(style: .softRelief, showsIcons: false)
+        AppFilterTabsPreview(style: .softRelief)
+        AppFilterTabsPreview(style: .softRelief, showsIcons: false)
     }
 }
-#Preview("QiShiFilterTabs · Stacked Icon Underline") {
-    QiShiFilterTabsPreview(style: .stackedIconUnderline)
+#Preview("AppFilterTabs · Stacked Icon Underline") {
+    AppFilterTabsPreview(style: .stackedIconUnderline)
 }
 #endif

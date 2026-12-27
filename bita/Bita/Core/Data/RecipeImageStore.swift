@@ -113,7 +113,7 @@ enum RecipeImageReference {
         guard url.deletingLastPathComponent() == directory.standardizedFileURL,
               UUID(uuidString: url.deletingPathExtension().lastPathComponent) != nil else { return }
         try? FileManager.default.removeItem(at: url)
-        QiShiImagePipeline.shared.invalidate(url: url)
+        AppImagePipeline.shared.invalidate(url: url)
     }
 }
 
@@ -252,7 +252,7 @@ actor LocalRecipeImageStore: RecipeImageStoring {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension(suffix)
         do {
-            let timing = QiShiLogInterval(.subjectImage, "图片文件保存")
+            let timing = AppLogInterval(.subjectImage, "图片文件保存")
             defer { timing.end() }
             try data.write(to: url, options: .atomic)
         }
@@ -273,14 +273,14 @@ actor LocalRecipeImageStore: RecipeImageStoring {
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw RecipeImageError.invalidSubject }
         let rendered: CGImage
         do {
-            let timing = QiShiLogInterval(.subjectImage, "贴纸描边与合成")
+            let timing = AppLogInterval(.subjectImage, "贴纸描边与合成")
             defer { timing.end() }
             rendered = try await StickerImageRenderer.render(image)
         }
         try Task.checkCancellation()
         let output = NSMutableData()
         do {
-            let timing = QiShiLogInterval(.subjectImage, "贴纸 PNG 编码")
+            let timing = AppLogInterval(.subjectImage, "贴纸 PNG 编码")
             defer { timing.end() }
             guard let destination = CGImageDestinationCreateWithData(output, UTType.png.identifier as CFString, 1, nil) else {
                 throw RecipeImageError.invalidSubject
@@ -292,7 +292,7 @@ actor LocalRecipeImageStore: RecipeImageStoring {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension("png")
         do {
-            let timing = QiShiLogInterval(.subjectImage, "贴纸文件保存")
+            let timing = AppLogInterval(.subjectImage, "贴纸文件保存")
             defer { timing.end() }
             try (output as Data).write(to: url, options: .atomic)
         }
@@ -301,7 +301,7 @@ actor LocalRecipeImageStore: RecipeImageStoring {
 
     /// 主体和白边贴纸共用画布几何，移动后切换样式时不会跳位。
     nonisolated static func renderSubject(_ data: Data, bounds: CGRect) throws -> Data {
-        let timing = QiShiLogInterval(.subjectImage, "主体裁切与转换（含 PNG 编码）")
+        let timing = AppLogInterval(.subjectImage, "主体裁切与转换（含 PNG 编码）")
         defer { timing.end() }
         try Task.checkCancellation()
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -327,7 +327,7 @@ actor LocalRecipeImageStore: RecipeImageStoring {
             throw RecipeImageError.invalidSubject
         }
         do {
-            let encoding = QiShiLogInterval(.subjectImage, "裁切主体 PNG 编码")
+            let encoding = AppLogInterval(.subjectImage, "裁切主体 PNG 编码")
             defer { encoding.end() }
             CGImageDestinationAddImage(destination, result, nil)
             guard CGImageDestinationFinalize(destination) else { throw RecipeImageError.invalidSubject }

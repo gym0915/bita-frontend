@@ -47,9 +47,9 @@ final class SwiftDataRecipeGenerationTaskStore: RecipeGenerationTaskStoring {
             try context.save()
         } catch {
             context.rollback()
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "generationTaskStore.saveFailed task=\(task.id) status=\(task.status.rawValue) error=\(QiShiLogger.describe(error))"
+                "generationTaskStore.saveFailed task=\(task.id) status=\(task.status.rawValue) error=\(AppLogger.describe(error))"
             )
             throw RecipeGenerationTaskStoreError.saveFailed
         }
@@ -60,9 +60,9 @@ final class SwiftDataRecipeGenerationTaskStore: RecipeGenerationTaskStoring {
             guard let model = try persistentModel(id: id) else { return nil }
             return try JSONDecoder().decode(RecipeGenerationTaskRecord.self, from: model.payload)
         } catch {
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "generationTaskStore.readFailed task=\(id) error=\(QiShiLogger.describe(error))"
+                "generationTaskStore.readFailed task=\(id) error=\(AppLogger.describe(error))"
             )
             throw RecipeGenerationTaskStoreError.readFailed
         }
@@ -75,9 +75,9 @@ final class SwiftDataRecipeGenerationTaskStore: RecipeGenerationTaskStoring {
                 .filter(\.status.isRecoverable)
                 .sorted { $0.updatedAt > $1.updatedAt }
         } catch {
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "generationTaskStore.recoverableTasksFailed error=\(QiShiLogger.describe(error))"
+                "generationTaskStore.recoverableTasksFailed error=\(AppLogger.describe(error))"
             )
             throw RecipeGenerationTaskStoreError.readFailed
         }
@@ -89,9 +89,9 @@ final class SwiftDataRecipeGenerationTaskStore: RecipeGenerationTaskStoring {
             try context.save()
         } catch {
             context.rollback()
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "generationTaskStore.deleteAllFailed error=\(QiShiLogger.describe(error))"
+                "generationTaskStore.deleteAllFailed error=\(AppLogger.describe(error))"
             )
             throw RecipeGenerationTaskStoreError.saveFailed
         }
@@ -107,9 +107,9 @@ final class SwiftDataRecipeGenerationTaskStore: RecipeGenerationTaskStoring {
             try context.save()
         } catch {
             context.rollback()
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "generationTaskStore.deleteFailed count=\(ids.count) error=\(QiShiLogger.describe(error))"
+                "generationTaskStore.deleteFailed count=\(ids.count) error=\(AppLogger.describe(error))"
             )
             throw RecipeGenerationTaskStoreError.saveFailed
         }

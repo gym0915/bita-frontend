@@ -133,7 +133,7 @@ final class AccountMediaCacheIndex {
             } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
                 // 文件已被清理，仍需移除索引。
             }
-            QiShiImagePipeline.shared.invalidate(url: url)
+            AppImagePipeline.shared.invalidate(url: url)
             try removeIndexEntries(for: fileName)
         }
     }
@@ -189,7 +189,7 @@ final class AccountMediaCacheIndex {
             total -= candidate.size
             if candidate.isSource {
                 evicted.insert(candidate.url.lastPathComponent)
-                QiShiImagePipeline.shared.invalidate(url: candidate.url)
+                AppImagePipeline.shared.invalidate(url: candidate.url)
             }
         }
         try save(index.byAssetId.filter { !evicted.contains($0.value.fileName) },

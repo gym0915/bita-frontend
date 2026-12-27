@@ -297,7 +297,7 @@ struct DerivedArtworkImage: View {
             do {
                 let image = try await cache.load(request, download: download)
                 guard !Task.isCancelled else { return }
-                withAnimation(reduceMotion ? nil : .easeOut(duration: QiShiMotion.transitionDuration)) {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: AppMotion.transitionDuration)) {
                     rendered = RenderedArtwork(key: request.key, transitionSourceKey: request.transitionSourceKey, image: image)
                 }
             } catch is CancellationError {

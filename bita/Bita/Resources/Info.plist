@@ -6,7 +6,7 @@
 	<string>$(BACKEND_URL)</string>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>com.guqinghua.youpu.mobilesam.recipe-generation.*</string>
+		<string>com.guqinghua.bita.recipe-generation.*</string>
 	</array>
 	<key>CFBundleLocalizations</key>
 	<array>

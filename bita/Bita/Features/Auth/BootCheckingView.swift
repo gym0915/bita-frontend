@@ -13,7 +13,7 @@ struct BootCheckingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(spacing: QiShiSpacing.regular) {
+        VStack(spacing: AppSpacing.regular) {
             if reduceMotion {
                 AuthBrandImage()
             } else {
@@ -26,12 +26,12 @@ struct BootCheckingView: View {
             }
             if phase == .loggingOut {
                 Text("auth.logout.progress")
-                    .qiShiTypography(.callout)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.callout)
+                    .foregroundStyle(AppColor.textSecondary)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(QiShiColor.surfaceCanvas.ignoresSafeArea())
+        .background(AppColor.surfaceCanvas.ignoresSafeArea())
         .accessibilityIdentifier(phase == .booting ? "auth-boot" : "auth-logout-progress")
     }
 }
@@ -49,7 +49,7 @@ struct AuthBrandImage: View {
             .resizable()
             .scaledToFit()
             .frame(width: 88, height: 88)
-            .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
             .accessibilityHidden(true)
     }
 }

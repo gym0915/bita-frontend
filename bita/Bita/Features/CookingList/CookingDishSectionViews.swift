@@ -19,29 +19,29 @@ struct CookingDishGroupView<Content: View>: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.small) {
-            HStack(alignment: .top, spacing: QiShiSpacing.regular) {
+        VStack(alignment: .leading, spacing: AppSpacing.small) {
+            HStack(alignment: .top, spacing: AppSpacing.regular) {
                 RecipeArtworkView(
                     recipeID: dish.sourceRecipeID,
                     variant: .thumbnail,
                     imagePath: dish.imagePath
                 )
-                .frame(width: QiShiSpacing.xxLarge, height: QiShiSpacing.xxLarge)
+                .frame(width: AppSpacing.xxLarge, height: AppSpacing.xxLarge)
 
-                HStack(alignment: .top, spacing: QiShiSpacing.small) {
-                    VStack(alignment: .leading, spacing: QiShiSpacing.xxSmall) {
-                        HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                HStack(alignment: .top, spacing: AppSpacing.small) {
+                    VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
+                        HStack(alignment: .top, spacing: AppSpacing.small) {
                             Text(dish.name)
-                                .qiShiTypography(.recipeCardTitle)
-                                .foregroundStyle(QiShiColor.textPrimary)
+                                .appTypography(.recipeCardTitle)
+                                .foregroundStyle(AppColor.textPrimary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityAddTraits(.isHeader)
                                 .accessibilityIdentifier("cooking-dish-title-\(index)")
 
                             if let durationMinutes {
-                                Text(QiShiFormat.duration(minutes: Double(durationMinutes), locale: locale))
-                                    .qiShiTypography(.metadata)
-                                    .foregroundStyle(QiShiColor.textMuted)
+                                Text(AppFormat.duration(minutes: Double(durationMinutes), locale: locale))
+                                    .appTypography(.metadata)
+                                    .foregroundStyle(AppColor.textMuted)
                                     .fixedSize(horizontal: true, vertical: false)
                                     .accessibilityIdentifier(durationIdentifier)
                             }
@@ -50,25 +50,25 @@ struct CookingDishGroupView<Content: View>: View {
                         if !RecipeCategory.label(dish.effectiveCategory).isEmpty {
                             let category = RecipeCategory.label(dish.effectiveCategory)
                             Text(LocalizedStringKey(category))
-                                .qiShiTypography(.metadata)
-                                .foregroundStyle(QiShiColor.textMuted)
+                                .appTypography(.metadata)
+                                .foregroundStyle(AppColor.textMuted)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                     if let onRemove {
                         Button(role: .destructive, action: onRemove) {
-                            QiShiIconView(
+                            AppIconView(
                                 icon: .deleteMenu,
-                                size: QiShiIconSize.small,
+                                size: AppIconSize.small,
                                 isDecorative: true,
-                                tint: QiShiColor.textMuted
+                                tint: AppColor.textMuted
                             )
-                            .frame(width: QiShiTouchTarget.minimum, height: QiShiTouchTarget.minimum)
+                            .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .offset(y: -QiShiSpacing.small)
+                        .offset(y: -AppSpacing.small)
                         .accessibilityLabel(Text("cookingList.remove"))
                         .accessibilityIdentifier("cooking-remove-\(index)")
                     }
@@ -78,11 +78,11 @@ struct CookingDishGroupView<Content: View>: View {
 
             if isSourceMissing {
                 Text("cookingList.source.missing")
-                    .qiShiTypography(.caption)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(QiShiSpacing.small)
-                    .background(QiShiColor.surfaceRaised, in: RoundedRectangle(cornerRadius: QiShiRadius.controlSmall))
+                    .padding(AppSpacing.small)
+                    .background(AppColor.surfaceRaised, in: RoundedRectangle(cornerRadius: AppRadius.controlSmall))
                     .accessibilityIdentifier("cooking-source-missing-\(index)")
             }
 
@@ -90,15 +90,15 @@ struct CookingDishGroupView<Content: View>: View {
                 content()
             } else {
                 content()
-                    .padding(.leading, QiShiSpacing.regular)
+                    .padding(.leading, AppSpacing.regular)
                     .overlay(alignment: .leading) {
                         Rectangle()
-                            .fill(QiShiColor.borderSubtle)
-                            .frame(width: QiShiBorder.hairline)
+                            .fill(AppColor.borderSubtle)
+                            .frame(width: AppBorder.hairline)
                     }
             }
         }
-        .padding(.bottom, QiShiSpacing.large)
+        .padding(.bottom, AppSpacing.large)
     }
 }
 
@@ -117,9 +117,9 @@ struct CookingStepDetailView: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+        VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
             Text(title)
-                .qiShiTypography(.body)
+                .appTypography(.body)
                 .fontWeight(.regular)
                 .accessibilityAddTraits(.isHeader)
 
@@ -167,18 +167,18 @@ struct CookingStepDetailView: View {
         for (index, usage) in usages.enumerated() {
             if index > 0 {
                 var separatorText = AttributedString(separator)
-                separatorText.foregroundColor = QiShiColor.textSecondary
+                separatorText.foregroundColor = AppColor.textSecondary
                 result += separatorText
             }
 
             var name = AttributedString(usage.name + " ")
-            name.foregroundColor = QiShiColor.textSecondary
+            name.foregroundColor = AppColor.textSecondary
             result += name
 
             var amount = AttributedString(
                 RecipeDisplayFormat.amount(usage.quantityValue, unit: usage.quantityUnit, modifier: usage.quantityModifier, locale: locale)
             )
-            amount.foregroundColor = QiShiColor.textPrimary
+            amount.foregroundColor = AppColor.textPrimary
             result += amount
         }
 
@@ -186,16 +186,16 @@ struct CookingStepDetailView: View {
     }
 
     private func metadataLine(systemImage: String, text: AttributedString) -> some View {
-        HStack(alignment: .top, spacing: QiShiSpacing.xSmall) {
+        HStack(alignment: .top, spacing: AppSpacing.xSmall) {
             Image(systemName: systemImage)
-                .font(.system(size: 13, weight: .regular))
-                .foregroundStyle(QiShiColor.textMuted)
+                .font(AppTypography.symbolFont(13, weight: .regular))
+                .foregroundStyle(AppColor.textMuted)
                 .frame(width: 16, alignment: .center)
                 .padding(.top, 3)
                 .accessibilityHidden(true)
             Text(text)
-                .qiShiTypography(.callout)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.callout)
+                .foregroundStyle(AppColor.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -210,13 +210,13 @@ struct CookingStepNumberBadge: View {
 
     var body: some View {
         Text(number, format: .number.locale(locale))
-            .qiShiTypography(.metadata)
+            .appTypography(.metadata)
             .fontWeight(.medium)
-            .foregroundStyle(QiShiColor.textSecondary)
-            .frame(width: QiShiIconSize.medium, height: QiShiIconSize.medium)
+            .foregroundStyle(AppColor.textSecondary)
+            .frame(width: AppIconSize.medium, height: AppIconSize.medium)
             .background(
-                QiShiColor.surfaceSubtle,
-                in: RoundedRectangle(cornerRadius: QiShiRadius.controlSmall, style: .continuous)
+                AppColor.surfaceSubtle,
+                in: RoundedRectangle(cornerRadius: AppRadius.controlSmall, style: .continuous)
             )
             .accessibilityHidden(true)
     }
@@ -225,9 +225,9 @@ struct CookingStepNumberBadge: View {
 struct CookingStepSeparator: View {
     var body: some View {
         Rectangle()
-            .fill(QiShiColor.borderSubtle)
-            .frame(height: QiShiBorder.hairline)
-            .padding(.leading, QiShiIconSize.medium + QiShiSpacing.small)
+            .fill(AppColor.borderSubtle)
+            .frame(height: AppBorder.hairline)
+            .padding(.leading, AppIconSize.medium + AppSpacing.small)
             .accessibilityHidden(true)
     }
 }
@@ -236,19 +236,19 @@ struct CookingDishSeparator: View {
     var body: some View {
         GeometryReader { geometry in
             Path { path in
-                path.move(to: CGPoint(x: 0, y: QiShiBorder.standard / 2))
-                path.addLine(to: CGPoint(x: geometry.size.width, y: QiShiBorder.standard / 2))
+                path.move(to: CGPoint(x: 0, y: AppBorder.standard / 2))
+                path.addLine(to: CGPoint(x: geometry.size.width, y: AppBorder.standard / 2))
             }
             .stroke(
-                QiShiColor.borderSubtle.opacity(0.85),
+                AppColor.borderSubtle.opacity(0.85),
                 style: StrokeStyle(
-                    lineWidth: QiShiBorder.standard,
-                    dash: [QiShiSpacing.xSmall, QiShiSpacing.xSmall]
+                    lineWidth: AppBorder.standard,
+                    dash: [AppSpacing.xSmall, AppSpacing.xSmall]
                 )
             )
         }
-        .frame(height: QiShiBorder.standard)
-        .padding(.vertical, QiShiSpacing.xSmall)
+        .frame(height: AppBorder.standard)
+        .padding(.vertical, AppSpacing.xSmall)
         .accessibilityHidden(true)
     }
 }

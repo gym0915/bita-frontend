@@ -146,9 +146,9 @@ struct AppSectionView: View {
         }
         .background {
             if section == .calendar {
-                QiShiPaperTextureBackground()
+                AppPaperTextureBackground()
             } else if section != .cookingList {
-                QiShiColor.surfaceCanvas
+                AppColor.surfaceCanvas
                     .ignoresSafeArea()
             }
         }

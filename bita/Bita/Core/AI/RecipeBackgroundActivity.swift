@@ -54,8 +54,8 @@ protocol RecipeBackgroundActivityManaging: AnyObject {
 
 @MainActor
 final class SystemRecipeBackgroundActivityManager: RecipeBackgroundActivityManaging {
-    static let permittedIdentifier = "com.guqinghua.youpu.mobilesam.recipe-generation.*"
-    private static let identifierPrefix = "com.guqinghua.youpu.mobilesam.recipe-generation"
+    static let permittedIdentifier = "com.guqinghua.bita.recipe-generation.*"
+    private static let identifierPrefix = "com.guqinghua.bita.recipe-generation"
 
     func submit(
         taskID: UUID,
@@ -72,18 +72,18 @@ final class SystemRecipeBackgroundActivityManager: RecipeBackgroundActivityManag
             using: .main
         ) { @Sendable task in
             guard let task = task as? BGContinuedProcessingTask else {
-                QiShiLogger.error(.recipeGeneration, "system.unexpectedTask session=\(taskID) identifier=\(identifier)")
+                AppLogger.error(.recipeGeneration, "system.unexpectedTask session=\(taskID) identifier=\(identifier)")
                 task.setTaskCompleted(success: false)
                 return
             }
             Task { @MainActor in
-                QiShiLogger.debugLifecycle(.recipeGeneration, .info, "system.launched session=\(taskID) identifier=\(identifier)")
+                AppLogger.debugLifecycle(.recipeGeneration, .info, "system.launched session=\(taskID) identifier=\(identifier)")
                 let execution = RecipeBackgroundExecution(
                     progress: task.progress,
                     completion: { success in
-                        QiShiLogger.debugLifecycle(.recipeGeneration, .info, "system.completeCalled session=\(taskID) success=\(success) progress=\(task.progress.completedUnitCount)/\(task.progress.totalUnitCount)")
+                        AppLogger.debugLifecycle(.recipeGeneration, .info, "system.completeCalled session=\(taskID) success=\(success) progress=\(task.progress.completedUnitCount)/\(task.progress.totalUnitCount)")
                         task.setTaskCompleted(success: success)
-                        QiShiLogger.debugLifecycle(.recipeGeneration, .info, "system.completeReturned session=\(taskID) success=\(success)")
+                        AppLogger.debugLifecycle(.recipeGeneration, .info, "system.completeReturned session=\(taskID) success=\(success)")
                     },
                     presentationUpdate: { title, subtitle in
                         task.updateTitle(title, subtitle: subtitle)
@@ -94,7 +94,7 @@ final class SystemRecipeBackgroundActivityManager: RecipeBackgroundActivityManag
             }
         }
         guard registered else {
-            QiShiLogger.error(.recipeGeneration, "system.registrationFailed session=\(taskID) identifier=\(identifier)")
+            AppLogger.error(.recipeGeneration, "system.registrationFailed session=\(taskID) identifier=\(identifier)")
             throw RecipeBackgroundActivityError.registrationFailed
         }
 
@@ -106,7 +106,7 @@ final class SystemRecipeBackgroundActivityManager: RecipeBackgroundActivityManag
         // 生成是用户刚刚明确发起的任务；无法立即获得后台资源时由前台降级继续。
         request.strategy = .fail
         try BGTaskScheduler.shared.submit(request)
-        QiShiLogger.debugLifecycle(.recipeGeneration, .info, "system.requestSubmitted session=\(taskID) identifier=\(identifier)")
+        AppLogger.debugLifecycle(.recipeGeneration, .info, "system.requestSubmitted session=\(taskID) identifier=\(identifier)")
     }
 
     nonisolated static func expirationCallback(
@@ -121,7 +121,7 @@ final class SystemRecipeBackgroundActivityManager: RecipeBackgroundActivityManag
     ) -> @Sendable () -> Void {
         { @Sendable in
             Task { @MainActor in
-                QiShiLogger.warning(.recipeGeneration, "system.expirationCallback session=\(sessionID?.uuidString ?? "unknown")")
+                AppLogger.warning(.recipeGeneration, "system.expirationCallback session=\(sessionID?.uuidString ?? "unknown")")
                 execution.expire()
             }
         }
@@ -228,7 +228,7 @@ final class LocalRecipeCompletionNotifier: RecipeCompletionNotifying {
 
     func notifySessionCompleted(recipeCount: Int, sessionID: UUID) async {
         guard await canNotifyInBackground() else {
-            QiShiLogger.debugLifecycle(.recipeGeneration, .info, "notification.completionSkipped session=\(sessionID) foreground=\(transport.isAppActive)")
+            AppLogger.debugLifecycle(.recipeGeneration, .info, "notification.completionSkipped session=\(sessionID) foreground=\(transport.isAppActive)")
             return
         }
         let content = UNMutableNotificationContent()
@@ -240,7 +240,7 @@ final class LocalRecipeCompletionNotifier: RecipeCompletionNotifying {
             content: content,
             trigger: nil
         )
-        QiShiLogger.debugLifecycle(.recipeGeneration, .info, "notification.completionSubmitting session=\(sessionID) count=\(recipeCount) identifier=\(request.identifier)")
+        AppLogger.debugLifecycle(.recipeGeneration, .info, "notification.completionSubmitting session=\(sessionID) count=\(recipeCount) identifier=\(request.identifier)")
         await addOnce(request)
     }
 
@@ -267,20 +267,20 @@ final class LocalRecipeCompletionNotifier: RecipeCompletionNotifying {
 
     private func addOnce(_ request: UNNotificationRequest) async {
         guard !scheduledIdentifiers.contains(request.identifier) else {
-            QiShiLogger.debugLifecycle(.recipeGeneration, .info, "notification.duplicateInMemory identifier=\(request.identifier)")
+            AppLogger.debugLifecycle(.recipeGeneration, .info, "notification.duplicateInMemory identifier=\(request.identifier)")
             return
         }
         guard !(await transport.contains(identifier: request.identifier)) else {
-            QiShiLogger.debugLifecycle(.recipeGeneration, .info, "notification.alreadyPresent identifier=\(request.identifier)")
+            AppLogger.debugLifecycle(.recipeGeneration, .info, "notification.alreadyPresent identifier=\(request.identifier)")
             return
         }
         scheduledIdentifiers.insert(request.identifier)
         do {
             try await transport.add(request)
-            QiShiLogger.debugLifecycle(.recipeGeneration, .info, "notification.added identifier=\(request.identifier)")
+            AppLogger.debugLifecycle(.recipeGeneration, .info, "notification.added identifier=\(request.identifier)")
         } catch {
             scheduledIdentifiers.remove(request.identifier)
-            QiShiLogger.error(.recipeGeneration, "notification.addFailed identifier=\(request.identifier) error=\(QiShiLogger.describe(error))")
+            AppLogger.error(.recipeGeneration, "notification.addFailed identifier=\(request.identifier) error=\(AppLogger.describe(error))")
         }
     }
 }

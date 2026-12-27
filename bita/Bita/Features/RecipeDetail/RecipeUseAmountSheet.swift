@@ -32,14 +32,14 @@ struct RecipeUseAmountSheet: View {
 
     var body: some View {
         ZStack {
-            QiShiPaperTextureBackground().ignoresSafeArea()
+            AppPaperTextureBackground().ignoresSafeArea()
             VStack(alignment: .leading, spacing: 20) {
                 header
                 scaleCard
                 if let error = model.saveError {
-                    Text(error).font(.footnote).foregroundStyle(QiShiColor.statusError)
+                    Text(error).font(.footnote).foregroundStyle(AppColor.statusError)
                 }
-                QiShiButton(role: .primary, background: .brand) {
+                AppButton(role: .primary, background: .brand) {
                     guard let value else { return }
                     if model.saveIngredientUse(ingredientID: usage.ingredientID, useIndex: usage.useIndex, quantity: value) {
                         dismiss()
@@ -62,16 +62,16 @@ struct RecipeUseAmountSheet: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text("recipeDetail.edit.amountSubtitle")
-                    .font(.system(size: 11)).foregroundStyle(QiShiColor.textMuted)
+                    .font(AppTypography.microLabel(size: 11, weight: .regular)).foregroundStyle(AppColor.textMuted)
                 Text(usage.name)
-                    .font(.system(size: 20, weight: .semibold)).foregroundStyle(QiShiColor.textPrimary)
+                    .font(AppTypography.numericSheetTitle).foregroundStyle(AppColor.textPrimary)
             }
             Spacer()
             Button { dismiss() } label: {
-                QiShiIconView(icon: .close, size: 16, isDecorative: true, tint: QiShiColor.textSecondary)
+                AppIconView(icon: .close, size: 16, isDecorative: true, tint: AppColor.textSecondary)
                     .frame(width: 32, height: 32)
-                    .background(QiShiColor.surfaceSubtle, in: Circle())
-                    .overlay(Circle().stroke(QiShiColor.borderSubtle, lineWidth: 1))
+                    .background(AppColor.surfaceSubtle, in: Circle())
+                    .overlay(Circle().stroke(AppColor.borderSubtle, lineWidth: 1))
             }
             .accessibilityLabel(Text("common.close"))
         }
@@ -83,35 +83,35 @@ struct RecipeUseAmountSheet: View {
             VStack(spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     TextField("recipeDetail.edit.quantity", text: $quantity)
-                        .font(.system(size: 40, weight: .semibold)).monospacedDigit()
+                        .font(AppTypography.numericInputHero).monospacedDigit()
                         .multilineTextAlignment(.center).keyboardType(.decimalPad)
                         .fixedSize(horizontal: true, vertical: false)
                         .layoutPriority(1)
                         .accessibilityIdentifier("recipe-edit-quantity")
                     if !unitDisplay.isEmpty {
                         Text(unitDisplay)
-                            .font(.subheadline).foregroundStyle(QiShiColor.textSecondary)
+                            .font(.subheadline).foregroundStyle(AppColor.textSecondary)
                     }
                 }
                 .frame(maxWidth: .infinity)
                 Text("recipeDetail.edit.adjustHint")
-                    .font(.system(size: 10)).foregroundStyle(QiShiColor.textMuted)
+                    .font(AppTypography.microLabel(size: 10, weight: .regular)).foregroundStyle(AppColor.textMuted)
                     .lineLimit(1).minimumScaleFactor(0.7)
             }
             adjustmentButton(.plus, delta: 0.5, identifier: "recipe-edit-increase", label: "recipeDetail.edit.increase")
         }
         .padding(.horizontal, 18).padding(.vertical, 20)
-        .background(QiShiColor.reliefFace, in: RoundedRectangle(cornerRadius: QiShiRadius.card))
-        .overlay(RoundedRectangle(cornerRadius: QiShiRadius.card).stroke(QiShiColor.borderSubtle, lineWidth: 1))
+        .background(AppColor.reliefFace, in: RoundedRectangle(cornerRadius: AppRadius.card))
+        .overlay(RoundedRectangle(cornerRadius: AppRadius.card).stroke(AppColor.borderSubtle, lineWidth: 1))
     }
 
-    private func adjustmentButton(_ icon: QiShiIcon, delta: Double, identifier: String, label: LocalizedStringKey) -> some View {
+    private func adjustmentButton(_ icon: AppIcon, delta: Double, identifier: String, label: LocalizedStringKey) -> some View {
         Button { adjust(delta) } label: {
-            QiShiIconView(icon: icon, size: 20, isDecorative: true)
+            AppIconView(icon: icon, size: 20, isDecorative: true)
                 .frame(width: 46, height: 46)
-                .background(QiShiColor.surfaceRaised, in: Circle())
-                .overlay(Circle().stroke(QiShiColor.borderSubtle, lineWidth: 1))
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.06), radius: 4, y: 2)
+                .background(AppColor.surfaceRaised, in: Circle())
+                .overlay(Circle().stroke(AppColor.borderSubtle, lineWidth: 1))
+                .shadow(color: AppColor.shadowPrimary.opacity(0.06), radius: 4, y: 2)
         }
         .accessibilityIdentifier(identifier)
         .accessibilityLabel(Text(label))

@@ -259,7 +259,7 @@ extension StickerView where Content == Image {
                         cacheKey: cacheKey
                     ) {
                         photo
-                            .clipShape(RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous))
+                            .clipShape(RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
                             .frame(width: size.width - 2 * padding, height: size.height - 2 * padding)
                     }
                 }

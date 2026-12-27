@@ -33,7 +33,7 @@ struct RecipeStorageSummary: Equatable, Sendable {
     let databaseBytes: Int64?
 }
 
-/// 菜谱库单次查询快照：在数据库层一次完成总数统计、分类计数、当前分类筛选排序及待处理贴纸扫描。
+/// 食谱库单次查询快照：在数据库层一次完成总数统计、分类计数、当前分类筛选排序及待处理贴纸扫描。
 struct RecipeLibrarySnapshot: Equatable, Sendable {
     let totalRecipeCount: Int
     let categoryCounts: [String: Int]
@@ -148,9 +148,9 @@ actor RecipePersistenceActor {
             }
             return try fetchLegacyLibrarySnapshot(category: category, sort: sort)
         } catch {
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "recipeStore.backgroundListFailed error=\(QiShiLogger.describe(error))"
+                "recipeStore.backgroundListFailed error=\(AppLogger.describe(error))"
             )
             throw RecipeRepositoryError.readFailed
         }
@@ -165,9 +165,9 @@ actor RecipePersistenceActor {
             guard let model = try modelContext.fetch(descriptor).first else { return nil }
             return try JSONDecoder().decode(RecipePersistencePayload.self, from: model.payload).recipe()
         } catch {
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "recipeStore.backgroundReadFailed recipe=\(id) error=\(QiShiLogger.describe(error))"
+                "recipeStore.backgroundReadFailed recipe=\(id) error=\(AppLogger.describe(error))"
             )
             throw RecipeRepositoryError.readFailed
         }
@@ -216,7 +216,7 @@ actor RecipePersistenceActor {
         }
     }
 
-    /// 全部统计、分类筛选与时间排序下推到 SQLite 索引表，只反序列化最终命中的菜谱记录。
+    /// 全部统计、分类筛选与时间排序下推到 SQLite 索引表，只反序列化最终命中的食谱记录。
     private func fetchIndexedLibrarySnapshot(
         category: String?,
         sort: RecipeQuery.Sort
@@ -250,7 +250,7 @@ actor RecipePersistenceActor {
         let orderedIDs = matchedIndexes.map(\.recipeID)
         let neededIDs = Array(Set(orderedIDs).union(pendingIDs))
 
-        // 3. 仅按需批量拉取命中的 payload 并在后台线程解码，未命中分类的菜谱零解码。
+        // 3. 仅按需批量拉取命中的 payload 并在后台线程解码，未命中分类的食谱零解码。
         var decodedByID: [UUID: Recipe] = [:]
         if !neededIDs.isEmpty {
             let payloadDescriptor = FetchDescriptor<RecipeV2PersistentModel>(
@@ -261,9 +261,9 @@ actor RecipePersistenceActor {
                 do {
                     decodedByID[model.recipeID] = try decoder.decode(RecipePersistencePayload.self, from: model.payload).recipe()
                 } catch {
-                    QiShiLogger.error(
+                    AppLogger.error(
                         .recipeGeneration,
-                        "recipeStore.skippedUnreadableRecipe recipe=\(model.recipeID) error=\(QiShiLogger.describe(error))"
+                        "recipeStore.skippedUnreadableRecipe recipe=\(model.recipeID) error=\(AppLogger.describe(error))"
                     )
                 }
             }
@@ -290,9 +290,9 @@ actor RecipePersistenceActor {
                 do {
                     return try decoder.decode(RecipePersistencePayload.self, from: model.payload).recipe()
                 } catch {
-                    QiShiLogger.error(
+                    AppLogger.error(
                         .recipeGeneration,
-                        "recipeStore.skippedUnreadableRecipe recipe=\(model.recipeID) error=\(QiShiLogger.describe(error))"
+                        "recipeStore.skippedUnreadableRecipe recipe=\(model.recipeID) error=\(AppLogger.describe(error))"
                     )
                     return nil
                 }
@@ -382,9 +382,9 @@ final class SwiftDataRecipeRepository: RecipeRepository {
             if !stagingSyncPage { try context.save() }
         } catch {
             context.rollback()
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "recipeStore.saveFailed recipe=\(recipe.id) error=\(QiShiLogger.describe(error))"
+                "recipeStore.saveFailed recipe=\(recipe.id) error=\(AppLogger.describe(error))"
             )
             throw RecipeRepositoryError.saveFailed
         }
@@ -395,9 +395,9 @@ final class SwiftDataRecipeRepository: RecipeRepository {
             guard let model = try v2PersistentModel(id: id) else { return nil }
             return try JSONDecoder().decode(RecipePersistencePayload.self, from: model.payload).recipe()
         } catch {
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "recipeStore.readFailed recipe=\(id) error=\(QiShiLogger.describe(error))"
+                "recipeStore.readFailed recipe=\(id) error=\(AppLogger.describe(error))"
             )
             throw RecipeRepositoryError.readFailed
         }
@@ -431,9 +431,9 @@ final class SwiftDataRecipeRepository: RecipeRepository {
                     do {
                         decodedByID[model.recipeID] = try decoder.decode(RecipePersistencePayload.self, from: model.payload).recipe()
                     } catch {
-                        QiShiLogger.error(
+                        AppLogger.error(
                             .recipeGeneration,
-                            "recipeStore.skippedUnreadableRecipe recipe=\(model.recipeID) error=\(QiShiLogger.describe(error))"
+                            "recipeStore.skippedUnreadableRecipe recipe=\(model.recipeID) error=\(AppLogger.describe(error))"
                         )
                     }
                 }
@@ -445,10 +445,10 @@ final class SwiftDataRecipeRepository: RecipeRepository {
                     do {
                         return try JSONDecoder().decode(RecipePersistencePayload.self, from: model.payload).recipe()
                     } catch {
-                        // 旧版本快照可能缺少新增字段；保留原数据，并继续显示可读取的菜谱。
-                        QiShiLogger.error(
+                        // 旧版本快照可能缺少新增字段；保留原数据，并继续显示可读取的食谱。
+                        AppLogger.error(
                             .recipeGeneration,
-                            "recipeStore.skippedUnreadableRecipe recipe=\(model.recipeID) error=\(QiShiLogger.describe(error))"
+                            "recipeStore.skippedUnreadableRecipe recipe=\(model.recipeID) error=\(AppLogger.describe(error))"
                         )
                         return nil
                     }
@@ -458,9 +458,9 @@ final class SwiftDataRecipeRepository: RecipeRepository {
                 query.sort == .newestFirst ? $0.createdAt > $1.createdAt : $0.createdAt < $1.createdAt
             }
         } catch {
-            QiShiLogger.error(
+            AppLogger.error(
                 .recipeGeneration,
-                "recipeStore.listFailed error=\(QiShiLogger.describe(error))"
+                "recipeStore.listFailed error=\(AppLogger.describe(error))"
             )
             throw RecipeRepositoryError.readFailed
         }

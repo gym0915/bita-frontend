@@ -73,8 +73,8 @@ final class LivePhotoCaptureService: NSObject, PhotoCaptureService, AVCapturePho
     private lazy var videoOutput = AVCaptureVideoDataOutput()
     private lazy var imageContext = CIContext()
     private var latestPreviewBuffer: CVPixelBuffer?
-    private let queue = DispatchQueue(label: "youpu.photo-capture", qos: .userInitiated)
-    private let previewQueue = DispatchQueue(label: "youpu.photo-capture.preview", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "app.photo-capture", qos: .userInitiated)
+    private let previewQueue = DispatchQueue(label: "app.photo-capture.preview", qos: .userInitiated)
     private var pending: CheckedContinuation<Data, Error>?
     private var configured = false
     private var pendingID: Int64?

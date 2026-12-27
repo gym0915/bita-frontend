@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 接收菜谱 JSON 字符串分片。使用 Foundation 解码完整字符串。
+ * [INPUT]: 接收食谱 JSON 字符串分片。使用 Foundation 解码完整字符串。
  * [OUTPUT]: 提供 RecipeStreamProgressParser 和 RecipeStreamProgressSnapshot。
- * [POS]: 为整理队列提取展示进度。完整菜谱由 AI 客户端解码和校验。
+ * [POS]: 为整理队列提取展示进度。完整食谱由 AI 客户端解码和校验。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation

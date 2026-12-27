@@ -2,7 +2,7 @@
  * [INPUT]: 依赖通用布局 Token； depends on RecipeDetailViewModel, RecipeDetailHeroStage, RecipeDetailHeroMetrics, RecipeDetailOverview, RecipeDetailSectionContainer, RecipeDetailIngredientsCard, RecipeDetailEquipmentChips, RecipeDetailStepList, RecipeDetailTipsCard from Features/RecipeDetail; depends on PhotoCaptureView, PlatePickerView, PlatingPreparationView from Features; depends on Core/DesignSystem tokens and components
  * [OUTPUT]: 提供食谱详情、顶图装配、媒体下拉刷新、拍照和食谱删除入口。
  * [POS]: primary detail page pushed from RecipeLibraryView via RecipeDetailScreen in RootOverlays
- * 标题滚动位置控制 QiShiTopNavigationBackdrop 的渐显进度。
+ * 标题滚动位置控制 AppTopNavigationBackdrop 的渐显进度。
  * 通过 AppSession 向根视图同步相机与照片落地状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -28,6 +28,7 @@ struct RecipeDetailView: View {
     @State private var platingPhoto: PhotoCaptureResult?
     @State private var platingTask: Task<Void, Never>?
     @State private var showsPlatingPreparation = false
+    @State private var platingHandoffToken = 0
     @State private var platingRequestID: UUID?
     @State private var platingImagePath: String?
     @State private var platingError = false
@@ -60,13 +61,13 @@ struct RecipeDetailView: View {
                     detailContent(recipe)
                 }
             case .notFound:
-                QiShiStateView(
+                AppStateView(
                     kind: .error,
                     title: "recipeDetail.notFound.title",
                     message: "recipeDetail.notFound.message"
                 )
             case .failure:
-                QiShiStateView(
+                AppStateView(
                     kind: .error,
                     title: "recipeDetail.error.title",
                     message: "recipeDetail.error.message",
@@ -75,7 +76,7 @@ struct RecipeDetailView: View {
                 )
             }
         }
-        .background(QiShiPaperTextureBackground())
+        .background(AppPaperTextureBackground())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
@@ -85,8 +86,8 @@ struct RecipeDetailView: View {
             ToolbarItem(placement: .principal) {
                 if navigationRevealProgress > 0.01 {
                     Text(viewModel.recipe?.name ?? "")
-                        .qiShiTypography(.homeNavigationTitle, lineSpacing: 0)
-                        .foregroundStyle(QiShiColor.textPrimary)
+                        .appTypography(.homeNavigationTitle, lineSpacing: 0)
+                        .foregroundStyle(AppColor.textPrimary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .opacity(navigationRevealProgress)
@@ -94,18 +95,18 @@ struct RecipeDetailView: View {
                 }
             }
             ToolbarItem(placement: .topBarLeading) {
-                QiShiToolbarIconButton(icon: .back, accessibilityIdentifier: "recipe-detail-back") { onBack() }
+                AppToolbarIconButton(icon: .back, accessibilityIdentifier: "recipe-detail-back") { onBack() }
             }
             .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button(role: .destructive) { viewModel.requestDeletion() } label: {
-                        Label { Text("recipeDetail.action.delete") } icon: { QiShiIcon.deleteMenu.menuImage }
+                        Label { Text("recipeDetail.action.delete") } icon: { AppIcon.deleteMenu.menuImage }
                     }
                     .accessibilityIdentifier("recipe-detail-delete")
                 } label: {
-                    QiShiIconView(icon: .more, size: QiShiIconSize.regular, isDecorative: true)
-                        .qiShiToolbarControlSurface()
+                    AppIconView(icon: .more, size: AppIconSize.regular, isDecorative: true)
+                        .appToolbarControlSurface()
                 }
                 .accessibilityLabel("home.more")
                 .accessibilityIdentifier("recipe-detail-more")
@@ -116,7 +117,7 @@ struct RecipeDetailView: View {
             RecipeUseAmountSheet(model: viewModel, usage: usage)
         }
         .sheet(isPresented: $viewModel.isMealDuplicateConfirmationPresented) {
-            QiShiConfirmSheet(
+            AppConfirmSheet(
                 title: "recipeDetail.mealDuplicate.title",
                 icon: .nutritionAnalysis,
                 primaryTitle: "recipeDetail.mealDuplicate.confirm",
@@ -127,11 +128,11 @@ struct RecipeDetailView: View {
         .overlay(alignment: .top) {
             if showsMealAddedToast {
                 Text("recipeDetail.mealAdded.toast")
-                    .qiShiTypography(.bodyEmphasized)
-                    .padding(QiShiSpacing.regular)
+                    .appTypography(.bodyEmphasized)
+                    .padding(AppSpacing.regular)
                     .background(.regularMaterial, in: Capsule())
                     .accessibilityIdentifier("recipe-detail-meal-added-toast")
-                    .padding(.top, QiShiSpacing.large)
+                    .padding(.top, AppSpacing.large)
             }
         }
         .alert("recipeDetail.delete.confirm.title", isPresented: $viewModel.isDeleteConfirmationPresented) {
@@ -264,6 +265,7 @@ struct RecipeDetailView: View {
         .alert("recipeDetail.plating.error", isPresented: $platingError) {
             Button("common.done", role: .cancel) {}
         }
+        .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: platingHandoffToken)
         .onDisappear { platingTask?.cancel(); platingTask = nil; platingRequestID = nil; showsPlatingPreparation = false }
         .alert(item: $viewModel.feedback) { feedback in
             Alert(
@@ -283,7 +285,7 @@ struct RecipeDetailView: View {
                 pageTopInset: pageTopInset
             )
             let sheetSpacerHeight = max(0, heroHeight - pageTopInset)
-            let sheetMinHeight = max(0, viewport.size.height - sheetSpacerHeight + QiShiDetailHeroLayout.overlap)
+            let sheetMinHeight = max(0, viewport.size.height - sheetSpacerHeight + AppDetailHeroLayout.overlap)
             // 下拉回弹时顶图半速随动，配合弹性放大在菜盘与纸页间形成轻盈呼吸间隙。
             let heroPullFollowOffset = reduceMotion ? 0 : min(0, rawScrollOffset) * 0.5
             ScrollView {
@@ -314,7 +316,7 @@ struct RecipeDetailView: View {
                             .frame(height: sheetSpacerHeight)
                             .allowsHitTesting(false)
                         editorialPaperSheet(recipe: recipe, minHeight: sheetMinHeight)
-                            .padding(.top, -QiShiDetailHeroLayout.overlap)
+                            .padding(.top, -AppDetailHeroLayout.overlap)
                     }
                 }
             }
@@ -356,7 +358,7 @@ struct RecipeDetailView: View {
                 updateBottomActionBarVisibility(from: previousOffset, to: offset)
             }
             .overlay(alignment: .top) {
-                QiShiTopNavigationBackdrop(topInset: pageTopInset, opacity: navigationRevealProgress)
+                AppTopNavigationBackdrop(topInset: pageTopInset, opacity: navigationRevealProgress)
             }
             .overlay(alignment: .bottom) {
                 actionBar(for: recipe)
@@ -369,7 +371,7 @@ struct RecipeDetailView: View {
                         ? 0
                         : bottomActionBarHeight + viewport.safeAreaInsets.bottom)
                     .animation(
-                        QiShiMotion.navigationEntrance(reduceMotion: reduceMotion),
+                        AppMotion.navigationEntrance(reduceMotion: reduceMotion),
                         value: isBottomActionBarVisible
                     )
             }
@@ -378,16 +380,16 @@ struct RecipeDetailView: View {
     /// 暖纸内容承托层：随滚动从菜盘舞台下方平滑上滑，保证正文始终落在纯净可读的纸面上。
     private func editorialPaperSheet(recipe: Recipe, minHeight: CGFloat) -> some View {
         let sheetShape = UnevenRoundedRectangle(
-            topLeadingRadius: QiShiRadius.sheet,
+            topLeadingRadius: AppRadius.sheet,
             bottomLeadingRadius: 0,
             bottomTrailingRadius: 0,
-            topTrailingRadius: QiShiRadius.sheet,
+            topTrailingRadius: AppRadius.sheet,
             style: .continuous
         )
         return VStack(alignment: .leading, spacing: 0) {
             Text(recipe.name)
-                .qiShiTypography(.displayMedium)
-                .foregroundStyle(QiShiColor.textPrimary)
+                .appTypography(.displayMedium)
+                .foregroundStyle(AppColor.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("recipe-detail-title")
                 .onGeometryChange(for: CGFloat.self) {
@@ -482,19 +484,19 @@ struct RecipeDetailView: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
-        .padding(.horizontal, QiShiSpacing.large)
-        .padding(.top, QiShiSpacing.large)
-        .padding(.bottom, QiShiDetailHeroLayout.actionBottomPadding)
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.top, AppSpacing.large)
+        .padding(.bottom, AppDetailHeroLayout.actionBottomPadding)
         .background {
             sheetShape
-                .fill(QiShiColor.surfaceCanvas)
+                .fill(AppColor.surfaceCanvas)
                 .overlay {
-                    QiShiPaperTexture()
+                    AppPaperTexture()
                         .clipShape(sheetShape)
                 }
                 .overlay(alignment: .top) {
                     sheetShape
-                        .strokeBorder(QiShiColor.borderSubtle.opacity(0.45), lineWidth: QiShiBorder.hairline)
+                        .strokeBorder(AppColor.borderSubtle.opacity(0.45), lineWidth: AppBorder.hairline)
                         .mask(
                             LinearGradient(
                                 colors: [.black, .clear],
@@ -504,7 +506,7 @@ struct RecipeDetailView: View {
                         )
                 }
                 .shadow(
-                    color: QiShiColor.shadowPrimary.opacity(0.06),
+                    color: AppColor.shadowPrimary.opacity(0.06),
                     radius: 14,
                     x: 0,
                     y: -4
@@ -537,7 +539,7 @@ struct RecipeDetailView: View {
     private func startPlating(_ recipe: Recipe) {
         guard platingTask == nil else { return }
         let requestID = UUID()
-        QiShiLogger.info(.plating, "点击摆盘 recipeID=\(recipe.id) 请求ID=\(requestID)")
+        AppLogger.info(.plating, "点击摆盘 recipeID=\(recipe.id) 请求ID=\(requestID)")
         platingRequestID = requestID
         platingTask = Task {
             defer {
@@ -566,10 +568,11 @@ struct RecipeDetailView: View {
                 }
                 try Task.checkCancellation()
                 guard platingRequestID == requestID else { return }
+                if showsPlatingPreparation { platingHandoffToken += 1 }
                 platingPhoto = result
-                QiShiLogger.info(.plating, "进入选盘 请求ID=\(requestID) 初始选择=\(viewModel.savedPlateSelection.template.id)")
+                AppLogger.info(.plating, "进入选盘 请求ID=\(requestID) 初始选择=\(viewModel.savedPlateSelection.template.id)")
             } catch {
-                QiShiLogger.error(.plating, "准备失败 请求ID=\(requestID) 已取消=\(Task.isCancelled) 错误=\(QiShiLogger.describe(error))")
+                AppLogger.error(.plating, "准备失败 请求ID=\(requestID) 已取消=\(Task.isCancelled) 错误=\(AppLogger.describe(error))")
                 if !Task.isCancelled && platingRequestID == requestID { platingError = true }
             }
         }
@@ -605,14 +608,14 @@ struct RecipeDetailView: View {
         stickerRevealTask = Task {
             if !reduceMotion { try? await Task.sleep(for: .milliseconds(500)) }
             guard !Task.isCancelled, photoLanding?.id == id else { return }
-            withAnimation(reduceMotion ? nil : .easeOut(duration: QiShiMotion.transitionDuration)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: AppMotion.transitionDuration)) {
                 photoLanding?.styled = true
             }
         }
     }
     private func actionBar(for recipe: Recipe) -> some View {
         let isInCookingList = viewModel.isInCookingList
-        return HStack(spacing: QiShiSpacing.small) {
+        return HStack(spacing: AppSpacing.small) {
             Button {
                 if isInCookingList {
                     if viewModel.removeFromCookingList() {
@@ -635,12 +638,12 @@ struct RecipeDetailView: View {
                     session.emitFeedback(.warning)
                 }
             } label: {
-                HStack(spacing: QiShiSpacing.xSmall) {
-                    QiShiIconView(
+                HStack(spacing: AppSpacing.xSmall) {
+                    AppIconView(
                         icon: isInCookingList ? .minus : .plus,
-                        size: QiShiIconSize.small,
+                        size: AppIconSize.small,
                         isDecorative: true,
-                        tint: isInCookingList ? QiShiColor.iconSecondary : QiShiColor.textInverse
+                        tint: isInCookingList ? AppColor.iconSecondary : AppColor.textInverse
                     )
                     Text(LocalizedStringKey(isInCookingList
                         ? "recipeDetail.action.removeFromCookingList"
@@ -651,38 +654,38 @@ struct RecipeDetailView: View {
             .accessibilityIdentifier("recipe-detail-add-to-cooking-list")
             .accessibilityValue(cookingList.cookingList.dishes.count > 0
                 ? Text(cookingList.cookingList.dishes.count, format: .number) : Text(verbatim: ""))
-            QiShiCircularNavigationControl {
+            AppCircularNavigationControl {
                 Button {
                     if let duplicate = viewModel.checkMealDuplicate() {
                         if duplicate { viewModel.isMealDuplicateConfirmationPresented = true }
                         else { addMeal() }
                     }
                 } label: {
-                    QiShiIconView(icon: .nutritionAnalysis, size: QiShiIconSize.medium, isDecorative: true)
+                    AppIconView(icon: .nutritionAnalysis, size: AppIconSize.medium, isDecorative: true)
                 }
                 .buttonStyle(.plain)
                 .disabled(viewModel.isAddingMeal)
                 .accessibilityLabel("recipeDetail.action.nutritionAnalysis")
                 .accessibilityIdentifier("recipe-detail-fork-knife")
             }
-            QiShiCircularNavigationControl {
+            AppCircularNavigationControl {
                 Button {
                     photoLanding = nil
                     session.isDetailCameraPresented = true
                     isPhotoCapturePresented = true
                 } label: {
-                    QiShiIconView(icon: .capture, size: QiShiIconSize.medium, isDecorative: true)
+                    AppIconView(icon: .capture, size: AppIconSize.medium, isDecorative: true)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("icon.capture.label")
                 .accessibilityIdentifier("recipe-detail-capture")
             }
-            .qiShiCameraTransitionSource(id: "recipe-camera", in: cameraPresentationNamespace)
+            .appCameraTransitionSource(id: "recipe-camera", in: cameraPresentationNamespace)
         }
         .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.horizontal, QiShiSpacing.large)
-        .padding(.vertical, QiShiSpacing.small)
-        .qiShiBottomBarBackdrop()
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.vertical, AppSpacing.small)
+        .appBottomBarBackdrop()
     }
     private func addMeal() {
         Task {
@@ -744,22 +747,22 @@ private struct RecipeDetailCookingButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .qiShiTypography(.buttonLabel)
-            .foregroundStyle(isInCookingList ? QiShiColor.textSecondary : QiShiColor.textInverse)
-            .padding(.horizontal, QiShiSpacing.xLarge)
-            .frame(minHeight: QiShiSpacing.section)
-            .background(isInCookingList ? QiShiColor.surfaceSubtle : QiShiColor.brandPrimary, in: Capsule())
+            .appTypography(.buttonLabel)
+            .foregroundStyle(isInCookingList ? AppColor.textSecondary : AppColor.textInverse)
+            .padding(.horizontal, AppSpacing.xLarge)
+            .frame(minHeight: AppSpacing.section)
+            .background(isInCookingList ? AppColor.surfaceSubtle : AppColor.brandPrimary, in: Capsule())
             .overlay {
                 if isInCookingList {
-                    Capsule().strokeBorder(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                    Capsule().strokeBorder(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
                 }
             }
-            .shadow(color: QiShiColor.shadowPrimary.opacity(isInCookingList ? 0.12 : 0.25), radius: QiShiSpacing.small,
-                    y: QiShiSpacing.xxSmall)
+            .shadow(color: AppColor.shadowPrimary.opacity(isInCookingList ? 0.12 : 0.25), radius: AppSpacing.small,
+                    y: AppSpacing.xxSmall)
             .contentShape(Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.72 : 1) : 0.38)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
-            .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: configuration.isPressed)
+            .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }
 #if DEBUG

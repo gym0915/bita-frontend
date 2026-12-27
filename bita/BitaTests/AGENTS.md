@@ -23,8 +23,9 @@
 - RecipeSyncTests.swift 验证队列、冲突、分页、摆盘增量上传、回拉保留源路径和跨库引用保护。
 - RecipeSharedMediaStoreTests.swift 验证缓存命中、详情按需下载、媒体落库和食谱食记跨库引用保护。
 - RecipeEditingTests.swift 验证用量、摆盘展示图与首帧缓存、列表快照初始化和墨晕时钟。
-- RecipeMealNutritionTests.swift 检查食谱和食记的营养数据、批量写入、盘面资源加载、新菜谱选盘、瓷盘贴纸及查重。
+- RecipeMealNutritionTests.swift 检查食谱和食记的营养数据、批量写入、盘面资源加载、新食谱选盘、瓷盘贴纸及查重。
 - WeeklyCalendarDatesTests.swift 检查周边界和日期选择。
+- OnboardingStoreTests.swift 验证首次安装引导状态持久化、仅展示一次与重置恢复。
 - ProgressiveSheetTests.swift 验证渐进披露抽屉跨屏幕半屏高度计算与阶段映射。
 - AppIntegrationTests.swift 覆盖入谱、队列、应用文案、任务存储、通知、食谱摆盘与换图、食记展示图降级和提示词打包。
 - Fixtures/ 存放测试图片。

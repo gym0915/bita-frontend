@@ -79,7 +79,7 @@ struct MealMultiCaptureView: View {
                 .offsetBy(dx: 0, dy: -geometry.safeAreaInsets.top)
 
             ZStack {
-                QiShiPaperTextureBackground()
+                AppPaperTextureBackground()
 
                 // 顶部取景区域（与食谱拍照保持完全一致的预览比例与取景框）
                 VStack(spacing: 0) {
@@ -93,19 +93,19 @@ struct MealMultiCaptureView: View {
                 shutterFlashOverlay
 
                 // 四角取景框 + 引导文案（拍完第 1 张后自动淡出文案）
-                VStack(spacing: QiShiSpacing.small) {
+                VStack(spacing: AppSpacing.small) {
                     ViewfinderCorners()
-                        .stroke(QiShiColor.cameraOverlay.opacity(0.78), style: StrokeStyle(
-                            lineWidth: QiShiBorder.emphasized,
+                        .stroke(AppColor.cameraOverlay.opacity(0.78), style: StrokeStyle(
+                            lineWidth: AppBorder.emphasized,
                             lineCap: .round
                         ))
                         .overlay(alignment: .bottom) {
                             if !viewModel.hasDrafts {
                                 Text("photoCapture.guidance")
-                                    .qiShiTypography(.body)
-                                    .foregroundStyle(QiShiColor.cameraOverlay.opacity(0.9))
-                                    .padding(.horizontal, QiShiSpacing.small)
-                                    .padding(.bottom, QiShiSpacing.xxSmall)
+                                    .appTypography(.body)
+                                    .foregroundStyle(AppColor.cameraOverlay.opacity(0.9))
+                                    .padding(.horizontal, AppSpacing.small)
+                                    .padding(.bottom, AppSpacing.xxSmall)
                                     .transition(.opacity)
                             }
                         }
@@ -116,12 +116,12 @@ struct MealMultiCaptureView: View {
                 .animation(.easeOut(duration: 0.2), value: viewModel.hasDrafts)
 
                 // 左上角：关闭按钮 × + 年月日（紧贴安全区下沿）
-                HStack(alignment: .center, spacing: QiShiSpacing.small) {
+                HStack(alignment: .center, spacing: AppSpacing.small) {
                     Button {
                         session?.emitFeedback(.impactLight)
                         onClose()
                     } label: {
-                        QiShiIconView(icon: .close, size: 18, isDecorative: true, tint: QiShiColor.cameraOverlay)
+                        AppIconView(icon: .close, size: 18, isDecorative: true, tint: AppColor.cameraOverlay)
                             .frame(width: 38, height: 38)
                             .background(.ultraThinMaterial, in: Circle())
                             .environment(\.colorScheme, .dark)
@@ -131,28 +131,28 @@ struct MealMultiCaptureView: View {
                     .accessibilityIdentifier("meal-multi-capture-close")
 
                     Text(captureDate, format: .dateTime.year().month().day())
-                        .qiShiTypography(.title)
-                        .foregroundStyle(QiShiColor.cameraOverlay)
-                        .qiShiShadow(.imageContact)
+                        .appTypography(.title)
+                        .foregroundStyle(AppColor.cameraOverlay)
+                        .appShadow(.imageContact)
                         .lineLimit(1)
                         .allowsHitTesting(false)
                         .accessibilityIdentifier("meal-multi-capture-date")
                 }
-                .padding(.leading, QiShiSpacing.large)
-                .padding(.trailing, QiShiSpacing.screen)
-                .padding(.top, QiShiSpacing.small)
+                .padding(.leading, AppSpacing.large)
+                .padding(.trailing, AppSpacing.screen)
+                .padding(.top, AppSpacing.small)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
                 // 限额/错误提示条
                 if let message = viewModel.limitBannerMessage {
                     Text(message)
-                        .qiShiTypography(.caption)
+                        .appTypography(.caption)
                         .foregroundStyle(.white)
-                        .padding(.horizontal, QiShiSpacing.medium)
-                        .padding(.vertical, QiShiSpacing.xSmall)
+                        .padding(.horizontal, AppSpacing.medium)
+                        .padding(.vertical, AppSpacing.xSmall)
                         .background(Color.black.opacity(0.68), in: Capsule())
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .padding(.top, QiShiSpacing.small + 48)
+                        .padding(.top, AppSpacing.small + 48)
                         .transition(.move(edge: .top).combined(with: .opacity))
                 }
 
@@ -165,9 +165,9 @@ struct MealMultiCaptureView: View {
                             .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
                     shutterControlBar
-                        .padding(.horizontal, QiShiSpacing.xxLarge)
-                        .padding(.top, QiShiSpacing.medium)
-                        .padding(.bottom, QiShiSpacing.large)
+                        .padding(.horizontal, AppSpacing.xxLarge)
+                        .padding(.top, AppSpacing.medium)
+                        .padding(.bottom, AppSpacing.large)
                 }
                 .animation(.spring(response: 0.32, dampingFraction: 0.82), value: viewModel.drafts.count)
             }
@@ -242,7 +242,7 @@ struct MealMultiCaptureView: View {
 
             if let point = viewModel.focusIndicatorPoint {
                 Circle()
-                    .stroke(QiShiColor.cameraOverlay.opacity(0.92), lineWidth: 1.5)
+                    .stroke(AppColor.cameraOverlay.opacity(0.92), lineWidth: 1.5)
                     .frame(width: 68, height: 68)
                     .position(point)
                     .transition(.scale(scale: 1.35).combined(with: .opacity))
@@ -255,14 +255,14 @@ struct MealMultiCaptureView: View {
     private var simulatorViewfinder: some View {
         ZStack {
             LinearGradient(
-                colors: [Color(red: 0.14, green: 0.13, blue: 0.12), Color(red: 0.08, green: 0.08, blue: 0.08)],
+                colors: AppColor.cameraBackdropGradient,
                 startPoint: .top,
                 endPoint: .bottom
             )
-            VStack(spacing: QiShiSpacing.small) {
-                QiShiIconView(icon: .capture, size: 40, isDecorative: true, tint: .white.opacity(0.5))
+            VStack(spacing: AppSpacing.small) {
+                AppIconView(icon: .capture, size: 40, isDecorative: true, tint: .white.opacity(0.5))
                 Text("连拍多道菜品，自动抠出食物贴纸")
-                    .qiShiTypography(.caption)
+                    .appTypography(.caption)
                     .foregroundStyle(.white.opacity(0.65))
             }
         }
@@ -270,21 +270,21 @@ struct MealMultiCaptureView: View {
 
     private var cameraUnavailableView: some View {
         ZStack {
-            QiShiColor.cameraPreview
-            VStack(spacing: QiShiSpacing.regular) {
-                QiShiIconView(icon: .captureDisabled, size: 36, isDecorative: true, tint: .white.opacity(0.75))
+            AppColor.cameraPreview
+            VStack(spacing: AppSpacing.regular) {
+                AppIconView(icon: .captureDisabled, size: 36, isDecorative: true, tint: .white.opacity(0.75))
                 Text("无法访问相机，可从相册多选照片")
-                    .qiShiTypography(.body)
+                    .appTypography(.body)
                     .foregroundStyle(.white.opacity(0.85))
                 Button {
                     isPhotoPickerPresented = true
                 } label: {
                     Text("打开相册")
-                        .qiShiTypography(.bodyEmphasized)
-                        .foregroundStyle(QiShiColor.textPrimary)
-                        .padding(.horizontal, QiShiSpacing.large)
-                        .padding(.vertical, QiShiSpacing.small)
-                        .background(QiShiColor.surfaceCanvas, in: Capsule())
+                        .appTypography(.bodyEmphasized)
+                        .foregroundStyle(AppColor.textPrimary)
+                        .padding(.horizontal, AppSpacing.large)
+                        .padding(.vertical, AppSpacing.small)
+                        .background(AppColor.surfaceCanvas, in: Capsule())
                 }
             }
         }
@@ -323,7 +323,7 @@ struct MealMultiCaptureView: View {
                         ))
                     }
                 }
-                .padding(.horizontal, QiShiSpacing.large)
+                .padding(.horizontal, AppSpacing.large)
                 .padding(.top, 6)
                 .padding(.bottom, 2)
             }
@@ -348,7 +348,7 @@ struct MealMultiCaptureView: View {
                 session?.emitFeedback(.impactLight)
                 isPhotoPickerPresented = true
             } label: {
-                QiShiIconView(icon: .photo, size: QiShiIconSize.medium, isDecorative: true, tint: QiShiColor.iconPrimary)
+                AppIconView(icon: .photo, size: AppIconSize.medium, isDecorative: true, tint: AppColor.iconPrimary)
                     .frame(width: Self.sideControlSize, height: Self.sideControlSize)
             }
             .buttonStyle(CameraControlButtonStyle())
@@ -357,7 +357,7 @@ struct MealMultiCaptureView: View {
             .accessibilityLabel("从相册选择照片")
             .accessibilityIdentifier("meal-multi-capture-album")
 
-            Spacer(minLength: QiShiSpacing.regular)
+            Spacer(minLength: AppSpacing.regular)
 
             // 中间：统一贝壳胡桃漆器快门
             Button {
@@ -375,7 +375,7 @@ struct MealMultiCaptureView: View {
             .accessibilityLabel("拍摄食物照片")
             .accessibilityIdentifier("meal-multi-capture-shutter")
 
-            Spacer(minLength: QiShiSpacing.regular)
+            Spacer(minLength: AppSpacing.regular)
 
             // 右侧：有草稿时显示深色实心确认按钮（带张数角标），无草稿时留空占位
             if viewModel.hasDrafts {
@@ -384,15 +384,15 @@ struct MealMultiCaptureView: View {
                     onConfirm()
                 } label: {
                     HStack(spacing: 4) {
-                        QiShiIconView(icon: .checkFat, size: 18, isDecorative: true, tint: QiShiColor.textInverse)
+                        AppIconView(icon: .checkFat, size: 18, isDecorative: true, tint: AppColor.textInverse)
                         Text("\(viewModel.drafts.count)")
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
-                            .foregroundStyle(QiShiColor.textInverse)
+                            .font(AppTypography.badgeCounterFont)
+                            .foregroundStyle(AppColor.textInverse)
                     }
                     .frame(minWidth: Self.sideControlSize, minHeight: Self.sideControlSize)
                     .padding(.horizontal, 6)
-                    .background(QiShiColor.textPrimary, in: Capsule())
-                    .qiShiShadow(.imageSoft)
+                    .background(AppColor.textPrimary, in: Capsule())
+                    .appShadow(.imageSoft)
                 }
                 .buttonStyle(.plain)
                 .transition(.scale(scale: 0.82).combined(with: .opacity))
@@ -440,7 +440,7 @@ private struct FilmstripThumbnailItem: View {
             .accessibilityLabel("编辑这张照片")
 
             Button(action: onDelete) {
-                QiShiIconView(icon: .close, size: 9, isDecorative: true, tint: .white)
+                AppIconView(icon: .close, size: 9, isDecorative: true, tint: .white)
                     .frame(width: 18, height: 18)
                     .background(Color.black.opacity(0.8), in: Circle())
                     .overlay(Circle().stroke(.white.opacity(0.55), lineWidth: 0.8))

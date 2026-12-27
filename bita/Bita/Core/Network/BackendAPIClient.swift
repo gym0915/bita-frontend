@@ -11,8 +11,8 @@ struct BackendConfiguration {
 
     static var current: Self {
 #if DEBUG
-        let devURL = ProcessInfo.processInfo.environment["YOUPU_DEV_BACKEND_URL"]
-            ?? Bundle.main.object(forInfoDictionaryKey: "YouPuDevBackendURL") as? String
+        let devURL = ProcessInfo.processInfo.environment["DEV_BACKEND_URL"]
+            ?? Bundle.main.object(forInfoDictionaryKey: "DevBackendURL") as? String
         let allowInsecureDevURL = true
 #else
         let devURL: String? = nil

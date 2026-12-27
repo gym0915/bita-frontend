@@ -69,7 +69,7 @@ struct MealDraftReviewOverlay: View {
 
     var body: some View {
         ZStack {
-            QiShiPaperTextureBackground()
+            AppPaperTextureBackground()
 
             // 主体/原图居中预览
             Image(uiImage: previewImage)
@@ -80,12 +80,12 @@ struct MealDraftReviewOverlay: View {
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: workingDisplayMode)
 
             // 右上角：切换原图 / 抠图
-            QiShiCircularNavigationControl {
+            AppCircularNavigationControl {
                 Button {
                     session?.emitFeedback(.impactLight)
                     toggleOriginalMode()
                 } label: {
-                    QiShiIconView(icon: .photo, size: 26, isDecorative: true, tint: QiShiColor.iconPrimary)
+                    AppIconView(icon: .photo, size: 26, isDecorative: true, tint: AppColor.iconPrimary)
                         .frame(width: 56, height: 56)
                         .contentShape(Circle())
                 }
@@ -97,8 +97,8 @@ struct MealDraftReviewOverlay: View {
             .accessibilityValue(Text(workingDisplayMode == .original ? "photoCapture.originalSelected" : "photoCapture.subjectSelected"))
             .accessibilityIdentifier("meal-draft-review-toggle-original")
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.trailing, QiShiSpacing.large)
-            .padding(.top, QiShiSpacing.xSmall)
+            .padding(.trailing, AppSpacing.large)
+            .padding(.top, AppSpacing.xSmall)
 
             // 底部控制栏：左侧返回（放弃修改）、中间确认（应用变更）、右侧裁剪
             VStack {
@@ -108,7 +108,7 @@ struct MealDraftReviewOverlay: View {
                         session?.emitFeedback(.impactLight)
                         onCancel()
                     } label: {
-                        QiShiIconView(icon: .retake, size: QiShiIconSize.medium, isDecorative: true, tint: QiShiColor.iconPrimary)
+                        AppIconView(icon: .retake, size: AppIconSize.medium, isDecorative: true, tint: AppColor.iconPrimary)
                             .frame(width: Self.sideControlSize, height: Self.sideControlSize)
                     }
                     .buttonStyle(CameraControlButtonStyle())
@@ -116,7 +116,7 @@ struct MealDraftReviewOverlay: View {
                     .accessibilityLabel(Text("common.cancel"))
                     .accessibilityIdentifier("meal-draft-review-cancel")
 
-                    Spacer(minLength: QiShiSpacing.regular)
+                    Spacer(minLength: AppSpacing.regular)
 
                     Button {
                         session?.emitFeedback(.impactLight)
@@ -129,9 +129,9 @@ struct MealDraftReviewOverlay: View {
                         )
                     } label: {
                         if isCropping {
-                            ProgressView().tint(QiShiColor.textInverse)
+                            ProgressView().tint(AppColor.textInverse)
                         } else {
-                            QiShiIconView(icon: .checkFat, size: QiShiIconSize.large, isDecorative: true, tint: QiShiColor.textInverse)
+                            AppIconView(icon: .checkFat, size: AppIconSize.large, isDecorative: true, tint: AppColor.textInverse)
                         }
                     }
                     .buttonStyle(CapturePrimaryButtonStyle(isLiveShutter: false, isLiveActive: false, captureTrigger: 0))
@@ -139,13 +139,13 @@ struct MealDraftReviewOverlay: View {
                     .accessibilityLabel(Text("photoCapture.confirm"))
                     .accessibilityIdentifier("meal-draft-review-confirm")
 
-                    Spacer(minLength: QiShiSpacing.regular)
+                    Spacer(minLength: AppSpacing.regular)
 
                     Button {
                         session?.emitFeedback(.impactLight)
                         showsCrop = true
                     } label: {
-                        QiShiIconView(icon: .crop, size: QiShiIconSize.medium, isDecorative: true, tint: QiShiColor.iconPrimary)
+                        AppIconView(icon: .crop, size: AppIconSize.medium, isDecorative: true, tint: AppColor.iconPrimary)
                             .frame(width: Self.sideControlSize, height: Self.sideControlSize)
                     }
                     .buttonStyle(CameraControlButtonStyle())
@@ -153,8 +153,8 @@ struct MealDraftReviewOverlay: View {
                     .accessibilityLabel(Text("photoCrop.title"))
                     .accessibilityIdentifier("meal-draft-review-crop")
                 }
-                .padding(.horizontal, QiShiSpacing.xxLarge)
-                .padding(.bottom, QiShiSpacing.large)
+                .padding(.horizontal, AppSpacing.xxLarge)
+                .padding(.bottom, AppSpacing.large)
             }
         }
         .overlay {

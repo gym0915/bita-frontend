@@ -1,12 +1,12 @@
 /**
- * [INPUT]: 依赖 XCTest 和 YouPu 调试启动配置。
+ * [INPUT]: 依赖 XCTest 和 Bita 调试启动配置。
  * [OUTPUT]: 验证应用导航、食记盘图手势与菜单、一级导航 Logo 设置入口、注销确认和入谱状态卡。
- * [POS]: YouPuUITests 的端到端界面测试入口。
+ * [POS]: AppFlowUITests 的端到端界面测试入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import XCTest
 
-final class YouPuUITests: XCTestCase {
+final class AppFlowUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
@@ -415,7 +415,7 @@ final class YouPuUITests: XCTestCase {
     func testV16UpgradePreservesPreferences() throws {
         let app = launchUITestApp(resetsStore: false, upgradeMode: "prepare")
         XCTAssertTrue(element("home-recipe-title-0", in: app).waitForExistence(timeout: 5))
-        XCTAssertEqual(element("home-recipe-title-0", in: app).label, "升级前旧菜谱")
+        XCTAssertEqual(element("home-recipe-title-0", in: app).label, "升级前旧食谱")
         app.buttons["app-section-cookingList"].tap()
         XCTAssertTrue(app.buttons["cooking-list-tab-ingredients"].waitForExistence(timeout: 3))
         attachScreenshot("v16-before-upgrade-cooking", from: app)
@@ -462,7 +462,7 @@ final class YouPuUITests: XCTestCase {
         var responses: [String: String] = [:]
         var sources: [String] = []
         for (index, name) in names.enumerated() {
-            let url = try XCTUnwrap(Bundle(for: YouPuUITests.self).url(forResource: name + "-source", withExtension: "txt", subdirectory: "RecipeV16"))
+            let url = try XCTUnwrap(Bundle(for: AppFlowUITests.self).url(forResource: name + "-source", withExtension: "txt", subdirectory: "RecipeV16"))
             let source = try String(contentsOf: url, encoding: .utf8)
             sources.append(source)
             responses[source.trimmingCharacters(in: .whitespacesAndNewlines)] = String(decoding: try JSONSerialization.data(withJSONObject: objects[index]), as: UTF8.self)
@@ -872,14 +872,14 @@ final class YouPuUITests: XCTestCase {
 
     private func v16Objects(_ names: [String]) throws -> [[String: Any]] {
         try names.map { name in
-            let url = try XCTUnwrap(Bundle(for: YouPuUITests.self).url(forResource: name, withExtension: "json", subdirectory: "RecipeV16"))
+            let url = try XCTUnwrap(Bundle(for: AppFlowUITests.self).url(forResource: name, withExtension: "json", subdirectory: "RecipeV16"))
             return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         }
     }
 
     @MainActor
     func testV16MasonryOmitsDescriptionsAndOpensBothRecipes() throws {
-        let bundle = Bundle(for: YouPuUITests.self)
+        let bundle = Bundle(for: AppFlowUITests.self)
         let objects = try ["s01-beef", "s02-seafood"].map { name -> [String: Any] in
             let url = try XCTUnwrap(bundle.url(forResource: name, withExtension: "json", subdirectory: "RecipeV16"))
             return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
@@ -2034,7 +2034,7 @@ final class YouPuUITests: XCTestCase {
 
     @MainActor
     private func verifyPhotoSubjectProvidedSample(appearance: String, language: String) throws {
-        guard let path = ProcessInfo.processInfo.environment["YOUPU_PHOTO_SAMPLE"] else {
+        guard let path = ProcessInfo.processInfo.environment["TEST_PHOTO_SAMPLE"] else {
             throw XCTSkip("样片验证显式启用，不在源码或资源中保存用户照片")
         }
         let app = launchUITestApp(fixture: "standard", photoSample: path,
@@ -2583,7 +2583,7 @@ final class YouPuUITests: XCTestCase {
 
         app.buttons["recipe-detail-more"].tap()
         app.buttons["recipe-detail-delete"].tap()
-        XCTAssertTrue(app.staticTexts["删除这份菜谱？"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["删除这份食谱？"].waitForExistence(timeout: 2))
         let cancelDeletion = app.buttons["recipe-detail-delete-cancel"]
         XCTAssertTrue(cancelDeletion.waitForExistence(timeout: 2))
         cancelDeletion.tap()
@@ -2604,12 +2604,12 @@ final class YouPuUITests: XCTestCase {
     @MainActor
     func testRecipeLibraryEmptyAndReadFailureFixtures() {
         let empty = launchUITestApp(fixture: "empty")
-        XCTAssertTrue(empty.staticTexts["还没有菜谱"].waitForExistence(timeout: 5))
+        XCTAssertTrue(empty.staticTexts["还没有食谱"].waitForExistence(timeout: 5))
         empty.terminate()
 
         let failed = launchUITestApp(fixture: "error")
-        XCTAssertTrue(failed.staticTexts["还没有菜谱"].waitForExistence(timeout: 5))
-        XCTAssertFalse(failed.staticTexts["暂时读不到菜谱"].exists)
+        XCTAssertTrue(failed.staticTexts["还没有食谱"].waitForExistence(timeout: 5))
+        XCTAssertFalse(failed.staticTexts["暂时读不到食谱"].exists)
         failed.buttons["app-section-cookingList"].tap()
         XCTAssertTrue(failed.staticTexts["锅还是空的"].waitForExistence(timeout: 5))
         XCTAssertFalse(failed.staticTexts["备餐暂不可用"].exists)
@@ -2860,11 +2860,11 @@ final class YouPuUITests: XCTestCase {
         if platableAnalysis { app.launchArguments.append("--platable-analysis-true") }
         if let appearance { app.launchArguments += ["-app.preferences.appearance", appearance] }
         if let language { app.launchArguments += ["-app.preferences.language", language] }
-        app.launchEnvironment["YOUPU_RECIPE_DRAFT_FIXTURES"] = recipeDraftFixtures
-        app.launchEnvironment["YOUPU_RECIPE_SAVED_FIXTURE"] = savedRecipeFixture
-        app.launchEnvironment["YOUPU_RECIPE_RESPONSES"] = recipeResponses
-        app.launchEnvironment["YOUPU_PHOTO_SAMPLE"] = photoSample
-        app.launchEnvironment["YOUPU_PHOTO_SUBJECT_DIRECTORY"] = photoSubjectDirectory
+        app.launchEnvironment["TEST_RECIPE_DRAFT_FIXTURES"] = recipeDraftFixtures
+        app.launchEnvironment["TEST_RECIPE_SAVED_FIXTURE"] = savedRecipeFixture
+        app.launchEnvironment["TEST_RECIPE_RESPONSES"] = recipeResponses
+        app.launchEnvironment["TEST_PHOTO_SAMPLE"] = photoSample
+        app.launchEnvironment["TEST_PHOTO_SUBJECT_DIRECTORY"] = photoSubjectDirectory
         app.launch()
         return app
     }
@@ -2902,7 +2902,7 @@ final class YouPuUITests: XCTestCase {
 }
 
 
-extension YouPuUITests {
+extension AppFlowUITests {
     @MainActor
     func testWeeklyCalendarSelectionAndPaging() {
         let app = XCUIApplication()
@@ -2934,7 +2934,7 @@ extension YouPuUITests {
 }
 
 
-extension YouPuUITests {
+extension AppFlowUITests {
     @MainActor
     func testWeeklyCalendarLargeChineseAndCancelledDrag() {
         let app = XCUIApplication()
@@ -2956,7 +2956,7 @@ extension YouPuUITests {
 }
 
 
-extension YouPuUITests {
+extension AppFlowUITests {
     @MainActor
     func testCalendarPinsWeekAndKeepsItPinnedWhenDateChanges() {
         let app = launchUITestApp(initialSection: "calendar")
@@ -3035,7 +3035,7 @@ extension YouPuUITests {
     }
 }
 
-extension YouPuUITests {
+extension AppFlowUITests {
     @MainActor
     func testShellCaptureTextureMovesWithinTwoSeconds() async throws {
         let app = launchUITestApp(initialSection: "calendar")

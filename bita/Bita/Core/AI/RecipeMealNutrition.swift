@@ -107,7 +107,7 @@ private struct RecipeMealNutritionInput: Decodable {
 enum RecipeMealNutritionParser {
     static func parse(_ raw: String, snapshotJSON: String, requestID: String = UUID().uuidString) throws -> (RecipeMealNutritionResult, String) {
         let input = try JSONDecoder().decode(RecipeMealNutritionInput.self, from: Data(snapshotJSON.utf8))
-        guard input.foods.count == 1, let source = input.foods.first, source.sourceKind == "recipe" else { throw QiShiAIError.validationFailed }
+        guard input.foods.count == 1, let source = input.foods.first, source.sourceKind == "recipe" else { throw AppAIError.validationFailed }
         let data = try AIJSONResponse.extract(raw, requestID: requestID)
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               requiredKeys(root, ["name", "edible", "foods"]),
@@ -120,7 +120,7 @@ enum RecipeMealNutritionParser {
               let analyses = food["ingredient_analysis"] as? [[String: Any]],
               analyses.allSatisfy(validAnalysisShape),
               let nutrition = food["nutrition"] as? [String: Any], validNutritionShape(nutrition)
-        else { throw QiShiAIError.invalidResponse }
+        else { throw AppAIError.invalidResponse }
         let result = try JSONDecoder().decode(RecipeMealNutritionResult.self, from: data)
         let output = result.foods[0]
         guard !result.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
@@ -132,7 +132,7 @@ enum RecipeMealNutritionParser {
               output.ingredientAnalysis.count == source.ingredients.count,
               Set(source.ingredients.map(\.id)).count == source.ingredients.count,
               Set(source.ingredients.flatMap { $0.amounts.map(\.id) }).count == source.ingredients.reduce(0, { $0 + $1.amounts.count })
-        else { throw QiShiAIError.validationFailed }
+        else { throw AppAIError.validationFailed }
         for (index, ingredient) in source.ingredients.enumerated() {
             let displayed = output.ingredients[index]
             let analysis = output.ingredientAnalysis[index]
@@ -143,7 +143,7 @@ enum RecipeMealNutritionParser {
                   analysis.nutrition.valid, analysis.nutritionBasis.referencePer100g?.valid ?? true,
                   analysis.nutritionBasis.weightG.map({ $0 >= 0 }) ?? true,
                   analysis.amounts.allSatisfy({ ($0.estimatedInputG.map { $0 >= 0 } ?? true) && ($0.estimatedRetainedG.map { $0 >= 0 } ?? true) })
-            else { throw QiShiAIError.validationFailed }
+            else { throw AppAIError.validationFailed }
         }
         return (result, String(decoding: data, as: UTF8.self))
     }
@@ -168,7 +168,7 @@ extension FixtureObjectRecognizer: RecipeMealNutritionAnalyzing {
     func analyzeRecipeMeal(mealID: UUID, requestID: UUID, snapshotJSON: String) async throws -> RecipeMealNutritionResponse {
         if slowMealAnalysis { try await Task.sleep(for: .seconds(8)) }
         let input = try JSONDecoder().decode(RecipeMealNutritionInput.self, from: Data(snapshotJSON.utf8))
-        guard let source = input.foods.first else { throw QiShiAIError.invalidResponse }
+        guard let source = input.foods.first else { throw AppAIError.invalidResponse }
         let unknown = RecipeMealNutritionResult.Nutrition(energyKcal: nil, carbsG: nil, proteinG: nil, fatG: nil, fiberG: nil)
         let unknownReference = RecipeMealNutritionResult.ReferenceNutrition(energyKcal: nil, carbsG: nil, proteinG: nil, fatG: nil, fiberG: nil)
         let analyses = source.ingredients.map { ingredient in

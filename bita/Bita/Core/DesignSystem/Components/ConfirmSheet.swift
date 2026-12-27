@@ -1,20 +1,20 @@
 /**
- * [INPUT]: depends on SwiftUI, QiShiColor, QiShiSpacing, QiShiRadius, QiShiBorder, QiShiButton, QiShiIconView, and QiShiPaperTextureBackground
- * [OUTPUT]: exports QiShiConfirmSheet reusable warm-paper confirmation bottom sheet component
+ * [INPUT]: depends on SwiftUI, AppColor, AppSpacing, AppRadius, AppBorder, AppButton, AppIconView, and AppPaperTextureBackground
+ * [OUTPUT]: exports AppConfirmSheet reusable warm-paper confirmation bottom sheet component
  * [POS]: unified confirmation and notice bottom sheet in Core/DesignSystem/Components, replacing generic system alerts across Features
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
-struct QiShiConfirmSheet<BodyContent: View>: View {
+struct AppConfirmSheet<BodyContent: View>: View {
     @Environment(\.dismiss) private var dismiss
 
     let title: LocalizedStringKey
     let message: LocalizedStringKey?
-    let icon: QiShiIcon?
+    let icon: AppIcon?
     let primaryTitle: LocalizedStringKey
-    let primaryRole: QiShiButtonRole
-    let primaryBackground: QiShiButtonBackground
+    let primaryRole: AppButtonRole
+    let primaryBackground: AppButtonBackground
     let primaryEnabled: Bool
     let primaryAction: () -> Void
     let secondaryTitle: LocalizedStringKey?
@@ -26,10 +26,10 @@ struct QiShiConfirmSheet<BodyContent: View>: View {
     init(
         title: LocalizedStringKey,
         message: LocalizedStringKey? = nil,
-        icon: QiShiIcon? = nil,
+        icon: AppIcon? = nil,
         primaryTitle: LocalizedStringKey,
-        primaryRole: QiShiButtonRole = .primary,
-        primaryBackground: QiShiButtonBackground = .brand,
+        primaryRole: AppButtonRole = .primary,
+        primaryBackground: AppButtonBackground = .brand,
         primaryEnabled: Bool = true,
         primaryAction: @escaping () -> Void,
         secondaryTitle: LocalizedStringKey? = nil,
@@ -50,16 +50,16 @@ struct QiShiConfirmSheet<BodyContent: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.large) {
+        VStack(alignment: .leading, spacing: AppSpacing.large) {
             header
 
             content()
 
             actions
         }
-        .padding(.horizontal, QiShiSpacing.large)
-        .padding(.top, QiShiSpacing.large + QiShiSpacing.xSmall)
-        .padding(.bottom, QiShiSpacing.large)
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.top, AppSpacing.large + AppSpacing.xSmall)
+        .padding(.bottom, AppSpacing.large)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { proxy in
             proxy.size.height
@@ -72,38 +72,38 @@ struct QiShiConfirmSheet<BodyContent: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .presentationDetents([.height(measuredHeight)])
         .presentationDragIndicator(.visible)
-        .presentationCornerRadius(QiShiRadius.sheet)
-        .presentationBackground { QiShiPaperTextureBackground() }
+        .presentationCornerRadius(AppRadius.sheet)
+        .presentationBackground { AppPaperTextureBackground() }
     }
 
     private var header: some View {
-        HStack(alignment: .top, spacing: QiShiSpacing.regular) {
-            VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
-                HStack(alignment: .center, spacing: QiShiSpacing.small) {
+        HStack(alignment: .top, spacing: AppSpacing.regular) {
+            VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
+                HStack(alignment: .center, spacing: AppSpacing.small) {
                     if let icon {
-                        QiShiIconView(
+                        AppIconView(
                             icon: icon,
-                            size: QiShiIconSize.small,
+                            size: AppIconSize.small,
                             isDecorative: true,
                             tint: iconTint
                         )
                         .frame(width: 32, height: 32)
-                        .background(QiShiColor.surfaceSubtle, in: Circle())
+                        .background(AppColor.surfaceSubtle, in: Circle())
                         .overlay {
-                            Circle().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                            Circle().stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
                         }
                     }
 
                     Text(title)
-                        .qiShiTypography(.title)
-                        .foregroundStyle(QiShiColor.textPrimary)
+                        .appTypography(.title)
+                        .foregroundStyle(AppColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
                 if let message {
                     Text(message)
-                        .qiShiTypography(.callout)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .appTypography(.callout)
+                        .foregroundStyle(AppColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -112,24 +112,24 @@ struct QiShiConfirmSheet<BodyContent: View>: View {
             Button {
                 dismiss()
             } label: {
-                QiShiIconView(
+                AppIconView(
                     icon: .close,
-                    size: QiShiIconSize.small,
+                    size: AppIconSize.small,
                     isDecorative: true,
-                    tint: QiShiColor.textMuted
+                    tint: AppColor.textMuted
                 )
                 .frame(width: 32, height: 32)
-                .background(QiShiColor.surfaceSubtle, in: Circle())
+                .background(AppColor.surfaceSubtle, in: Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("icon.close.label")
-            .accessibilityIdentifier("qishi-confirm-sheet-close")
+            .accessibilityIdentifier("confirm-sheet-close")
         }
     }
 
     private var actions: some View {
-        VStack(spacing: QiShiSpacing.small) {
-            QiShiButton(
+        VStack(spacing: AppSpacing.small) {
+            AppButton(
                 role: primaryRole,
                 background: primaryBackground,
                 action: {
@@ -140,10 +140,10 @@ struct QiShiConfirmSheet<BodyContent: View>: View {
                 Text(primaryTitle)
             }
             .disabled(!primaryEnabled)
-            .accessibilityIdentifier("qishi-confirm-sheet-primary")
+            .accessibilityIdentifier("confirm-sheet-primary")
 
             if let secondaryTitle {
-                QiShiButton(
+                AppButton(
                     role: .secondary,
                     background: .clear,
                     action: {
@@ -152,29 +152,29 @@ struct QiShiConfirmSheet<BodyContent: View>: View {
                     }
                 ) {
                     Text(secondaryTitle)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .foregroundStyle(AppColor.textSecondary)
                 }
-                .accessibilityIdentifier("qishi-confirm-sheet-secondary")
+                .accessibilityIdentifier("confirm-sheet-secondary")
             }
         }
     }
 
     private var iconTint: Color {
         switch primaryRole {
-        case .destructive: QiShiColor.statusError
-        default: QiShiColor.brandPrimary
+        case .destructive: AppColor.statusError
+        default: AppColor.brandPrimary
         }
     }
 }
 
-extension QiShiConfirmSheet where BodyContent == EmptyView {
+extension AppConfirmSheet where BodyContent == EmptyView {
     init(
         title: LocalizedStringKey,
         message: LocalizedStringKey? = nil,
-        icon: QiShiIcon? = nil,
+        icon: AppIcon? = nil,
         primaryTitle: LocalizedStringKey,
-        primaryRole: QiShiButtonRole = .primary,
-        primaryBackground: QiShiButtonBackground = .brand,
+        primaryRole: AppButtonRole = .primary,
+        primaryBackground: AppButtonBackground = .brand,
         primaryEnabled: Bool = true,
         primaryAction: @escaping () -> Void,
         secondaryTitle: LocalizedStringKey? = nil,

@@ -141,7 +141,7 @@ extension SwiftDataMealPhotoStore {
         let previousDisplay = displayImage(in: meal)?.fileName ?? imageName("edible", in: meal)
         let temporary = MealRecord(id: id, mealDate: meal.mealDate)
         var written: [URL] = []
-        defer { Self.activeImagePaths.subtract(written.map(\.path)) }
+        defer { mediaFiles.endActive(written.map(\.path)) }
         do {
             let images = foreground.map { ["display": display, "platingForeground": $0] } ?? ["original": display]
             written = try await writeImages(images, meal: temporary)
@@ -204,7 +204,7 @@ extension SwiftDataMealPhotoStore {
         let images = reusesFood ? [:] : ["edible": food]
         let temporary = MealRecord(id: id, mealDate: meal.mealDate)
         var written: [URL] = []
-        defer { Self.activeImagePaths.subtract(written.map(\.path)) }
+        defer { mediaFiles.endActive(written.map(\.path)) }
         do {
             written = try await writeImages(images, meal: temporary)
             try Task.checkCancellation()
@@ -248,8 +248,8 @@ extension SwiftDataMealPhotoStore {
         let previousName = imageName("display", in: meal)
         let newName = "\(id.uuidString)-\(UUID().uuidString).display"
         let url = imageDirectory.appending(path: newName)
-        Self.activeImagePaths.insert(url.path)
-        defer { Self.activeImagePaths.remove(url.path) }
+        mediaFiles.beginActive(url.path)
+        defer { mediaFiles.endActive(url.path) }
         do {
             try await Task.detached(priority: .userInitiated) { try data.write(to: url, options: .atomic) }.value
             try Task.checkCancellation()
@@ -292,8 +292,8 @@ extension SwiftDataMealPhotoStore {
         let oldName = imageName("display", in: meal)
         let newName = "\(id.uuidString)-\(UUID().uuidString).display"
         let url = imageDirectory.appending(path: newName)
-        Self.activeImagePaths.insert(url.path)
-        defer { Self.activeImagePaths.remove(url.path) }
+        mediaFiles.beginActive(url.path)
+        defer { mediaFiles.endActive(url.path) }
         do {
             try await Task.detached(priority: .userInitiated) { try data.write(to: url, options: .atomic) }.value
             try Task.checkCancellation()
@@ -402,7 +402,7 @@ extension SwiftDataMealPhotoStore {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               let meal = try record(for: mealID), let base = try currentRevision(for: mealID),
               !meal.edits.contains(where: { $0.status == "running" }) else {
-            QiShiLogger.error(.mealArchive, "mealEdit.beginRejected meal=\(mealID) reason=empty_text_missing_meal_or_snapshot_or_running_edit")
+            AppLogger.error(.mealArchive, "mealEdit.beginRejected meal=\(mealID) reason=empty_text_missing_meal_or_snapshot_or_running_edit")
             throw CocoaError(.fileWriteUnknown)
         }
         let requestID = UUID()
@@ -418,7 +418,7 @@ extension SwiftDataMealPhotoStore {
         guard let meal = try record(for: mealID), let edit = meal.edits.first(where: { $0.id == editID }),
               edit.status == "failed", !meal.edits.contains(where: { $0.status == "running" }),
               let base = try currentRevision(for: mealID) else {
-            QiShiLogger.error(.mealArchive, "mealEdit.retryRejected meal=\(mealID) edit=\(editID) reason=missing_or_stale_edit_or_snapshot_or_running_edit")
+            AppLogger.error(.mealArchive, "mealEdit.retryRejected meal=\(mealID) edit=\(editID) reason=missing_or_stale_edit_or_snapshot_or_running_edit")
             throw CocoaError(.fileWriteUnknown)
         }
         let requestID = UUID()
@@ -433,7 +433,7 @@ extension SwiftDataMealPhotoStore {
     func finishEdit(mealID: UUID, editID: UUID, requestID: UUID, baseSnapshotID: UUID,
                     response: Data, snapshot: Data?, provider: String?, model: String?, promptVersion: String?) throws -> Bool {
         guard let meal = try record(for: mealID) else {
-            QiShiLogger.error(.mealArchive, "mealEdit.finishRejected meal=\(mealID) request=\(requestID) reason=missing_meal")
+            AppLogger.error(.mealArchive, "mealEdit.finishRejected meal=\(mealID) request=\(requestID) reason=missing_meal")
             return false
         }
         let existingEdit = meal.edits.first(where: { $0.id == editID })
@@ -441,14 +441,14 @@ extension SwiftDataMealPhotoStore {
               let base = meal.nutritionAnalyses.first(where: { $0.id == baseSnapshotID }),
               let edit = existingEdit, edit.status == "running",
               edit.requestID == requestID, edit.baseSnapshotID == baseSnapshotID else {
-            QiShiLogger.error(.mealArchive, "mealEdit.finishRejected meal=\(mealID) edit=\(editID) request=\(requestID) base=\(baseSnapshotID) current=\(String(describing: meal.currentSnapshotID)) baseExists=\(meal.nutritionAnalyses.contains(where: { $0.id == baseSnapshotID })) editStatus=\(existingEdit?.status ?? "missing") editRequest=\(String(describing: existingEdit?.requestID)) editBase=\(String(describing: existingEdit?.baseSnapshotID))")
+            AppLogger.error(.mealArchive, "mealEdit.finishRejected meal=\(mealID) edit=\(editID) request=\(requestID) base=\(baseSnapshotID) current=\(String(describing: meal.currentSnapshotID)) baseExists=\(meal.nutritionAnalyses.contains(where: { $0.id == baseSnapshotID })) editStatus=\(existingEdit?.status ?? "missing") editRequest=\(String(describing: existingEdit?.requestID)) editBase=\(String(describing: existingEdit?.baseSnapshotID))")
             return false
         }
         do {
             if let snapshot {
                 let decoded = try JSONDecoder().decode(MealNutritionSnapshot.self, from: snapshot)
                 guard decoded.isValid else {
-                    QiShiLogger.error(.mealArchive, "mealEdit.saveValidationFailed meal=\(mealID) request=\(requestID) issues=\(decoded.validationIssues)")
+                    AppLogger.error(.mealArchive, "mealEdit.saveValidationFailed meal=\(mealID) request=\(requestID) issues=\(decoded.validationIssues)")
                     throw CocoaError(.fileReadCorruptFile)
                 }
                 let revision = MealNutritionAnalysisRecord(version: base.version + 1, previousSnapshotID: base.id,
@@ -462,7 +462,7 @@ extension SwiftDataMealPhotoStore {
             onMealChanged?(mealID, nil)
             return true
         } catch {
-            QiShiLogger.error(.mealArchive, "mealEdit.finishSaveFailed meal=\(mealID) edit=\(editID) request=\(requestID) error=\(QiShiLogger.describe(error))")
+            AppLogger.error(.mealArchive, "mealEdit.finishSaveFailed meal=\(mealID) edit=\(editID) request=\(requestID) error=\(AppLogger.describe(error))")
             rollbackChanges(); throw error
         }
     }

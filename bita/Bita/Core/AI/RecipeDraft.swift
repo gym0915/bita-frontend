@@ -6,7 +6,7 @@
  */
 import Foundation
 
-/// V26 菜谱响应。
+/// V26 食谱响应。
 struct RecipeDraft: Codable, Equatable, Sendable {
     var id: String
     var name: String

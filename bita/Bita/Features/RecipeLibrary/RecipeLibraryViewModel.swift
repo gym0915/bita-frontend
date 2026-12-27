@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖菜谱仓库、贴纸协调器和整理任务快照。
- * [OUTPUT]: 提供菜谱库查询结果、分类统计和落库收尾状态。
- * [POS]: 菜谱库与根底部浮层共用的状态。
+ * [INPUT]: 依赖食谱仓库、贴纸协调器和整理任务快照。
+ * [OUTPUT]: 提供食谱库查询结果、分类统计和落库收尾状态。
+ * [POS]: 食谱库与根底部浮层共用的状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation

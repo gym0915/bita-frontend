@@ -18,7 +18,7 @@ final class RootChromeState {
     var pinnedTops: [AppSection: CGFloat] = [:]
     var isBottomNavigationVisible = true
     var showsCookingListNutritionAction = false
-    var readingSize: QiShiReadingSize = .standard
+    var readingSize: AppReadingSize = .standard
     var readingSizeIncreases = true
 
     func collapseDistance(for section: AppSection) -> CGFloat {
@@ -65,7 +65,7 @@ final class RootChromeState {
 
     func cycleReadingSize() -> Bool {
         let direction = readingSizeIncreases ? 1 : -1
-        guard let next = QiShiReadingSize(rawValue: readingSize.rawValue + direction) else { return false }
+        guard let next = AppReadingSize(rawValue: readingSize.rawValue + direction) else { return false }
         readingSize = next
         if next == .largest { readingSizeIncreases = false }
         if next == .standard { readingSizeIncreases = true }
@@ -91,8 +91,8 @@ struct RootTopPaperMask: View {
     var body: some View {
         if router.path(for: router.selectedSection).isEmpty,
            let navigationTop = chromeState.pinnedTop(for: router.selectedSection) {
-            QiShiColor.surfaceCanvas
-                .overlay { QiShiPaperTexture() }
+            AppColor.surfaceCanvas
+                .overlay { AppPaperTexture() }
                 .frame(height: max(0, navigationTop - containerMinY + topSafeAreaInset))
                 .offset(y: -topSafeAreaInset)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -117,9 +117,9 @@ struct RootSectionNavigationBar: View {
     var body: some View {
         if section != .mealArchive {
             let collapseDistance = chromeState.collapseDistance(for: section)
-            let visibleHeight = QiShiSectionHeaderLayout.height - collapseDistance
+            let visibleHeight = AppSectionHeaderLayout.height - collapseDistance
             // 纸纹由下方导航占位区和分类栏的共同底板提供。
-            QiShiSectionNavigationBar(backgroundStyle: .clear) {
+            AppSectionNavigationBar(backgroundStyle: .clear) {
                 settingsBrandButton
             } center: {
                 AppSectionNavigation(selectedSection: section,
@@ -133,7 +133,7 @@ struct RootSectionNavigationBar: View {
                 }
             } trailing: {
                 if section == .cookingList && cookingList.phase == .content {
-                    QiShiSectionNavigationActions { readingSizeButton }
+                    AppSectionNavigationActions { readingSizeButton }
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -145,7 +145,7 @@ struct RootSectionNavigationBar: View {
             .contentShape(Rectangle())
             .accessibilityHidden(visibleHeight == 0)
             .allowsHitTesting(visibleHeight > 0)
-            .animation(QiShiMotion.navigationEntrance(reduceMotion: reduceMotion), value: collapseDistance)
+            .animation(AppMotion.navigationEntrance(reduceMotion: reduceMotion), value: collapseDistance)
         }
     }
 
@@ -155,7 +155,7 @@ struct RootSectionNavigationBar: View {
             session.emitFeedback(.selection)
             router.navigate(to: .settings, in: section)
         } label: {
-            QiShiSectionBrandBadge()
+            AppSectionBrandBadge()
                 .contentShape(Rectangle())
         }
         .buttonStyle(BrandPressStyle())
@@ -164,9 +164,9 @@ struct RootSectionNavigationBar: View {
         .overlay(alignment: .topTrailing) {
             if recipeSync?.hasAnyUnsyncedChanges == true || mediaUpload?.hasPendingOrFailedUploads == true {
                 Circle()
-                    .fill(QiShiColor.statusWarning)
+                    .fill(AppColor.statusWarning)
                     .frame(width: 12, height: 12)
-                    .overlay(Circle().stroke(QiShiColor.surfaceCanvas, lineWidth: 2))
+                    .overlay(Circle().stroke(AppColor.surfaceCanvas, lineWidth: 2))
                     .offset(x: 1, y: -1)
                     .allowsHitTesting(false)
                     .accessibilityElement()
@@ -181,11 +181,11 @@ struct RootSectionNavigationBar: View {
             guard chromeState.cycleReadingSize() else { return }
             session.emitFeedback(.selection)
         } label: {
-            QiShiIconView(
+            AppIconView(
                 icon: chromeState.readingSizeIncreases ? .magnifyingGlassPlus : .magnifyingGlassMinus,
-                size: QiShiIconSize.regular,
+                size: AppIconSize.regular,
                 isDecorative: true,
-                tint: QiShiColor.textPrimary
+                tint: AppColor.textPrimary
             )
         }
         .accessibilityLabel(Text(LocalizedStringKey(
@@ -209,7 +209,7 @@ private struct BrandPressStyle: ButtonStyle {
 }
 
 struct AppSectionNavigation: View {
-    private static let badgeBounceSpring = Spring.bouncy(duration: QiShiMotion.transitionDuration, extraBounce: 0.08)
+    private static let badgeBounceSpring = Spring.bouncy(duration: AppMotion.transitionDuration, extraBounce: 0.08)
     private static let selectionSpring = Animation.spring(response: 0.38, dampingFraction: 0.82)
     private static let coordinateSpaceName = "AppSectionNavigationTrack"
 
@@ -230,7 +230,7 @@ struct AppSectionNavigation: View {
         .background(alignment: .topLeading) {
             if let frame = buttonFrames[selectedSection], frame.width > 0 {
                 Color.clear
-                    .qiShiGlassSurface(in: Capsule(), interactive: true, showsFallbackBorder: true)
+                    .appGlassSurface(in: Capsule(), interactive: true, showsFallbackBorder: true)
                     .frame(width: frame.width, height: frame.height)
                     .offset(x: frame.minX, y: frame.minY)
                     .allowsHitTesting(false)
@@ -246,7 +246,7 @@ struct AppSectionNavigation: View {
         }
         .task(id: badgeBounceStart) {
             guard badgeBounceStart != nil else { return }
-            try? await Task.sleep(for: .seconds(QiShiMotion.emphasisDuration))
+            try? await Task.sleep(for: .seconds(AppMotion.emphasisDuration))
             guard !Task.isCancelled else { return }
             badgeBounceStart = nil
         }
@@ -259,8 +259,8 @@ struct AppSectionNavigation: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            QiShiColor.shadowPrimary.opacity(0.08),
-                            QiShiColor.brandPrimary.opacity(0.03),
+                            AppColor.shadowPrimary.opacity(0.08),
+                            AppColor.brandPrimary.opacity(0.03),
                             Color.white.opacity(0.14)
                         ],
                         startPoint: .top,
@@ -269,12 +269,12 @@ struct AppSectionNavigation: View {
                 )
             // 顶部柔光主内阴影
             Capsule()
-                .stroke(QiShiColor.shadowPrimary.opacity(0.24), lineWidth: 4.5)
+                .stroke(AppColor.shadowPrimary.opacity(0.24), lineWidth: 4.5)
                 .blur(radius: 2.5)
                 .offset(y: 2.2)
             // 顶部近缘接触内影
             Capsule()
-                .stroke(QiShiColor.shadowPrimary.opacity(0.16), lineWidth: 1.2)
+                .stroke(AppColor.shadowPrimary.opacity(0.16), lineWidth: 1.2)
                 .blur(radius: 0.6)
                 .offset(y: 0.8)
             // 底部受光内缘高光
@@ -286,7 +286,7 @@ struct AppSectionNavigation: View {
         .clipShape(Capsule())
         .overlay {
             Capsule()
-                .strokeBorder(QiShiColor.shadowPrimary.opacity(0.08), lineWidth: 0.75)
+                .strokeBorder(AppColor.shadowPrimary.opacity(0.08), lineWidth: 0.75)
         }
         .allowsHitTesting(false)
     }
@@ -294,7 +294,7 @@ struct AppSectionNavigation: View {
     private var cookingListBadge: some View {
         TimelineView(.animation(paused: badgeBounceStart == nil || reduceMotion)) { context in
             let lift = badgeLift(at: context.date)
-            QiShiCountBadge(count: cookingListCount, isSelected: false, showsBorder: true)
+            AppCountBadge(count: cookingListCount, isSelected: false, showsBorder: true)
                 .scaleEffect(x: 1 - 0.08 * lift, y: 1 + 0.12 * lift, anchor: .top)
                 .offset(y: -4 * lift)
         }
@@ -303,7 +303,7 @@ struct AppSectionNavigation: View {
     private func badgeLift(at date: Date) -> Double {
         guard !reduceMotion, let badgeBounceStart else { return 0 }
         let elapsed = max(0, date.timeIntervalSince(badgeBounceStart))
-        guard elapsed < QiShiMotion.emphasisDuration else { return 0 }
+        guard elapsed < AppMotion.emphasisDuration else { return 0 }
         return Self.badgeBounceSpring.value(target: 0.0, initialVelocity: 60, time: elapsed)
     }
 
@@ -327,14 +327,14 @@ struct AppSectionNavigation: View {
                 PikaIcon(
                     iconName(for: section),
                     size: 20,
-                    color: isSelected ? QiShiColor.textPrimary : QiShiColor.iconSecondary
+                    color: isSelected ? AppColor.textPrimary : AppColor.iconSecondary
                 )
                 .accessibilityHidden(true)
 
                 if isSelected {
                     Text(LocalizedStringKey(section.tabTitleKey))
-                        .qiShiTypography(.controlLabel)
-                        .foregroundStyle(QiShiColor.textPrimary)
+                        .appTypography(.controlLabel)
+                        .foregroundStyle(AppColor.textPrimary)
                         .lineLimit(1)
                         .fixedSize()
                         .transition(.asymmetric(
@@ -423,7 +423,7 @@ struct AppSectionPageSwitcher<Content: View>: View {
                 mountedSections.insert(next)
             }
             guard animatedIndex != targetIndex else { return }
-            withAnimation(QiShiMotion.sectionPageSwitch(reduceMotion: reduceMotion)) {
+            withAnimation(AppMotion.sectionPageSwitch(reduceMotion: reduceMotion)) {
                 animatedIndex = targetIndex
             }
         }

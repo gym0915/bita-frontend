@@ -13,7 +13,7 @@ enum RecipeThreeWayMerger {
     ) -> RecipeSyncSnapshot {
         let tag = entityId?.uuidString.lowercased() ?? "unknown"
         guard let base else {
-            QiShiLogger.info(.recipeSync, "merge.fallback entityId=\(tag) reason=missing_base_snapshot winner=local")
+            AppLogger.info(.recipeSync, "merge.fallback entityId=\(tag) reason=missing_base_snapshot winner=local")
             return local
         }
 
@@ -58,13 +58,13 @@ enum RecipeThreeWayMerger {
         )
 
         guard let validated = try? merged.validated(forSync: true) else {
-            QiShiLogger.warning(.recipeSync, "merge.fallback entityId=\(tag) reason=validation_failed winner=local")
+            AppLogger.warning(.recipeSync, "merge.fallback entityId=\(tag) reason=validation_failed winner=local")
             return local
         }
 
         let plateSeedID = resolve(base: base.plateSeedID, local: local.plateSeedID, server: server.plateSeedID)
         let summary = ingredientDecisions.isEmpty ? "no_ingredient_diff" : ingredientDecisions.joined(separator: ",")
-        QiShiLogger.info(
+        AppLogger.info(
             .recipeSync,
             "merge.done entityId=\(tag) nameChanged=\(merged.name != base.content.name) ingredients=[\(summary)]"
         )

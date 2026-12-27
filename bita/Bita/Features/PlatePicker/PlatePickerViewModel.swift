@@ -229,7 +229,7 @@ final class PlatePickerViewModel {
             confirmationFailed = false
         } catch {
             guard requested == selection, !Task.isCancelled else { return }
-            QiShiLogger.error(.plating, "准备选盘预览失败 错误=\(QiShiLogger.describe(error))")
+            AppLogger.error(.plating, "准备选盘预览失败 错误=\(AppLogger.describe(error))")
             confirmationFailed = true
         }
     }

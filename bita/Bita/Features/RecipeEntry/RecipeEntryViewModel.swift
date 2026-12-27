@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖原文校验规则、菜谱生成器和菜谱仓库。
+ * [INPUT]: 依赖原文校验规则、食谱生成器和食谱仓库。
  * [OUTPUT]: 提供入谱草稿生成、编辑与保存状态。
  * [POS]: 遗留草稿流程与现行入谱页面共用原文校验规则。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -25,7 +25,7 @@ enum RecipeEntryState: Equatable {
     case idle
     case generating(previousDraft: RecipeDraft?)
     case draft(RecipeDraft)
-    case failed(error: QiShiAIError, previousDraft: RecipeDraft?)
+    case failed(error: AppAIError, previousDraft: RecipeDraft?)
 
     var draft: RecipeDraft? {
         switch self {
@@ -98,7 +98,7 @@ final class RecipeEntryViewModel {
             return false
         }
         guard replacingEditedDraft || !requiresRegenerationConfirmation else {
-            QiShiLogger.notice(.recipeGeneration, "entry.generateNeedsReplacementConfirmation")
+            AppLogger.notice(.recipeGeneration, "entry.generateNeedsReplacementConfirmation")
             return false
         }
 
@@ -110,7 +110,7 @@ final class RecipeEntryViewModel {
         activeRequestID = requestID
         let previousDraft = currentDraft
         state = .generating(previousDraft: previousDraft)
-        QiShiLogger.info(
+        AppLogger.info(
             .recipeGeneration,
             "entry.generationStarted request=\(requestID) sourceCharacters=\(source.count) replacingDraft=\(previousDraft != nil)"
         )
@@ -119,25 +119,25 @@ final class RecipeEntryViewModel {
             do {
                 let draft = try await generator.generateDraft(from: source)
                 guard let self, self.activeRequestID == requestID, !Task.isCancelled else {
-                    QiShiLogger.notice(.recipeGeneration, "entry.generationResultIgnored request=\(requestID) cancelled=\(Task.isCancelled)")
+                    AppLogger.notice(.recipeGeneration, "entry.generationResultIgnored request=\(requestID) cancelled=\(Task.isCancelled)")
                     return
                 }
                 self.generatedDraft = draft
                 self.state = .draft(draft)
-                QiShiLogger.info(
+                AppLogger.info(
                     .recipeGeneration,
                     "entry.generationCompleted request=\(requestID) ingredients=\(draft.ingredients.count) steps=\(draft.steps.count)"
                 )
             } catch {
                 guard let self, self.activeRequestID == requestID, !Task.isCancelled else {
-                    QiShiLogger.notice(.recipeGeneration, "entry.generationFailureIgnored request=\(requestID) error=\(QiShiLogger.describe(error))")
+                    AppLogger.notice(.recipeGeneration, "entry.generationFailureIgnored request=\(requestID) error=\(AppLogger.describe(error))")
                     return
                 }
-                let aiError = error as? QiShiAIError ?? .unknown
+                let aiError = error as? AppAIError ?? .unknown
                 self.state = .failed(error: aiError, previousDraft: previousDraft)
-                QiShiLogger.error(
+                AppLogger.error(
                     .recipeGeneration,
-                    "entry.generationFailed request=\(requestID) errorKey=\(aiError.localizationKey) error=\(QiShiLogger.describe(error))"
+                    "entry.generationFailed request=\(requestID) errorKey=\(aiError.localizationKey) error=\(AppLogger.describe(error))"
                 )
             }
         }
@@ -146,7 +146,7 @@ final class RecipeEntryViewModel {
 
     func cancelGeneration() {
         guard case .generating(let previousDraft) = state else {
-            QiShiLogger.warning(.recipeGeneration, "entry.cancelIgnored reason=noActiveGeneration")
+            AppLogger.warning(.recipeGeneration, "entry.cancelIgnored reason=noActiveGeneration")
             return
         }
         let cancelledRequestID = activeRequestID
@@ -154,12 +154,12 @@ final class RecipeEntryViewModel {
         generationTask?.cancel()
         generationTask = nil
         state = previousDraft.map(RecipeEntryState.draft) ?? .idle
-        QiShiLogger.notice(.recipeGeneration, "entry.generationCancelled request=\(cancelledRequestID)")
+        AppLogger.notice(.recipeGeneration, "entry.generationCancelled request=\(cancelledRequestID)")
     }
 
     func updateDraft(_ draft: RecipeDraft) {
         guard !state.isGenerating else {
-            QiShiLogger.warning(.recipeGeneration, "entry.draftEditIgnored reason=generationInProgress")
+            AppLogger.warning(.recipeGeneration, "entry.draftEditIgnored reason=generationInProgress")
             return
         }
         saveError = nil
@@ -168,15 +168,15 @@ final class RecipeEntryViewModel {
 
     func confirmDraft() -> Recipe? {
         guard !didConfirm else {
-            QiShiLogger.warning(.recipeGeneration, "entry.saveRejected reason=alreadyConfirmed")
+            AppLogger.warning(.recipeGeneration, "entry.saveRejected reason=alreadyConfirmed")
             return nil
         }
         guard !isSaving else {
-            QiShiLogger.warning(.recipeGeneration, "entry.saveRejected reason=saveInProgress")
+            AppLogger.warning(.recipeGeneration, "entry.saveRejected reason=saveInProgress")
             return nil
         }
         guard let currentDraft else {
-            QiShiLogger.warning(.recipeGeneration, "entry.saveRejected reason=noDraft")
+            AppLogger.warning(.recipeGeneration, "entry.saveRejected reason=noDraft")
             return nil
         }
         isSaving = true
@@ -186,20 +186,20 @@ final class RecipeEntryViewModel {
             let validated = try currentDraft.validated()
             let recipe = try Recipe(confirmedDraft: validated)
             try repository.save(recipe)
-            QiShiLogger.logCompletedRecipe(recipe)
+            AppLogger.logCompletedRecipe(recipe)
             didConfirm = true
             saveError = nil
             state = .draft(validated)
-            QiShiLogger.info(.recipeGeneration, "entry.recipeSaved recipe=\(recipe.id) ingredients=\(validated.ingredients.count) steps=\(validated.steps.count)")
+            AppLogger.info(.recipeGeneration, "entry.recipeSaved recipe=\(recipe.id) ingredients=\(validated.ingredients.count) steps=\(validated.steps.count)")
             return recipe
         } catch let error as RecipeRepositoryError {
             saveError = error
             state = .draft(currentDraft)
-            QiShiLogger.error(.recipeGeneration, "entry.recipeSaveFailed error=\(QiShiLogger.describe(error))")
+            AppLogger.error(.recipeGeneration, "entry.recipeSaveFailed error=\(AppLogger.describe(error))")
             return nil
         } catch {
             state = .failed(error: .validationFailed, previousDraft: currentDraft)
-            QiShiLogger.error(.recipeGeneration, "entry.draftValidationFailed error=\(QiShiLogger.describe(error))")
+            AppLogger.error(.recipeGeneration, "entry.draftValidationFailed error=\(AppLogger.describe(error))")
             return nil
         }
     }

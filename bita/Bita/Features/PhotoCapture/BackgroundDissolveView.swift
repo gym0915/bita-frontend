@@ -4,7 +4,7 @@ import MetalKit
 struct BackgroundDissolveView: UIViewRepresentable {
     let result: PhotoCaptureResult
     var visionSubjectImage: Data? = nil
-    var cornerRadius: CGFloat = QiShiRadius.card
+    var cornerRadius: CGFloat = AppRadius.card
     var fillsViewport = false
     var cropPreviewRect: CGRect? = nil
     let reduceMotion: Bool

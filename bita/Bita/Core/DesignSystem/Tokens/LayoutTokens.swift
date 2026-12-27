@@ -1,12 +1,12 @@
 /**
  * [INPUT]: 依赖 CoreGraphics 的 CGFloat。
- * [OUTPUT]: 提供 QiShiSpacing、QiShiRadius、QiShiBorder、QiShiIconSize 和 QiShiTouchTarget。
+ * [OUTPUT]: 提供 AppSpacing、AppRadius、AppBorder、AppIconSize 和 AppTouchTarget。
  * [POS]: 定义设计系统通用布局尺度，供组件和页面共用。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import CoreGraphics
 
-enum QiShiSpacing {
+enum AppSpacing {
     static let xxSmall: CGFloat = 4
     static let xSmall: CGFloat = 8
     static let small: CGFloat = 12
@@ -19,7 +19,7 @@ enum QiShiSpacing {
     static let screen: CGFloat = 64
 }
 
-enum QiShiRadius {
+enum AppRadius {
     static let controlSmall: CGFloat = 8
     static let controlRegular: CGFloat = 12
     static let controlLarge: CGFloat = 16
@@ -28,13 +28,13 @@ enum QiShiRadius {
     static let pill: CGFloat = 1_000
 }
 
-enum QiShiBorder {
+enum AppBorder {
     static let hairline: CGFloat = 0.5
     static let standard: CGFloat = 1
     static let emphasized: CGFloat = 2
 }
 
-enum QiShiIconSize {
+enum AppIconSize {
     static let small: CGFloat = 16
     static let regular: CGFloat = 20
     static let medium: CGFloat = 22
@@ -43,6 +43,6 @@ enum QiShiIconSize {
     static let display: CGFloat = 40
 }
 
-enum QiShiTouchTarget {
+enum AppTouchTarget {
     static let minimum: CGFloat = 44
 }

@@ -12,7 +12,7 @@ struct CookingPreparationView: View {
     var onOpenCooking: (() -> Void)? = nil
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: QiShiSpacing.small) {
+        LazyVStack(alignment: .leading, spacing: AppSpacing.small) {
             let dishes = viewModel.cookingList.dishes
             ForEach(Array(dishes.enumerated()), id: \.element.id) { dishIndex, dish in
                 VStack(spacing: 0) {
@@ -24,23 +24,23 @@ struct CookingPreparationView: View {
                         durationIdentifier: "cooking-preparation-duration-\(dishIndex)",
                         isSourceMissing: viewModel.missingSourceRecipeIDs.contains(dish.sourceRecipeID)
                     ) {
-                        VStack(alignment: .leading, spacing: QiShiSpacing.medium) {
+                        VStack(alignment: .leading, spacing: AppSpacing.medium) {
                             if dish.preparation.isEmpty {
-                                VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                                VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                                     Text("cookingList.preparation.empty")
-                                        .qiShiTypography(.body)
-                                        .foregroundStyle(QiShiColor.textSecondary)
+                                        .appTypography(.body)
+                                        .foregroundStyle(AppColor.textSecondary)
                                     if let onOpenCooking {
                                         Button(action: onOpenCooking) {
-                                            HStack(spacing: QiShiSpacing.xxSmall) {
+                                            HStack(spacing: AppSpacing.xxSmall) {
                                                 Text("cookingList.preparation.emptyAction")
                                                 Image(systemName: "chevron.right")
-                                                    .font(.system(size: 11, weight: .semibold))
+                                                    .font(AppTypography.symbolFont(11, weight: .semibold))
                                                     .accessibilityHidden(true)
                                             }
-                                            .qiShiTypography(.caption)
+                                            .appTypography(.caption)
                                             .fontWeight(.medium)
-                                            .foregroundStyle(QiShiColor.brandPrimary)
+                                            .foregroundStyle(AppColor.brandPrimary)
                                         }
                                         .buttonStyle(.plain)
                                         .accessibilityIdentifier("cooking-preparation-empty-action")
@@ -53,8 +53,8 @@ struct CookingPreparationView: View {
                                 let previousUtensils = taskIndex > 0 ? dish.utensils(forStep: dish.preparation[taskIndex - 1].step) : []
                                 let visibleUtensils = currentUtensils == previousUtensils ? [] : currentUtensils
 
-                                VStack(alignment: .leading, spacing: QiShiSpacing.medium) {
-                                    HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                                VStack(alignment: .leading, spacing: AppSpacing.medium) {
+                                    HStack(alignment: .top, spacing: AppSpacing.small) {
                                         CookingStepNumberBadge(number: taskIndex + 1)
                                         CookingStepDetailView(
                                             title: item.step,

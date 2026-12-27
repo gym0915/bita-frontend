@@ -61,7 +61,7 @@ struct MealArchiveCanvas: View {
     }
 
     var body: some View {
-        QiShiCollapsingNavigation(collapseDistance: headerCollapseDistance, onTopChange: onPinnedCalendarTopChange) {
+        AppCollapsingNavigation(collapseDistance: headerCollapseDistance, onTopChange: onPinnedCalendarTopChange) {
             navigationHeader
         } tabs: {
             calendarStrip
@@ -73,7 +73,7 @@ struct MealArchiveCanvas: View {
                         boardWidth: viewport.size.width,
                         viewportHeight: minViewportHeight
                     )
-                    .qiShiCollapsingScrollContent()
+                    .appCollapsingScrollContent()
                 }
                 .scrollDisabled(isInteractingWithSticker)
                 .onScrollGeometryChange(for: Bool.self) { geometry in
@@ -85,7 +85,7 @@ struct MealArchiveCanvas: View {
                         onLoadMore(photos.last?.id)
                     }
                 }
-                .qiShiCollapsingRefresh(
+                .appCollapsingRefresh(
                     topInset: headerInset,
                     collapseDistance: $headerCollapseDistance,
                     contentSelection: AnyHashable(selection),
@@ -149,15 +149,15 @@ struct MealArchiveCanvas: View {
 
     private var navigationHeader: some View {
         Color.clear
-            .frame(height: QiShiSectionHeaderLayout.height)
+            .frame(height: AppSectionHeaderLayout.height)
     }
 
-    private let calendarInset = QiShiSpacing.large
+    private let calendarInset = AppSpacing.large
 
     private var calendarStrip: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             let dates = WeeklyCalendarDates()
-            QiShiWeeklyCalendarStrip(
+            AppWeeklyCalendarStrip(
                 selection: $selection,
                 showsTodayButton: false,
                 compact: true,
@@ -187,10 +187,10 @@ struct MealArchiveCanvas: View {
         let boardHeight = MealWallLayoutEngine.boardHeight(
             centers: centers,
             boardWidth: safeWidth,
-            viewportHeight: max(520, viewportHeight - QiShiSpacing.xSmall)
+            viewportHeight: max(520, viewportHeight - AppSpacing.xSmall)
         )
         let plateSide = MealWallLayoutEngine.plateSide(for: safeWidth)
-        let clipShape = RoundedRectangle(cornerRadius: QiShiRadius.sheet, style: .continuous)
+        let clipShape = RoundedRectangle(cornerRadius: AppRadius.sheet, style: .continuous)
         let dayWidth = (safeWidth - 2 * calendarInset) / 7
         let mondayCenter = calendarInset + dayWidth / 2
 
@@ -199,12 +199,12 @@ struct MealArchiveCanvas: View {
                 .contentShape(Rectangle())
                 .onTapGesture { landActiveSticker(animated: true) }
 
-            HStack(spacing: QiShiSpacing.regular) {
+            HStack(spacing: AppSpacing.regular) {
                 MealPegboardDateSticker(date: selection, calendar: .autoupdatingCurrent)
                 CalendarReturnTodayButton(calendarSelection: $selection)
             }
             .frame(height: 48)
-            .padding(.leading, mondayCenter - QiShiSpacing.xSmall)
+            .padding(.leading, mondayCenter - AppSpacing.xSmall)
             .padding(.trailing, hasRainbow ? 176 : calendarInset)
             .zIndex(top + 3)
 
@@ -255,10 +255,10 @@ struct MealArchiveCanvas: View {
         .clipShape(clipShape)
         .overlay(alignment: .top) {
             clipShape
-                .stroke(QiShiColor.brandPrimary.opacity(0.10), lineWidth: QiShiBorder.standard)
+                .stroke(AppColor.brandPrimary.opacity(0.10), lineWidth: AppBorder.standard)
                 .allowsHitTesting(false)
         }
-        .padding(.top, QiShiSpacing.xSmall)
+        .padding(.top, AppSpacing.xSmall)
         .task(id: entranceQueue.first) {
             guard let id = entranceQueue.first else { return }
             if reduceMotion {
@@ -266,7 +266,7 @@ struct MealArchiveCanvas: View {
                 entranceQueue.removeAll()
                 return
             }
-            try? await Task.sleep(for: .seconds(QiShiMotion.feedbackDuration))
+            try? await Task.sleep(for: .seconds(AppMotion.feedbackDuration))
             guard !Task.isCancelled, entranceQueue.first == id else { return }
             entranceQueue.removeFirst()
             entranceSettledIDs.insert(id)
@@ -296,9 +296,19 @@ struct MealArchiveCanvas: View {
             FoodImageView(
                 size: .small,
                 available: CGSize(width: plateSide, height: 0),
-                aspectRatio: photoAspectRatio(photo)
+                aspectRatio: MealArchivePhotoArtworkView.aspectRatio(for: photo, landing: landing)
             ) {
-                photoImage(photo)
+                MealArchivePhotoArtworkView(
+                    photo: photo,
+                    landing: landing,
+                    landingNamespace: landingNamespace,
+                    isCapturePresented: isCapturePresented,
+                    mediaDownload: mediaDownload,
+                    platedRetry: platedRetry,
+                    reduceMotion: reduceMotion,
+                    onSettleEntrance: { entranceSettledIDs.insert($0) },
+                    onEnqueueSticker: enqueueSticker
+                )
             }
             .scaleEffect(1.05, anchor: .bottom)
             .contentShape(Rectangle())
@@ -393,7 +403,7 @@ struct MealArchiveCanvas: View {
                 }
             }
         }
-        .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: isLifted)
+        .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: isLifted)
         .allowsHitTesting(isSettled)
         .accessibilityHidden(!isSettled)
         .opacity(isSettled ? 1 : 0)
@@ -447,19 +457,19 @@ struct MealArchiveCanvas: View {
 
         return ZStack {
             Circle()
-                .fill(QiShiColor.surfaceRaised)
+                .fill(AppColor.surfaceRaised)
                 .frame(width: 30, height: 30)
                 .overlay {
                     Circle()
-                        .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.standard)
+                        .stroke(AppColor.borderSubtle, lineWidth: AppBorder.standard)
                 }
-                .shadow(color: QiShiColor.shadowPrimary.opacity(0.14), radius: 5, x: 0, y: 2.5)
+                .shadow(color: AppColor.shadowPrimary.opacity(0.14), radius: 5, x: 0, y: 2.5)
 
-            QiShiIconView(
+            AppIconView(
                 icon: .stickerRotate,
                 size: 15,
                 isDecorative: true,
-                tint: QiShiColor.brandPrimary
+                tint: AppColor.brandPrimary
             )
         }
         .frame(width: 44, height: 44)
@@ -473,7 +483,7 @@ struct MealArchiveCanvas: View {
 
     private func deleteBadge(for photo: MealPhoto) -> some View {
         Button {
-            withAnimation(QiShiMotion.transition(reduceMotion: reduceMotion)) {
+            withAnimation(AppMotion.transition(reduceMotion: reduceMotion)) {
                 do {
                     try onDelete(photo.id)
                 } catch {
@@ -484,19 +494,19 @@ struct MealArchiveCanvas: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(QiShiColor.surfaceRaised)
+                    .fill(AppColor.surfaceRaised)
                     .frame(width: 30, height: 30)
                     .overlay {
                         Circle()
-                            .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.standard)
+                            .stroke(AppColor.borderSubtle, lineWidth: AppBorder.standard)
                     }
-                    .shadow(color: QiShiColor.shadowPrimary.opacity(0.14), radius: 5, x: 0, y: 2.5)
+                    .shadow(color: AppColor.shadowPrimary.opacity(0.14), radius: 5, x: 0, y: 2.5)
 
-                QiShiIconView(
+                AppIconView(
                     icon: .deleteMenu,
                     size: 15,
                     isDecorative: true,
-                    tint: QiShiColor.statusError
+                    tint: AppColor.statusError
                 )
             }
             .frame(width: 44, height: 44)
@@ -536,7 +546,7 @@ struct MealArchiveCanvas: View {
             let isToday = Calendar.autoupdatingCurrent.isDateInToday(selection)
             Group {
                 if hasLoadError {
-                    QiShiStateView(
+                    AppStateView(
                         kind: .error,
                         title: "mealArchive.loadError",
                         message: "mealArchive.loadError.message",
@@ -554,7 +564,7 @@ struct MealArchiveCanvas: View {
                             .frame(width: 112, height: 112)
                     }
                 } else {
-                    QiShiStateView(
+                    AppStateView(
                         kind: .empty,
                         illustration: .emptyMeals,
                         title: isToday ? "mealArchive.empty.today.title" : "mealArchive.empty.title",
@@ -657,168 +667,6 @@ struct MealArchiveCanvas: View {
         guard let saved = livePlacements.removeValue(forKey: photoID) else { return }
         if photos.first(where: { $0.id == photoID })?.wallPlacement != saved {
             onUpdateWallPlacement(photoID, saved)
-        }
-    }
-
-    // =========================================================================
-    // 盘图与贴纸图像渲染（完整保留既有缓存管线，零重绘闪烁）
-    // =========================================================================
-
-    private func photoAspectRatio(_ photo: MealPhoto) -> CGFloat {
-        if let landing, landing.id == photo.id {
-            if landing.styled, let sticker = landing.sticker, sticker.size.height > 0 {
-                return sticker.size.width / sticker.size.height
-            }
-            if let bounds = landing.subjectBounds, let image = landing.subject.cgImage,
-               let layout = StickerSubjectLayout(imageSize: CGSize(width: image.width, height: image.height), bounds: bounds) {
-                return layout.canvas.width / layout.canvas.height
-            }
-            let size = (landing.sticker ?? landing.subject).size
-            if size.width > 0, size.height > 0 { return size.width / size.height }
-        }
-        if photo.platedArtwork != nil { return 1 }
-        guard photo.image.size.width > 0, photo.image.size.height > 0 else { return 1 }
-        return photo.image.size.width / photo.image.size.height
-    }
-
-    @ViewBuilder
-    private func photoImage(_ photo: MealPhoto) -> some View {
-        if let landing, landing.id == photo.id {
-            let image = ZStack {
-                if let request = photo.originalStickerRequest ?? landing.originalStickerRequest, landing.usesOriginal {
-                    DerivedArtworkImage(request: request, retry: platedRetry)
-                } else if let bounds = landing.subjectBounds {
-                    StickerSubjectPreview(image: landing.subject, bounds: bounds, cacheKey: "landing-\(landing.id.uuidString)")
-                        .opacity(landing.styled && landing.sticker != nil ? 0 : 1)
-                } else {
-                    Image(uiImage: landing.subject)
-                        .resizable()
-                        .scaledToFit()
-                        .opacity(landing.styled && landing.sticker != nil ? 0 : 1)
-                }
-                if let sticker = landing.sticker {
-                    Image(uiImage: sticker)
-                        .resizable()
-                        .scaledToFit()
-                        .opacity(landing.styled ? 1 : 0)
-                }
-            }
-            .aspectRatio(photoAspectRatio(photo), contentMode: .fit)
-            .onAppear { entranceSettledIDs.insert(photo.id) }
-            .frame(maxWidth: .infinity)
-            if let landingNamespace {
-                image.matchedGeometryEffect(
-                    id: landing.id,
-                    in: landingNamespace,
-                    properties: .frame,
-                    anchor: .center,
-                    isSource: !isCapturePresented
-                )
-            } else {
-                image
-            }
-        } else if let request = photo.derivedArtworkRequest {
-            DerivedArtworkImage(request: request, retry: platedRetry,
-                                onReady: { enqueueSticker(photo.id) },
-                                onLoadFailure: { enqueueSticker(photo.id) })
-                .aspectRatio(photo.platedArtwork == nil ? photoAspectRatio(photo) : 1, contentMode: .fit)
-        } else {
-            Group {
-                if photo.image.size == .zero,
-                   let asset = photo.displayAssetID,
-                   mediaDownload?.downloadState(for: asset) == .unavailable {
-                    RecipeEmptyPlateArtworkView(recipeID: photo.id, showsAwaitingTag: false)
-                        .onAppear { enqueueSticker(photo.id) }
-                } else if photo.image.size == .zero, let asset = photo.displayAssetID,
-                          let state = mediaDownload?.downloadState(for: asset),
-                          state == .loading || (state == .idle && !photo.isDisplayLocalReady) {
-                    Color.clear
-                } else if photo.image.size == .zero {
-                    QiShiIconView(icon: .photo, size: QiShiIconSize.large, isDecorative: false, tint: QiShiColor.textSecondary)
-                        .frame(maxWidth: .infinity, minHeight: 88)
-                        .onAppear { enqueueSticker(photo.id) }
-                } else {
-                    Image(uiImage: photo.image)
-                        .resizable()
-                        .scaledToFit()
-                        .onAppear { enqueueSticker(photo.id) }
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .id(photo.imageVersion)
-            .transition(.opacity)
-            .animation(reduceMotion ? nil : .easeOut(duration: QiShiMotion.transitionDuration), value: photo.imageVersion)
-        }
-    }
-}
-
-private struct MealNameSticker: View {
-    let name: Text
-    let cacheKey: String
-    @State private var textSize: CGSize = .zero
-
-    private var label: some View {
-        name
-            .font(QiShiTypography.font(.caption, locale: Locale(identifier: "zh-Hans"), scaledSize: 13).weight(.medium))
-            .foregroundStyle(QiShiColor.textPrimary)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .frame(width: 92)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    var body: some View {
-        label.hidden()
-            .onGeometryChange(for: CGSize.self) { $0.size } action: { textSize = $0 }
-            .overlay {
-                if textSize.height > 0 {
-                    StickerView(
-                        size: CGSize(width: textSize.width + 16, height: textSize.height + 16),
-                        ringWidth: 4.5,
-                        appearance: .labelDieCut.withoutRim,
-                        cacheKey: "meal-peg-label-\(cacheKey)"
-                    ) { label }
-                }
-            }
-            .padding(.vertical, 5)
-    }
-}
-
-private struct MealStickerPress: UIGestureRecognizerRepresentable {
-    let isLifted: Bool
-    let begin: (CGPoint) -> Void
-    let move: (CGSize) -> Void
-    let finish: () -> Void
-
-    final class Coordinator {
-        var origin: CGPoint = .zero
-    }
-
-    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
-
-    func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
-        let press = UILongPressGestureRecognizer()
-        press.minimumPressDuration = isLifted ? 0 : 0.3
-        return press
-    }
-
-    func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context: Context) {
-        if press.state == .possible { press.minimumPressDuration = isLifted ? 0 : 0.3 }
-    }
-
-    func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
-        let point = context.converter.location(in: .named("pegboard"))
-        switch press.state {
-        case .began:
-            context.coordinator.origin = point
-            begin(point)
-        case .changed:
-            let origin = context.coordinator.origin
-            move(CGSize(width: point.x - origin.x, height: point.y - origin.y))
-        case .ended, .cancelled, .failed:
-            finish()
-        default:
-            break
         }
     }
 }

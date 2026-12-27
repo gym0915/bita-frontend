@@ -1,25 +1,25 @@
 /**
- * [INPUT]: 依赖 SwiftUI、QiShiIconView 和 QiShiIconSize。
- * [OUTPUT]: 提供 QiShiSettingsRow 和 QiShiSettingsRowKind。
+ * [INPUT]: 依赖 SwiftUI、AppIconView 和 AppIconSize。
+ * [OUTPUT]: 提供 AppSettingsRow 和 AppSettingsRowKind。
  * [POS]: 设置行根据类型展示图标与操作。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
-enum QiShiSettingsRowKind: Equatable {
+enum AppSettingsRowKind: Equatable {
     case navigation
     case toggle
 }
 
-struct QiShiSettingsRow: View {
-    let icon: QiShiIcon
+struct AppSettingsRow: View {
+    let icon: AppIcon
     let title: LocalizedStringKey
     let value: LocalizedStringKey?
 
     private let accessory: Accessory
 
     init(
-        icon: QiShiIcon,
+        icon: AppIcon,
         title: LocalizedStringKey,
         value: LocalizedStringKey? = nil,
         action: @escaping () -> Void
@@ -31,7 +31,7 @@ struct QiShiSettingsRow: View {
     }
 
     init(
-        icon: QiShiIcon,
+        icon: AppIcon,
         title: LocalizedStringKey,
         isOn: Binding<Bool>
     ) {
@@ -41,7 +41,7 @@ struct QiShiSettingsRow: View {
         accessory = .toggle(isOn)
     }
 
-    var kind: QiShiSettingsRowKind {
+    var kind: AppSettingsRowKind {
         switch accessory {
         case .navigation: .navigation
         case .toggle: .toggle
@@ -60,29 +60,29 @@ struct QiShiSettingsRow: View {
             Toggle(isOn: isOn) {
                 rowLabel(showsDisclosure: false)
             }
-            .tint(QiShiColor.brandPrimary)
+            .tint(AppColor.brandPrimary)
         }
     }
 
     private func rowLabel(showsDisclosure: Bool) -> some View {
-        HStack(spacing: QiShiSpacing.small) {
-            QiShiIconView(icon: icon, size: QiShiIconSize.regular, isDecorative: true)
+        HStack(spacing: AppSpacing.small) {
+            AppIconView(icon: icon, size: AppIconSize.regular, isDecorative: true)
                 .frame(width: 32, height: 32)
 
             Text(title)
-                .qiShiTypography(.controlLabel)
-                .foregroundStyle(QiShiColor.textPrimary)
+                .appTypography(.controlLabel)
+                .foregroundStyle(AppColor.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
 
             if let value {
                 Text(value)
-                    .qiShiTypography(.callout)
-                    .foregroundStyle(QiShiColor.textSecondary)
+                    .appTypography(.callout)
+                    .foregroundStyle(AppColor.textSecondary)
                     .lineLimit(1)
             }
 
             if showsDisclosure {
-                QiShiIconView(icon: .disclosure, size: QiShiIconSize.small, isDecorative: true, tint: QiShiColor.iconSecondary)
+                AppIconView(icon: .disclosure, size: AppIconSize.small, isDecorative: true, tint: AppColor.iconSecondary)
             }
         }
         .frame(minHeight: 44)
@@ -96,30 +96,30 @@ struct QiShiSettingsRow: View {
 }
 
 #if DEBUG
-private struct QiShiSettingsRowPreview: View {
+private struct AppSettingsRowPreview: View {
     @State private var isEnabled = true
 
     var body: some View {
         VStack(spacing: 0) {
-            QiShiSettingsRow(
+            AppSettingsRow(
                 icon: .settings,
                 title: "gallery.components.settings.account",
                 value: "gallery.components.settings.connected",
                 action: {}
             )
             Divider()
-            QiShiSettingsRow(
+            AppSettingsRow(
                 icon: .capture,
                 title: "gallery.components.settings.haptics",
                 isOn: $isEnabled
             )
         }
         .padding(.horizontal)
-        .background(QiShiColor.surfaceCanvas)
+        .background(AppColor.surfaceCanvas)
     }
 }
 
-#Preview("QiShiSettingsRow · Behaviors") {
-    QiShiSettingsRowPreview()
+#Preview("AppSettingsRow · Behaviors") {
+    AppSettingsRowPreview()
 }
 #endif

@@ -27,7 +27,7 @@ struct PhotoCaptureCanvas: View {
         GeometryReader { geometry in
             let previewHeight = PhotoCaptureFraming.previewHeight(in: geometry.size)
             ZStack(alignment: .top) {
-                QiShiPaperTextureBackground()
+                AppPaperTextureBackground()
                 if viewModel.service.usesLivePreview {
                     CameraPreview(service: viewModel.service, onPreviewingChanged: viewModel.previewStateChanged) { location, devicePoint in
                         let origin = geometry.frame(in: .global).origin
@@ -41,7 +41,7 @@ struct PhotoCaptureCanvas: View {
                         .overlay {
                             Color.black
                                 .opacity(viewModel.isPreviewReady ? 0 : 1)
-                                .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: viewModel.isPreviewReady)
+                                .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: viewModel.isPreviewReady)
                                 .allowsHitTesting(false)
                         }
                         .frame(width: geometry.size.width, height: previewHeight)
@@ -79,9 +79,9 @@ struct PhotoCaptureCanvas: View {
             .clipped()
             .overlay {
                 if let point = focusPoint, viewModel.canCapture {
-                    RoundedRectangle(cornerRadius: QiShiRadius.controlSmall)
-                        .stroke(QiShiColor.cameraOverlay, lineWidth: QiShiBorder.emphasized)
-                        .frame(width: QiShiSpacing.screen, height: QiShiSpacing.screen)
+                    RoundedRectangle(cornerRadius: AppRadius.controlSmall)
+                        .stroke(AppColor.cameraOverlay, lineWidth: AppBorder.emphasized)
+                        .frame(width: AppSpacing.screen, height: AppSpacing.screen)
                         .position(point)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -90,12 +90,12 @@ struct PhotoCaptureCanvas: View {
         }
         .task(id: focusPoint) {
             guard focusPoint != nil else { return }
-            do { try await Task.sleep(for: .seconds(QiShiMotion.photoFocusHoldDuration)) }
+            do { try await Task.sleep(for: .seconds(AppMotion.photoFocusHoldDuration)) }
             catch { return }
-            withAnimation(QiShiMotion.feedback(reduceMotion: reduceMotion)) { focusPoint = nil }
+            withAnimation(AppMotion.feedback(reduceMotion: reduceMotion)) { focusPoint = nil }
         }
         .onChange(of: viewModel.reviewPhase) { _, _ in focusPoint = nil }
-        .background(QiShiPaperTextureBackground())
+        .background(AppPaperTextureBackground())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("photo-capture-canvas")
         .task(id: viewModel.result?.id) { viewModel.previewPresented() }
@@ -130,7 +130,7 @@ struct PhotoCaptureCanvas: View {
                 let targetScale = min(targetSize.width / layout.canvas.width, targetSize.height / layout.canvas.height)
                 let targetHeight = targetSize.height
                 let targetCenter = CGPoint(x: size.width / 2,
-                                           y: 54 + QiShiSpacing.large * 2 + 20 + targetHeight / 2)
+                                           y: 54 + AppSpacing.large * 2 + 20 + targetHeight / 2)
                 let reviewing = viewModel.reviewPhase == .review
                 FoodImageView(size: .large, available: size) {
                     ZStack {
@@ -191,7 +191,7 @@ struct PhotoCaptureCanvas: View {
                     .scaleEffect(reviewing ? 1 : sourceSize.width / (layout.canvas.width * targetScale))
                     .position(reviewing ? targetCenter : sourceCenter)
                     .frame(width: size.width, height: size.height)
-                    .animation(QiShiMotion.photoSubjectRise(reduceMotion: reduceMotion), value: reviewing)
+                    .animation(AppMotion.photoSubjectRise(reduceMotion: reduceMotion), value: reviewing)
                     .accessibilityIdentifier("photo-capture-sticker-preview")
                     .accessibilityLabel(Text("photoCapture.reviewSingleSubject"))
             } else {
@@ -299,7 +299,7 @@ private struct MealAnalysisResultCanvas: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var resultTransition: AnyTransition {
-        reduceMotion ? .opacity : .offset(y: QiShiSpacing.large).combined(with: .opacity)
+        reduceMotion ? .opacity : .offset(y: AppSpacing.large).combined(with: .opacity)
     }
 
     private var foods: [ObjectRecognition.Food] {
@@ -310,11 +310,11 @@ private struct MealAnalysisResultCanvas: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                VStack(alignment: .leading, spacing: QiShiSpacing.large) {
+                VStack(alignment: .leading, spacing: AppSpacing.large) {
                     HStack {
                         Spacer()
                         Text(capturedAt, format: .dateTime.hour().minute())
-                            .qiShiTypography(.caption)
+                            .appTypography(.caption)
                     }
                     Group {
                         if let selectedSticker {
@@ -329,28 +329,28 @@ private struct MealAnalysisResultCanvas: View {
                         .accessibilityLabel(Text("photoCapture.reviewSingleSubject"))
                     if analysis.isAnalyzing {
                         MealAnalysisProgressView(analysis: analysis)
-                            .qiShiTypography(.caption)
+                            .appTypography(.caption)
                             .frame(maxWidth: .infinity)
                     }
                     if visibleStage >= 1, let recognition = analysis.recognition {
                         HStack(alignment: .top) {
                             Text(verbatim: recognition.name)
-                                .qiShiTypography(.title)
+                                .appTypography(.title)
                                 .accessibilityIdentifier("meal-analysis-name")
-                            Spacer(minLength: QiShiSpacing.small)
+                            Spacer(minLength: AppSpacing.small)
                             if analysis.recognition != nil, !foods.isEmpty {
                                 VStack(alignment: .trailing) {
-                                    Text("mealDetail.energy").qiShiTypography(.caption)
+                                    Text("mealDetail.energy").appTypography(.caption)
                                     Text("\(foods.reduce(0) { $0 + $1.nutrition.energyKcal }.formatted(.number.precision(.fractionLength(0...2)))) kcal")
-                                        .qiShiTypography(.title)
+                                        .appTypography(.title)
                                 }
                             }
                         }
                         .transition(resultTransition)
                     }
                     if visibleStage >= 4, !foods.isEmpty {
-                        VStack(alignment: .leading, spacing: QiShiSpacing.large) {
-                            Text("mealDetail.nutrition").qiShiTypography(.title)
+                        VStack(alignment: .leading, spacing: AppSpacing.large) {
+                            Text("mealDetail.nutrition").appTypography(.title)
                             HStack(alignment: .top) {
                                 nutrient("mealDetail.protein", foods.reduce(0) { $0 + $1.nutrition.proteinG })
                                 nutrient("mealDetail.fat", foods.reduce(0) { $0 + $1.nutrition.fatG })
@@ -361,10 +361,10 @@ private struct MealAnalysisResultCanvas: View {
                         .transition(resultTransition)
                     }
                     if visibleStage >= 5, !foods.isEmpty {
-                        VStack(alignment: .leading, spacing: QiShiSpacing.large) {
+                        VStack(alignment: .leading, spacing: AppSpacing.large) {
                             HStack {
-                                Text("mealDetail.foods").qiShiTypography(.title)
-                                Text("\(foods.count)").qiShiTypography(.caption)
+                                Text("mealDetail.foods").appTypography(.title)
+                                Text("\(foods.count)").appTypography(.caption)
                             }
                             ForEach(Array(foods.enumerated()), id: \.offset) { index, food in
                                 MealFoodRow(name: food.name, quantity: food.quantity, category: food.category, emoji: food.emoji,
@@ -375,14 +375,14 @@ private struct MealAnalysisResultCanvas: View {
                         .transition(resultTransition)
                     }
                     if analysis.failed {
-                        Text("mealArchive.analysisFailed").qiShiTypography(.caption)
+                        Text("mealArchive.analysisFailed").appTypography(.caption)
                         Button("mealDetail.retry", action: onRetry)
                             .accessibilityIdentifier("meal-analysis-retry")
                     }
                 }
-                .foregroundStyle(QiShiColor.textPrimary)
-                .padding(.horizontal, QiShiSpacing.large)
-                .padding(.top, max(geometry.safeAreaInsets.top, 54) + QiShiSpacing.large)
+                .foregroundStyle(AppColor.textPrimary)
+                .padding(.horizontal, AppSpacing.large)
+                .padding(.top, max(geometry.safeAreaInsets.top, 54) + AppSpacing.large)
                 // 底部保留空间，避免返回按钮遮住食物清单。
                 .padding(.bottom, 140)
             }
@@ -398,7 +398,7 @@ private struct MealAnalysisResultCanvas: View {
                     catch { return }
                 }
                 guard !Task.isCancelled else { return }
-                withAnimation(QiShiMotion.emphasis(reduceMotion: reduceMotion)) {
+                withAnimation(AppMotion.emphasis(reduceMotion: reduceMotion)) {
                     visibleStage = stage
                 }
             }
@@ -407,8 +407,8 @@ private struct MealAnalysisResultCanvas: View {
 
     private func nutrient(_ title: LocalizedStringKey, _ grams: Double) -> some View {
         VStack {
-            Text("\(grams.formatted(.number.precision(.fractionLength(0...2)))) g").qiShiTypography(.body)
-            Text(title).qiShiTypography(.caption)
+            Text("\(grams.formatted(.number.precision(.fractionLength(0...2)))) g").appTypography(.body)
+            Text(title).appTypography(.caption)
         }
         .frame(maxWidth: .infinity)
     }
@@ -432,8 +432,8 @@ private struct RecognitionPhotoView: View {
                 .colorEffect(ShaderLibrary.recognitionGlare(
                     .float2(size),
                     .float(context.date.timeIntervalSince(started)),
-                    .float(QiShiMotion.photoRecognitionSweepDuration),
-                    .float(QiShiMotion.photoRecognitionInterval),
+                    .float(AppMotion.photoRecognitionSweepDuration),
+                    .float(AppMotion.photoRecognitionInterval),
                     .float(0)
                 ), isEnabled: isProcessing && !reduceMotion)
         }
@@ -475,7 +475,7 @@ struct PhotoCoordinateWireframe: View {
                 for point in points.dropFirst() { path.addLine(to: point) }
                 path.closeSubpath()
             }
-            .stroke(QiShiColor.coordinateValidationLLM, lineWidth: QiShiBorder.emphasized)
+            .stroke(AppColor.coordinateValidationLLM, lineWidth: AppBorder.emphasized)
         }
         .clipped()
         .allowsHitTesting(false)

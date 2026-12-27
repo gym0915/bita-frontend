@@ -208,17 +208,17 @@ struct RecipeOrganizingDeckCardView: View {
         switch mode {
         case let .organizing(title, subtitle, statusText, pulses, bloom, recipeID, backCount, activeCount):
             cardShell(recipeID: recipeID, bloom: bloom, backCount: backCount) {
-                VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                     ZStack(alignment: .leading) {
                         Text(verbatim: title ?? String(
                             localized: "recipeGeneration.card.organizingTitle", defaultValue: "新食谱整理中", locale: locale
                         ))
-                        .qiShiTypography(.recipeCardTitle)
+                        .appTypography(.recipeCardTitle)
                         .lineLimit(1)
                         .id(title)
                         .transition(allowsMotion ? AnyTransition(.blurReplace) : .identity)
                     }
-                    .animation(QiShiMotion.emphasis(reduceMotion: !allowsMotion), value: title)
+                    .animation(AppMotion.emphasis(reduceMotion: !allowsMotion), value: title)
 
                     if let subtitle { caption(subtitle) }
 
@@ -228,7 +228,7 @@ struct RecipeOrganizingDeckCardView: View {
                     HStack(spacing: 4) {
                         ForEach(0..<activeCount, id: \.self) { _ in
                             Circle()
-                                .fill(QiShiColor.brandPrimary.opacity(0.72))
+                                .fill(AppColor.brandPrimary.opacity(0.72))
                                 .frame(width: 5, height: 5)
                         }
                     }
@@ -241,14 +241,14 @@ struct RecipeOrganizingDeckCardView: View {
         case let .failed(recipeID, source, reason, actionTitle, remaining, action, edit, discard):
             Button(action: edit) {
                 cardShell(recipeID: recipeID, bloom: .monochrome, backCount: remaining - 1, plateSize: 96) {
-                    VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                    VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                         failedHeading(count: remaining)
-                            .padding(.trailing, QiShiTouchTarget.minimum - QiShiSpacing.xSmall)
+                            .padding(.trailing, AppTouchTarget.minimum - AppSpacing.xSmall)
                         caption("“\(RecipeLibraryGenerationCardPresentation.sourceExcerpt(source, limit: 80))”")
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 } footer: {
-                    HStack(alignment: .bottom, spacing: QiShiSpacing.small) {
+                    HStack(alignment: .bottom, spacing: AppSpacing.small) {
                         status(reason, pulses: false, maxLines: 2)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         failedActionLabel(actionTitle)
@@ -273,39 +273,39 @@ struct RecipeOrganizingDeckCardView: View {
                     }
                 } label: {
                     Image(systemName: "ellipsis")
-                        .foregroundStyle(QiShiColor.textMuted)
-                        .frame(width: QiShiTouchTarget.minimum, height: QiShiTouchTarget.minimum)
+                        .foregroundStyle(AppColor.textMuted)
+                        .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text(verbatim: String(
                     localized: "recipeGeneration.card.moreActions", defaultValue: "更多操作", locale: locale
                 )))
-                .padding(.top, QiShiSpacing.xLarge)
-                .padding(.trailing, QiShiSpacing.xSmall)
+                .padding(.top, AppSpacing.xLarge)
+                .padding(.trailing, AppSpacing.xSmall)
             }
             .overlay(alignment: .bottomTrailing) {
                 Button(action: action) { failedActionLabel(actionTitle) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("recipe-organizing-primary-action")
-                .padding(.horizontal, QiShiSpacing.medium)
-                .padding(.bottom, QiShiSpacing.small + 2)
+                .padding(.horizontal, AppSpacing.medium)
+                .padding(.bottom, AppSpacing.small + 2)
             }
         }
     }
 
     private func failedHeading(count: Int) -> some View {
         let title = Text("recipeGeneration.card.failedTitle")
-            .qiShiTypography(.recipeCardTitle)
+            .appTypography(.recipeCardTitle)
             .lineLimit(1)
         return ViewThatFits(in: .horizontal) {
             if count > 1 {
-                let format = QiShiFormat.localizedString("recipeGeneration.card.failedCount", locale: locale)
+                let format = AppFormat.localizedString("recipeGeneration.card.failedCount", locale: locale)
                 HStack(spacing: 0) {
                     title.fixedSize()
-                    Spacer(minLength: QiShiSpacing.xxSmall)
+                    Spacer(minLength: AppSpacing.xxSmall)
                     Text(String(format: format, locale: locale, Int64(count)))
-                        .qiShiTypography(.metadata, lineSpacing: 0)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .appTypography(.metadata, lineSpacing: 0)
+                        .foregroundStyle(AppColor.textSecondary)
                         .fixedSize()
                 }
             }
@@ -315,16 +315,16 @@ struct RecipeOrganizingDeckCardView: View {
 
     private func failedActionLabel(_ title: LocalizedStringKey) -> some View {
         Text(title)
-            .qiShiTypography(.caption, lineSpacing: 0)
+            .appTypography(.caption, lineSpacing: 0)
             .fontWeight(.medium)
-            .foregroundStyle(QiShiColor.textInverse)
+            .foregroundStyle(AppColor.textInverse)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.horizontal, QiShiSpacing.small)
-            .padding(.vertical, QiShiSpacing.xxSmall)
+            .padding(.horizontal, AppSpacing.small)
+            .padding(.vertical, AppSpacing.xxSmall)
             .frame(minHeight: 30)
-            .background(QiShiColor.brandPrimary, in: Capsule())
-            .frame(minHeight: QiShiTouchTarget.minimum, alignment: .bottom)
+            .background(AppColor.brandPrimary, in: Capsule())
+            .frame(minHeight: AppTouchTarget.minimum, alignment: .bottom)
             .contentShape(Rectangle())
     }
 
@@ -336,8 +336,8 @@ struct RecipeOrganizingDeckCardView: View {
         @ViewBuilder copy: () -> Copy,
         @ViewBuilder footer: () -> Footer = { EmptyView() }
     ) -> some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
-            HStack(alignment: .top, spacing: QiShiSpacing.small) {
+        VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
+            HStack(alignment: .top, spacing: AppSpacing.small) {
                 RecipeInkBloomPlateView(
                     plate: RecipeOrganizingPlateCatalog.plate(for: recipeID),
                     phase: bloom,
@@ -354,44 +354,44 @@ struct RecipeOrganizingDeckCardView: View {
         }
         .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, QiShiSpacing.medium)
-        .padding(.top, QiShiSpacing.medium)
-        .padding(.bottom, QiShiSpacing.small + 2)
+        .padding(.horizontal, AppSpacing.medium)
+        .padding(.top, AppSpacing.medium)
+        .padding(.bottom, AppSpacing.small + 2)
         .background {
             ZStack(alignment: .bottom) {
                 ForEach((0..<min(2, max(0, backCount))).reversed(), id: \.self) { index in
                     cardSurface
-                        .padding(.horizontal, CGFloat(index + 1) * QiShiSpacing.xSmall)
-                        .offset(y: CGFloat(index + 1) * QiShiSpacing.xxSmall)
+                        .padding(.horizontal, CGFloat(index + 1) * AppSpacing.xSmall)
+                        .offset(y: CGFloat(index + 1) * AppSpacing.xxSmall)
                 }
                 cardSurface
             }
             .accessibilityHidden(true)
         }
-        .padding(.top, QiShiSpacing.large)
+        .padding(.top, AppSpacing.large)
     }
 
     private var cardSurface: some View {
-        let shape = RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
         return shape
-            .fill(QiShiColor.surfaceRaised)
+            .fill(AppColor.surfaceRaised)
             .overlay {
-                shape.strokeBorder(QiShiColor.borderSubtle.opacity(0.55), lineWidth: QiShiBorder.hairline)
+                shape.strokeBorder(AppColor.borderSubtle.opacity(0.55), lineWidth: AppBorder.hairline)
             }
-            .qiShiShadow(.recipeListCard)
+            .appShadow(.recipeListCard)
     }
 
     private func caption(_ value: String) -> some View {
         Text(verbatim: value)
-            .qiShiTypography(.caption, lineSpacing: 0)
-            .foregroundStyle(QiShiColor.textSecondary)
+            .appTypography(.caption, lineSpacing: 0)
+            .foregroundStyle(AppColor.textSecondary)
             .lineLimit(1)
     }
 
     private func status(_ value: String, pulses: Bool = true, maxLines: Int = 1) -> some View {
-        HStack(alignment: maxLines == 1 ? .center : .firstTextBaseline, spacing: QiShiSpacing.xxSmall) {
+        HStack(alignment: maxLines == 1 ? .center : .firstTextBaseline, spacing: AppSpacing.xxSmall) {
             let dot = Circle()
-                .fill(QiShiColor.brandPrimary)
+                .fill(AppColor.brandPrimary)
                 .frame(width: 5, height: 5)
                 .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 3 }
                 .accessibilityHidden(true)
@@ -405,8 +405,8 @@ struct RecipeOrganizingDeckCardView: View {
             Text(verbatim: value)
                 .contentTransition(reduceMotion ? .identity : .opacity)
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: value)
-                .qiShiTypography(.caption, lineSpacing: 0)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption, lineSpacing: 0)
+                .foregroundStyle(AppColor.textSecondary)
                 .lineLimit(maxLines)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -414,7 +414,7 @@ struct RecipeOrganizingDeckCardView: View {
 }
 
 #Preview("食谱整理状态卡") {
-    VStack(spacing: QiShiSpacing.large) {
+    VStack(spacing: AppSpacing.large) {
         RecipeOrganizingDeckCardView(
             mode: .organizing(
                 title: "葱爆牛肉", subtitle: "离开或关闭 App 也会继续整理", status: "后台整理中", pulses: true,
@@ -432,6 +432,6 @@ struct RecipeOrganizingDeckCardView: View {
         )
         RecipeEmptyPlateArtworkView(recipeID: UUID()).frame(width: 136, height: 136)
     }
-    .padding(QiShiSpacing.regular)
-    .background(QiShiColor.surfaceCanvas)
+    .padding(AppSpacing.regular)
+    .background(AppColor.surfaceCanvas)
 }

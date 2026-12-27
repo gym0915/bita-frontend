@@ -15,7 +15,7 @@ private enum CookingListTab: String, CaseIterable {
         LocalizedStringKey("cookingList.tab." + rawValue)
     }
 
-    var icon: QiShiIcon {
+    var icon: AppIcon {
         switch self {
         case .ingredients: .cookingListShop
         case .preparation: .cookingListPrep
@@ -43,7 +43,7 @@ struct CookingListView: View {
 
     @State private var selectedTab: CookingListTab = .ingredients
     @State private var handledNavigationRequestID: UUID?
-    var readingSize: QiShiReadingSize = .standard
+    var readingSize: AppReadingSize = .standard
     @State private var tabBarWidth: CGFloat = 0
     @State private var isBottomNavigationVisible = true
     @State private var isScrollingToSelectedTab = false
@@ -103,7 +103,7 @@ struct CookingListView: View {
     // =========================================================================
 
     private var scrollingPage: some View {
-        QiShiCollapsingNavigation(collapseDistance: headerCollapseDistance, onTopChange: onPinnedTabTopChange) {
+        AppCollapsingNavigation(collapseDistance: headerCollapseDistance, onTopChange: onPinnedTabTopChange) {
             navigationHeader
         } tabs: {
             tabBar
@@ -112,16 +112,16 @@ struct CookingListView: View {
                 ScrollViewReader { proxy in
                     ScrollView {
                         pageContent
-                            .environment(\.qiShiReadingSize, readingSize)
+                            .environment(\.appReadingSize, readingSize)
                             .frame(maxWidth: .infinity, minHeight: max(0, viewport.size.height - headerInset), alignment: .top)
                             .overlay(alignment: .top) {
                                 Color.clear.frame(height: 1).id("cooking-list-content-top")
                             }
                             .padding(.top, headerInset)
                             .id("cooking-list-top")
-                            .qiShiCollapsingScrollContent()
+                            .appCollapsingScrollContent()
                     }
-                    .qiShiCollapsingScroll(collapseDistance: $headerCollapseDistance)
+                    .appCollapsingScroll(collapseDistance: $headerCollapseDistance)
                     .scrollIndicators(.hidden)
                     .accessibilityIdentifier("cooking-list-scroll")
                     .simultaneousGesture(
@@ -203,7 +203,7 @@ struct CookingListView: View {
 
     private var navigationHeader: some View {
         Color.clear
-            .frame(height: QiShiSectionHeaderLayout.height)
+            .frame(height: AppSectionHeaderLayout.height)
     }
 
     // =========================================================================
@@ -241,7 +241,7 @@ struct CookingListView: View {
         handledNavigationRequestID = navigationRequest.id
         Task { @MainActor in
             await Task.yield()
-            withAnimation(QiShiMotion.transition(reduceMotion: reduceMotion)) {
+            withAnimation(AppMotion.transition(reduceMotion: reduceMotion)) {
                 let anchor = UnitPoint(x: 0, y: min(1, overlayHeight / max(1, viewportHeight)))
                 proxy.scrollTo(destination.scrollID, anchor: anchor)
             }
@@ -255,7 +255,7 @@ struct CookingListView: View {
     }
 
     private var tabBar: some View {
-        QiShiFilterTabs(
+        AppFilterTabs(
             selection: Binding(
                 get: { selectedTab },
                 set: { tab in
@@ -270,7 +270,7 @@ struct CookingListView: View {
                 }
             ),
             tabs: CookingListTab.allCases.map { tab in
-                QiShiFilterTab(
+                AppFilterTab(
                     value: tab,
                     label: tab.title,
                     icon: tab.icon,
@@ -279,12 +279,12 @@ struct CookingListView: View {
             },
             style: .iconUnderline,
             showsCounts: false,
-            horizontalContentInset: QiShiSpacing.large,
-            minimumContentWidth: max(0, tabBarWidth - QiShiSpacing.large * 2),
-            minimumIconTabHeight: QiShiLibraryControls.touchMinimumHeight
+            horizontalContentInset: AppSpacing.large,
+            minimumContentWidth: max(0, tabBarWidth - AppSpacing.large * 2),
+            minimumIconTabHeight: AppLibraryControls.touchMinimumHeight
         )
         .contentMargins(.bottom, 0, for: .scrollContent)
-        .padding(.bottom, QiShiSpacing.xSmall)
+        .padding(.bottom, AppSpacing.xSmall)
         .accessibilityIdentifier(dynamicTypeSize.isAccessibilitySize ? "cooking-list-tabs-scroll" : "cooking-list-tabs")
         .accessibilityElement(children: .contain)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { tabBarWidth = $0 }
@@ -299,7 +299,7 @@ struct CookingListView: View {
                 .accessibilityIdentifier("cooking-list-loading")
         case .empty:
             let action = hasRecipes ? onBrowseRecipes : onAddRecipe
-            QiShiStateView(
+            AppStateView(
                 kind: .empty,
                 illustration: .emptyCookingList,
                 title: "cookingList.empty.title",
@@ -318,7 +318,7 @@ struct CookingListView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityIdentifier("cooking-list-empty")
         case .failure:
-            QiShiStateView(
+            AppStateView(
                 kind: .error,
                 title: "cookingList.error.title",
                 message: "cookingList.error.message",
@@ -343,8 +343,8 @@ struct CookingListView: View {
                     CookingStepsView(viewModel: viewModel, countdownStore: countdownStore)
                 }
             }
-            .padding(.horizontal, QiShiSpacing.large)
-            .padding(.bottom, QiShiSpacing.screen)
+            .padding(.horizontal, AppSpacing.large)
+            .padding(.bottom, AppSpacing.screen)
             .id(selectedTab)
             .accessibilityIdentifier("cooking-list-content-" + selectedTab.rawValue)
         }

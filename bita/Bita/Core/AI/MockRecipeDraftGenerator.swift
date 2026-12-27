@@ -10,7 +10,7 @@ import Foundation
 actor MockRecipeDraftGenerator: RecipeDraftGenerating {
     enum Outcome: Sendable {
         case draft(RecipeDraft)
-        case failure(QiShiAIError)
+        case failure(AppAIError)
     }
 
     struct Response: Sendable {
@@ -36,7 +36,7 @@ actor MockRecipeDraftGenerator: RecipeDraftGenerating {
         switch response.outcome {
         case .draft(let draft):
             do { return try draft.validated() }
-            catch { throw QiShiAIError.validationFailed }
+            catch { throw AppAIError.validationFailed }
         case .failure(let error): throw error
         }
     }
@@ -57,7 +57,7 @@ actor MockRecipeDraftGenerator: RecipeDraftGenerating {
             return
         }
         do { try await Task.sleep(for: delay) }
-        catch { throw QiShiAIError.cancelled }
+        catch { throw AppAIError.cancelled }
     }
 }
 #endif

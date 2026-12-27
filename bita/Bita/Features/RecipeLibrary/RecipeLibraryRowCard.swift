@@ -49,7 +49,7 @@ struct RecipeLibraryRowCard: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Button(action: action) {
-                HStack(alignment: .top, spacing: QiShiSpacing.small) {
+                HStack(alignment: .top, spacing: AppSpacing.small) {
                     RecipeArtworkView(recipe: recipe, variant: .card, retryLoad: visibleRefresh) {
                             if isSectionActive && isVisible { onDisplayLoadFailure() }
                         }
@@ -57,22 +57,22 @@ struct RecipeLibraryRowCard: View {
                         .padding(.leading, -8)
                         .padding(.top, -44)
                         .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: QiShiSpacing.xSmall) {
+                    VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                         Text(recipe.name)
-                            .qiShiTypography(.recipeCardTitle)
+                            .appTypography(.recipeCardTitle)
                             .lineLimit(1)
                             .truncationMode(.tail)
                             .accessibilityIdentifier("home-recipe-title-\(index)")
                         if !metadataTags.isEmpty {
-                            QiShiFlowLayout(spacing: QiShiSpacing.xxSmall + 2) {
+                            AppFlowLayout(spacing: AppSpacing.xxSmall + 2) {
                                 ForEach(Array(metadataTags.enumerated()), id: \.offset) { _, value in
                                     Text(verbatim: value)
-                                        .qiShiTypography(.caption, lineSpacing: 0)
-                                        .foregroundStyle(QiShiColor.textSecondary)
+                                        .appTypography(.caption, lineSpacing: 0)
+                                        .foregroundStyle(AppColor.textSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
-                                        .padding(.horizontal, QiShiSpacing.xSmall + 2)
-                                        .padding(.vertical, QiShiSpacing.xxSmall)
-                                        .background(QiShiColor.surfaceSubtle, in: Capsule())
+                                        .padding(.horizontal, AppSpacing.xSmall + 2)
+                                        .padding(.vertical, AppSpacing.xxSmall)
+                                        .background(AppColor.surfaceSubtle, in: Capsule())
                                 }
                             }
                         }
@@ -91,37 +91,37 @@ struct RecipeLibraryRowCard: View {
             .accessibilityIdentifier("recipe-library-card-\(recipe.id.uuidString)")
 
             Button(action: onToggleCookingList) {
-                HStack(spacing: QiShiSpacing.xxSmall) {
-                    QiShiIconView(
+                HStack(spacing: AppSpacing.xxSmall) {
+                    AppIconView(
                         icon: isInCookingList ? .minus : .plus,
                         size: 12,
                         isDecorative: true,
-                        tint: isInCookingList ? QiShiColor.iconSecondary : QiShiColor.textInverse
+                        tint: isInCookingList ? AppColor.iconSecondary : AppColor.textInverse
                     )
                     Text(LocalizedStringKey(isInCookingList
                         ? "recipeLibrary.cookingList.added"
                         : "recipeLibrary.cookingList.add"))
-                        .qiShiTypography(.caption, lineSpacing: 0)
+                        .appTypography(.caption, lineSpacing: 0)
                         .fontWeight(.medium)
-                        .foregroundStyle(isInCookingList ? QiShiColor.textSecondary : QiShiColor.textInverse)
+                        .foregroundStyle(isInCookingList ? AppColor.textSecondary : AppColor.textInverse)
                 }
-                .padding(.horizontal, QiShiSpacing.small)
+                .padding(.horizontal, AppSpacing.small)
                 .frame(height: 30)
                 .background(
                     isInCookingList
-                        ? QiShiColor.surfaceSubtle.opacity(0.75)
-                        : QiShiColor.brandPrimary,
+                        ? AppColor.surfaceSubtle.opacity(0.75)
+                        : AppColor.brandPrimary,
                     in: Capsule()
                 )
                 .overlay {
                     if isInCookingList {
                         Capsule().strokeBorder(
-                            QiShiColor.borderSubtle,
-                            lineWidth: QiShiBorder.hairline
+                            AppColor.borderSubtle,
+                            lineWidth: AppBorder.hairline
                         )
                     }
                 }
-                .animation(QiShiMotion.feedback(reduceMotion: reduceMotion), value: isInCookingList)
+                .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: isInCookingList)
                 .frame(minHeight: 44, alignment: .bottom)
                 .contentShape(Rectangle())
             }
@@ -131,17 +131,17 @@ struct RecipeLibraryRowCard: View {
                 : "icon.addToCookingList.label")))
             .accessibilityIdentifier("recipe-library-cooking-list-\(recipe.id.uuidString)")
         }
-        .padding(.horizontal, QiShiSpacing.medium)
-        .padding(.top, QiShiSpacing.medium)
-        .padding(.bottom, QiShiSpacing.small + 2)
+        .padding(.horizontal, AppSpacing.medium)
+        .padding(.top, AppSpacing.medium)
+        .padding(.bottom, AppSpacing.small + 2)
         .background {
-            let cardShape = RoundedRectangle(cornerRadius: QiShiRadius.card, style: .continuous)
+            let cardShape = RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
             cardShape
-                .fill(QiShiColor.surfaceRaised)
+                .fill(AppColor.surfaceRaised)
                 .overlay {
-                    cardShape.strokeBorder(QiShiColor.borderSubtle.opacity(0.55), lineWidth: QiShiBorder.hairline)
+                    cardShape.strokeBorder(AppColor.borderSubtle.opacity(0.55), lineWidth: AppBorder.hairline)
                 }
-                .qiShiShadow(.recipeListCard)
+                .appShadow(.recipeListCard)
         }
         .padding(.top, 24)
         .onScrollVisibilityChange(threshold: 0.01) { isVisible = $0 }

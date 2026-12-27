@@ -27,7 +27,7 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
         "section." + rawValue + ".tabTitle"
     }
 
-    var icon: QiShiIcon {
+    var icon: AppIcon {
         switch self {
         case .home: .home
         case .cookingList: .addToCookingList

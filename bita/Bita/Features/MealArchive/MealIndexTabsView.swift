@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 MealBalanceSummary、MealBalanceGroup、QiShiColor 与 SwiftUI/UIKit 触觉与弹簧动效能力。
+ * [INPUT]: 依赖 MealBalanceSummary、MealBalanceGroup、AppColor 与 SwiftUI/UIKit 触觉与弹簧动效能力。
  * [OUTPUT]: 提供 MealIndexTabsView（洞洞墙右上角顶边垂挂的 8 条手账彩纸索引贴，支持切日波浪翻页、新类解锁过冲、同类轻呼吸、轻点/下拉阻尼呼出统计页、按住横向拨动速览与拖拽礼貌退让）。
  * [POS]: 贴合洞洞墙顶部右上角作为营养统计 Sheet 的实体手账拉手入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -164,7 +164,7 @@ struct MealIndexTabsView: View {
                                 colors: [
                                     Color.white.opacity(0.24),
                                     Color.white.opacity(0.03),
-                                    QiShiColor.brandPrimary.opacity(0.06)
+                                    AppColor.brandPrimary.opacity(0.06)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -175,7 +175,7 @@ struct MealIndexTabsView: View {
                         shape.stroke(Color.white.opacity(0.32), lineWidth: 0.5)
                     }
                     .shadow(
-                        color: QiShiColor.shadowPrimary.opacity(isScrubbed ? 0.14 : 0.08),
+                        color: AppColor.shadowPrimary.opacity(isScrubbed ? 0.14 : 0.08),
                         radius: isScrubbed ? 5 : 2.5,
                         x: 0,
                         y: isScrubbed ? 2.5 : 1.2
@@ -183,9 +183,9 @@ struct MealIndexTabsView: View {
             } else {
                 // 未点亮：半透明硫酸纸质感
                 shape
-                    .fill(QiShiColor.surfaceCanvas.opacity(0.84))
+                    .fill(AppColor.surfaceCanvas.opacity(0.84))
                     .overlay {
-                        shape.stroke(QiShiColor.borderSubtle.opacity(0.95), lineWidth: 0.6)
+                        shape.stroke(AppColor.borderSubtle.opacity(0.95), lineWidth: 0.6)
                     }
             }
         }
@@ -221,15 +221,15 @@ struct MealIndexTabsView: View {
     private var pullHintCapsule: some View {
         let progress = min(1, max(0, (pullOffset - 14) / 16))
         return Text(thresholdReached ? "松手展开统计" : "继续下拉")
-            .font(.system(size: 10, weight: .medium))
-            .foregroundStyle(QiShiColor.brandPrimary)
+            .font(AppTypography.microLabel(size: 10, weight: .medium))
+            .foregroundStyle(AppColor.brandPrimary)
             .padding(.horizontal, 9)
             .padding(.vertical, 4)
-            .background(QiShiColor.surfaceRaised.opacity(0.96), in: Capsule())
+            .background(AppColor.surfaceRaised.opacity(0.96), in: Capsule())
             .overlay {
-                Capsule().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                Capsule().stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
             }
-            .shadow(color: QiShiColor.shadowPrimary.opacity(0.08), radius: 5, x: 0, y: 2)
+            .shadow(color: AppColor.shadowPrimary.opacity(0.08), radius: 5, x: 0, y: 2)
             .opacity(progress)
             .allowsHitTesting(false)
     }
@@ -238,20 +238,20 @@ struct MealIndexTabsView: View {
         let isLit = count > 0
         return HStack(spacing: 5) {
             Circle()
-                .fill(isLit ? group.paletteColor : QiShiColor.borderSubtle)
+                .fill(isLit ? group.paletteColor : AppColor.borderSubtle)
                 .frame(width: 7, height: 7)
             Text(isLit ? "\(group.shortTitle) \(count)" : "\(group.shortTitle) · 未遇")
-                .font(.system(size: 11, weight: .medium))
+                .font(AppTypography.microLabel(size: 11, weight: .medium))
                 .monospacedDigit()
-                .foregroundStyle(QiShiColor.textPrimary)
+                .foregroundStyle(AppColor.textPrimary)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(QiShiColor.surfaceRaised.opacity(0.96), in: Capsule())
+        .background(AppColor.surfaceRaised.opacity(0.96), in: Capsule())
         .overlay {
-            Capsule().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+            Capsule().stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
         }
-        .shadow(color: QiShiColor.shadowPrimary.opacity(0.09), radius: 6, x: 0, y: 2)
+        .shadow(color: AppColor.shadowPrimary.opacity(0.09), radius: 6, x: 0, y: 2)
         .allowsHitTesting(false)
     }
 

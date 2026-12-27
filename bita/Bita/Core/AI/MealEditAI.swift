@@ -136,24 +136,24 @@ enum MealEditParser {
         do {
             return try validate(output, original: original, diagnosticID: diagnosticID)
         } catch {
-            QiShiLogger.error(.mealArchive, "mealEdit.validationFailed diagnosticID=\(diagnosticID) error=\(QiShiLogger.describe(error))")
-            if QiShiLogger.isEnabled {
+            AppLogger.error(.mealArchive, "mealEdit.validationFailed diagnosticID=\(diagnosticID) error=\(AppLogger.describe(error))")
+            if AppLogger.isEnabled {
                 do {
                     let encoder = JSONEncoder()
                     encoder.keyEncodingStrategy = .convertToSnakeCase
-                    QiShiLogger.errorData(.mealArchive, label: "mealEdit.original diagnosticID=\(diagnosticID)", data: try encoder.encode(original))
+                    AppLogger.errorData(.mealArchive, label: "mealEdit.original diagnosticID=\(diagnosticID)", data: try encoder.encode(original))
                 } catch {
-                    QiShiLogger.error(.mealArchive, "mealEdit.originalEncodingFailed diagnosticID=\(diagnosticID) error=\(QiShiLogger.describe(error))")
+                    AppLogger.error(.mealArchive, "mealEdit.originalEncodingFailed diagnosticID=\(diagnosticID) error=\(AppLogger.describe(error))")
                 }
-                QiShiLogger.errorData(.mealArchive, label: "mealEdit.output diagnosticID=\(diagnosticID)", data: Data(output.utf8))
+                AppLogger.errorData(.mealArchive, label: "mealEdit.output diagnosticID=\(diagnosticID)", data: Data(output.utf8))
             }
             throw error
         }
     }
 
     private static func validate(_ output: String, original: MealNutritionSnapshot, diagnosticID: UUID) throws -> MealEditResult {
-        func invalid(_ reason: String) -> QiShiAIError {
-            QiShiLogger.error(.mealArchive, "mealEdit.validation diagnosticID=\(diagnosticID) reason=\(reason)")
+        func invalid(_ reason: String) -> AppAIError {
+            AppLogger.error(.mealArchive, "mealEdit.validation diagnosticID=\(diagnosticID) reason=\(reason)")
             return .validationFailed
         }
         let extracted = try AIJSONResponse.extract(output)
@@ -170,7 +170,7 @@ enum MealEditParser {
                 return oldFood == newFood
             }
         }
-        guard result.changes.allSatisfy({ !$0.displayText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { QiShiLogger.error(.mealArchive, "mealEdit.validation diagnosticID=\(diagnosticID) reason=empty_change_text"); throw QiShiAIError.invalidResponse }
+        guard result.changes.allSatisfy({ !$0.displayText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else { AppLogger.error(.mealArchive, "mealEdit.validation diagnosticID=\(diagnosticID) reason=empty_change_text"); throw AppAIError.invalidResponse }
         let allowedStatuses = Set(["keep", "modify", "delete", "add"])
         guard result.changes.allSatisfy({ $0.status.map(allowedStatuses.contains) == true }) else { throw invalid("invalid_change_status") }
         guard result.changes.allSatisfy({ $0.status == "add" || $0.before != nil }) else { throw invalid("missing_change_before") }
@@ -225,8 +225,8 @@ enum MealEditParser {
             }
         }
         guard updated.isValid else {
-            if QiShiLogger.isEnabled, let data = try? JSONEncoder().encode(updated) {
-                QiShiLogger.errorData(.mealArchive, label: "mealEdit.normalizedSnapshot diagnosticID=\(diagnosticID)", data: data)
+            if AppLogger.isEnabled, let data = try? JSONEncoder().encode(updated) {
+                AppLogger.errorData(.mealArchive, label: "mealEdit.normalizedSnapshot diagnosticID=\(diagnosticID)", data: data)
             }
             throw invalid("invalid_snapshot issues=\(updated.validationIssues)")
         }
@@ -324,9 +324,9 @@ extension MealNutritionSnapshot {
                   fatG: n.fatG.map(Double.init), carbsG: n.carbsG.map(Double.init), fiberG: n.fiberG.map(Double.init))
         }
         let foods = try result.foods.map { food -> Food in
-            guard food.ingredients.count == food.ingredientAnalysis.count else { throw QiShiAIError.validationFailed }
+            guard food.ingredients.count == food.ingredientAnalysis.count else { throw AppAIError.validationFailed }
             let ingredients = try zip(food.ingredients, food.ingredientAnalysis).map { ingredient, analysis -> Ingredient in
-                guard let id = UUID(uuidString: analysis.ingredientID) else { throw QiShiAIError.validationFailed }
+                guard let id = UUID(uuidString: analysis.ingredientID) else { throw AppAIError.validationFailed }
                 let grams = analysis.amounts.compactMap(\.estimatedRetainedG)
                 let retained = !analysis.amounts.isEmpty && grams.count == analysis.amounts.count ? Double(grams.reduce(0, +)) : nil
                 let sourceIngredient = source?.ingredients.first(where: { $0.id == id })

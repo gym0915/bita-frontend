@@ -54,11 +54,11 @@ struct LocalImageView: View {
             return loadedImage
         }
         guard let url = requestedImageURL else { return nil }
-        return QiShiImagePipeline.shared.cachedImage(for: url, maxPixelDimension: maxPixelDimension)
+        return AppImagePipeline.shared.cachedImage(for: url, maxPixelDimension: maxPixelDimension)
     }
 
     private var loadTaskKey: String {
-        let bucket = QiShiImagePipeline.bucketedPixelDimension(for: maxPixelDimension)
+        let bucket = AppImagePipeline.bucketedPixelDimension(for: maxPixelDimension)
         return "\(requestedImagePath ?? "")|\(bucket)|\(retryLoad)"
     }
 
@@ -78,7 +78,7 @@ struct LocalImageView: View {
                 return
             }
 
-            if let cached = QiShiImagePipeline.shared.cachedImage(for: url, maxPixelDimension: maxPixelDimension) {
+            if let cached = AppImagePipeline.shared.cachedImage(for: url, maxPixelDimension: maxPixelDimension) {
                 loadedImage = cached
                 loadedPath = imagePath
                 failedPath = nil
@@ -89,7 +89,7 @@ struct LocalImageView: View {
             loadedPath = nil
             failedPath = nil
 
-            let decoded = await QiShiImagePipeline.shared.load(url: url, maxPixelDimension: maxPixelDimension)
+            let decoded = await AppImagePipeline.shared.load(url: url, maxPixelDimension: maxPixelDimension)
             guard !Task.isCancelled else { return }
             loadedImage = decoded
             if decoded == nil {
@@ -170,7 +170,7 @@ struct LocalImageView: View {
                                 alignment: transparentImageAlignment
                             )
                         if showsTransparentImageShadow {
-                            subject.qiShiShadow(.imageSoft)
+                            subject.appShadow(.imageSoft)
                         } else {
                             subject
                         }
@@ -183,11 +183,11 @@ struct LocalImageView: View {
                             .clipShape(RoundedRectangle(cornerRadius: opaqueImageCornerRadius, style: .continuous))
                     }
                 } else if showsLoadingSkeleton && requestedImagePath != nil && failedPath != requestedImagePath {
-                    QiShiImageLoadingSkeleton(isRound: fitsTransparentImage)
+                    AppImageLoadingSkeleton(isRound: fitsTransparentImage)
                 } else if requestedImagePath == nil || failedPath == requestedImagePath {
                     ZStack {
                         if showsPlaceholderBackground {
-                            QiShiColor.surfaceSubtle
+                            AppColor.surfaceSubtle
                         }
                         Image(placeholderImageName)
                             .resizable()
@@ -248,7 +248,7 @@ enum FoodImageSize {
     case large
     /// 食记详情的正方形画布，宽度与 L 档相同。
     case largeSquare
-    /// XL：菜谱详情的正方形容器。
+    /// XL：食谱详情的正方形容器。
     case xLarge
 
     /// 根据档位计算容器尺寸，单位为 pt。
@@ -301,7 +301,7 @@ struct FoodImageView<Content: View>: View {
 }
 
 
-struct QiShiSkeletonSweep<Content: View>: View {
+struct AppSkeletonSweep<Content: View>: View {
     @ViewBuilder var content: (CGFloat?) -> Content
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -325,26 +325,26 @@ struct QiShiSkeletonSweep<Content: View>: View {
     }
 }
 
-struct QiShiImageLoadingSkeleton: View {
+struct AppImageLoadingSkeleton: View {
     var isRound = false
 
     var body: some View {
-        QiShiSkeletonSweep { progress in
+        AppSkeletonSweep { progress in
             Group {
                 if isRound {
-                    Circle().fill(QiShiColor.surfaceSubtle)
+                    Circle().fill(AppColor.surfaceSubtle)
                 } else {
-                    RoundedRectangle(cornerRadius: QiShiRadius.card).fill(QiShiColor.surfaceSubtle)
+                    RoundedRectangle(cornerRadius: AppRadius.card).fill(AppColor.surfaceSubtle)
                 }
             }
-            .qiShiSkeletonShimmer(progress: progress)
+            .appSkeletonShimmer(progress: progress)
         }
         .accessibilityLabel("common.loading")
     }
 }
 
 extension View {
-    func qiShiSkeletonShimmer(progress: CGFloat?) -> some View {
+    func appSkeletonShimmer(progress: CGFloat?) -> some View {
         modifier(VelvetSkeletonShimmer(progress: progress))
     }
 }
@@ -364,9 +364,9 @@ private struct VelvetSkeletonShimmer: ViewModifier {
                     LinearGradient(
                         stops: [
                             .init(color: .clear, location: 0),
-                            .init(color: QiShiColor.brandPrimary.opacity(0.055), location: 0.25),
-                            .init(color: Color(.sRGB, red: 1.00, green: 0.988, blue: 0.960, opacity: 0.88), location: 0.50),
-                            .init(color: QiShiColor.brandPrimary.opacity(0.045), location: 0.75),
+                            .init(color: AppColor.brandPrimary.opacity(0.055), location: 0.25),
+                            .init(color: AppColor.skeletonShimmerHighlight, location: 0.50),
+                            .init(color: AppColor.brandPrimary.opacity(0.045), location: 0.75),
                             .init(color: .clear, location: 1)
                         ],
                         startPoint: .topLeading,

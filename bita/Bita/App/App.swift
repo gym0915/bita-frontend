@@ -9,7 +9,7 @@ import SwiftUI
 import os
 
 enum StartupDiagnostics {
-    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.guqinghua.youpu", category: "Startup")
+    private static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "com.guqinghua.bita", category: "Startup")
 
     static func stage(_ message: String) {
         logger.notice("[Startup] \(message, privacy: .public)")
@@ -22,7 +22,7 @@ enum StartupDiagnostics {
 }
 
 @main
-struct QiShiApp: App {
+struct AppEntry: App {
     @UIApplicationDelegateAdaptor(AppPushDelegate.self) private var pushDelegate
     private let dependencies: AppDependencies
 
@@ -158,7 +158,7 @@ final class ActiveAccountScope {
                 let pendingMealIDs = Set(queue.filter { $0.entityType == .meal }.map(\.entityId))
                 let pendingRecipeIDs = Set(queue.filter { $0.entityType == .recipe }.map(\.entityId))
                 var protected = try store.protectedImageNames(pendingMealIDs: pendingMealIDs)
-                protected.formUnion(SwiftDataMealPhotoStore.activeImagePaths.map { URL(fileURLWithPath: $0).lastPathComponent })
+                protected.formUnion(store.mediaFiles.activeFileNames)
                 for recipe in try self.dependencies.recipeRepository.recipes() {
                     let synced = Set(recipe.syncedImages.map(\.role))
                     for (role, path) in ServerRecipeMapper.imagePaths(recipe) where !synced.contains(role.rawValue) || pendingRecipeIDs.contains(recipe.id) {
@@ -169,7 +169,7 @@ final class ActiveAccountScope {
             } catch is CancellationError {
                 return
             } catch {
-                QiShiLogger.warning(.recipeSync, "媒体缓存清理失败 error=\(QiShiLogger.describe(error))")
+                AppLogger.warning(.recipeSync, "媒体缓存清理失败 error=\(AppLogger.describe(error))")
             }
         }
     }
@@ -186,7 +186,7 @@ final class ActiveAccountScope {
         recipeGeneration.closeAccount()
         recipeArtworkCache.close()
         mealArchive.closeAccount()
-        QiShiImagePipeline.shared.removeAll(cancelInFlight: true)
+        AppImagePipeline.shared.removeAll(cancelInFlight: true)
         StickerBackingCache.shared.removeAll(cancelInFlight: true)
         mealSyncBridge = nil
         mealJobs = nil
@@ -222,7 +222,24 @@ final class ActiveAccountScope {
 private struct AppStartupView: View {
     let dependencies: AppDependencies
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scope: ActiveAccountScope?
+    @State private var hasCompletedOnboarding: Bool
+
+    init(dependencies: AppDependencies) {
+        self.dependencies = dependencies
+#if DEBUG
+        if dependencies.launchConfiguration.forcesOnboarding {
+            _hasCompletedOnboarding = State(initialValue: false)
+        } else if dependencies.launchConfiguration.skipsOnboarding {
+            _hasCompletedOnboarding = State(initialValue: true)
+        } else {
+            _hasCompletedOnboarding = State(initialValue: OnboardingStore().hasCompleted)
+        }
+#else
+        _hasCompletedOnboarding = State(initialValue: OnboardingStore().hasCompleted)
+#endif
+    }
 
     private var session: SessionCoordinator { dependencies.authSession }
 
@@ -264,10 +281,25 @@ private struct AppStartupView: View {
                     BootCheckingView(phase: .booting)
                 }
             default:
-                LoginView(session: session)
+                if !hasCompletedOnboarding, session.state == .unauthenticated {
+                    OnboardingView {
+                        OnboardingStore().markCompleted()
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+                            hasCompletedOnboarding = true
+                        }
+                    }
+                    .transition(.opacity)
+                } else {
+                    LoginView(session: session)
+                        .transition(.opacity)
+                }
             }
         }
         .onChange(of: activeUserId, initial: true) { _, userId in
+            if userId != nil, !hasCompletedOnboarding {
+                OnboardingStore().markCompleted()
+                hasCompletedOnboarding = true
+            }
             guard scope?.userId != userId else { return }
             scope?.close()
             scope = nil

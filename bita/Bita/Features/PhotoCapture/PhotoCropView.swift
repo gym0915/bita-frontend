@@ -37,7 +37,7 @@ struct PhotoCropView: View {
             let photo = photoFrame(in: canvas)
             let isEditing = isDraggingPhoto || isZoomingPhoto || isResizingCrop
             ZStack {
-                QiShiPaperTextureBackground()
+                AppPaperTextureBackground()
                 Image(uiImage: image)
                     .resizable()
                     .frame(width: photo.width, height: photo.height)
@@ -85,11 +85,11 @@ struct PhotoCropView: View {
                     path.addRect(CGRect(origin: .zero, size: canvas))
                     path.addRect(crop)
                 }
-                .fill(QiShiColor.cameraPreview.opacity(isEditing ? 0.25 : 0.55),
+                .fill(AppColor.cameraPreview.opacity(isEditing ? 0.25 : 0.55),
                       style: FillStyle(eoFill: true))
                 .allowsHitTesting(false)
                 Rectangle()
-                    .stroke(QiShiColor.cameraOverlay, lineWidth: QiShiBorder.hairline)
+                    .stroke(AppColor.cameraOverlay, lineWidth: AppBorder.hairline)
                     .frame(width: crop.width, height: crop.height)
                     .position(x: crop.midX, y: crop.midY)
                     .allowsHitTesting(false)
@@ -109,15 +109,15 @@ struct PhotoCropView: View {
                 }
                 VStack {
                     Text("photoCrop.title")
-                        .qiShiTypography(.body)
-                        .foregroundStyle(QiShiColor.cameraOverlay)
-                        .qiShiShadow(.imageContact)
+                        .appTypography(.body)
+                        .foregroundStyle(AppColor.cameraOverlay)
+                        .appShadow(.imageContact)
                         .padding(.top, max(geometry.safeAreaInsets.top, 44) + 20)
                     Spacer()
-                    HStack(spacing: QiShiSpacing.regular) {
-                        QiShiButton(role: .secondary, action: onCancel) { Text("photoCrop.cancel") }
+                    HStack(spacing: AppSpacing.regular) {
+                        AppButton(role: .secondary, action: onCancel) { Text("photoCrop.cancel") }
                             .accessibilityIdentifier("photo-crop-cancel")
-                        QiShiButton(isLoading: isProcessing, action: {
+                        AppButton(isLoading: isProcessing, action: {
                             let rect = PhotoCropLayout.normalizedRect(crop: crop, photo: photo)
                             let visible = CGRect(x: photo.minX + rect.minX * photo.width,
                                                  y: photo.minY + rect.minY * photo.height,
@@ -129,8 +129,8 @@ struct PhotoCropView: View {
                             .accessibilityIdentifier("photo-crop-confirm")
                     }
                     .environment(\.colorScheme, .dark)
-                    .padding(.horizontal, QiShiSpacing.xLarge)
-                    .padding(.bottom, max(geometry.safeAreaInsets.bottom, QiShiSpacing.large) + QiShiSpacing.medium)
+                    .padding(.horizontal, AppSpacing.xLarge)
+                    .padding(.bottom, max(geometry.safeAreaInsets.bottom, AppSpacing.large) + AppSpacing.medium)
                 }
                 .allowsHitTesting(!isProcessing)
             }
@@ -309,7 +309,7 @@ private struct CropHandle: View {
             path.addLine(to: CGPoint(x: x, y: y))
             path.addLine(to: CGPoint(x: x + dx, y: y))
         }
-        .stroke(QiShiColor.cameraOverlay, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+        .stroke(AppColor.cameraOverlay, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
         .frame(width: 44, height: 44)
         .frame(width: 72, height: 72)
         .contentShape(Rectangle())

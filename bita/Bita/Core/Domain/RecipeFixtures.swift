@@ -11,7 +11,7 @@ extension Recipe {
     /// 固定标识及时间让列表排序和 UI 测试可重复。
     static let fixtureLongLibrary: [Recipe] = (1...24).map { index in
         Recipe(id: UUID(uuidString: String(format: "20000000-0000-0000-0000-%012d", index))!,
-               name: "菜谱 \(index)", category: "other",
+               name: "食谱 \(index)", category: "other",
                createdAt: Date(timeIntervalSince1970: 1_795_000_000 - Double(index)))
     }
 

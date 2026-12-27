@@ -1,15 +1,15 @@
 /**
  * [INPUT]: 依赖 SwiftUI、设计系统颜色和纸纹资源。
- * [OUTPUT]: 提供 QiShiPaperTextureBackground 和 QiShiPaperTexture。
+ * [OUTPUT]: 提供 AppPaperTextureBackground 和 AppPaperTexture。
  * [POS]: 绘制共享纸纹背景。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
-struct QiShiPaperTextureBackground: View {
+struct AppPaperTextureBackground: View {
     var body: some View {
-        QiShiColor.surfaceCanvas
-            .overlay { QiShiPaperTexture() }
+        AppColor.surfaceCanvas
+            .overlay { AppPaperTexture() }
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -17,13 +17,13 @@ struct QiShiPaperTextureBackground: View {
 }
 
 /// 图片的纸纤维记录在透明度通道中，作为蒙版使用，避免白色像素参与底色混合。
-struct QiShiPaperTexture: View {
+struct AppPaperTexture: View {
     var body: some View {
-        QiShiColor.paperTextureInk
+        AppColor.paperTextureInk
             .mask {
                 Canvas { context, size in
-                    let image = context.resolve(Image("YoupuPaperDuoOuter", bundle: .main))
-                    let width = QiShiPaperTextureLayout.tileWidth
+                    let image = context.resolve(Image("PaperTextureTile", bundle: .main))
+                    let width = AppPaperTextureLayout.tileWidth
                     let height = width * image.size.height / image.size.width
                     let columns = Int(ceil(size.width / width))
                     let rows = Int(ceil(size.height / height))

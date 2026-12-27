@@ -80,7 +80,7 @@ final class SessionCoordinator {
             let available = path.status == .satisfied
             Task { @MainActor [weak self] in self?.networkDidChange(isAvailable: available) }
         }
-        monitor?.start(queue: DispatchQueue(label: "com.youpu.auth.network"))
+        monitor?.start(queue: DispatchQueue(label: "app.auth.network"))
 
         if let id = cleanup.pendingUserId {
             await completeDeletion(userId: id, receipt: nil)

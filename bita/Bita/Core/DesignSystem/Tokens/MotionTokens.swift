@@ -1,12 +1,12 @@
 /**
  * [INPUT]: 依赖 SwiftUI 的 Animation。
- * [OUTPUT]: 提供 QiShiMotion 动效时长和动画曲线。
+ * [OUTPUT]: 提供 AppMotion 动效时长和动画曲线。
  * [POS]: 定义设计系统的基础节奏与场景动效，供组件和页面共用。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
 
-enum QiShiMotion {
+enum AppMotion {
     // --------------------------------------------------
     // 全局基础节奏：瞬时反馈、常规切换、弹性强调、软雕塑按压
     // --------------------------------------------------
@@ -92,6 +92,16 @@ enum QiShiMotion {
 
     static func photoStickerLanding(reduceMotion: Bool) -> Animation? {
         reduceMotion ? nil : .spring(duration: 0.5, bounce: 0)
+    }
+
+    /// 提取过渡页状态文案在主体浮起后淡入。
+    static func platingStatusReveal(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeOut(duration: transitionDuration).delay(0.25)
+    }
+
+    /// 提取过渡页细进度条往复滑动。
+    static func platingProgressShuttle(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .easeInOut(duration: 1.1).repeatForever(autoreverses: true)
     }
 
     static func photoPlateFlight(reduceMotion: Bool) -> Animation? {

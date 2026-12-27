@@ -6714,6 +6714,550 @@
         }
       }
     },
+    "onboarding.cookingList.subtitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check off groceries and start step timers effortlessly"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "采购勾选到步骤倒计时，做饭不手忙脚乱"
+          }
+        }
+      }
+    },
+    "onboarding.cookingList.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cook with calm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进灶单轻松开灶"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.item1" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beef tenderloin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "牛里脊"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.item2" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scallion"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大葱"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.item3" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tomatoes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "番茄"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.shopHeader" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GROCERIES"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待采购食材"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.stepBody" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stir-fry beef over high heat until just browned, then toss with scallions."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大火快炒牛肉至七分熟，沿锅边淋入生抽与大葱翻炒。"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.stepTitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sear the beef"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大火快炒牛肉"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.tabCook" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cook"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "制作"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.tabPrep" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prep"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "准备"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.tabShop" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shop"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "采购"
+          }
+        }
+      }
+    },
+    "onboarding.demo.cooking.timerActive" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timer running"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "步骤计时中"
+          }
+        }
+      }
+    },
+    "onboarding.demo.meal.dish1" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Steamed Bass"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清蒸鲈鱼"
+          }
+        }
+      }
+    },
+    "onboarding.demo.meal.dish2" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lemon Tea"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "鲜榨柠茶"
+          }
+        }
+      }
+    },
+    "onboarding.demo.meal.dish3" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grain Salad"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "杂粮沙拉"
+          }
+        }
+      }
+    },
+    "onboarding.demo.meal.nutritionTitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daily balance · 6 groups"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日均衡 · 6 类食材"
+          }
+        }
+      }
+    },
+    "onboarding.demo.meal.todayTag" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日食记"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.cardMeta" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "23 min · 2 servings · Easy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "23 分钟 · 2 人份 · 简单"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.cardTitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scallion Beef"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "葱爆牛肉"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.ing1" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beef 300g"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "牛里脊 300g"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.ing2" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scallion ×1"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大葱 1根"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.ing3" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soy 1 tbsp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "生抽 1勺"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.line1" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slice 300g beef thinly, marinate 10 min..."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "牛里脊300克逆纹切薄片，加生抽腌10分钟"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.line2" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cut scallion diagonally, smash garlic..."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大葱斜切段，蒜拍几瓣备用"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.line3" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High heat stir-fry until just browned..."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大火快炒变色盛出，爆香大葱回锅出锅"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.paperTitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a recipe"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "食谱"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.step1" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slice beef and marinate 10 min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "牛肉逆纹切片腌制 10 分钟"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.step2" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sear over high heat and set aside"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "热锅大火快炒至变色盛出"
+          }
+        }
+      }
+    },
+    "onboarding.demo.recipe.step3" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saute scallion and toss together"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "爆香葱蒜回锅淋生抽翻匀"
+          }
+        }
+      }
+    },
+    "onboarding.loginAction" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign In"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录"
+          }
+        }
+      }
+    },
+    "onboarding.mealWall.subtitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snap your meal for plate stickers and nutrition insights"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随手拍下每道菜，自动贴盘并记录营养均衡"
+          }
+        }
+      }
+    },
+    "onboarding.mealWall.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snap every meal"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "随手拍下这一餐"
+          }
+        }
+      }
+    },
+    "onboarding.recipeEntry.subtitle" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste casual notes and get clean ingredients and steps"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴口语做法，自动拆出用料清单与步骤"
+          }
+        }
+      }
+    },
+    "onboarding.recipeEntry.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste into recipes"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一贴变成清晰食谱"
+          }
+        }
+      }
+    },
     "photoCapture.album" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7938,25 +8482,25 @@
         }
       }
     },
-    "QiShiFilterTabs · iconUnderline" : {
+    "AppFilterTabs · iconUnderline" : {
 
     },
-    "QiShiFilterTabs · softRelief" : {
+    "AppFilterTabs · softRelief" : {
 
     },
-    "QiShiFilterTabs · stackedIconUnderline" : {
+    "AppFilterTabs · stackedIconUnderline" : {
 
     },
-    "QiShiPaperTexture" : {
+    "AppPaperTexture" : {
 
     },
-    "QiShiSectionNavigationBar" : {
+    "AppSectionNavigationBar" : {
 
     },
-    "QiShiShellCaptureFace" : {
+    "AppShellCaptureFace" : {
 
     },
-    "QiShiToolbarIconButton / QiShiCountBadge" : {
+    "AppToolbarIconButton / AppCountBadge" : {
 
     },
     "recipeDetail.action.addToCookingList" : {
@@ -9196,13 +9740,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparing food for plating…"
+            "value" : "Lifting out your food…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在提取可食部分…"
+            "value" : "正在取出食物…"
           }
         }
       }

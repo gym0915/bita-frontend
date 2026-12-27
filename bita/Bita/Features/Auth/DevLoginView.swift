@@ -19,7 +19,7 @@ struct DevLoginView: View {
 
     var body: some View {
         DisclosureGroup("开发测试账号登录") {
-            VStack(spacing: QiShiSpacing.small) {
+            VStack(spacing: AppSpacing.small) {
                 TextField("账号", text: $account)
                     .textContentType(.username)
                     .textInputAutocapitalization(.never)
@@ -35,12 +35,12 @@ struct DevLoginView: View {
                     .accessibilityIdentifier("auth-login")
                 if let serverURL = session.serverURL {
                     Text(verbatim: serverURL.absoluteString)
-                        .qiShiTypography(.caption)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .appTypography(.caption)
+                        .foregroundStyle(AppColor.textSecondary)
                 }
             }
             .textFieldStyle(.roundedBorder)
-            .padding(.top, QiShiSpacing.small)
+            .padding(.top, AppSpacing.small)
         }
         .disabled(isBusy)
         .accessibilityIdentifier("auth-dev-login")

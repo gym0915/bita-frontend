@@ -18,7 +18,7 @@ struct AccountStorageLayout: Sendable {
 
     var activeRecipeJobs: URL { directory.appending(path: "active-recipe-jobs.json") }
     var activeMealJobs: URL { directory.appending(path: "active-meal-jobs.json") }
-    var recipeStore: URL { directory.appending(path: "YouPuMobileSAM.store") }
+    var recipeStore: URL { directory.appending(path: "recipes.store") }
     var mealStore: URL { directory.appending(path: "MealRecords-v5.store") }
     var mealImages: URL { directory.appending(path: "MealImages", directoryHint: .isDirectory) }
     var recipeImages: URL { directory.appending(path: "RecipeImages", directoryHint: .isDirectory) }

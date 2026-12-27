@@ -198,10 +198,10 @@ final class PhotoCaptureViewModel {
             frozenPreviewImage = preview.flatMap(UIImage.init(data:))
             let data = try await service.capture()
             guard current == generation, !Task.isCancelled else { return }
-            QiShiLogger.info(.photoCapture, "拍照确认完成，原始图片字节数=\(data.count)")
+            AppLogger.info(.photoCapture, "拍照确认完成，原始图片字节数=\(data.count)")
             try await preparePhoto(data, generation: current, fillsViewport: true, shutterAt: shutterAt)
         } catch {
-            QiShiLogger.error(.photoCapture, "拍照处理异常：\(QiShiLogger.describe(error))")
+            AppLogger.error(.photoCapture, "拍照处理异常：\(AppLogger.describe(error))")
             if current == generation, !Task.isCancelled {
                 frozenPreviewImage = nil
                 captureFailed = true
@@ -219,10 +219,10 @@ final class PhotoCaptureViewModel {
         do {
             guard let data = try await load() else { throw PhotoCaptureError.failed }
             guard current == generation, !Task.isCancelled else { return }
-            QiShiLogger.info(.photoCapture, "相册照片确认完成，原始图片字节数=\(data.count)")
+            AppLogger.info(.photoCapture, "相册照片确认完成，原始图片字节数=\(data.count)")
             try await preparePhoto(data, generation: current, fillsViewport: false, assetIdentifier: assetIdentifier)
         } catch {
-            QiShiLogger.error(.photoCapture, "相册照片处理异常：\(QiShiLogger.describe(error))")
+            AppLogger.error(.photoCapture, "相册照片处理异常：\(AppLogger.describe(error))")
             if current == generation, !Task.isCancelled {
                 frozenPreviewImage = nil
                 captureFailed = true
@@ -236,7 +236,7 @@ final class PhotoCaptureViewModel {
         if let stagedOriginalURL { try? FileManager.default.removeItem(at: stagedOriginalURL) }
         stagedOriginalURL = nil
         let temporaryURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("YouPuPhotoSessions", isDirectory: true)
+            .appendingPathComponent("PhotoSessions", isDirectory: true)
             .appendingPathComponent(UUID().uuidString).appendingPathExtension("photo")
         let takenAt = try await Task.detached(priority: .userInitiated) {
             try FileManager.default.createDirectory(at: temporaryURL.deletingLastPathComponent(),
@@ -464,7 +464,7 @@ final class PhotoCaptureViewModel {
             processing?.cancel()
             processing = nil
             coordinateDiagnostics = await extractor.currentCoordinateDiagnostics()
-            QiShiLogger.error(.subjectImage, "菜品主体提取超时，照片ID=\(id.uuidString)")
+            AppLogger.error(.subjectImage, "菜品主体提取超时，照片ID=\(id.uuidString)")
             extractionFailure = .timedOut
             reviewPhase = .extractionFailed
         }

@@ -64,7 +64,7 @@ final class MealArchiveViewModel {
         let previous = stickerStates[id]
         guard previous != state else { return }
         stickerStates[id] = state
-        QiShiLogger.notice(.mealArchive, "sticker.state mealID=\(id) from=\(previous?.rawValue ?? "none") to=\(state?.rawValue ?? "none")")
+        AppLogger.notice(.mealArchive, "sticker.state mealID=\(id) from=\(previous?.rawValue ?? "none") to=\(state?.rawValue ?? "none")")
     }
     var results: [UUID: ObjectRecognition] = [:]
     private(set) var nutritionSnapshots: [UUID: MealNutritionSnapshot] = [:]
@@ -137,9 +137,9 @@ final class MealArchiveViewModel {
     private func bindMealJobUpdates() {
         guard let mealJobs else { return }
         let owner = ObjectIdentifier(self)
-        QiShiLogger.mealEditTrace("refresh.bind owner=\(owner)")
+        AppLogger.mealEditTrace("refresh.bind owner=\(owner)")
         mealJobs.onMealUpdated = { [weak self] id in
-            QiShiLogger.mealEditTrace("refresh.callback meal=\(id) owner=\(owner) alive=\(self != nil)")
+            AppLogger.mealEditTrace("refresh.callback meal=\(id) owner=\(owner) alive=\(self != nil)")
             self?.refreshMealRevision(id: id)
         }
     }
@@ -208,7 +208,7 @@ final class MealArchiveViewModel {
         do {
             try (store as? any MealWallPlacementStoring)?.updateWallPlacement(clamped, for: id)
         } catch {
-            QiShiLogger.warning(.mealArchive, "wallPlacement.saveFailed mealID=\(id) error=\(QiShiLogger.describe(error))")
+            AppLogger.warning(.mealArchive, "wallPlacement.saveFailed mealID=\(id) error=\(AppLogger.describe(error))")
         }
     }
 
@@ -294,7 +294,7 @@ final class MealArchiveViewModel {
                 keepingActiveEditIDs: mealJobs?.activeEditIDs ?? []
             )
         } catch {
-            QiShiLogger.error(.mealArchive, "mealAnalysis.closeAccountFailed error=\(QiShiLogger.describe(error))")
+            AppLogger.error(.mealArchive, "mealAnalysis.closeAccountFailed error=\(AppLogger.describe(error))")
         }
     }
 
@@ -322,7 +322,7 @@ final class MealArchiveViewModel {
             }
         } catch {
             analysisActivityTokens[id] = nil
-            QiShiLogger.warning(.mealArchive, "mealAnalysis.backgroundSubmitFailed mealID=\(id) error=\(QiShiLogger.describe(error))")
+            AppLogger.warning(.mealArchive, "mealAnalysis.backgroundSubmitFailed mealID=\(id) error=\(AppLogger.describe(error))")
         }
     }
 
@@ -400,12 +400,12 @@ final class MealArchiveViewModel {
                                         canRetry: status == .failed && !isEditing,
                                         failureMessage: edit.failureMessage, outcome: edit.status)
             }
-            QiShiLogger.mealEditTrace("refresh.loaded meal=\(id) owner=\(ObjectIdentifier(self)) statuses=\(edits.map(\.status))")
+            AppLogger.mealEditTrace("refresh.loaded meal=\(id) owner=\(ObjectIdentifier(self)) statuses=\(edits.map(\.status))")
         } catch {
             editErrors.insert(id)
-            QiShiLogger.mealEditTrace("refresh.error meal=\(id) owner=\(ObjectIdentifier(self)) type=\(type(of: error))")
+            AppLogger.mealEditTrace("refresh.error meal=\(id) owner=\(ObjectIdentifier(self)) type=\(type(of: error))")
             StartupDiagnostics.failure("mealArchive.revision", error: error)
-            QiShiLogger.error(.mealArchive, "mealEdit.loadFailed meal=\(id) error=\(QiShiLogger.describe(error))")
+            AppLogger.error(.mealArchive, "mealEdit.loadFailed meal=\(id) error=\(AppLogger.describe(error))")
         }
     }
 
@@ -422,7 +422,7 @@ final class MealArchiveViewModel {
             return true
         } catch {
             editErrors.insert(id)
-            QiShiLogger.error(.mealArchive, "mealEdit.beginFailed meal=\(id) error=\(QiShiLogger.describe(error))")
+            AppLogger.error(.mealArchive, "mealEdit.beginFailed meal=\(id) error=\(AppLogger.describe(error))")
             return false
         }
     }
@@ -438,7 +438,7 @@ final class MealArchiveViewModel {
             startMealEdit(id: id, request: request, revisions: revisions)
         } catch {
             editErrors.insert(id)
-            QiShiLogger.error(.mealArchive, "mealEdit.retryFailed meal=\(id) error=\(QiShiLogger.describe(error))")
+            AppLogger.error(.mealArchive, "mealEdit.retryFailed meal=\(id) error=\(AppLogger.describe(error))")
         }
     }
 
@@ -487,26 +487,26 @@ final class MealArchiveViewModel {
                     baseSnapshotID: request.base.id, response: resultData, snapshot: snapshotData,
                     provider: response.provider, model: response.modelName, promptVersion: response.promptVersion)
                 if !committed && !deletedIDs.contains(id) {
-                    QiShiLogger.error(.mealArchive, "mealEdit.saveRejected meal=\(id) edit=\(request.editID) request=\(request.requestID) base=\(request.base.id)")
-                    QiShiLogger.errorData(.mealArchive, label: "mealEdit.saveResponse request=\(request.requestID)", data: resultData)
-                    if let snapshotData { QiShiLogger.errorData(.mealArchive, label: "mealEdit.saveSnapshot request=\(request.requestID)", data: snapshotData) }
+                    AppLogger.error(.mealArchive, "mealEdit.saveRejected meal=\(id) edit=\(request.editID) request=\(request.requestID) base=\(request.base.id)")
+                    AppLogger.errorData(.mealArchive, label: "mealEdit.saveResponse request=\(request.requestID)", data: resultData)
+                    if let snapshotData { AppLogger.errorData(.mealArchive, label: "mealEdit.saveSnapshot request=\(request.requestID)", data: snapshotData) }
                     editErrors.insert(id)
                 }
                 if !deletedIDs.contains(id) { refreshMealRevision(id: id) }
             } catch {
                 guard !Task.isCancelled else { return }
-                QiShiLogger.error(.mealArchive, "mealEdit.failed meal=\(id) edit=\(request.editID) request=\(request.requestID) base=\(request.base.id) stage=\(stage) error=\(QiShiLogger.describe(error))")
-                QiShiLogger.errorData(.mealArchive, label: "mealEdit.message request=\(request.requestID)", data: Data(request.text.utf8))
-                QiShiLogger.errorData(.mealArchive, label: "mealEdit.baseSnapshot request=\(request.requestID)", data: request.base.payload)
-                if let responseData { QiShiLogger.errorData(.mealArchive, label: "mealEdit.saveResponse request=\(request.requestID)", data: responseData) }
-                if let snapshotData { QiShiLogger.errorData(.mealArchive, label: "mealEdit.saveSnapshot request=\(request.requestID)", data: snapshotData) }
+                AppLogger.error(.mealArchive, "mealEdit.failed meal=\(id) edit=\(request.editID) request=\(request.requestID) base=\(request.base.id) stage=\(stage) error=\(AppLogger.describe(error))")
+                AppLogger.errorData(.mealArchive, label: "mealEdit.message request=\(request.requestID)", data: Data(request.text.utf8))
+                AppLogger.errorData(.mealArchive, label: "mealEdit.baseSnapshot request=\(request.requestID)", data: request.base.payload)
+                if let responseData { AppLogger.errorData(.mealArchive, label: "mealEdit.saveResponse request=\(request.requestID)", data: responseData) }
+                if let snapshotData { AppLogger.errorData(.mealArchive, label: "mealEdit.saveSnapshot request=\(request.requestID)", data: snapshotData) }
                 if !deletedIDs.contains(id) {
                     do {
                         let recorded = try revisions.failEdit(mealID: id, editID: request.editID, requestID: request.requestID,
                             baseSnapshotID: request.base.id, errorCode: String(reflecting: type(of: error)))
-                        if !recorded { QiShiLogger.error(.mealArchive, "mealEdit.saveFailureStatusRejected meal=\(id) edit=\(request.editID) request=\(request.requestID) base=\(request.base.id)") }
+                        if !recorded { AppLogger.error(.mealArchive, "mealEdit.saveFailureStatusRejected meal=\(id) edit=\(request.editID) request=\(request.requestID) base=\(request.base.id)") }
                     } catch {
-                        QiShiLogger.error(.mealArchive, "mealEdit.saveFailureStatusFailed meal=\(id) edit=\(request.editID) request=\(request.requestID) error=\(QiShiLogger.describe(error))")
+                        AppLogger.error(.mealArchive, "mealEdit.saveFailureStatusFailed meal=\(id) edit=\(request.editID) request=\(request.requestID) error=\(AppLogger.describe(error))")
                     }
                     refreshMealRevision(id: id)
                 }
@@ -702,7 +702,7 @@ final class MealArchiveViewModel {
                   !(error is CancellationError) else { return }
             StartupDiagnostics.failure("mealArchive.page", error: error)
             if silent {
-                QiShiLogger.warning(.mealArchive, "食记静默校准失败 错误=\(QiShiLogger.describe(error))")
+                AppLogger.warning(.mealArchive, "食记静默校准失败 错误=\(AppLogger.describe(error))")
                 return
             }
             if offset == 0 {
@@ -711,7 +711,7 @@ final class MealArchiveViewModel {
             } else {
                 hasMoreError = true
             }
-            QiShiLogger.error(.mealArchive, "食记分页加载失败 偏移=\(offset) 错误=\(QiShiLogger.describe(error))")
+            AppLogger.error(.mealArchive, "食记分页加载失败 偏移=\(offset) 错误=\(AppLogger.describe(error))")
         }
     }
 

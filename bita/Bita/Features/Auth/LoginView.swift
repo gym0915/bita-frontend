@@ -16,12 +16,12 @@ struct LoginView: View {
     var body: some View {
         GeometryReader { geometry in
             ScrollView {
-                VStack(spacing: QiShiSpacing.regular) {
-                    Spacer(minLength: QiShiSpacing.section)
+                VStack(spacing: AppSpacing.regular) {
+                    Spacer(minLength: AppSpacing.section)
                     AuthBrandImage()
-                    Text("食不食").qiShiTypography(.displayMedium)
-                    Text("食不食").qiShiTypography(.callout).foregroundStyle(QiShiColor.textSecondary)
-                    Spacer(minLength: QiShiSpacing.section)
+                    Text("食不食").appTypography(.displayMedium)
+                    Text("食不食").appTypography(.callout).foregroundStyle(AppColor.textSecondary)
+                    Spacer(minLength: AppSpacing.section)
                     if let notice = session.pendingChangesNotice {
                         PendingSyncChangesBanner(count: notice.count)
                     }
@@ -40,40 +40,40 @@ struct LoginView: View {
                         offlineCard
                     } else if let message = session.loginMessage {
                         Text(LocalizedStringKey(message))
-                            .qiShiTypography(.callout)
-                            .foregroundStyle(QiShiColor.textSecondary)
+                            .appTypography(.callout)
+                            .foregroundStyle(AppColor.textSecondary)
                             .accessibilityIdentifier("auth-login-error")
                     }
 #if DEBUG
                     DevLoginView(session: session)
 #endif
-                    Spacer(minLength: QiShiSpacing.large)
+                    Spacer(minLength: AppSpacing.large)
                     Text("登录即表示你同意《用户协议》和《隐私政策》")
-                        .qiShiTypography(.caption)
-                        .foregroundStyle(QiShiColor.textSecondary)
+                        .appTypography(.caption)
+                        .foregroundStyle(AppColor.textSecondary)
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: 400)
-                .padding(QiShiSpacing.large)
+                .padding(AppSpacing.large)
                 .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background(QiShiColor.surfaceCanvas.ignoresSafeArea())
+        .background(AppColor.surfaceCanvas.ignoresSafeArea())
         .authTakeoverAlert(session)
     }
 
     private var offlineCard: some View {
-        VStack(alignment: .leading, spacing: QiShiSpacing.small) {
-            HStack(spacing: QiShiSpacing.xSmall) {
+        VStack(alignment: .leading, spacing: AppSpacing.small) {
+            HStack(spacing: AppSpacing.xSmall) {
                 Image(systemName: "wifi.slash")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(QiShiColor.statusWarning)
+                    .font(AppTypography.symbolFont(14, weight: .semibold))
+                    .foregroundStyle(AppColor.statusWarning)
                     .accessibilityHidden(true)
                 Text("auth.login.offline.title")
-                    .qiShiTypography(.callout)
+                    .appTypography(.callout)
                     .fontWeight(.semibold)
-                    .foregroundStyle(QiShiColor.textPrimary)
+                    .foregroundStyle(AppColor.textPrimary)
                 Spacer(minLength: 0)
                 Button {
                     guard !isRecheckingNetwork else { return }
@@ -84,20 +84,20 @@ struct LoginView: View {
                         isRecheckingNetwork = false
                     }
                 } label: {
-                    HStack(spacing: QiShiSpacing.xxSmall) {
+                    HStack(spacing: AppSpacing.xxSmall) {
                         if isRecheckingNetwork {
                             ProgressView().controlSize(.mini)
                         }
                         Text("auth.login.offline.recheck")
-                            .qiShiTypography(.caption)
+                            .appTypography(.caption)
                             .fontWeight(.medium)
                     }
-                    .foregroundStyle(QiShiColor.brandPrimary)
-                    .padding(.horizontal, QiShiSpacing.small)
-                    .padding(.vertical, QiShiSpacing.xxSmall + 2)
-                    .background(QiShiColor.surfaceCanvas, in: Capsule())
+                    .foregroundStyle(AppColor.brandPrimary)
+                    .padding(.horizontal, AppSpacing.small)
+                    .padding(.vertical, AppSpacing.xxSmall + 2)
+                    .background(AppColor.surfaceCanvas, in: Capsule())
                     .overlay {
-                        Capsule().stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+                        Capsule().stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
                     }
                 }
                 .buttonStyle(.plain)
@@ -106,15 +106,15 @@ struct LoginView: View {
             }
 
             Text("auth.login.offline")
-                .qiShiTypography(.caption)
-                .foregroundStyle(QiShiColor.textSecondary)
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(QiShiSpacing.regular)
-        .background(QiShiColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: QiShiRadius.controlRegular, style: .continuous))
+        .padding(AppSpacing.regular)
+        .background(AppColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: AppRadius.controlRegular, style: .continuous))
         .overlay {
-            RoundedRectangle(cornerRadius: QiShiRadius.controlRegular, style: .continuous)
-                .stroke(QiShiColor.borderSubtle, lineWidth: QiShiBorder.hairline)
+            RoundedRectangle(cornerRadius: AppRadius.controlRegular, style: .continuous)
+                .stroke(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("auth-login-error")

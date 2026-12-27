@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 MealArchiveViewModel、CapturedMealDraft、PhotoCaptureResult 与 QiShiLogger。
+ * [INPUT]: 依赖 MealArchiveViewModel、CapturedMealDraft、PhotoCaptureResult 与 AppLogger。
  * [OUTPUT]: 提供 Phase 2 多图连拍批量真实落库、端云同步与独立营养分析编排扩展。
  * [POS]: 复用 saveImmediately、startAnalysis 与 startPlatingRecognition，确保每张图独立持久化与局部容错。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -27,9 +27,9 @@ extension MealArchiveViewModel {
                     startPlatingRecognition(id: result.id)
                 }
             } catch {
-                QiShiLogger.error(
+                AppLogger.error(
                     .mealArchive,
-                    "mealBatch.saveFailed mealID=\(draft.id) error=\(QiShiLogger.describe(error))"
+                    "mealBatch.saveFailed mealID=\(draft.id) error=\(AppLogger.describe(error))"
                 )
             }
         }

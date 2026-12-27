@@ -20,10 +20,9 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     var context: ModelContext
     let saveContext: @MainActor (ModelContext) throws -> Void
     private var pageCleanup: [URL]?
-    let imageDirectory: URL
-    private let removesImageDirectoryOnDeinit: Bool
+    let mediaFiles: MealMediaFileStore
+    var imageDirectory: URL { mediaFiles.directory }
     private var hasCompletedStartupMaintenance = false
-    static var activeImagePaths: Set<String> = []
     var onMediaAccess: ((URL) -> Void)?
     var onMealChanged: ((UUID, MealMergeSnapshot?) -> Void)?
     var onMealDeleted: ((UUID, Int?) -> Void)?
@@ -41,9 +40,11 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         self.referencedRecipeMediaFileNames = referencedRecipeMediaFileNames
         let base = baseDirectory ?? URL.applicationSupportDirectory
         let directoryName = inMemory ? "MealRecordsPreview-\(UUID().uuidString)" : "MealRecords-\(storeName)"
-        self.imageDirectory = imageDirectory ?? base.appending(path: directoryName, directoryHint: .isDirectory)
-        removesImageDirectoryOnDeinit = inMemory && imageDirectory == nil
-        try FileManager.default.createDirectory(at: self.imageDirectory, withIntermediateDirectories: true)
+        let resolvedImageDirectory = imageDirectory ?? base.appending(path: directoryName, directoryHint: .isDirectory)
+        mediaFiles = try MealMediaFileStore(
+            directory: resolvedImageDirectory,
+            removesDirectoryOnDeinit: inMemory && imageDirectory == nil
+        )
         if !inMemory {
             try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         }
@@ -52,9 +53,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 let url = base.appending(path: storeName + suffix)
                 if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
             }
-            for url in try FileManager.default.contentsOfDirectory(at: self.imageDirectory, includingPropertiesForKeys: nil) {
-                try FileManager.default.removeItem(at: url)
-            }
+            try mediaFiles.resetDirectory()
         }
         sharesRecipeContext = accountPersistence != nil
         if let accountPersistence {
@@ -73,8 +72,8 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         if !defersStartupMaintenance {
             hasCompletedStartupMaintenance = true
             if let referenced = try? referencedImageFileNames() {
-                retryPendingCleanup(referenced: referenced)
-                cleanupOrphanedImages(referenced: referenced)
+                mediaFiles.retryPendingCleanup(referenced: referenced)
+                mediaFiles.cleanupOrphanedImages(referenced: referenced)
             }
         }
     }
@@ -116,36 +115,10 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         guard !hasCompletedStartupMaintenance else { return }
         hasCompletedStartupMaintenance = true
         guard let referenced = try? referencedImageFileNames() else { return }
-        let activePaths = Self.activeImagePaths
-        let directory = imageDirectory
-        let pendingURL = cleanupURL
-        let urlsToRemove: [URL] = await Task.detached(priority: .utility) {
-            var targets: [URL] = []
-            if let data = try? Data(contentsOf: pendingURL),
-               let names = try? JSONDecoder().decode([String].self, from: data) {
-                try? FileManager.default.removeItem(at: pendingURL)
-                targets.append(contentsOf: names.filter { !referenced.contains($0) }.map { directory.appending(path: $0) })
-            }
-            if let files = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
-                let pattern = "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\\.(display|original|foreground|platingForeground|edible|mask|crop)$"
-                if let expression = try? NSRegularExpression(pattern: pattern) {
-                    let orphans = files.filter { url in
-                        let name = url.lastPathComponent
-                        return !referenced.contains(name) && !activePaths.contains(url.path)
-                            && expression.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
-                    }
-                    targets.append(contentsOf: orphans)
-                }
-            }
-            return targets
-        }.value
+        let urlsToRemove = await mediaFiles.collectDeferredMaintenanceTargets(referenced: referenced)
         guard !urlsToRemove.isEmpty else { return }
         // 清理前再次核对当前活跃路径与最新引用，防止清理并发写入的新图片。
         removeUnreferenced(urlsToRemove)
-    }
-
-    deinit {
-        if removesImageDirectoryOnDeinit { try? FileManager.default.removeItem(at: imageDirectory) }
     }
 
     func save(_ photo: PhotoCaptureResult, on date: Date) async throws {
@@ -173,7 +146,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
             meal.pendingStickerBounds = try JSONEncoder().encode(subject.bounds)
         }
         var written: [URL] = []
-        defer { Self.activeImagePaths.subtract(written.map(\.path)) }
+        defer { mediaFiles.endActive(written.map(\.path)) }
         do {
             written = try await writeImages(data, meal: meal)
             try Task.checkCancellation()
@@ -224,7 +197,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         let meal = MealRecord(mealDate: .now, sourceKind: "recipe", mealLocalDate: localDate)
         meal.blocksAutomaticAnalysisSync = true
         var written: [URL] = []
-        defer { Self.activeImagePaths.subtract(written.map(\.path)) }
+        defer { mediaFiles.endActive(written.map(\.path)) }
         do {
             written = try await writeImages(images, meal: meal)
             try Task.checkCancellation()
@@ -290,53 +263,18 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     }
 
     func logPreparationAndCooking(for id: UUID) {
-        guard QiShiLogger.isEnabled, let input = try? snapshot(for: id) else { return }
-        QiShiLogger.info(.mealArchive, "食记详情 mealID=\(id) 食材=\(input.ingredients.count) 步骤=\(input.steps.count)")
+        guard AppLogger.isEnabled, let input = try? snapshot(for: id) else { return }
+        AppLogger.info(.mealArchive, "食记详情 mealID=\(id) 食材=\(input.ingredients.count) 步骤=\(input.steps.count)")
     }
 
     func writeImages(_ images: [String: Data], meal: MealRecord) async throws -> [URL] {
-        let entries = images.map { role, data in
-            (role, data, imageDirectory.appending(path: "\(meal.id.uuidString)-\(UUID().uuidString).\(role)"))
-        }
-        let paths = entries.map { $0.2.path }
-        Self.activeImagePaths.formUnion(paths)
-        let written: [URL]
-        do {
-            written = try await Task.detached(priority: .userInitiated) {
-            var files: [URL] = []
-            do {
-                for (role, data, url) in entries {
-                    try data.write(to: url, options: .atomic)
-                    files.append(url)
-                    if role == "foreground" || role == "platingForeground" {
-                        _ = try MediaImageNormalizer().normalizeForegroundForStorage(at: url)
-                    }
-                }
-                return files
-            } catch {
-                for file in files { try? FileManager.default.removeItem(at: file) }
-                throw error
-            }
-            }.value
-        } catch {
-            Self.activeImagePaths.subtract(paths)
-            throw error
-        }
-        for (role, _, url) in entries { meal.images.append(MealImageRecord(role: role, fileName: url.lastPathComponent)) }
-        return written
+        let entries = try await mediaFiles.writeImages(images, mealID: meal.id)
+        for (role, url) in entries { meal.images.append(MealImageRecord(role: role, fileName: url.lastPathComponent)) }
+        return entries.map(\.url)
     }
 
-    private var cleanupURL: URL { imageDirectory.appending(path: "pending-cleanup.json") }
     func remove(_ urls: [URL]) {
-        var pending = (try? Data(contentsOf: cleanupURL)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
-        for url in urls where url.deletingLastPathComponent().standardizedFileURL.path == imageDirectory.standardizedFileURL.path {
-            QiShiImagePipeline.shared.invalidate(url: url)
-            do { try FileManager.default.removeItem(at: url) }
-            catch where (error as NSError).code == NSFileNoSuchFileError { }
-            catch { pending.append(url.lastPathComponent) }
-        }
-        if pending.isEmpty { try? FileManager.default.removeItem(at: cleanupURL) }
-        else if let data = try? JSONEncoder().encode(Array(Set(pending))) { try? data.write(to: cleanupURL, options: .atomic) }
+        mediaFiles.remove(urls)
     }
     func saveMealChanges() throws {
         if pageCleanup == nil { try saveContext(context) }
@@ -360,15 +298,12 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     func removeUnreferenced(_ urls: [URL]) {
         if pageCleanup != nil { pageCleanup?.append(contentsOf: urls); return }
         guard !urls.isEmpty, let referenced = try? referencedImageFileNames() else { return }
-        let candidates = urls.filter {
-            $0.deletingLastPathComponent().standardizedFileURL.path == imageDirectory.standardizedFileURL.path
-                && !Self.activeImagePaths.contains($0.path)
-        }
+        let candidates = mediaFiles.filterOwnedInactiveCandidates(urls)
         if let removeUnusedMedia {
             try? removeUnusedMedia(candidates.map(\.lastPathComponent), referenced)
         } else {
             let names = Set(referenced.map { $0.lowercased() })
-            remove(candidates.filter { !names.contains($0.lastPathComponent.lowercased()) })
+            mediaFiles.remove(candidates.filter { !names.contains($0.lastPathComponent.lowercased()) })
         }
     }
 
@@ -376,23 +311,6 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         let images = try context.fetch(FetchDescriptor<MealImageRecord>())
         let recipes = try referencedRecipeMediaFileNames?() ?? []
         return Set(images.map(\.fileName)).union(recipes)
-    }
-
-    private func retryPendingCleanup(referenced: Set<String>) {
-        guard let data = try? Data(contentsOf: cleanupURL), let names = try? JSONDecoder().decode([String].self, from: data) else { return }
-        try? FileManager.default.removeItem(at: cleanupURL)
-        remove(names.filter { !referenced.contains($0) }.map { imageDirectory.appending(path: $0) })
-    }
-    private func cleanupOrphanedImages(referenced: Set<String>) {
-        guard let files = try? FileManager.default.contentsOfDirectory(at: imageDirectory, includingPropertiesForKeys: nil) else { return }
-        let pattern = "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}-[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\\.(display|original|foreground|platingForeground|edible|mask|crop)$"
-        guard let expression = try? NSRegularExpression(pattern: pattern) else { return }
-        let orphans = files.filter { url in
-            let name = url.lastPathComponent
-            return !referenced.contains(name) && !Self.activeImagePaths.contains(url.path)
-                && expression.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
-        }
-        remove(orphans)
     }
     func record(for id: UUID) throws -> MealRecord? {
         var descriptor = FetchDescriptor<MealRecord>(predicate: #Predicate { $0.id == id })
@@ -463,9 +381,9 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         let name: String
     }
 
-    /// 食记列表双列卡片降采样上限（对齐 QiShiImagePipeline 640 档位，覆盖 170pt @3x 清晰度且将缓存容量提升 ~2.5 倍）。
+    /// 食记列表双列卡片降采样上限（对齐 AppImagePipeline 640 档位，覆盖 170pt @3x 清晰度且将缓存容量提升 ~2.5 倍）。
     nonisolated static let mealListMaxPixelDimension: CGFloat = 640
-    /// 食记详情页大图降采样上限（对齐 QiShiImagePipeline 1024 档位，满足详情 255pt @3x 清晰度）。
+    /// 食记详情页大图降采样上限（对齐 AppImagePipeline 1024 档位，满足详情 255pt @3x 清晰度）。
     nonisolated static let mealDetailMaxPixelDimension: CGFloat = 1024
 
     func photoPage(on date: Date, calendar: Calendar, offset: Int, limit: Int) async throws -> MealPhotoPage {
@@ -517,7 +435,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 onMediaAccess?(url)
                 group.addTask {
                     try Task.checkCancellation()
-                    let decoded = await QiShiImagePipeline.shared.load(url: url, maxPixelDimension: maxPixels)
+                    let decoded = await AppImagePipeline.shared.load(url: url, maxPixelDimension: maxPixels)
                     return (index, decoded?.image)
                 }
             }

@@ -13,7 +13,7 @@ struct CookingStepsView: View {
     @Environment(AppSession.self) private var session
 
     var body: some View {
-        LazyVStack(alignment: .leading, spacing: QiShiSpacing.small) {
+        LazyVStack(alignment: .leading, spacing: AppSpacing.small) {
             let dishes = viewModel.cookingList.dishes
             ForEach(Array(dishes.enumerated()), id: \.element.id) { dishIndex, dish in
                 VStack(spacing: 0) {
@@ -28,17 +28,17 @@ struct CookingStepsView: View {
                     ) {
                         if dish.orderedCookingSteps.isEmpty {
                             Text("cookingList.cooking.empty")
-                                .qiShiTypography(.body)
-                                .foregroundStyle(QiShiColor.textSecondary)
+                                .appTypography(.body)
+                                .foregroundStyle(AppColor.textSecondary)
                         } else {
                             let steps = dish.orderedCookingSteps
-                            VStack(alignment: .leading, spacing: QiShiSpacing.medium) {
+                            VStack(alignment: .leading, spacing: AppSpacing.medium) {
                                 ForEach(Array(steps.enumerated()), id: \.element.id) { stepIndex, step in
                                     let currentUtensils = dish.utensils(forStep: step.step)
                                     let previousUtensils = stepIndex > 0 ? dish.utensils(forStep: steps[stepIndex - 1].step) : []
                                     let visibleUtensils = currentUtensils == previousUtensils ? [] : currentUtensils
 
-                                    VStack(alignment: .leading, spacing: QiShiSpacing.medium) {
+                                    VStack(alignment: .leading, spacing: AppSpacing.medium) {
                                         cookingRow(step, dish: dish, index: dishIndex, stepIndex: stepIndex, utensils: visibleUtensils)
                                         if stepIndex < steps.count - 1 {
                                             CookingStepSeparator()
@@ -65,7 +65,7 @@ struct CookingStepsView: View {
         stepIndex: Int,
         utensils: [String]
     ) -> some View {
-        HStack(alignment: .top, spacing: QiShiSpacing.small) {
+        HStack(alignment: .top, spacing: AppSpacing.small) {
             CookingStepNumberBadge(number: step.order)
             CookingStepDetailView(
                 title: step.step,

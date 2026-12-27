@@ -438,7 +438,7 @@ final class MediaDownloadCoordinator {
             } else {
                 try manager.moveItem(at: part, to: file)
             }
-            QiShiImagePipeline.shared.invalidate(url: file)
+            AppImagePipeline.shared.invalidate(url: file)
             try index.record(assetId: descriptor.assetId, entry: CachedMediaEntry(
                 fileName: name, sha256: sha, byteSize: size, mimeType: source.mimeType
             ))

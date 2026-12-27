@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖食谱、食记存储和营养分析测试数据。
- * [OUTPUT]: 验证食谱食记快照、批量写入、瓷盘资源可加载、新菜谱选盘、瓷盘贴纸和营养分析。
+ * [OUTPUT]: 验证食谱食记快照、批量写入、瓷盘资源可加载、新食谱选盘、瓷盘贴纸和营养分析。
  * [POS]: 食谱与食记链路的单元测试。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
