@@ -685,7 +685,9 @@ struct RootView: View {
                         section: section,
                         router: router,
                         chromeState: chromeState,
-                        cookingList: cookingList
+                        cookingList: cookingList,
+                        recipeSync: recipeSync,
+                        mediaUpload: mediaUpload
                     )
                 }
                 .background(AppPaperTextureBackground())

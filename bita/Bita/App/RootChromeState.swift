@@ -109,6 +109,8 @@ struct RootSectionNavigationBar: View {
     let router: AppRouter
     let chromeState: RootChromeState
     let cookingList: CookingListViewModel
+    var recipeSync: SyncCoordinator? = nil
+    var mediaUpload: MediaUploadCoordinator? = nil
 
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
