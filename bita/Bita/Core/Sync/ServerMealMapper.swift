@@ -30,7 +30,7 @@ enum ServerMealMapper {
             MealInitialInputDTO.Step(id: step.id.uuidString.lowercased(), phase: step.phase,
                 sortOrder: step.sortOrder, sourceStepCode: step.sourceStepCode, details: step.details)
         }
-        return MealInitialInputDTO(foods: [.init(name: snapshot.name, category: snapshot.category,
+        return MealInitialInputDTO(foods: [.init(name: snapshot.name,
             cookingMethods: snapshot.cookingMethods, ingredients: ingredients, steps: steps)])
     }
 }

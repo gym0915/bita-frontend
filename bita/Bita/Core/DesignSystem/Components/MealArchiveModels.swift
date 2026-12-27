@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖食记展示投影、分析状态和 SwiftUI。
- * [OUTPUT]: 提供营养界面状态、卡片贴纸、食物分类与识别进度。
+ * [OUTPUT]: 提供营养界面状态、卡片贴纸、食材分类、烹饪方式与识别进度。
  * [POS]: 食记列表与详情共用分析状态的渲染规则。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -8,33 +8,6 @@ import Foundation
 import Observation
 import SwiftUI
 import UIKit
-
-enum MealFoodCategory {
-    static func emoji(for code: String) -> String? {
-        switch code {
-        case "sauces_seasonings": "🥣"
-        case "basics": "🥣"
-        case "baking_desserts": "🍰"
-        case "noodles_dough": "🍜"
-        case "grains_tubers": "🍚"
-        case "red_meat": "🥩"
-        case "poultry": "🍗"
-        case "seafood": "🐟"
-        case "eggs": "🥚"
-        case "legumes_soy": "🫘"
-        case "vegetables": "🥬"
-        case "soups": "🥣"
-        case "fruits": "🥝"
-        case "snacks": "🍿"
-        case "beverages": "🥤"
-        case "dairy": "🥛"
-        case "water": "💧"
-        case "supplements": "💊"
-        case "other": "🍽️"
-        default: nil
-        }
-    }
-}
 
 enum MealIngredientCategory {
     static func emoji(for code: String) -> String? {

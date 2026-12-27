@@ -35,7 +35,6 @@ struct MealNutritionSnapshot: Codable, Equatable, Sendable {
     struct Food: Codable, Equatable, Identifiable, Sendable {
         var id: UUID
         var name: String
-        var category: String?
         var emoji: String?
         var quantityText: String?
         var estimatedGrams: Double?
@@ -284,7 +283,7 @@ enum MealEditParser {
                 }
             }
             if !changes.contains(where: { $0.ingredientID == nil }) {
-                guard before.name == after.name, before.category == after.category, before.emoji == after.emoji,
+                guard before.name == after.name, before.emoji == after.emoji,
                       before.quantityText == after.quantityText, before.estimatedGrams == after.estimatedGrams,
                       before.eaten == after.eaten, before.isDeleted == after.isDeleted else { throw invalid("unreported_food_metadata_change food=\(before.id)") }
             }
@@ -336,7 +335,7 @@ extension MealNutritionSnapshot {
                              isDeleted: false, nutrition: nutrition(analysis.nutrition), assumption: analysis.nutritionBasis.explanation,
                              role: sourceIngredient?.role ?? "main")
             }
-            return .init(id: UUID(), name: food.name, category: food.category, emoji: source?.emoji,
+            return .init(id: UUID(), name: food.name, emoji: source?.emoji,
                          quantityText: ObjectRecognition.Food.Quantity(value: food.quantity.value, unit: food.quantity.unit, size: food.quantity.size).displayText,
                          estimatedGrams: food.servingG.map(Double.init), estimatedEatenGrams: food.servingG.map(Double.init),
                          eaten: true, isDeleted: false, ingredients: ingredients, nutrition: nutrition(food.nutrition), assumption: nil)
@@ -354,7 +353,7 @@ extension MealNutritionSnapshot {
                            estimatedRetainedGrams: ingredient.estimatedGrams, estimatedEatenGrams: ingredient.estimatedGrams, eaten: true, isDeleted: false,
                            nutrition: .unknown, assumption: ingredient.estimatedGrams == nil ? nil : "图片识别估算", role: ingredient.role)
             }
-            return Food(id: UUID(), name: food.name, category: food.category, emoji: food.emoji,
+            return Food(id: UUID(), name: food.name, emoji: food.emoji,
                         quantityText: food.quantity, estimatedGrams: Double(food.servingG), estimatedEatenGrams: Double(food.servingG),
                         eaten: true, isDeleted: false, ingredients: ingredients, nutrition: nutrition, assumption: nil)
         }

@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 Speech、AVFAudio 和简体中文语音模型。
- * [OUTPUT]: 提供 MealVoiceTranscribing 协议及端侧语音转写实现。
- * [POS]: 食记语音输入的音频采集和识别边界。
+ * [OUTPUT]: 提供 MealVoiceTranscribing 协议（含静默预热与就绪状态）及端侧语音转写实现。
+ * [POS]: 食记语音输入的音频采集和识别边界；先启麦克风流缓冲再装配分析器以消除吞字。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import AVFoundation
@@ -12,17 +12,31 @@ import QuartzCore
 protocol MealVoiceTranscribing: AnyObject {
     var onText: ((String) -> Void)? { get set }
     var onLevel: ((Float) -> Void)? { get set }
+    var isReady: Bool { get }
+    func prewarm() async
     func prepare() async throws -> Bool
     func start() async throws
     func finish() async throws -> String
     func cancel() async
 }
 
+extension MealVoiceTranscribing {
+    var isReady: Bool { false }
+    func prewarm() async { }
+}
+
 @MainActor
 final class MealVoiceTranscriber: MealVoiceTranscribing {
     var onText: ((String) -> Void)?
     var onLevel: ((Float) -> Void)?
+    var isReady: Bool {
+        resolvedLocale != nil && cachedAudioFormat != nil && modelInstalled
+    }
+
     private var resolvedLocale: Locale?
+    private var cachedAudioFormat: AVAudioFormat?
+    private var modelInstalled = false
+    private var isPrewarming = false
     private var analyzer: SpeechAnalyzer?
     private var engine: AVAudioEngine?
     private var continuation: AsyncStream<AnalyzerInput>.Continuation?
@@ -32,9 +46,37 @@ final class MealVoiceTranscriber: MealVoiceTranscribing {
     private var finalText = ""
     private var volatileText = ""
 
-    func prepare() async throws -> Bool {
+    /// 静默检查已安装的端侧模型并缓存音频格式，不触发网络下载，用于消除按下时的冷启动耗时。
+    func prewarm() async {
+        guard !isReady, !isPrewarming else { return }
+        isPrewarming = true
+        defer { isPrewarming = false }
         guard SpeechTranscriber.isAvailable,
               let locale = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "zh-Hans-CN")) else {
+            return
+        }
+        let module = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
+        guard await AssetInventory.status(forModules: [module]) == .installed else {
+            resolvedLocale = locale
+            return
+        }
+        let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module])
+        resolvedLocale = locale
+        modelInstalled = true
+        cachedAudioFormat = format
+    }
+
+    func prepare() async throws -> Bool {
+        if isReady { return false }
+        guard SpeechTranscriber.isAvailable else {
+            throw VoiceError.unavailable
+        }
+        let locale: Locale
+        if let cached = resolvedLocale {
+            locale = cached
+        } else if let supported = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "zh-Hans-CN")) {
+            locale = supported
+        } else {
             throw VoiceError.unavailable
         }
         let module = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
@@ -45,7 +87,9 @@ final class MealVoiceTranscriber: MealVoiceTranscribing {
             }
             try await request.downloadAndInstall()
         }
-        self.resolvedLocale = locale
+        resolvedLocale = locale
+        modelInstalled = true
+        cachedAudioFormat = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module])
         return needsDownload
     }
 
@@ -54,50 +98,69 @@ final class MealVoiceTranscriber: MealVoiceTranscribing {
             throw VoiceError.unavailable
         }
         let module = SpeechTranscriber(locale: locale, preset: .progressiveTranscription)
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) else {
+        let format: AVAudioFormat
+        if let cached = cachedAudioFormat {
+            format = cached
+        } else if let resolved = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module]) {
+            cachedAudioFormat = resolved
+            format = resolved
+        } else {
             throw VoiceError.unavailable
         }
         finalText = ""
         volatileText = ""
-        try await Self.activateAudioSession()
-        sessionActive = true
-        let analyzer = SpeechAnalyzer(modules: [module])
-        self.analyzer = analyzer
-        let stream = AsyncStream<AnalyzerInput> { self.continuation = $0 }
-        resultTask = Task { [weak self] in
-            do {
-                for try await result in module.results {
-                    guard let self else { return }
-                    let text = String(result.text.characters)
-                    if result.isFinal { self.finalText += text; self.volatileText = "" }
-                    else { self.volatileText = text }
-                    self.onText?(self.finalText + self.volatileText)
-                }
-            } catch { }
+
+        do {
+            // 先激活音频会话并启动麦克风采集，将首段音频先缓冲进 AsyncStream，
+            // 再装配 SpeechAnalyzer，避免开口第一个字在模型预热期间被吞掉。
+            try await Self.activateAudioSession()
+            sessionActive = true
+
+            let stream = AsyncStream<AnalyzerInput> { self.continuation = $0 }
+            let engine = AVAudioEngine()
+            self.engine = engine
+            let input = engine.inputNode
+            let sourceFormat = input.outputFormat(forBus: 0)
+            guard let converter = AVAudioConverter(from: sourceFormat, to: format), let continuation else {
+                throw VoiceError.unavailable
+            }
+            let emitLevel: @Sendable (Float) -> Void = { [weak self] level in
+                Task { @MainActor [weak self] in self?.onLevel?(level) }
+            }
+            Self.installAudioTap(
+                on: input,
+                sourceFormat: sourceFormat,
+                targetFormat: format,
+                converter: converter,
+                continuation: continuation,
+                onLevel: emitLevel
+            )
+            tapInstalled = true
+            engine.prepare()
+            try engine.start()
+
+            let analyzer = SpeechAnalyzer(modules: [module])
+            self.analyzer = analyzer
+            resultTask = Task { [weak self] in
+                do {
+                    for try await result in module.results {
+                        guard let self else { return }
+                        let text = String(result.text.characters)
+                        if result.isFinal { self.finalText += text; self.volatileText = "" }
+                        else { self.volatileText = text }
+                        self.onText?(self.finalText + self.volatileText)
+                    }
+                } catch { }
+            }
+            try await analyzer.prepareToAnalyze(in: format)
+            try await analyzer.start(inputSequence: stream)
+        } catch {
+            stopAudio()
+            await analyzer?.cancelAndFinishNow()
+            resultTask?.cancel()
+            await reset()
+            throw error
         }
-        try await analyzer.prepareToAnalyze(in: format)
-        try await analyzer.start(inputSequence: stream)
-        let engine = AVAudioEngine()
-        self.engine = engine
-        let input = engine.inputNode
-        let sourceFormat = input.outputFormat(forBus: 0)
-        guard let converter = AVAudioConverter(from: sourceFormat, to: format), let continuation else {
-            throw VoiceError.unavailable
-        }
-        let emitLevel: @Sendable (Float) -> Void = { [weak self] level in
-            Task { @MainActor [weak self] in self?.onLevel?(level) }
-        }
-        Self.installAudioTap(
-            on: input,
-            sourceFormat: sourceFormat,
-            targetFormat: format,
-            converter: converter,
-            continuation: continuation,
-            onLevel: emitLevel
-        )
-        tapInstalled = true
-        engine.prepare()
-        try engine.start()
     }
 
     func finish() async throws -> String {

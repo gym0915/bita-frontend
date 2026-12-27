@@ -1051,20 +1051,9 @@ struct AppIntegrationTests {
         #expect([0.0, 2.9, 3, 8, 15, 25, 60].map(MealAnalysisProgressView.stage) == [0, 0, 1, 2, 3, 4, 5])
     }
 
-    @Test("食物分类对应指定的表情")
-    func mealFoodCategoryEmoji() {
-        let codes = ["sauces_seasonings", "basics", "baking_desserts", "noodles_dough", "grains_tubers",
-                     "red_meat", "poultry", "seafood", "eggs", "legumes_soy", "vegetables", "soups",
-                     "fruits", "snacks", "beverages", "dairy", "water", "supplements", "other"]
-        #expect(codes.map { MealFoodCategory.emoji(for: $0) } ==
-                ["🥣", "🥣", "🍰", "🍜", "🍚", "🥩", "🍗", "🐟", "🥚", "🫘", "🥬", "🥣",
-                 "🥝", "🍿", "🥤", "🥛", "💧", "💊", "🍽️"])
-        #expect(MealFoodCategory.emoji(for: "unknown") == nil)
-    }
-
     @Test("食材角色在图片识别、食谱与食记详情展示中完整保留")
     func ingredientRolePersistenceAndDisplay() throws {
-        let json = #"{"name":"番茄鸡蛋面","summary":"一碗面。","edible":true,"negative_points":[],"foods":[{"name":"番茄鸡蛋面","category":"noodles_dough","emoji":"🍜","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":450,"ingredients":[{"name":"面条","category":"grains_tubers","role":"main","emoji":"🍜","estimated_grams":180},{"name":"葱花","category":"vegetables","role":"seasoning","emoji":"🌿","estimated_grams":3}],"nutrition":{"energy_kcal":450,"carbs_g":70,"protein_g":20,"fat_g":10,"fiber_g":5},"cooking_method":"boil"}]}"#
+        let json = #"{"name":"番茄鸡蛋面","summary":"一碗面。","edible":true,"negative_points":[],"foods":[{"name":"番茄鸡蛋面","emoji":"🍜","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":450,"ingredients":[{"name":"面条","category":"grains_tubers","role":"main","emoji":"🍜","estimated_grams":180},{"name":"葱花","category":"vegetables","role":"seasoning","emoji":"🌿","estimated_grams":3}],"nutrition":{"energy_kcal":450,"carbs_g":70,"protein_g":20,"fat_g":10,"fiber_g":5},"cooking_method":"boil"}]}"#
         let recognition = try JSONDecoder().decode(ObjectRecognition.self, from: Data(json.utf8))
         let food = try #require(recognition.foods?.first)
         #expect(food.ingredients.map(\.role) == ["main", "seasoning"])
@@ -1107,7 +1096,7 @@ struct AppIntegrationTests {
     @Test("食记 V3.12 数量解析和保存")
     @MainActor
     func mealAnalysisV312QuantityRoundTrip() async throws {
-        let json = #"{"name":"一餐","summary":"一餐。","edible":true,"negative_points":[],"foods":[{"name":"面","emoji":"🍜","category":"noodles_dough","quantity":{"value":2,"unit":"bowl","size":"large"},"serving_g":400,"ingredients":[{"name":"面条","category":"grains_tubers","role":"main","emoji":"🍜"},{"name":"番茄","category":"vegetables","role":"main","emoji":"🍅"}],"nutrition":{"energy_kcal":200,"carbs_g":40,"protein_g":5,"fat_g":2,"fiber_g":3},"cooking_method":"boil"}]}"#
+        let json = #"{"name":"一餐","summary":"一餐。","edible":true,"negative_points":[],"foods":[{"name":"面","emoji":"🍜","quantity":{"value":2,"unit":"bowl","size":"large"},"serving_g":400,"ingredients":[{"name":"面条","category":"grains_tubers","role":"main","emoji":"🍜"},{"name":"番茄","category":"vegetables","role":"main","emoji":"🍅"}],"nutrition":{"energy_kcal":200,"carbs_g":40,"protein_g":5,"fat_g":2,"fiber_g":3},"cooking_method":"boil"}]}"#
         let recognition = try JSONDecoder().decode(ObjectRecognition.self, from: Data(json.utf8))
         let food = try #require(recognition.foods?.first)
         #expect(food.quantity == "2大碗")
@@ -1131,7 +1120,7 @@ struct AppIntegrationTests {
     @Test("食记保存每种食物用量")
     @MainActor
     func mealAnalysisPreservesFoodQuantities() async throws {
-        let json = #"{"name":"一餐","summary":"一餐。","edible":true,"negative_points":[],"foods":[{"name":"米饭","emoji":"🍚","category":"staples","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":200,"ingredients":[],"nutrition":{"energy_kcal":249,"carbs_g":55,"protein_g":5,"fat_g":1,"fiber_g":1},"cooking_method":"steamed_boiled"},{"name":"包子","emoji":"🥟","category":"staples","quantity":{"value":3,"unit":"ge","size":null},"serving_g":180,"ingredients":[],"nutrition":{"energy_kcal":219,"carbs_g":40,"protein_g":8,"fat_g":3,"fiber_g":2},"cooking_method":"fried"}]}"#
+        let json = #"{"name":"一餐","summary":"一餐。","edible":true,"negative_points":[],"foods":[{"name":"米饭","emoji":"🍚","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":200,"ingredients":[],"nutrition":{"energy_kcal":249,"carbs_g":55,"protein_g":5,"fat_g":1,"fiber_g":1},"cooking_method":"steamed_boiled"},{"name":"包子","emoji":"🥟","quantity":{"value":3,"unit":"ge","size":null},"serving_g":180,"ingredients":[],"nutrition":{"energy_kcal":219,"carbs_g":40,"protein_g":8,"fat_g":3,"fiber_g":2},"cooking_method":"fried"}]}"#
         let recognition = try JSONDecoder().decode(ObjectRecognition.self, from: Data(json.utf8))
         #expect(recognition.foods?.map(\.quantity) == ["1碗", "3个"])
         #expect(recognition.foods?.map(\.servingG) == [200, 180])
@@ -1142,7 +1131,7 @@ struct AppIntegrationTests {
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(ObjectRecognition.self, from: Data(missingEnergy.utf8))
         }
-        let missingQuantity = #"{"name":"面","negative_points":[],"foods":[{"name":"面","category":"staples","ingredients":[]}]}"#
+        let missingQuantity = #"{"name":"面","negative_points":[],"foods":[{"name":"面","ingredients":[]}]}"#
         #expect(throws: DecodingError.self) {
             try JSONDecoder().decode(ObjectRecognition.self, from: Data(missingQuantity.utf8))
         }
@@ -3535,14 +3524,15 @@ struct AppIntegrationTests {
         let router = AppRouter()
         let recipeID = UUID()
         router.navigate(to: .detail(id: recipeID), in: .home)
-        router.navigate(to: .settings, in: .cookingList)
+        router.navigate(to: .detail(id: recipeID), in: .cookingList)
 
         #expect(router.path(for: .home) == [.detail(id: recipeID)])
-        #expect(router.path(for: .cookingList) == [.settings])
+        #expect(router.path(for: .cookingList) == [.detail(id: recipeID)])
         #expect(router.path(for: .mealArchive).isEmpty)
 
         router.pop(in: .home)
         #expect(router.path(for: .home).isEmpty)
+        #expect(router.path(for: .cookingList) == [.detail(id: recipeID)])
     }
 
     @Test("布局 Token 保持唯一且有序")

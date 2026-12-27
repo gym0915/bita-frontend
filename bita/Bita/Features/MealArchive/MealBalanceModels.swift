@@ -152,86 +152,6 @@ enum MealBonusGroup: String, CaseIterable, Identifiable, Hashable, Sendable {
     }
 }
 
-/// 盆栽枝头长出的奇趣花朵类型；`assetName` 与 Assets.xcassets 中的手绘 PNG 严格对应。
-enum MealPlantBloomKind: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case grains
-    case vegetables
-    case fruits
-    case eggs
-    case legumes
-    case dairy
-    case seafood
-    case redMeat
-    case poultry
-    case nuts
-    case teaCoffee
-
-    var id: String { rawValue }
-
-    var assetName: String {
-        switch self {
-        case .grains: "bloom_grains"
-        case .vegetables: "bloom_vegetables"
-        case .fruits: "bloom_fruits"
-        case .eggs: "bloom_eggs"
-        case .legumes: "bloom_legumes"
-        case .dairy: "bloom_dairy"
-        case .seafood: "bloom_seafood"
-        case .redMeat: "bloom_red_meat"
-        case .poultry: "bloom_poultry"
-        case .nuts: "bloom_nuts"
-        case .teaCoffee: "bloom_tea_coffee"
-        }
-    }
-
-    var displayName: String {
-        switch self {
-        case .grains: "紫薯花"
-        case .vegetables: "嫩叶花"
-        case .fruits: "小草莓花"
-        case .eggs: "荷包蛋花"
-        case .legumes: "大豆花"
-        case .dairy: "奶瓶花"
-        case .seafood: "小鱼花"
-        case .redMeat: "肉排花"
-        case .poultry: "鸡腿花"
-        case .nuts: "小榛果"
-        case .teaCoffee: "咖啡花"
-        }
-    }
-
-    /// 对应的 8 大类（彩蛋花朵为 nil）。
-    var balanceGroup: MealBalanceGroup? {
-        switch self {
-        case .grains: .grainsTubers
-        case .vegetables: .vegetablesMushrooms
-        case .fruits: .fruits
-        case .eggs: .eggs
-        case .legumes: .legumesSoy
-        case .dairy: .dairy
-        case .seafood, .redMeat, .poultry: .meatPoultrySeafood
-        case .nuts: .nutsSeeds
-        case .teaCoffee: nil
-        }
-    }
-
-    var tintColor: Color {
-        switch self {
-        case .grains: AppColor.BloomPalette.grains
-        case .vegetables: AppColor.BloomPalette.vegetables
-        case .fruits: AppColor.BloomPalette.fruits
-        case .eggs: AppColor.BloomPalette.eggs
-        case .legumes: AppColor.BloomPalette.legumes
-        case .dairy: AppColor.BloomPalette.dairy
-        case .seafood: AppColor.BloomPalette.seafood
-        case .redMeat: AppColor.BloomPalette.redMeat
-        case .poultry: AppColor.BloomPalette.poultry
-        case .nuts: AppColor.BloomPalette.nuts
-        case .teaCoffee: AppColor.BloomPalette.teaCoffee
-        }
-    }
-}
-
 /// 能量与四大营养素汇总（单位：kcal / g；与服务端 computeMealNutritionTotals 同口径）。
 struct MealMacroSummary: Equatable, Sendable {
     let energyKcal: Double
@@ -373,7 +293,6 @@ struct MealBalanceBonusStat: Identifiable, Equatable, Sendable {
 struct MealBalanceSummary: Equatable, Sendable {
     let groupStats: [MealBalanceGroupStat]
     let bonusStats: [MealBalanceBonusStat]
-    let blooms: [MealPlantBloomKind]
     let coveredGroupCount: Int
     let uniqueIngredientCount: Int
     let mealCount: Int
@@ -394,7 +313,7 @@ struct MealBalanceSummary: Equatable, Sendable {
     }
 
     var isEmpty: Bool {
-        blooms.isEmpty && !macros.hasNutritionData
+        coveredGroupCount == 0 && bonusStats.isEmpty && !macros.hasNutritionData
     }
 
     static let empty = MealBalanceSummary(
@@ -402,7 +321,6 @@ struct MealBalanceSummary: Equatable, Sendable {
             MealBalanceGroupStat(group: $0, dishCount: 0, uniqueIngredientCount: 0, subcategories: [])
         },
         bonusStats: [],
-        blooms: [],
         coveredGroupCount: 0,
         uniqueIngredientCount: 0,
         mealCount: 0,
@@ -434,7 +352,6 @@ enum MealIngredientCategoryTitle {
 
 /// 纯函数饮食均衡聚合器：仅计入未删除、已吃、且角色为 main/supporting 的食材，并按菜去重。
 enum MealBalanceAggregator {
-    private static let excludedFoodCategories: Set<String> = ["sauces_seasonings", "basics"]
     private static let countedRoles: Set<String> = ["main", "supporting"]
 
     static func summarize(_ sources: [MealBalanceSource]) -> MealBalanceSummary {
@@ -514,9 +431,6 @@ enum MealBalanceAggregator {
                     dayNutrients[dayKey, default: [:]][.fiber, default: 0] += fiber
                 }
 
-                if let foodCategory = food.category, excludedFoodCategories.contains(foodCategory) {
-                    continue
-                }
                 let dishKey = "\(source.mealID.uuidString)#\(food.id.uuidString)"
                 let dishName = food.name.trimmingCharacters(in: .whitespacesAndNewlines)
 
@@ -591,20 +505,6 @@ enum MealBalanceAggregator {
             )
         }
 
-        // 决定性顺序生成枝头花朵（肉禽水产按实际吃到的细分长出对应花朵）。
-        var blooms: [MealPlantBloomKind] = []
-        if (groupDishKeys[.vegetablesMushrooms]?.count ?? 0) > 0 { blooms.append(.vegetables) }
-        if (groupDishKeys[.grainsTubers]?.count ?? 0) > 0 { blooms.append(.grains) }
-        if (groupDishKeys[.eggs]?.count ?? 0) > 0 { blooms.append(.eggs) }
-        if (subcategoryDishKeys["seafood"]?.count ?? 0) > 0 { blooms.append(.seafood) }
-        if (subcategoryDishKeys["red_meat"]?.count ?? 0) > 0 { blooms.append(.redMeat) }
-        if (subcategoryDishKeys["poultry"]?.count ?? 0) > 0 { blooms.append(.poultry) }
-        if (groupDishKeys[.fruits]?.count ?? 0) > 0 { blooms.append(.fruits) }
-        if (groupDishKeys[.legumesSoy]?.count ?? 0) > 0 { blooms.append(.legumes) }
-        if (groupDishKeys[.dairy]?.count ?? 0) > 0 { blooms.append(.dairy) }
-        if (groupDishKeys[.nutsSeeds]?.count ?? 0) > 0 { blooms.append(.nuts) }
-        if (bonusDishKeys[.teaCoffee]?.count ?? 0) > 0 { blooms.append(.teaCoffee) }
-
         let macros = MealMacroSummary(
             energyKcal: roundTwoDecimals(totalEnergy),
             proteinG: roundTwoDecimals(totalProtein),
@@ -627,7 +527,6 @@ enum MealBalanceAggregator {
         return MealBalanceSummary(
             groupStats: groupStats,
             bonusStats: bonusStats,
-            blooms: blooms,
             coveredGroupCount: groupStats.filter(\.isCovered).count,
             uniqueIngredientCount: groupStats.reduce(0) { $0 + $1.uniqueIngredientCount },
             mealCount: activeMealIDs.count,

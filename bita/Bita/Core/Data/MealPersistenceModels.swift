@@ -360,7 +360,7 @@ protocol MealProcessLogging {
     func logPreparationAndCooking(for id: UUID)
 }
 
-/// 按日期区间读取最新营养修订快照，供饮食均衡盆栽与周统计聚合（不加载图片）。
+/// 按日期区间读取最新营养修订快照，供饮食均衡与周统计聚合（不加载图片）。
 @MainActor
 protocol MealBalanceStoring {
     func balanceSources(fromLocalDate start: String, toExclusiveLocalDate end: String) throws -> [MealBalanceSource]

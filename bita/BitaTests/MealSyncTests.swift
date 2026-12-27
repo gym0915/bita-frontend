@@ -94,7 +94,7 @@ struct MealSyncTests {
         let ingredient = MealNutritionSnapshot.Ingredient(id: UUID(), name: "西兰花", category: "vegetables",
             emoji: nil, estimatedRetainedGrams: 90, estimatedEatenGrams: 80, eaten: true, isDeleted: false,
             nutrition: totals, assumption: nil)
-        let food = MealNutritionSnapshot.Food(id: UUID(), name: "清炒西兰花", category: "vegetables", emoji: nil,
+        let food = MealNutritionSnapshot.Food(id: UUID(), name: "清炒西兰花", emoji: nil,
             quantityText: nil, estimatedGrams: 90, estimatedEatenGrams: 80, eaten: true, isDeleted: false,
             ingredients: [ingredient], nutrition: totals, assumption: nil)
         let initial = MealNutritionSnapshot(name: food.name, foods: [food])

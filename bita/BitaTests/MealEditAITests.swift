@@ -324,7 +324,7 @@ final class MealEditAITests: XCTestCase {
 
     func testImageRecognitionPreservesEstimatedAndUnknownIngredientWeights() throws {
         let json = """
-        {"name":"炒饭","category":"grains_tubers","emoji":"🍚","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":300,"ingredients":[{"name":"米饭","category":"grains_tubers","role":"main","emoji":"🍚","estimated_grams":200},{"name":"鸡蛋","category":"eggs","role":"main","emoji":"🥚","estimated_grams":null}],"nutrition":{"energy_kcal":350,"carbs_g":50,"protein_g":10,"fat_g":8,"fiber_g":2},"cooking_method":"saute"}
+        {"name":"炒饭","emoji":"🍚","quantity":{"value":1,"unit":"bowl","size":null},"serving_g":300,"ingredients":[{"name":"米饭","category":"grains_tubers","role":"main","emoji":"🍚","estimated_grams":200},{"name":"鸡蛋","category":"eggs","role":"main","emoji":"🥚","estimated_grams":null}],"nutrition":{"energy_kcal":350,"carbs_g":50,"protein_g":10,"fat_g":8,"fiber_g":2},"cooking_method":"saute"}
         """
         let food = try JSONDecoder().decode(ObjectRecognition.Food.self, from: Data(json.utf8))
         var recognition = ObjectRecognition(name: "炒饭", edible: true)
@@ -339,7 +339,7 @@ final class MealEditAITests: XCTestCase {
     private func makeSnapshot(foodID: UUID, ingredientID: UUID) -> MealNutritionSnapshot {
         let ingredient = MealNutritionSnapshot.Ingredient(id: ingredientID, name: "蘑菇", category: nil, emoji: nil,
             estimatedRetainedGrams: 10, estimatedEatenGrams: 10, eaten: true, isDeleted: false, nutrition: .unknown, assumption: nil)
-        let food = MealNutritionSnapshot.Food(id: foodID, name: "菜", category: nil, emoji: nil, quantityText: nil,
+        let food = MealNutritionSnapshot.Food(id: foodID, name: "菜", emoji: nil, quantityText: nil,
             estimatedGrams: 100, estimatedEatenGrams: 100, eaten: true, isDeleted: false, ingredients: [ingredient], nutrition: .unknown, assumption: nil)
         return .init(name: "菜", foods: [food])
     }

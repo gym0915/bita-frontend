@@ -367,7 +367,7 @@ private struct MealAnalysisResultCanvas: View {
                                 Text("\(foods.count)").appTypography(.caption)
                             }
                             ForEach(Array(foods.enumerated()), id: \.offset) { index, food in
-                                MealFoodRow(name: food.name, quantity: food.quantity, category: food.category, emoji: food.emoji,
+                                MealFoodRow(name: food.name, quantity: food.quantity, emoji: food.emoji,
                                     ingredients: food.ingredients.map { .init(name: $0.name, category: $0.category, emoji: $0.emoji, role: $0.role) },
                                     identifier: "meal-analysis-food-\(index)", titleStyle: .body)
                             }

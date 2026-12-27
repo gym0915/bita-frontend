@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖食记分析状态、记录时区、图片交接、选盘视图和派生成品缓存。
+ * [INPUT]: 依赖共享缩放转场。依赖食记分析状态、记录时区、图片交接、选盘视图和派生成品缓存。
  * [OUTPUT]: 提供营养卡、录音遮罩和逐字转写、语音调整、失败重试与摆盘入口。换图时传入当前食记名。
  * [POS]: 原图和盘图使用同一个成品显示门控。图片与分析各用独立骨架。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -339,7 +339,8 @@ struct MealDetailView: View {
             .onChange(of: imageHandoff.isActive) { _, active in
                 if !active, !isPhotoCapturePresented { session?.isDetailCameraPresented = false }
             }
-            .fullScreenCover(isPresented: $isPhotoCapturePresented, onDismiss: {
+            .zoomFullScreenCover(in: cameraPresentationNamespace, isPresented: $isPhotoCapturePresented,
+                                 interactiveDismissDisabled: true, onDismiss: {
                 imageHandoff.land()
                 if !imageHandoff.isActive { session?.isDetailCameraPresented = false }
             }) {
@@ -368,8 +369,6 @@ struct MealDetailView: View {
                         )
                         .frame(width: geometry.size.width, height: geometry.size.height)
                 }
-                .navigationTransition(.zoom(sourceID: "meal-replacement-camera", in: cameraPresentationNamespace))
-                .interactiveDismissDisabled()
             }
             .alert("mealArchive.deleteError.title", isPresented: $showDeleteError) {
                 Button("photoCrop.ok", role: .cancel) { }
@@ -544,7 +543,7 @@ struct MealDetailView: View {
                 ForEach(Array(visibleFoods.enumerated()), id: \.element.id) { index, food in
                     MealFoodRow(name: food.name,
                         quantity: food.quantityText ?? "",
-                        category: food.category, emoji: food.emoji,
+                        emoji: food.emoji,
                         ingredients: food.ingredients.filter { !$0.isDeleted }.map { ingredient in
                             MealFoodIngredient(ingredient, foodEaten: food.eaten)
                         },
@@ -613,7 +612,6 @@ private struct MealImageTransition: ViewModifier {
 struct MealRecordingFeedback: Equatable {
     let text: String
     let cancelling: Bool
-    let secondsRemaining: Int
 }
 
 private struct MealTranscriptOverlay: View {
@@ -659,10 +657,6 @@ private struct MealTranscriptOverlay: View {
                         Image(systemName: feedback.cancelling ? "xmark" : "arrow.up")
                             .accessibilityHidden(true)
                         Text(feedback.cancelling ? "松开取消" : "上滑取消")
-                        if !feedback.cancelling && feedback.secondsRemaining <= 5 {
-                            Text("还可说 \(feedback.secondsRemaining) 秒")
-                                .monospacedDigit()
-                        }
                     }
                     .font(.body.weight(.semibold))
                     .foregroundStyle(.white)

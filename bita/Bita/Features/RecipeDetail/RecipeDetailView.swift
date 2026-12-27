@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖通用布局 Token； depends on RecipeDetailViewModel, RecipeDetailHeroStage, RecipeDetailHeroMetrics, RecipeDetailOverview, RecipeDetailSectionContainer, RecipeDetailIngredientsCard, RecipeDetailEquipmentChips, RecipeDetailStepList, RecipeDetailTipsCard from Features/RecipeDetail; depends on PhotoCaptureView, PlatePickerView, PlatingPreparationView from Features; depends on Core/DesignSystem tokens and components
+ * [INPUT]: 依赖共享缩放转场。依赖通用布局 Token； depends on RecipeDetailViewModel, RecipeDetailHeroStage, RecipeDetailHeroMetrics, RecipeDetailOverview, RecipeDetailSectionContainer, RecipeDetailIngredientsCard, RecipeDetailEquipmentChips, RecipeDetailStepList, RecipeDetailTipsCard from Features/RecipeDetail; depends on PhotoCaptureView, PlatePickerView, PlatingPreparationView from Features; depends on Core/DesignSystem tokens and components
  * [OUTPUT]: 提供食谱详情、顶图装配、媒体下拉刷新、拍照和食谱删除入口。
  * [POS]: primary detail page pushed from RecipeLibraryView via RecipeDetailScreen in RootOverlays
  * 标题滚动位置控制 AppTopNavigationBackdrop 的渐显进度。
@@ -210,7 +210,8 @@ struct RecipeDetailView: View {
         .onChange(of: imageHandoff.isActive) { _, active in
             if !active, !isPhotoCapturePresented { session.isDetailCameraPresented = false }
         }
-        .fullScreenCover(isPresented: $isPhotoCapturePresented, onDismiss: {
+        .zoomFullScreenCover(in: cameraPresentationNamespace, isPresented: $isPhotoCapturePresented,
+                             interactiveDismissDisabled: true, onDismiss: {
             imageHandoff.land()
             if !imageHandoff.isActive { session.isDetailCameraPresented = false }
         }) {
@@ -230,8 +231,6 @@ struct RecipeDetailView: View {
                 }
                 .frame(width: geometry.size.width, height: geometry.size.height)
             }
-            .navigationTransition(.zoom(sourceID: "recipe-camera", in: cameraPresentationNamespace))
-            .interactiveDismissDisabled()
         }
     }
     var body: some View {
@@ -680,7 +679,7 @@ struct RecipeDetailView: View {
                 .accessibilityLabel("icon.capture.label")
                 .accessibilityIdentifier("recipe-detail-capture")
             }
-            .appCameraTransitionSource(id: "recipe-camera", in: cameraPresentationNamespace)
+            .zoomTransitionSource(in: cameraPresentationNamespace)
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.horizontal, AppSpacing.large)

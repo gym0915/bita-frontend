@@ -59,7 +59,6 @@ struct ObjectRecognition: Codable, Sendable, Equatable {
         }
 
         let name: String
-        let category: String
         let emoji: String
         let structuredQuantity: Quantity
         let servingG: Int
@@ -69,7 +68,7 @@ struct ObjectRecognition: Codable, Sendable, Equatable {
         var quantity: String { structuredQuantity.displayText }
 
         enum CodingKeys: String, CodingKey {
-            case name, category, emoji, ingredients, nutrition
+            case name, emoji, ingredients, nutrition
             case structuredQuantity = "quantity", servingG = "serving_g", cookingMethod = "cooking_method"
         }
     }
@@ -170,7 +169,7 @@ extension MealSnapshot {
              "sourceStepCode": optional(step.sourceStepCode), "details": step.details]
         }
         let food: [String: Any] = [
-            "name": optional(name), "category": optional(category), "sourceKind": "recipe",
+            "name": optional(name), "sourceKind": "recipe",
             "cookingMethods": optional(cookingMethods),
             "ingredients": ingredientValues, "steps": stepValues
         ]

@@ -384,7 +384,7 @@ struct ServerMealEditJobTests {
 
         private static func food(name: String, category: String, energy: Double) -> MealNutritionSnapshot.Food {
             let nutrition = MealNutritionSnapshot.Nutrition(energyKcal: energy, proteinG: 5, fatG: 2, carbsG: 10, fiberG: 1)
-            return .init(id: UUID(), name: name, category: category, emoji: nil, quantityText: "一份",
+            return .init(id: UUID(), name: name, emoji: nil, quantityText: "一份",
                 estimatedGrams: 100, estimatedEatenGrams: 100, eaten: true, isDeleted: false,
                 ingredients: [.init(id: UUID(), name: name, category: category, emoji: nil,
                     estimatedRetainedGrams: 100, estimatedEatenGrams: 100, eaten: true, isDeleted: false,

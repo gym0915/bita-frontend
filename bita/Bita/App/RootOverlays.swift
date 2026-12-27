@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、导航状态、灶单营养操作、整理队列、入谱提交结果与设计系统
+ * [INPUT]: 依赖共享缩放转场。依赖通用布局 Token； 依赖 SwiftUI、导航状态、灶单营养操作、整理队列、入谱提交结果与设计系统
  * [OUTPUT]: 提供底部浮层、拍照流程和详情页装配
  * [POS]: 装配根视图浮层和详情。食记确认时启动营养分析。主体展示还启动摆盘识别。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -153,7 +153,7 @@ private struct AppBottomNavigation: View {
                                 )
                             }
                         }
-                        .appCameraTransitionSource(id: "meal-camera", in: cameraPresentationNamespace)
+                        .zoomTransitionSource(in: cameraPresentationNamespace)
                     } else {
                         AppSectionNavigationActions(
                             large: true,

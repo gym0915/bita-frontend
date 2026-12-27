@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 SwiftUI、共用导航图标和账号同步状态。
+ * [INPUT]: 依赖共享缩放转场。依赖 SwiftUI 和共用导航图标。
  * [OUTPUT]: 提供 RootChromeState 和根导航视图。
- * [POS]: 顶部选中项与页面位置共用路由栏目。一级导航的品牌入口按压缩放，点击时提供触感反馈并打开当前栏目的设置页，并汇总记录与图片的未同步状态。
+ * [POS]: 顶部选中项与页面位置共用路由栏目。一级导航的品牌入口按压缩放，点击时提供触感反馈并从品牌图标展开设置页。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
@@ -104,12 +104,11 @@ struct RootTopPaperMask: View {
 
 /// 独立订阅折叠距离、灶单数量角标与阅读字号的顶部一级导航栏。
 struct RootSectionNavigationBar: View {
+    let settingsNamespace: Namespace.ID
     let section: AppSection
     let router: AppRouter
     let chromeState: RootChromeState
     let cookingList: CookingListViewModel
-    var recipeSync: SyncCoordinator? = nil
-    var mediaUpload: MediaUploadCoordinator? = nil
 
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -151,9 +150,9 @@ struct RootSectionNavigationBar: View {
 
     private var settingsBrandButton: some View {
         Button {
-            guard router.selectedSection == section, router.path(for: section).isEmpty else { return }
+            guard router.presentedSheet == nil, router.selectedSection == section, router.path(for: section).isEmpty else { return }
             session.emitFeedback(.selection)
-            router.navigate(to: .settings, in: section)
+            router.presentedSheet = .settings
         } label: {
             AppSectionBrandBadge()
                 .contentShape(Rectangle())
@@ -174,6 +173,7 @@ struct RootSectionNavigationBar: View {
                     .accessibilityIdentifier("library-settings-unsynced-badge")
             }
         }
+        .zoomTransitionSource(in: settingsNamespace)
     }
 
     private var readingSizeButton: some View {
@@ -202,7 +202,6 @@ private struct BrandPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.86 : 1)
-            .opacity(configuration.isPressed ? 0.78 : 1)
             .animation(reduceMotion ? nil : .spring(response: configuration.isPressed ? 0.15 : 0.3,
                                                     dampingFraction: 0.72), value: configuration.isPressed)
     }

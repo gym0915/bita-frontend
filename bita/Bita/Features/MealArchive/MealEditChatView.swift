@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 SwiftUI、食记营养快照、编辑结果和语音状态。
- * [OUTPUT]: 提供编辑状态模型、营养对比、语音输入、实时转写和上滑取消反馈和无变更提示。
+ * [INPUT]: 依赖共享缩放转场。依赖 SwiftUI、食记营养快照、编辑结果和语音状态。
+ * [OUTPUT]: 提供编辑状态模型、营养对比、即时语音输入、进度条倒计时胶囊、上滑取消反馈和无变更提示。
  * [POS]: 食记详情使用语音按钮提交分量调整。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -222,28 +222,75 @@ struct MealEditComposer: View {
     @Environment(\.openURL) private var openURL
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @GestureState private var lift: CGFloat = 0
 
     private var recording: Bool { voice.state == .recording }
 
-    private var waveform: some View {
-        HStack(spacing: 3) {
-            ForEach(0..<25, id: \.self) { index in
-                let envelope = 1 - CGFloat(abs(index - 12)) / 16
-                let peak = CGFloat(12 + (index * 7) % 17)
+    private var isCountdownUrgent: Bool {
+        voice.secondsRemaining <= 5
+    }
+
+    private func recordingProgress(at date: Date) -> CGFloat {
+        let total = Double(voice.maxDuration)
+        guard total > 0 else { return 0 }
+        if reduceMotion {
+            return CGFloat(min(1, max(0, Double(voice.maxDuration - voice.secondsRemaining) / total)))
+        }
+        guard let startedAt = voice.recordingStartedAt else { return 0 }
+        return CGFloat(min(1, max(0, date.timeIntervalSince(startedAt) / total)))
+    }
+
+    private var recordingProgressCapsule: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: reduceMotion || voice.cancelling)) { context in
+            let progress = recordingProgress(at: context.date)
+            ZStack {
                 Capsule()
-                    .frame(width: 3, height: 4 + peak * envelope * CGFloat(voice.level))
+                    .fill(Color.black.opacity(voice.cancelling ? 0.34 : 0.28))
+                Capsule()
+                    .fill(
+                        voice.cancelling
+                            ? AppColor.statusError.opacity(0.28)
+                            : AppColor.brandPrimary.opacity(0.45)
+                    )
+                GeometryReader { proxy in
+                    Rectangle()
+                        .fill(
+                            isCountdownUrgent
+                                ? AppColor.statusWarning.opacity(0.92)
+                                : AppColor.brandPrimary
+                        )
+                        .overlay(Color.white.opacity(isCountdownUrgent ? 0.08 : 0.14))
+                        .frame(width: max(0, proxy.size.width * progress), alignment: .leading)
+                        .opacity(voice.cancelling ? 0.16 : 1)
+                }
+                .clipShape(Capsule())
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: isCountdownUrgent)
+
+                Capsule()
+                    .strokeBorder(.white.opacity(0.18), lineWidth: 1)
+
+                Group {
+                    if voice.cancelling {
+                        Image(systemName: "xmark")
+                            .font(.title2.weight(.medium))
+                    } else if voice.secondsRemaining <= MealVoiceInputController.countdownHapticThreshold {
+                        Text("还可说 \(voice.secondsRemaining) 秒")
+                            .font(.body.weight(.semibold))
+                            .monospacedDigit()
+                            .contentTransition(.numericText(countsDown: true))
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: voice.secondsRemaining)
+                    } else {
+                        Text("松开发送")
+                            .font(.body.weight(.semibold))
+                    }
+                }
+                .foregroundStyle(AppColor.textInverse)
             }
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: voice.level)
-        .scaleEffect(reduceMotion ? 1 : 1 - lift * 0.4)
-        .accessibilityHidden(true)
     }
 
     private var recordingFeedback: MealRecordingFeedback? {
         guard recording else { return nil }
-        return MealRecordingFeedback(text: voice.text, cancelling: voice.cancelling,
-                                     secondsRemaining: voice.secondsRemaining)
+        return MealRecordingFeedback(text: voice.text, cancelling: voice.cancelling)
     }
 
     var body: some View {
@@ -251,16 +298,7 @@ struct MealEditComposer: View {
             HStack(spacing: 8) {
                 ZStack {
                     if recording {
-                        Capsule().fill(AppColor.brandPrimary)
-                            .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1))
-                        Group {
-                            if voice.cancelling {
-                                Image(systemName: "xmark").font(.title2.weight(.medium))
-                            } else {
-                                waveform
-                            }
-                        }
-                        .foregroundStyle(.white)
+                        recordingProgressCapsule
                     } else {
                         HStack(spacing: 8) {
                             if isProcessing || voice.state == .finishing {
@@ -284,9 +322,6 @@ struct MealEditComposer: View {
                 .frame(height: recording ? 60 : 56)
                 .contentShape(Capsule())
                 .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .global)
-                    .updating($lift) { value, progress, _ in
-                        progress = min(1, max(0, -value.translation.height / 60))
-                    }
                     .onChanged { value in
                         if !tracking {
                             tracking = true
@@ -311,7 +346,7 @@ struct MealEditComposer: View {
                         .accessibilityLabel(Text("action.mealCapture"))
                         .accessibilityIdentifier("meal-edit-camera")
                     }
-                    .appCameraTransitionSource(id: "meal-replacement-camera", in: cameraPresentationNamespace)
+                    .zoomTransitionSource(in: cameraPresentationNamespace)
                     .transition(.opacity)
                 }
             }
@@ -353,7 +388,10 @@ struct MealEditComposer: View {
             default: break
             }
         }
-        .onAppear { voice.onSubmit = { [weak voice] text in if !onSubmit(text) { voice?.toast = "服务繁忙，请稍后重试" } } }
+        .onAppear {
+            voice.onSubmit = { [weak voice] text in if !onSubmit(text) { voice?.toast = "服务繁忙，请稍后重试" } }
+            voice.prewarm()
+        }
         .onDisappear { liveTranscript = nil; voice.cancel() }
         .onChange(of: scenePhase) { _, phase in if phase != .active { voice.cancel() } }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { _ in voice.cancel() }

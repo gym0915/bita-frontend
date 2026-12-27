@@ -47,12 +47,12 @@ enum AppSection: String, CaseIterable, Hashable, Identifiable {
 enum AppRoute: Hashable {
     case detail(id: UUID)
     case mealDetail(id: UUID)
-    case settings
 }
 
 enum AppSheet: String, Identifiable {
     case recipeEntry
     case mealCapture
+    case settings
 
     var id: Self { self }
 }

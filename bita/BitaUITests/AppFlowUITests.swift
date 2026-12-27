@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 XCTest 和 Bita 调试启动配置。
- * [OUTPUT]: 验证应用导航、食记盘图手势与菜单、一级导航 Logo 设置入口、注销确认和入谱状态卡。
+ * [OUTPUT]: 验证应用导航、食记盘图手势与菜单、一级导航 Logo 设置入口、连拍与换图转场、注销确认和入谱状态卡。
  * [POS]: AppFlowUITests 的端到端界面测试入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -1035,13 +1035,13 @@ final class AppFlowUITests: XCTestCase {
             expectation(for: NSPredicate(format: "hittable == true"), evaluatedWith: capture)
             waitForExpectations(timeout: 5)
             capture.tap()
-            let close = app.buttons["photo-capture-close"]
-            let shutter = app.buttons["photo-capture-shutter"]
+            let close = app.buttons["meal-multi-capture-close"]
+            let shutter = app.buttons["meal-multi-capture-shutter"]
             XCTAssertTrue(close.waitForExistence(timeout: 3))
             XCTAssertTrue(shutter.waitForExistence(timeout: 3))
             expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: shutter)
             waitForExpectations(timeout: 3)
-            XCTAssertTrue(app.buttons["photo-capture-album"].exists)
+            XCTAssertTrue(app.buttons["meal-multi-capture-album"].exists)
             close.tap()
             XCTAssertTrue(close.waitForNonExistence(timeout: 3))
         }
@@ -1067,19 +1067,12 @@ final class AppFlowUITests: XCTestCase {
 
     @MainActor
     func testMealDetailCanOpenReplacementCamera() {
-        let app = launchUITestApp(initialSection: "calendar", mealFoodLayoutFixture: true)
-        let capture = app.buttons["context-action-meal-capture"]
-        XCTAssertTrue(capture.waitForExistence(timeout: 5))
-        capture.tap()
+        let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
+        let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 10))
+        meal.tap()
         let shutter = app.buttons["photo-capture-shutter"]
-        XCTAssertTrue(shutter.waitForExistence(timeout: 5))
-        expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: shutter)
-        waitForExpectations(timeout: 5)
-        shutter.tap()
         let confirm = app.buttons["photo-capture-confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 20))
-        confirm.tap()
-        XCTAssertTrue(app.buttons["meal-detail-food-0"].waitForExistence(timeout: 20))
         let replacement = app.buttons["meal-edit-camera"]
         XCTAssertTrue(scroll(app.scrollViews.firstMatch, untilHittable: replacement))
         replacement.tap()
@@ -1095,6 +1088,7 @@ final class AppFlowUITests: XCTestCase {
         waitForExpectations(timeout: 5)
         shutter.tap()
         XCTAssertTrue(confirm.waitForExistence(timeout: 20))
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         confirm.tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 10))
         XCTAssertTrue(replacement.isHittable)
@@ -1160,6 +1154,7 @@ final class AppFlowUITests: XCTestCase {
         shutter.tap()
         let confirm = app.buttons["photo-capture-confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 20))
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         confirm.tap()
         XCTAssertTrue(element("recipe-detail-saved-photo", in: app).waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["plate-picker-confirm"].exists)

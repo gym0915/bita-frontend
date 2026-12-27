@@ -63,7 +63,6 @@ struct MealSyncImage: Codable, Equatable, Sendable {
 struct MealInitialInputDTO: Codable, Equatable, Sendable {
     struct Food: Codable, Equatable, Sendable {
         let name: String?
-        let category: String?
         var sourceKind = "recipe"
         let cookingMethods: [String]?
         let ingredients: [Ingredient]
