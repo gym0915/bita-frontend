@@ -231,40 +231,40 @@ struct OnboardingRecipeDemoStage: View {
 
     private func runLoop() async {
         while !Task.isCancelled {
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(.easeOut(duration: 0.40)) {
                 isResetting = false
                 phase = .blankPaper
                 pasteRipple = false
             }
-            guard await onboardingDemoSleep(milliseconds: 450) else { return }
+            guard await onboardingDemoSleep(milliseconds: 750) else { return }
 
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.72)) {
+            withAnimation(.spring(response: 0.48, dampingFraction: 0.76)) {
                 phase = .tapPaste
             }
-            withAnimation(.easeOut(duration: 0.45)) {
+            withAnimation(.easeOut(duration: 0.65)) {
                 pasteRipple = true
             }
-            guard await onboardingDemoSleep(milliseconds: 320) else { return }
+            guard await onboardingDemoSleep(milliseconds: 520) else { return }
 
-            withAnimation(.spring(response: 0.48, dampingFraction: 0.80)) {
+            withAnimation(.spring(response: 0.64, dampingFraction: 0.82)) {
                 phase = .textFilled
             }
-            guard await onboardingDemoSleep(milliseconds: 680) else { return }
+            guard await onboardingDemoSleep(milliseconds: 1250) else { return }
 
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.74)) {
+            withAnimation(.spring(response: 0.50, dampingFraction: 0.78)) {
                 phase = .organizing
             }
-            guard await onboardingDemoSleep(milliseconds: 460) else { return }
+            guard await onboardingDemoSleep(milliseconds: 820) else { return }
 
-            withAnimation(.spring(response: 0.54, dampingFraction: 0.78)) {
+            withAnimation(.spring(response: 0.70, dampingFraction: 0.80)) {
                 phase = .structuredCard
             }
-            guard await onboardingDemoSleep(milliseconds: 1450) else { return }
+            guard await onboardingDemoSleep(milliseconds: 2400) else { return }
 
-            withAnimation(.easeInOut(duration: 0.30)) {
+            withAnimation(.easeInOut(duration: 0.45)) {
                 isResetting = true
             }
-            guard await onboardingDemoSleep(milliseconds: 320) else { return }
+            guard await onboardingDemoSleep(milliseconds: 480) else { return }
         }
     }
 }
@@ -488,49 +488,49 @@ struct OnboardingCookingDemoStage: View {
 
     private func runLoop() async {
         while !Task.isCancelled {
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(.easeOut(duration: 0.40)) {
                 isResetting = false
                 phase = .shoppingIdle
                 timerSeconds = 180
                 timerRipple = false
             }
-            guard await onboardingDemoSleep(milliseconds: 480) else { return }
+            guard await onboardingDemoSleep(milliseconds: 780) else { return }
 
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            withAnimation(.spring(response: 0.52, dampingFraction: 0.80)) {
                 phase = .checkFirst
             }
-            guard await onboardingDemoSleep(milliseconds: 380) else { return }
+            guard await onboardingDemoSleep(milliseconds: 680) else { return }
 
-            withAnimation(.spring(response: 0.36, dampingFraction: 0.78)) {
+            withAnimation(.spring(response: 0.52, dampingFraction: 0.80)) {
                 phase = .checkSecond
             }
-            guard await onboardingDemoSleep(milliseconds: 560) else { return }
+            guard await onboardingDemoSleep(milliseconds: 950) else { return }
 
-            withAnimation(.spring(response: 0.48, dampingFraction: 0.82)) {
+            withAnimation(.spring(response: 0.64, dampingFraction: 0.84)) {
                 phase = .cookingStep
             }
-            guard await onboardingDemoSleep(milliseconds: 480) else { return }
+            guard await onboardingDemoSleep(milliseconds: 850) else { return }
 
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.75)) {
+            withAnimation(.spring(response: 0.56, dampingFraction: 0.78)) {
                 phase = .timerRunning
             }
-            withAnimation(.easeOut(duration: 0.45)) {
+            withAnimation(.easeOut(duration: 0.65)) {
                 timerRipple = true
             }
 
             // 连续跳动 3 秒模拟实时倒计时
             for tick in [179, 178, 177] {
-                guard await onboardingDemoSleep(milliseconds: 420) else { return }
-                withAnimation(.snappy(duration: 0.22)) {
+                guard await onboardingDemoSleep(milliseconds: 750) else { return }
+                withAnimation(.snappy(duration: 0.28)) {
                     timerSeconds = tick
                 }
             }
-            guard await onboardingDemoSleep(milliseconds: 850) else { return }
+            guard await onboardingDemoSleep(milliseconds: 1350) else { return }
 
-            withAnimation(.easeInOut(duration: 0.30)) {
+            withAnimation(.easeInOut(duration: 0.45)) {
                 isResetting = true
             }
-            guard await onboardingDemoSleep(milliseconds: 320) else { return }
+            guard await onboardingDemoSleep(milliseconds: 480) else { return }
         }
     }
 }

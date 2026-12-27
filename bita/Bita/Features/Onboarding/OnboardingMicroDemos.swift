@@ -299,45 +299,45 @@ struct OnboardingMealDemoStage: View {
 
     private func runLoop() async {
         while !Task.isCancelled {
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(.easeOut(duration: 0.40)) {
                 isResetting = false
                 phase = .idle
                 rippleFired = false
             }
-            guard await onboardingDemoSleep(milliseconds: 450) else { return }
+            guard await onboardingDemoSleep(milliseconds: 750) else { return }
 
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) {
+            withAnimation(.spring(response: 0.58, dampingFraction: 0.76)) {
                 phase = .focusCamera
             }
-            guard await onboardingDemoSleep(milliseconds: 420) else { return }
+            guard await onboardingDemoSleep(milliseconds: 720) else { return }
 
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.75)) {
+            withAnimation(.spring(response: 0.30, dampingFraction: 0.78)) {
                 phase = .tapCamera
             }
-            withAnimation(.easeOut(duration: 0.45)) {
+            withAnimation(.easeOut(duration: 0.65)) {
                 rippleFired = true
             }
-            guard await onboardingDemoSleep(milliseconds: 280) else { return }
+            guard await onboardingDemoSleep(milliseconds: 480) else { return }
 
-            withAnimation(.spring(response: 0.52, dampingFraction: 0.72)) {
+            withAnimation(.spring(response: 0.68, dampingFraction: 0.76)) {
                 phase = .firstPlate
             }
-            guard await onboardingDemoSleep(milliseconds: 520) else { return }
+            guard await onboardingDemoSleep(milliseconds: 900) else { return }
 
-            withAnimation(.spring(response: 0.52, dampingFraction: 0.76)) {
+            withAnimation(.spring(response: 0.68, dampingFraction: 0.78)) {
                 phase = .wallFilled
             }
-            guard await onboardingDemoSleep(milliseconds: 580) else { return }
+            guard await onboardingDemoSleep(milliseconds: 1050) else { return }
 
-            withAnimation(.spring(response: 0.48, dampingFraction: 0.80)) {
+            withAnimation(.spring(response: 0.65, dampingFraction: 0.82)) {
                 phase = .nutritionCard
             }
-            guard await onboardingDemoSleep(milliseconds: 1400) else { return }
+            guard await onboardingDemoSleep(milliseconds: 2200) else { return }
 
-            withAnimation(.easeInOut(duration: 0.30)) {
+            withAnimation(.easeInOut(duration: 0.45)) {
                 isResetting = true
             }
-            guard await onboardingDemoSleep(milliseconds: 320) else { return }
+            guard await onboardingDemoSleep(milliseconds: 480) else { return }
         }
     }
 }
