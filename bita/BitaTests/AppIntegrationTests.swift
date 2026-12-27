@@ -512,7 +512,7 @@ struct AppIntegrationTests {
 
     @MainActor
     private func mealTestImageDirectory(_ store: SwiftDataMealPhotoStore) throws -> URL {
-        try #require(Mirror(reflecting: store).children.first { $0.label == "imageDirectory" }?.value as? URL)
+        store.imageDirectory
     }
 
     @Test("图片写入失败不创建食记，恢复目录后可重试")
@@ -6253,7 +6253,7 @@ extension AppIntegrationTests {
         let photos = try await mealStore.photos(on: .now, calendar: .current)
         #expect(photos.count == 2)
         let context = try #require(Mirror(reflecting: mealStore).children.first { $0.label == "context" }?.value as? ModelContext)
-        let imageDirectory = try #require(Mirror(reflecting: mealStore).children.first { $0.label == "imageDirectory" }?.value as? URL)
+        let imageDirectory = mealStore.imageDirectory
         let records = try context.fetch(FetchDescriptor<MealRecord>())
         let expectedRoles: Set<String> = ["display", "original", "foreground", "edible", "crop"]
         #expect(records.count == 2)
@@ -6318,7 +6318,7 @@ extension AppIntegrationTests {
         try await mealStore.saveRecipe(snapshot: snapshot, images: ["display": try #require(image.pngData())],
                                        on: .now, platingPayload: nil, promptVersion: nil)
         let context = try #require(Mirror(reflecting: mealStore).children.first { $0.label == "context" }?.value as? ModelContext)
-        let imageDirectory = try #require(Mirror(reflecting: mealStore).children.first { $0.label == "imageDirectory" }?.value as? URL)
+        let imageDirectory = mealStore.imageDirectory
         let records = try context.fetch(FetchDescriptor<MealRecord>())
         let display = try #require(records.flatMap(\.images).first { $0.role == "display" })
         try Data("corrupt".utf8).write(to: imageDirectory.appendingPathComponent(display.fileName))
