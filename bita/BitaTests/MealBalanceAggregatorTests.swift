@@ -6,6 +6,7 @@
  */
 import Foundation
 import Testing
+import UIKit
 @testable import Bita
 
 struct MealBalanceAggregatorTests {
@@ -315,5 +316,52 @@ struct MealBalanceAggregatorTests {
         let side = MealWallLayoutEngine.plateSide(for: boardWidth)
         #expect(!rainbowRect.intersects(CGRect(x: c1.x - side / 2, y: c1.y - side / 2, width: side, height: side)))
         #expect(!rainbowRect.intersects(CGRect(x: c2.x - side / 2, y: c2.y - side / 2, width: side, height: side)))
+    }
+
+    @Test func pegboardArtworkVisualTierPrioritizesPlatedOverOriginalAndVision() throws {
+        let vessel = try #require(PlateTemplate.options.first)
+        let platedRequest = try #require(PlatedArtworkRequest(
+            id: UUID(),
+            vesselID: vessel.id,
+            placement: nil,
+            foodPath: nil,
+            localURL: URL(fileURLWithPath: "/tmp/food.png"),
+            descriptor: nil
+        ))
+        let platedPhoto = MealPhoto(id: UUID(), savedAt: .now, image: UIImage(), platedArtwork: platedRequest)
+        let originalPhoto = MealPhoto(id: UUID(), savedAt: .now, image: UIImage(), showsOriginalSticker: true)
+        let visionPhoto = MealPhoto(id: UUID(), savedAt: .now, image: UIImage())
+        let recipeEmptyPlatePhoto = MealPhoto(
+            id: UUID(),
+            savedAt: .now,
+            image: UIImage(),
+            snapshot: MealSnapshot(
+                name: "无图食谱",
+                source: .recipe,
+                ingredients: [],
+                recipeServingsText: nil,
+                recipeEstimatedPeople: nil,
+                consumedAmountText: nil,
+                consumedMultiplier: nil,
+                sourceRecipeID: UUID(),
+                sourceRecipeName: "无图食谱",
+                sourceRecipeUpdatedAt: nil
+            )
+        )
+
+        #expect(MealWallLayoutEngine.artworkTier(for: platedPhoto) == .plated)
+        #expect(MealWallLayoutEngine.artworkTier(for: recipeEmptyPlatePhoto) == .plated)
+        #expect(MealWallLayoutEngine.artworkTier(for: originalPhoto) == .originalSticker)
+        #expect(MealWallLayoutEngine.artworkTier(for: visionPhoto) == .visionCutout)
+
+        let baseSide: CGFloat = 104
+        let platedSide = MealWallLayoutEngine.artworkSide(for: platedPhoto, plateSide: baseSide)
+        let originalSide = MealWallLayoutEngine.artworkSide(for: originalPhoto, plateSide: baseSide)
+        let visionSide = MealWallLayoutEngine.artworkSide(for: visionPhoto, plateSide: baseSide)
+        #expect(platedSide > originalSide)
+        #expect(originalSide > visionSide)
+        #expect(platedSide == 106)
+        #expect(originalSide == 89)
+        #expect(visionSide == 87)
     }
 }

@@ -291,11 +291,12 @@ struct MealArchiveCanvas: View {
     // =========================================================================
 
     private func stickerPaper(photo: MealPhoto, placement: MealWallPlacement, plateSide: CGFloat) -> some View {
+        let artworkSide = MealWallLayoutEngine.artworkSide(for: photo, landing: landing, plateSide: plateSide)
         // 图文在同一纸面上模切，编辑手柄位于纸面之外。
-        VStack(spacing: -13) {
+        return VStack(spacing: -13) {
             FoodImageView(
                 size: .small,
-                available: CGSize(width: plateSide, height: 0),
+                available: CGSize(width: artworkSide, height: artworkSide),
                 aspectRatio: MealArchivePhotoArtworkView.aspectRatio(for: photo, landing: landing)
             ) {
                 MealArchivePhotoArtworkView(

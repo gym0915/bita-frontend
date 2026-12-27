@@ -253,7 +253,7 @@ enum FoodImageSize {
 
     /// 根据档位计算容器尺寸，单位为 pt。
     /// - Parameters:
-    ///   - available: 页面或列的可用尺寸。S 档使用宽度；L 和 XL 档也使用高度。
+    ///   - available: 页面或列的可用尺寸。S 档在 height > 0 时按可用盒等比限高，height == 0 时仅按宽度展开；L 和 XL 档同时使用宽高。
     ///   - aspectRatio: 图片宽高比（宽 ÷ 高），仅 S 档使用。无效值按 1 处理。
     func dimensions(in available: CGSize, aspectRatio: CGFloat = 1) -> CGSize {
         let width = max(0, available.width)
@@ -261,7 +261,11 @@ enum FoodImageSize {
         switch self {
         case .small:
             let ratio = aspectRatio.isFinite && aspectRatio > 0 ? aspectRatio : 1
-            return CGSize(width: width, height: width / ratio)
+            let rawHeight = width / ratio
+            if height > 0, rawHeight > height {
+                return CGSize(width: height * ratio, height: height)
+            }
+            return CGSize(width: width, height: rawHeight)
         case .medium:
             let side = min(width * FoodImageSizeConfiguration.mediumWidthRatio, FoodImageSizeConfiguration.mediumMaximum)
             return CGSize(width: side, height: side)
