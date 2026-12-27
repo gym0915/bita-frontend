@@ -452,7 +452,7 @@ final class MealMultiCaptureViewModel {
             return UIImage(cgImage: cropped, scale: 1, orientation: .up)
         }
 
-        // 围绕主体补充透明留白，确保 3.2% 暖白纸边与 1.25× 厚底影完整落在画布内不被裁切
+        // 围绕主体补充透明留白，确保 4.8% 模切纸边完整落在画布内不被裁切，渲染后统一紧致裁切外围透明边
         let pad = Int(ceil(CGFloat(max(cropped.width, cropped.height)) * StickerStyle.paddingFraction))
         let canvasWidth = cropped.width + pad * 2
         let canvasHeight = cropped.height + pad * 2
@@ -473,7 +473,7 @@ final class MealMultiCaptureViewModel {
               let sticker = try? StickerImageRenderer.render(padded, appearance: .foodDieCut) else {
             return UIImage(cgImage: cropped, scale: 1, orientation: .up)
         }
-        return UIImage(cgImage: sticker, scale: 1, orientation: .up)
+        return UIImage(cgImage: AlphaTightCropper.crop(sticker), scale: 1, orientation: .up)
     }
 }
 

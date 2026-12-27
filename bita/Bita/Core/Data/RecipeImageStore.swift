@@ -275,7 +275,7 @@ actor LocalRecipeImageStore: RecipeImageStoring {
         do {
             let timing = AppLogInterval(.subjectImage, "贴纸描边与合成")
             defer { timing.end() }
-            rendered = try await StickerImageRenderer.render(image)
+            rendered = AlphaTightCropper.crop(try await StickerImageRenderer.render(image))
         }
         try Task.checkCancellation()
         let output = NSMutableData()

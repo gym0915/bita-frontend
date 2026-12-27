@@ -95,8 +95,8 @@ enum StickerStyle {
     static let ringFraction: CGFloat = DieCutOptions.default.borderFraction
     static let maxAspectRatioForRing: CGFloat = DieCutOptions.default.maxAspectRatio
     static let alphaThreshold: Double = Double(DieCutOptions.default.alphaThreshold)
-    /// 画布留白系数（相对裁切主体长边），确保 3.2% 纸边与 1.25× 厚底影完整落在画布内不被裁切。
-    static let paddingFraction: CGFloat = 0.13
+    /// 画布留白系数（相对裁切主体长边），恰好包裹 4.8% 扁平模切纸边与抗锯齿外沿。
+    static let paddingFraction: CGFloat = 0.065
 
     static func defaultRingWidth(for size: CGSize) -> CGFloat {
         DieCutOptions.default.borderWidth(for: size)
@@ -154,10 +154,10 @@ enum DieCutStickerRenderer {
         context.clip()
         context.draw(source, in: photo)
         guard let staged = context.makeImage() else { throw RecipeImageError.invalidSubject }
-        return try render(staged, appearance: .foodDieCut)
+        return AlphaTightCropper.crop(try render(staged, appearance: .foodDieCut))
     }
 
-    /// 离线盘子/合成图转贴纸入口：先四边紧致裁切透明留白，再按统一安全留白扩布并渲染 .dieCut 模切贴纸。
+    /// 离线盘子/合成图转贴纸入口：先四边紧致裁切透明留白，再按统一安全留白扩布、烘焙 .dieCut 模切贴纸并收紧外围透明边。
     nonisolated static func renderTightlyTrimmedSticker(
         _ source: CGImage,
         appearance: StickerAppearance = .foodDieCut
@@ -175,7 +175,7 @@ enum DieCutStickerRenderer {
         context.interpolationQuality = .high
         context.draw(cropped, in: CGRect(x: padding, y: padding, width: cropped.width, height: cropped.height))
         guard let staged = context.makeImage() else { throw RecipeImageError.invalidSubject }
-        return try render(staged, appearance: appearance)
+        return AlphaTightCropper.crop(try render(staged, appearance: appearance))
     }
 
     /// 后台线程专用：按 StickerSubjectLayout 裁切主体并生成模切贴纸（不依赖主线程 SwiftUI ImageRenderer）。

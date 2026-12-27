@@ -25,7 +25,7 @@ extension DerivedArtworkRequest {
 }
 
 struct OriginalStickerRequest: DerivedArtworkRequest {
-    private static let composerVersion = "2"
+    private static let composerVersion = "3"
     let key: String
     let localURL: URL?
     let descriptor: MediaDownloadDescriptor?
@@ -108,7 +108,7 @@ struct PlatedArtworkRequest: Equatable, DerivedArtworkRequest {
             let value: Double = abs($0) < 0.0000005 ? 0 : $0
             return String(format: "%.6f", locale: Locale(identifier: "en_US_POSIX"), value)
         }
-        let value = ([sourceKey, selection.template.id] + parameters + ["2"]).joined(separator: "|")
+        let value = ([sourceKey, selection.template.id] + parameters + ["3"]).joined(separator: "|")
         return artworkDigest(Data(value.utf8))
     }
 

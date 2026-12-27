@@ -31,30 +31,15 @@
 		AB1234000000000000000001 /* ../Components/Stagger.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1234000000000000000002 /* ../Components/Stagger.swift */; };
 		AE1400000000000000000003 /* AuthSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000002 /* AuthSessionStore.swift */; };
 		AE1400000000000000000005 /* SessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000004 /* SessionCoordinator.swift */; };
-		AE8300000000000000000005 /* AppleSignInCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8300000000000000000004 /* AppleSignInCoordinator.swift */; };
-		AE7300000000000000000002 /* PushDeviceAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000001 /* PushDeviceAPI.swift */; };
-		AE7300000000000000000004 /* PushNotificationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000003 /* PushNotificationCoordinator.swift */; };
-		AE7300000000000000000006 /* AppPushDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000005 /* AppPushDelegate.swift */; };
-		AE7300000000000000000008 /* NotificationPrePromptSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000007 /* NotificationPrePromptSheet.swift */; };
-		AE730000000000000000000A /* PushNotificationCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000009 /* PushNotificationCoordinatorTests.swift */; };
 		AE1400000000000000000007 /* BackendAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000006 /* BackendAPIClient.swift */; };
-		DE8400000000000000000003 /* AccountDeletionAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000002 /* AccountDeletionAPI.swift */; };
 		AE1400000000000000000009 /* SingleFlightTokenRefresher.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */; };
 		AE140000000000000000000B /* BootCheckingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000A /* BootCheckingView.swift */; };
 		AE140000000000000000000D /* DevLoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000C /* DevLoginView.swift */; };
 		AE140000000000000000000F /* LoginView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE140000000000000000000E /* LoginView.swift */; };
 		AE1400000000000000000011 /* AuthAlerts.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000010 /* AuthAlerts.swift */; };
-		AE8800000000000000000101 /* OnboardingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000001 /* OnboardingStore.swift */; };
-		AE8800000000000000000102 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000002 /* OnboardingView.swift */; };
-		AE8800000000000000000103 /* OnboardingMicroDemos.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000003 /* OnboardingMicroDemos.swift */; };
-		AE8800000000000000000105 /* OnboardingFlowDemos.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000005 /* OnboardingFlowDemos.swift */; };
-		AE8800000000000000000104 /* OnboardingStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000004 /* OnboardingStoreTests.swift */; };
 		AE1400000000000000000015 /* AuthSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000014 /* AuthSessionTests.swift */; };
-		DE8400000000000000000009 /* DeletionCleanupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000008 /* DeletionCleanupTests.swift */; };
-		DE8400000000000000000007 /* DeletionNetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000006 /* DeletionNetworkTests.swift */; };
 		AE1500000000000000000002 /* AccountDataIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1500000000000000000001 /* AccountDataIsolationTests.swift */; };
 		AE1500000000000000000004 /* Bita/Core/Data/AccountDataIsolation.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1500000000000000000003 /* Bita/Core/Data/AccountDataIsolation.swift */; };
-		DE8400000000000000000005 /* Bita/Core/Data/AccountDeletionCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000004 /* Bita/Core/Data/AccountDeletionCleanup.swift */; };
 		AE2400000000000000000012 /* RecipeJobAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2400000000000000000011 /* RecipeJobAPI.swift */; };
 		AE2400000000000000000022 /* ActiveRecipeJobStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2400000000000000000021 /* ActiveRecipeJobStore.swift */; };
 		AE2400000000000000000032 /* ServerRecipeMapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE2400000000000000000031 /* ServerRecipeMapper.swift */; };
@@ -93,6 +78,17 @@
 		AE6600000000000000000107 /* Story66MediaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000007 /* Story66MediaTests.swift */; };
 		AE6600000000000000000108 /* RecipeSyncTests+MediaAndRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000008 /* RecipeSyncTests+MediaAndRecovery.swift */; };
 		AE6600000000000000000109 /* RecipePresentationAndCookingListTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6600000000000000000009 /* RecipePresentationAndCookingListTests.swift */; };
+		AE7300000000000000000002 /* PushDeviceAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000001 /* PushDeviceAPI.swift */; };
+		AE7300000000000000000004 /* PushNotificationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000003 /* PushNotificationCoordinator.swift */; };
+		AE7300000000000000000006 /* AppPushDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000005 /* AppPushDelegate.swift */; };
+		AE7300000000000000000008 /* NotificationPrePromptSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000007 /* NotificationPrePromptSheet.swift */; };
+		AE730000000000000000000A /* PushNotificationCoordinatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE7300000000000000000009 /* PushNotificationCoordinatorTests.swift */; };
+		AE8300000000000000000005 /* AppleSignInCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8300000000000000000004 /* AppleSignInCoordinator.swift */; };
+		AE8800000000000000000101 /* OnboardingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000001 /* OnboardingStore.swift */; };
+		AE8800000000000000000102 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000002 /* OnboardingView.swift */; };
+		AE8800000000000000000103 /* OnboardingMicroDemos.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000003 /* OnboardingMicroDemos.swift */; };
+		AE8800000000000000000104 /* OnboardingStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000004 /* OnboardingStoreTests.swift */; };
+		AE8800000000000000000105 /* OnboardingFlowDemos.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE8800000000000000000005 /* OnboardingFlowDemos.swift */; };
 		AE9900000000000000000002 /* Bita/Core/Data/AccountPendingChangesCounter.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9900000000000000000001 /* Bita/Core/Data/AccountPendingChangesCounter.swift */; };
 		AE9900000000000000000004 /* PendingSyncChangesBanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE9900000000000000000003 /* PendingSyncChangesBanner.swift */; };
 		B00000000000000000000001 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000001 /* App.swift */; };
@@ -127,7 +123,6 @@
 		B00000000000000000000031 /* MockRecipeDraftGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000037 /* MockRecipeDraftGenerator.swift */; };
 		B00000000000000000000032 /* AIJSONResponse.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000038 /* AIJSONResponse.swift */; };
 		B00000000000000000000036 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000042 /* SettingsView.swift */; };
-		DE8400000000000000000000 /* AccountDeletionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000001 /* AccountDeletionView.swift */; };
 		B00000000000000000000037 /* RecipeEntryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000043 /* RecipeEntryViewModel.swift */; };
 		B00000000000000000000038 /* RecipeEntryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000044 /* RecipeEntryView.swift */; };
 		B00000000000000000000039 /* Recipe.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000045 /* Recipe.swift */; };
@@ -144,11 +139,8 @@
 		B00000000000000000000052 /* CookingListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000057 /* CookingListView.swift */; };
 		B00000000000000000000053 /* ToolbarIconButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000058 /* ToolbarIconButton.swift */; };
 		B00000000000000000000059 /* LocalImageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000059 /* LocalImageView.swift */; };
-		BA9E00000000000000000001 /* StickerPeel.metal in Sources */ = {isa = PBXBuildFile; fileRef = CA9E00000000000000000001 /* StickerPeel.metal */; };
-		BA9E00000000000000000000 /* StickerPeelEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9E00000000000000000000 /* StickerPeelEffect.swift */; };
 		B00000000000000000000060 /* NavigationBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000060 /* NavigationBackdrop.swift */; };
 		B00000000000000000000061 /* CircularNavigationControl.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000061 /* CircularNavigationControl.swift */; };
-		B0FADE000000000000000061 /* ZoomTransition.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FADE000000000000000061 /* ZoomTransition.swift */; };
 		B00000000000000000000062 /* UINavigationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000062 /* UINavigationController.swift */; };
 		B00000000000000000000063 /* RecipeGenerationTask.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000063 /* RecipeGenerationTask.swift */; };
 		B00000000000000000000064 /* RecipeGenerationTaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000064 /* RecipeGenerationTaskStore.swift */; };
@@ -157,16 +149,8 @@
 		B00000000000000000000067 /* Inter-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000024 /* Inter-OFL.txt */; };
 		B00000000000000000000068 /* JetBrainsMono-OFL.txt in Resources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000025 /* JetBrainsMono-OFL.txt */; };
 		B00000000000000000000069 /* RecipeGenerationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C00000000000000000000066 /* RecipeGenerationCoordinator.swift */; };
+		B0FADE000000000000000061 /* ZoomTransition.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FADE000000000000000061 /* ZoomTransition.swift */; };
 		B10000000000000000000001 /* Bita/Features/PhotoCapture/PhotoCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000001 /* Bita/Features/PhotoCapture/PhotoCaptureView.swift */; };
-		B8A408000000000000000001 /* Bita/Features/PhotoCapture/MealMultiCaptureModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000001 /* Bita/Features/PhotoCapture/MealMultiCaptureModel.swift */; };
-		B8A408000000000000000002 /* Bita/Features/PhotoCapture/MealMultiCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000002 /* Bita/Features/PhotoCapture/MealMultiCaptureView.swift */; };
-		B8A408000000000000000010 /* Bita/Features/PhotoCapture/MealDraftReviewOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000010 /* Bita/Features/PhotoCapture/MealDraftReviewOverlay.swift */; };
-		B8A408000000000000000005 /* Bita/Core/Imaging/MaskSmoothing.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000005 /* Bita/Core/Imaging/MaskSmoothing.swift */; };
-		B8A408000000000000000006 /* Bita/Core/Imaging/ForegroundInstanceScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000006 /* Bita/Core/Imaging/ForegroundInstanceScanner.swift */; };
-		B8A408000000000000000007 /* Bita/Core/Imaging/CutoutGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000007 /* Bita/Core/Imaging/CutoutGate.swift */; };
-		B8A408000000000000000008 /* Bita/Core/Imaging/StickerCutoutPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000008 /* Bita/Core/Imaging/StickerCutoutPipeline.swift */; };
-		B8A408000000000000000009 /* BitaTests/MealMultiCaptureCutoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000009 /* BitaTests/MealMultiCaptureCutoutTests.swift */; };
-		B8A408000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift */; };
 		B10000000000000000000002 /* Bita/Features/PhotoCapture/PhotoCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000002 /* Bita/Features/PhotoCapture/PhotoCaptureService.swift */; };
 		B10000000000000000000003 /* Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000003 /* Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift */; };
 		B10000000000000000000004 /* Bita/Features/PhotoCapture/CameraPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000004 /* Bita/Features/PhotoCapture/CameraPreview.swift */; };
@@ -198,8 +182,8 @@
 		B50000000000000000000001 /* PaperTextureBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = C50000000000000000000001 /* PaperTextureBackground.swift */; };
 		B61400000000000000000001 /* CurrentRecipeFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61400000000000000000001 /* CurrentRecipeFixtures.swift */; };
 		B61400000000000000000004 /* CurrentRecipeModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61400000000000000000004 /* CurrentRecipeModelTests.swift */; };
-		B61600000000000000000001 /* RecipeStepPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61600000000000000000001 /* RecipeStepPresentation.swift */; };
-		B61600000000000000000002 /* RecipeStepContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61600000000000000000002 /* RecipeStepContent.swift */; };
+		B61600000000000000000001 /* Bita/Core/DesignSystem/Components/RecipeStepPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61600000000000000000001 /* Bita/Core/DesignSystem/Components/RecipeStepPresentation.swift */; };
+		B61600000000000000000002 /* Bita/Core/DesignSystem/Components/RecipeStepContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61600000000000000000002 /* Bita/Core/DesignSystem/Components/RecipeStepContent.swift */; };
 		B61600000000000000000003 /* RecipeDetailOverview.swift in Sources */ = {isa = PBXBuildFile; fileRef = C61600000000000000000003 /* RecipeDetailOverview.swift */; };
 		B62600000000000000000001 /* WeeklyCalendarDates.swift in Sources */ = {isa = PBXBuildFile; fileRef = C62600000000000000000001 /* WeeklyCalendarDates.swift */; };
 		B62600000000000000000002 /* WeeklyCalendarStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = C62600000000000000000002 /* WeeklyCalendarStrip.swift */; };
@@ -219,6 +203,11 @@
 		B70400000000000000000099 /* ConfirmSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70400000000000000000099 /* ConfirmSheet.swift */; };
 		B7040000000000000000009A /* ProgressiveSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7040000000000000000009A /* ProgressiveSheet.swift */; };
 		B7040000000000000000009B /* ProgressiveSheetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7040000000000000000009B /* ProgressiveSheetTests.swift */; };
+		B70500000000000000000001 /* Bita/App/RootToastCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000001 /* Bita/App/RootToastCenter.swift */; };
+		B70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift */; };
+		B70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift */; };
+		B70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift */; };
+		B70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift */; };
 		B8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift */; };
 		B8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift */; };
 		B8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift */; };
@@ -237,9 +226,18 @@
 		B8A11C09AD324504A123420A /* FlowLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A123420A /* FlowLayout.swift */; };
 		B8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift */; };
 		B8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */; };
+		B8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */; };
 		B8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */; };
 		B8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift */; };
-		B8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */; };
+		B8A408000000000000000001 /* Bita/Features/PhotoCapture/MealMultiCaptureModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000001 /* Bita/Features/PhotoCapture/MealMultiCaptureModel.swift */; };
+		B8A408000000000000000002 /* Bita/Features/PhotoCapture/MealMultiCaptureView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000002 /* Bita/Features/PhotoCapture/MealMultiCaptureView.swift */; };
+		B8A408000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift */; };
+		B8A408000000000000000005 /* Bita/Core/Imaging/MaskSmoothing.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000005 /* Bita/Core/Imaging/MaskSmoothing.swift */; };
+		B8A408000000000000000006 /* Bita/Core/Imaging/ForegroundInstanceScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000006 /* Bita/Core/Imaging/ForegroundInstanceScanner.swift */; };
+		B8A408000000000000000007 /* Bita/Core/Imaging/CutoutGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000007 /* Bita/Core/Imaging/CutoutGate.swift */; };
+		B8A408000000000000000008 /* Bita/Core/Imaging/StickerCutoutPipeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000008 /* Bita/Core/Imaging/StickerCutoutPipeline.swift */; };
+		B8A408000000000000000009 /* BitaTests/MealMultiCaptureCutoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000009 /* BitaTests/MealMultiCaptureCutoutTests.swift */; };
+		B8A408000000000000000010 /* Bita/Features/PhotoCapture/MealDraftReviewOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8A408000000000000000010 /* Bita/Features/PhotoCapture/MealDraftReviewOverlay.swift */; };
 		B92A00000000000000000001 /* MasonryGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92A00000000000000000001 /* MasonryGrid.swift */; };
 		B92A00000000000000000003 /* MasonryLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92A00000000000000000003 /* MasonryLayoutTests.swift */; };
 		B92B00000000000000000001 /* StageTrayScaffold.swift in Sources */ = {isa = PBXBuildFile; fileRef = C92B00000000000000000001 /* StageTrayScaffold.swift */; };
@@ -257,14 +255,16 @@
 		BA6ABB0DA2414335AB92B103 /* LaunchLogo.png in Resources */ = {isa = PBXBuildFile; fileRef = BA6ABB0DA2414335AB92B104 /* LaunchLogo.png */; };
 		BA7C00000000000000000001 /* RecipeStreamProgressParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7C00000000000000000001 /* RecipeStreamProgressParser.swift */; };
 		BA7C00000000000000000002 /* InkBloom.metal in Sources */ = {isa = PBXBuildFile; fileRef = CA7C00000000000000000002 /* InkBloom.metal */; };
-		BA7C00000000000000000003 /* RecipeOrganizingPlateCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7C00000000000000000003 /* RecipeOrganizingPlateCatalog.swift */; };
+		BA7C00000000000000000003 /* Bita/Core/Domain/RecipeOrganizingPlateCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7C00000000000000000003 /* Bita/Core/Domain/RecipeOrganizingPlateCatalog.swift */; };
 		BA7C00000000000000000004 /* RecipeOrganizingCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7C00000000000000000004 /* RecipeOrganizingCardView.swift */; };
-		BA7C00000000000000000005 /* RecipeArtworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7C00000000000000000005 /* RecipeArtworkView.swift */; };
+		BA7C00000000000000000005 /* Bita/Core/DesignSystem/Components/RecipeArtworkView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7C00000000000000000005 /* Bita/Core/DesignSystem/Components/RecipeArtworkView.swift */; };
 		BA7C00000000000000000006 /* RecipeLibraryGenerationCardPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7C00000000000000000006 /* RecipeLibraryGenerationCardPresentation.swift */; };
-		BA7D00000000000000000001 /* RecipeEntryDraftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7D00000000000000000001 /* RecipeEntryDraftStore.swift */; };
+		BA7D00000000000000000001 /* Bita/Core/Data/RecipeEntryDraftStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7D00000000000000000001 /* Bita/Core/Data/RecipeEntryDraftStore.swift */; };
 		BA7D00000000000000000002 /* RecipeCompletionToastView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7D00000000000000000002 /* RecipeCompletionToastView.swift */; };
 		BA7D00000000000000000003 /* RecipeEntryPolishTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7D00000000000000000003 /* RecipeEntryPolishTests.swift */; };
 		BA7D00000000000000000004 /* Bita/Features/MealArchive/MealDetailAnalysisCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA7D00000000000000000004 /* Bita/Features/MealArchive/MealDetailAnalysisCards.swift */; };
+		BA9E00000000000000000000 /* StickerPeelEffect.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA9E00000000000000000000 /* StickerPeelEffect.swift */; };
+		BA9E00000000000000000001 /* StickerPeel.metal in Sources */ = {isa = PBXBuildFile; fileRef = CA9E00000000000000000001 /* StickerPeel.metal */; };
 		BEE0000000000000000000A2 /* RecipeEditing.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE0000000000000000000A2 /* RecipeEditing.swift */; };
 		BEE0000000000000000000A3 /* RecipeDetailViewModel+Editing.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE0000000000000000000A3 /* RecipeDetailViewModel+Editing.swift */; };
 		BEE0000000000000000000A4 /* RecipeEditingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEE0000000000000000000A4 /* RecipeEditingTests.swift */; };
@@ -273,13 +273,13 @@
 		C1AFC13DEB6B40599B6B9BD7 /* Bita/Core/Sync/MealAnalysisJobCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE975CB2551F41B6ABF0379D /* Bita/Core/Sync/MealAnalysisJobCoordinator.swift */; };
 		CC871DB9A64B45ADA6127411 /* ServerMealEditJobTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC871DB9A64B45ADA6127412 /* ServerMealEditJobTests.swift */; };
 		D809AB988BE149D78272756B /* ServerMealAnalysisJobTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E41FB814F3B744B88CABE5ED /* ServerMealAnalysisJobTests.swift */; };
+		DE8400000000000000000000 /* AccountDeletionView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000001 /* AccountDeletionView.swift */; };
+		DE8400000000000000000003 /* AccountDeletionAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000002 /* AccountDeletionAPI.swift */; };
+		DE8400000000000000000005 /* Bita/Core/Data/AccountDeletionCleanup.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000004 /* Bita/Core/Data/AccountDeletionCleanup.swift */; };
+		DE8400000000000000000007 /* DeletionNetworkTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000006 /* DeletionNetworkTests.swift */; };
+		DE8400000000000000000009 /* DeletionCleanupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE8400000000000000000008 /* DeletionCleanupTests.swift */; };
 		DF6647158DF84EA78AE72047 /* MealJobAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD895FD0F52B447B8683A0F8 /* MealJobAPI.swift */; };
 		E45AF0061EC04C6E85B62C02 /* SyncRecoveryAPIContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E45AF0061EC04C6E85B62C01 /* SyncRecoveryAPIContractTests.swift */; };
-		B70500000000000000000001 /* Bita/App/RootToastCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000001 /* Bita/App/RootToastCenter.swift */; };
-		B70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift */; };
-		B70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift */; };
-		B70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift */; };
-		B70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -321,31 +321,16 @@
 		ABFFBE66CEB2483B89AC50F4 /* MealTimezoneAndMetadataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealTimezoneAndMetadataTests.swift; sourceTree = "<group>"; };
 		AE1400000000000000000002 /* AuthSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSessionStore.swift; sourceTree = "<group>"; };
 		AE1400000000000000000004 /* SessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCoordinator.swift; sourceTree = "<group>"; };
-		AE8300000000000000000004 /* AppleSignInCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInCoordinator.swift; sourceTree = "<group>"; };
-		AE7300000000000000000001 /* PushDeviceAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushDeviceAPI.swift; sourceTree = "<group>"; };
-		AE7300000000000000000003 /* PushNotificationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationCoordinator.swift; sourceTree = "<group>"; };
-		AE7300000000000000000005 /* AppPushDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPushDelegate.swift; sourceTree = "<group>"; };
-		AE7300000000000000000007 /* NotificationPrePromptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationPrePromptSheet.swift; sourceTree = "<group>"; };
-		AE7300000000000000000009 /* PushNotificationCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationCoordinatorTests.swift; sourceTree = "<group>"; };
 		AE1400000000000000000006 /* BackendAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendAPIClient.swift; sourceTree = "<group>"; };
-		DE8400000000000000000002 /* AccountDeletionAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionAPI.swift; sourceTree = "<group>"; };
 		AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleFlightTokenRefresher.swift; sourceTree = "<group>"; };
 		AE140000000000000000000A /* BootCheckingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BootCheckingView.swift; sourceTree = "<group>"; };
 		AE140000000000000000000C /* DevLoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DevLoginView.swift; sourceTree = "<group>"; };
 		AE140000000000000000000E /* LoginView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoginView.swift; sourceTree = "<group>"; };
 		AE1400000000000000000010 /* AuthAlerts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthAlerts.swift; sourceTree = "<group>"; };
-		AE8800000000000000000001 /* OnboardingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingStore.swift; sourceTree = "<group>"; };
-		AE8800000000000000000002 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
-		AE8800000000000000000003 /* OnboardingMicroDemos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingMicroDemos.swift; sourceTree = "<group>"; };
-		AE8800000000000000000005 /* OnboardingFlowDemos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlowDemos.swift; sourceTree = "<group>"; };
-		AE8800000000000000000004 /* OnboardingStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingStoreTests.swift; sourceTree = "<group>"; };
 		AE1400000000000000000012 /* Info-Debug.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Debug.plist"; sourceTree = "<group>"; };
 		AE1400000000000000000014 /* AuthSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AuthSessionTests.swift; sourceTree = "<group>"; };
-		DE8400000000000000000008 /* DeletionCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletionCleanupTests.swift; sourceTree = "<group>"; };
-		DE8400000000000000000006 /* DeletionNetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletionNetworkTests.swift; sourceTree = "<group>"; };
 		AE1500000000000000000001 /* AccountDataIsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDataIsolationTests.swift; sourceTree = "<group>"; };
 		AE1500000000000000000003 /* Bita/Core/Data/AccountDataIsolation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/AccountDataIsolation.swift; sourceTree = SOURCE_ROOT; };
-		DE8400000000000000000004 /* Bita/Core/Data/AccountDeletionCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/AccountDeletionCleanup.swift; sourceTree = SOURCE_ROOT; };
 		AE2400000000000000000011 /* RecipeJobAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeJobAPI.swift; sourceTree = "<group>"; };
 		AE2400000000000000000021 /* ActiveRecipeJobStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveRecipeJobStore.swift; sourceTree = "<group>"; };
 		AE2400000000000000000031 /* ServerRecipeMapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerRecipeMapper.swift; sourceTree = "<group>"; };
@@ -384,6 +369,17 @@
 		AE6600000000000000000007 /* Story66MediaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Story66MediaTests.swift; sourceTree = "<group>"; };
 		AE6600000000000000000008 /* RecipeSyncTests+MediaAndRecovery.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecipeSyncTests+MediaAndRecovery.swift"; sourceTree = "<group>"; };
 		AE6600000000000000000009 /* RecipePresentationAndCookingListTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipePresentationAndCookingListTests.swift; sourceTree = "<group>"; };
+		AE7300000000000000000001 /* PushDeviceAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushDeviceAPI.swift; sourceTree = "<group>"; };
+		AE7300000000000000000003 /* PushNotificationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationCoordinator.swift; sourceTree = "<group>"; };
+		AE7300000000000000000005 /* AppPushDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppPushDelegate.swift; sourceTree = "<group>"; };
+		AE7300000000000000000007 /* NotificationPrePromptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationPrePromptSheet.swift; sourceTree = "<group>"; };
+		AE7300000000000000000009 /* PushNotificationCoordinatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushNotificationCoordinatorTests.swift; sourceTree = "<group>"; };
+		AE8300000000000000000004 /* AppleSignInCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleSignInCoordinator.swift; sourceTree = "<group>"; };
+		AE8800000000000000000001 /* OnboardingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingStore.swift; sourceTree = "<group>"; };
+		AE8800000000000000000002 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		AE8800000000000000000003 /* OnboardingMicroDemos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingMicroDemos.swift; sourceTree = "<group>"; };
+		AE8800000000000000000004 /* OnboardingStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingStoreTests.swift; sourceTree = "<group>"; };
+		AE8800000000000000000005 /* OnboardingFlowDemos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingFlowDemos.swift; sourceTree = "<group>"; };
 		AE9900000000000000000001 /* Bita/Core/Data/AccountPendingChangesCounter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/AccountPendingChangesCounter.swift; sourceTree = SOURCE_ROOT; };
 		AE9900000000000000000003 /* PendingSyncChangesBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PendingSyncChangesBanner.swift; sourceTree = "<group>"; };
 		AF99774B25FD4CC3AD91B36C /* Bita/Core/Domain/MealLocalDateFormatter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Domain/MealLocalDateFormatter.swift; sourceTree = SOURCE_ROOT; };
@@ -429,7 +425,6 @@
 		C00000000000000000000037 /* MockRecipeDraftGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockRecipeDraftGenerator.swift; sourceTree = "<group>"; };
 		C00000000000000000000038 /* AIJSONResponse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIJSONResponse.swift; sourceTree = "<group>"; };
 		C00000000000000000000042 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
-		DE8400000000000000000001 /* AccountDeletionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionView.swift; sourceTree = "<group>"; };
 		C00000000000000000000043 /* RecipeEntryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeEntryViewModel.swift; sourceTree = "<group>"; };
 		C00000000000000000000044 /* RecipeEntryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeEntryView.swift; sourceTree = "<group>"; };
 		C00000000000000000000045 /* Recipe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recipe.swift; sourceTree = "<group>"; };
@@ -446,26 +441,15 @@
 		C00000000000000000000057 /* CookingListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingListView.swift; sourceTree = "<group>"; };
 		C00000000000000000000058 /* ToolbarIconButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarIconButton.swift; sourceTree = "<group>"; };
 		C00000000000000000000059 /* LocalImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalImageView.swift; sourceTree = "<group>"; };
-		CA9E00000000000000000001 /* StickerPeel.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = StickerPeel.metal; sourceTree = "<group>"; };
-		CA9E00000000000000000000 /* StickerPeelEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickerPeelEffect.swift; sourceTree = "<group>"; };
 		C00000000000000000000060 /* NavigationBackdrop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationBackdrop.swift; sourceTree = "<group>"; };
 		C00000000000000000000061 /* CircularNavigationControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CircularNavigationControl.swift; sourceTree = "<group>"; };
-		C0FADE000000000000000061 /* ZoomTransition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomTransition.swift; sourceTree = "<group>"; };
 		C00000000000000000000062 /* UINavigationController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UINavigationController.swift; sourceTree = "<group>"; };
 		C00000000000000000000063 /* RecipeGenerationTask.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeGenerationTask.swift; sourceTree = "<group>"; };
 		C00000000000000000000064 /* RecipeGenerationTaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeGenerationTaskStore.swift; sourceTree = "<group>"; };
 		C00000000000000000000065 /* RecipeBackgroundActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeBackgroundActivity.swift; sourceTree = "<group>"; };
 		C00000000000000000000066 /* RecipeGenerationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeGenerationCoordinator.swift; sourceTree = "<group>"; };
+		C0FADE000000000000000061 /* ZoomTransition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomTransition.swift; sourceTree = "<group>"; };
 		C10000000000000000000001 /* Bita/Features/PhotoCapture/PhotoCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureView.swift; sourceTree = SOURCE_ROOT; };
-		C8A408000000000000000001 /* Bita/Features/PhotoCapture/MealMultiCaptureModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/MealMultiCaptureModel.swift; sourceTree = SOURCE_ROOT; };
-		C8A408000000000000000002 /* Bita/Features/PhotoCapture/MealMultiCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/MealMultiCaptureView.swift; sourceTree = SOURCE_ROOT; };
-		C8A408000000000000000010 /* Bita/Features/PhotoCapture/MealDraftReviewOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/MealDraftReviewOverlay.swift; sourceTree = SOURCE_ROOT; };
-		C8A408000000000000000005 /* Bita/Core/Imaging/MaskSmoothing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/MaskSmoothing.swift; sourceTree = SOURCE_ROOT; };
-		C8A408000000000000000006 /* Bita/Core/Imaging/ForegroundInstanceScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/ForegroundInstanceScanner.swift; sourceTree = SOURCE_ROOT; };
-		C8A408000000000000000007 /* Bita/Core/Imaging/CutoutGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/CutoutGate.swift; sourceTree = SOURCE_ROOT; };
-		C8A408000000000000000008 /* Bita/Core/Imaging/StickerCutoutPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/StickerCutoutPipeline.swift; sourceTree = SOURCE_ROOT; };
-		C8A408000000000000000009 /* BitaTests/MealMultiCaptureCutoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BitaTests/MealMultiCaptureCutoutTests.swift; sourceTree = SOURCE_ROOT; };
-		C8A408000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift"; sourceTree = SOURCE_ROOT; };
 		C10000000000000000000002 /* Bita/Features/PhotoCapture/PhotoCaptureService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureService.swift; sourceTree = SOURCE_ROOT; };
 		C10000000000000000000003 /* Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureViewModel.swift; sourceTree = SOURCE_ROOT; };
 		C10000000000000000000004 /* Bita/Features/PhotoCapture/CameraPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/CameraPreview.swift; sourceTree = SOURCE_ROOT; };
@@ -497,8 +481,8 @@
 		C50000000000000000000001 /* PaperTextureBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaperTextureBackground.swift; sourceTree = "<group>"; };
 		C61400000000000000000001 /* CurrentRecipeFixtures.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentRecipeFixtures.swift; sourceTree = "<group>"; };
 		C61400000000000000000004 /* CurrentRecipeModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CurrentRecipeModelTests.swift; sourceTree = "<group>"; };
-		C61600000000000000000001 /* RecipeStepPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/RecipeStepPresentation.swift; sourceTree = SOURCE_ROOT; };
-		C61600000000000000000002 /* RecipeStepContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/RecipeStepContent.swift; sourceTree = SOURCE_ROOT; };
+		C61600000000000000000001 /* Bita/Core/DesignSystem/Components/RecipeStepPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/RecipeStepPresentation.swift; sourceTree = SOURCE_ROOT; };
+		C61600000000000000000002 /* Bita/Core/DesignSystem/Components/RecipeStepContent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/RecipeStepContent.swift; sourceTree = SOURCE_ROOT; };
 		C61600000000000000000003 /* RecipeDetailOverview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeDetailOverview.swift; sourceTree = "<group>"; };
 		C62600000000000000000001 /* WeeklyCalendarDates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyCalendarDates.swift; sourceTree = "<group>"; };
 		C62600000000000000000002 /* WeeklyCalendarStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyCalendarStrip.swift; sourceTree = "<group>"; };
@@ -518,6 +502,11 @@
 		C70400000000000000000099 /* ConfirmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfirmSheet.swift; sourceTree = "<group>"; };
 		C7040000000000000000009A /* ProgressiveSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressiveSheet.swift; sourceTree = "<group>"; };
 		C7040000000000000000009B /* ProgressiveSheetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressiveSheetTests.swift; sourceTree = "<group>"; };
+		C70500000000000000000001 /* Bita/App/RootToastCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/App/RootToastCenter.swift; sourceTree = SOURCE_ROOT; };
+		C70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/App/RootPushRouteHandler.swift; sourceTree = SOURCE_ROOT; };
+		C70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealArchiveStickerViews.swift; sourceTree = SOURCE_ROOT; };
+		C70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift; sourceTree = SOURCE_ROOT; };
+		C70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/MealMediaFileStore.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234001 /* Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureCanvas.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234002 /* Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/PhotoCaptureViewSupport.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1234101 /* Bita/Core/Imaging/FoodMaskCleaner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/FoodMaskCleaner.swift; sourceTree = SOURCE_ROOT; };
@@ -536,9 +525,18 @@
 		C8A11C09AD324504A123420A /* FlowLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowLayout.swift; sourceTree = "<group>"; };
 		C8A11C09AD324504A1239901 /* Bita/Features/MealArchive/MealBalanceModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealBalanceModels.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239903 /* Bita/Features/MealArchive/MealBalanceSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealBalanceSheetView.swift; sourceTree = SOURCE_ROOT; };
+		C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealBalanceAggregatorTests.swift; sourceTree = "<group>"; };
 		C8A11C09AD324504A1239905 /* Bita/Features/MealArchive/MealPegboardSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealPegboardSupport.swift; sourceTree = SOURCE_ROOT; };
 		C8A11C09AD324504A1239906 /* Bita/Features/MealArchive/MealIndexTabsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealIndexTabsView.swift; sourceTree = SOURCE_ROOT; };
-		C8A11C09AD324504A1239904 /* MealBalanceAggregatorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealBalanceAggregatorTests.swift; sourceTree = "<group>"; };
+		C8A408000000000000000001 /* Bita/Features/PhotoCapture/MealMultiCaptureModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/MealMultiCaptureModel.swift; sourceTree = SOURCE_ROOT; };
+		C8A408000000000000000002 /* Bita/Features/PhotoCapture/MealMultiCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/MealMultiCaptureView.swift; sourceTree = SOURCE_ROOT; };
+		C8A408000000000000000004 /* Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Bita/Features/MealArchive/MealArchiveViewModel+BatchSubmit.swift"; sourceTree = SOURCE_ROOT; };
+		C8A408000000000000000005 /* Bita/Core/Imaging/MaskSmoothing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/MaskSmoothing.swift; sourceTree = SOURCE_ROOT; };
+		C8A408000000000000000006 /* Bita/Core/Imaging/ForegroundInstanceScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/ForegroundInstanceScanner.swift; sourceTree = SOURCE_ROOT; };
+		C8A408000000000000000007 /* Bita/Core/Imaging/CutoutGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/CutoutGate.swift; sourceTree = SOURCE_ROOT; };
+		C8A408000000000000000008 /* Bita/Core/Imaging/StickerCutoutPipeline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Imaging/StickerCutoutPipeline.swift; sourceTree = SOURCE_ROOT; };
+		C8A408000000000000000009 /* BitaTests/MealMultiCaptureCutoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BitaTests/MealMultiCaptureCutoutTests.swift; sourceTree = SOURCE_ROOT; };
+		C8A408000000000000000010 /* Bita/Features/PhotoCapture/MealDraftReviewOverlay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/PhotoCapture/MealDraftReviewOverlay.swift; sourceTree = SOURCE_ROOT; };
 		C92A00000000000000000001 /* MasonryGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasonryGrid.swift; sourceTree = "<group>"; };
 		C92A00000000000000000003 /* MasonryLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MasonryLayoutTests.swift; sourceTree = "<group>"; };
 		C92B00000000000000000001 /* StageTrayScaffold.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StageTrayScaffold.swift; sourceTree = "<group>"; };
@@ -554,29 +552,31 @@
 		CA1100000000000000000024 /* MealEditAITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealEditAITests.swift; sourceTree = "<group>"; };
 		CA7C00000000000000000001 /* RecipeStreamProgressParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeStreamProgressParser.swift; sourceTree = "<group>"; };
 		CA7C00000000000000000002 /* InkBloom.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = InkBloom.metal; sourceTree = "<group>"; };
-		CA7C00000000000000000003 /* RecipeOrganizingPlateCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Domain/RecipeOrganizingPlateCatalog.swift; sourceTree = SOURCE_ROOT; };
+		CA7C00000000000000000003 /* Bita/Core/Domain/RecipeOrganizingPlateCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Domain/RecipeOrganizingPlateCatalog.swift; sourceTree = SOURCE_ROOT; };
 		CA7C00000000000000000004 /* RecipeOrganizingCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeOrganizingCardView.swift; sourceTree = "<group>"; };
-		CA7C00000000000000000005 /* RecipeArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/RecipeArtworkView.swift; sourceTree = SOURCE_ROOT; };
+		CA7C00000000000000000005 /* Bita/Core/DesignSystem/Components/RecipeArtworkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/DesignSystem/Components/RecipeArtworkView.swift; sourceTree = SOURCE_ROOT; };
 		CA7C00000000000000000006 /* RecipeLibraryGenerationCardPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeLibraryGenerationCardPresentation.swift; sourceTree = "<group>"; };
-		CA7D00000000000000000001 /* RecipeEntryDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/RecipeEntryDraftStore.swift; sourceTree = SOURCE_ROOT; };
+		CA7D00000000000000000001 /* Bita/Core/Data/RecipeEntryDraftStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/RecipeEntryDraftStore.swift; sourceTree = SOURCE_ROOT; };
 		CA7D00000000000000000002 /* RecipeCompletionToastView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeCompletionToastView.swift; sourceTree = "<group>"; };
 		CA7D00000000000000000003 /* RecipeEntryPolishTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeEntryPolishTests.swift; sourceTree = "<group>"; };
 		CA7D00000000000000000004 /* Bita/Features/MealArchive/MealDetailAnalysisCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealDetailAnalysisCards.swift; sourceTree = SOURCE_ROOT; };
+		CA9E00000000000000000000 /* StickerPeelEffect.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StickerPeelEffect.swift; sourceTree = "<group>"; };
+		CA9E00000000000000000001 /* StickerPeel.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = StickerPeel.metal; sourceTree = "<group>"; };
 		CC871DB9A64B45ADA6127412 /* ServerMealEditJobTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerMealEditJobTests.swift; sourceTree = "<group>"; };
 		CEE0000000000000000000A2 /* RecipeEditing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeEditing.swift; sourceTree = "<group>"; };
 		CEE0000000000000000000A3 /* RecipeDetailViewModel+Editing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "RecipeDetailViewModel+Editing.swift"; sourceTree = "<group>"; };
 		CEE0000000000000000000A4 /* RecipeEditingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeEditingTests.swift; sourceTree = "<group>"; };
 		CEE0000000000000000000A6 /* RecipeUseAmountSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeUseAmountSheet.swift; sourceTree = "<group>"; };
 		CEE0000000000000000000A7 /* RecipeDetailEditingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeDetailEditingUITests.swift; sourceTree = "<group>"; };
+		DE8400000000000000000001 /* AccountDeletionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionView.swift; sourceTree = "<group>"; };
+		DE8400000000000000000002 /* AccountDeletionAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccountDeletionAPI.swift; sourceTree = "<group>"; };
+		DE8400000000000000000004 /* Bita/Core/Data/AccountDeletionCleanup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/AccountDeletionCleanup.swift; sourceTree = SOURCE_ROOT; };
+		DE8400000000000000000006 /* DeletionNetworkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletionNetworkTests.swift; sourceTree = "<group>"; };
+		DE8400000000000000000008 /* DeletionCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeletionCleanupTests.swift; sourceTree = "<group>"; };
 		E41FB814F3B744B88CABE5ED /* ServerMealAnalysisJobTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerMealAnalysisJobTests.swift; sourceTree = "<group>"; };
 		E45AF0061EC04C6E85B62C01 /* SyncRecoveryAPIContractTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncRecoveryAPIContractTests.swift; sourceTree = "<group>"; };
 		ECE2B3218B674C28B41E2DF9 /* Bita/Core/Data/ActiveMealJobStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/ActiveMealJobStore.swift; sourceTree = SOURCE_ROOT; };
 		EE975CB2551F41B6ABF0379D /* Bita/Core/Sync/MealAnalysisJobCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Sync/MealAnalysisJobCoordinator.swift; sourceTree = SOURCE_ROOT; };
-		C70500000000000000000001 /* Bita/App/RootToastCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/App/RootToastCenter.swift; sourceTree = SOURCE_ROOT; };
-		C70500000000000000000002 /* Bita/App/RootPushRouteHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/App/RootPushRouteHandler.swift; sourceTree = SOURCE_ROOT; };
-		C70500000000000000000003 /* Bita/Features/MealArchive/MealArchiveStickerViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/MealArchive/MealArchiveStickerViews.swift; sourceTree = SOURCE_ROOT; };
-		C70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift; sourceTree = SOURCE_ROOT; };
-		C70500000000000000000005 /* Bita/Core/Data/MealMediaFileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Bita/Core/Data/MealMediaFileStore.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -987,7 +987,7 @@
 			children = (
 				C00000000000000000000043 /* RecipeEntryViewModel.swift */,
 				C00000000000000000000044 /* RecipeEntryView.swift */,
-				CA7D00000000000000000001 /* RecipeEntryDraftStore.swift */,
+				CA7D00000000000000000001 /* Bita/Core/Data/RecipeEntryDraftStore.swift */,
 				91E2E00817B44B988ABFE202 /* RecipeSourceValidation.swift */,
 				C00000000000000000000066 /* RecipeGenerationCoordinator.swift */,
 				CA7C00000000000000000001 /* RecipeStreamProgressParser.swift */,
@@ -1028,9 +1028,9 @@
 				C00000000000000000000050 /* RecipeLibraryView.swift */,
 				C70500000000000000000004 /* Bita/Features/RecipeLibrary/RecipeLibraryMasonryView.swift */,
 				CA7C00000000000000000006 /* RecipeLibraryGenerationCardPresentation.swift */,
-				CA7C00000000000000000005 /* RecipeArtworkView.swift */,
+				CA7C00000000000000000005 /* Bita/Core/DesignSystem/Components/RecipeArtworkView.swift */,
 				CA7C00000000000000000004 /* RecipeOrganizingCardView.swift */,
-				CA7C00000000000000000003 /* RecipeOrganizingPlateCatalog.swift */,
+				CA7C00000000000000000003 /* Bita/Core/Domain/RecipeOrganizingPlateCatalog.swift */,
 				CA7C00000000000000000002 /* InkBloom.metal */,
 			);
 			path = RecipeLibrary;
@@ -1047,8 +1047,8 @@
 				C92C00000000000000000001 /* RecipeDetailHero.swift */,
 				C92C00000000000000000002 /* RecipeDetailSections.swift */,
 				C61600000000000000000003 /* RecipeDetailOverview.swift */,
-				C61600000000000000000002 /* RecipeStepContent.swift */,
-				C61600000000000000000001 /* RecipeStepPresentation.swift */,
+				C61600000000000000000002 /* Bita/Core/DesignSystem/Components/RecipeStepContent.swift */,
+				C61600000000000000000001 /* Bita/Core/DesignSystem/Components/RecipeStepPresentation.swift */,
 				C20000000000000000000001 /* RecipeCookingFlight.swift */,
 			);
 			path = RecipeDetail;
@@ -1159,17 +1159,6 @@
 			path = Auth;
 			sourceTree = "<group>";
 		};
-		AE8800000000000000000034 /* Onboarding */ = {
-			isa = PBXGroup;
-			children = (
-				AE8800000000000000000001 /* OnboardingStore.swift */,
-				AE8800000000000000000002 /* OnboardingView.swift */,
-				AE8800000000000000000003 /* OnboardingMicroDemos.swift */,
-				AE8800000000000000000005 /* OnboardingFlowDemos.swift */,
-			);
-			path = Onboarding;
-			sourceTree = "<group>";
-		};
 		AE4400000000000000000200 /* Media */ = {
 			isa = PBXGroup;
 			children = (
@@ -1183,6 +1172,17 @@
 				AE4400000000000000000008 /* MediaDownloadCoordinator.swift */,
 			);
 			path = Media;
+			sourceTree = "<group>";
+		};
+		AE8800000000000000000034 /* Onboarding */ = {
+			isa = PBXGroup;
+			children = (
+				AE8800000000000000000001 /* OnboardingStore.swift */,
+				AE8800000000000000000002 /* OnboardingView.swift */,
+				AE8800000000000000000003 /* OnboardingMicroDemos.swift */,
+				AE8800000000000000000005 /* OnboardingFlowDemos.swift */,
+			);
+			path = Onboarding;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -1421,15 +1421,15 @@
 				DE8400000000000000000000 /* AccountDeletionView.swift in Sources */,
 				B00000000000000000000037 /* RecipeEntryViewModel.swift in Sources */,
 				B00000000000000000000038 /* RecipeEntryView.swift in Sources */,
-				BA7D00000000000000000001 /* RecipeEntryDraftStore.swift in Sources */,
+				BA7D00000000000000000001 /* Bita/Core/Data/RecipeEntryDraftStore.swift in Sources */,
 				91E2E00817B44B988ABFE201 /* RecipeSourceValidation.swift in Sources */,
 				B00000000000000000000043 /* RecipeLibraryViewModel.swift in Sources */,
 				A63F91000000000000000002 /* RecipeLibraryRowCard.swift in Sources */,
 				B00000000000000000000044 /* RecipeLibraryView.swift in Sources */,
 				BA7C00000000000000000006 /* RecipeLibraryGenerationCardPresentation.swift in Sources */,
-				BA7C00000000000000000005 /* RecipeArtworkView.swift in Sources */,
+				BA7C00000000000000000005 /* Bita/Core/DesignSystem/Components/RecipeArtworkView.swift in Sources */,
 				BA7C00000000000000000004 /* RecipeOrganizingCardView.swift in Sources */,
-				BA7C00000000000000000003 /* RecipeOrganizingPlateCatalog.swift in Sources */,
+				BA7C00000000000000000003 /* Bita/Core/Domain/RecipeOrganizingPlateCatalog.swift in Sources */,
 				BA7C00000000000000000002 /* InkBloom.metal in Sources */,
 				B00000000000000000000045 /* RecipeDetailViewModel.swift in Sources */,
 				AE6100000000000000000105 /* RecipeMealRecorder.swift in Sources */,
@@ -1438,8 +1438,8 @@
 				B61600000000000000000003 /* RecipeDetailOverview.swift in Sources */,
 				B92C00000000000000000001 /* RecipeDetailHero.swift in Sources */,
 				B92C00000000000000000002 /* RecipeDetailSections.swift in Sources */,
-				B61600000000000000000002 /* RecipeStepContent.swift in Sources */,
-				B61600000000000000000001 /* RecipeStepPresentation.swift in Sources */,
+				B61600000000000000000002 /* Bita/Core/DesignSystem/Components/RecipeStepContent.swift in Sources */,
+				B61600000000000000000001 /* Bita/Core/DesignSystem/Components/RecipeStepPresentation.swift in Sources */,
 				B00000000000000000000046 /* RecipeDetailView.swift in Sources */,
 				B20000000000000000000001 /* RecipeCookingFlight.swift in Sources */,
 				B30000000000000000000001 /* Bita/Core/Domain/PlateSelection.swift in Sources */,
@@ -1671,6 +1671,8 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = 95J84WS55Z;
+				DEV_BACKEND_HOST = 192.168.1.148;
+				DEV_BACKEND_PORT = 8000;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Bita/Resources/Info-Debug.plist";
@@ -1695,8 +1697,6 @@
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
-				DEV_BACKEND_HOST = 127.0.0.1;
-				DEV_BACKEND_PORT = 8000;
 			};
 			name = Debug;
 		};

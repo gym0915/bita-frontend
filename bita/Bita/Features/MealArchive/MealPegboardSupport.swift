@@ -169,10 +169,40 @@ enum MealWallLayoutEngine {
         return usable / 3
     }
 
-    /// 盘图边长：比原双列缩小一圈，390pt 屏幕约 102pt。
+    /// 盘图边长：比原双列缩小一圈，390pt 屏幕约 104pt。
     static func plateSide(for boardWidth: CGFloat) -> CGFloat {
         let slot = slotWidth(for: boardWidth)
         return min(104, max(82, floor(slot - 16)))
+    }
+
+    /// 洞洞墙「盘图优先」视觉层级：盘图突出为主角，原图贴纸与未选盘 Vision 抠图适当收敛避免抢镜。
+    enum ArtworkVisualTier: Equatable {
+        case plated
+        case originalSticker
+        case visionCutout
+
+        var sideMultiplier: CGFloat {
+            switch self {
+            case .plated: 1.02
+            case .originalSticker: 0.86
+            case .visionCutout: 0.84
+            }
+        }
+    }
+
+    static func artworkTier(for photo: MealPhoto, landing: PhotoLanding? = nil) -> ArtworkVisualTier {
+        if photo.platedArtwork != nil { return .plated }
+        if photo.showsOriginalSticker || (landing?.id == photo.id && landing?.usesOriginal == true) {
+            return .originalSticker
+        }
+        if photo.snapshot?.source == .recipe && photo.displayImageURL == nil {
+            return .plated
+        }
+        return .visionCutout
+    }
+
+    static func artworkSide(for photo: MealPhoto, landing: PhotoLanding? = nil, plateSide: CGFloat) -> CGFloat {
+        (plateSide * artworkTier(for: photo, landing: landing).sideMultiplier).rounded(.toNearestOrAwayFromZero)
     }
 
     /// 行距（包含盘图 + 模切菜名标签 + 适度留白）。

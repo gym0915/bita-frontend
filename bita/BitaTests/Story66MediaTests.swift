@@ -137,7 +137,9 @@ struct Story66MediaTests {
             return Array(UnsafeBufferPointer(start: bytes + offset, count: 4))
         }
         let center = pixel(x: bitmap.width / 2, y: bitmap.height / 2)
-        let paper = pixel(x: 29, y: bitmap.height / 2)
+        // 紧致裁切后左边缘为 3px 透明安全边距，紧接着是模切白纸边。
+        let paperX = AlphaTightCropper.defaultMargin + 3
+        let paper = pixel(x: paperX, y: bitmap.height / 2)
         let corner = pixel(x: 0, y: 0)
         #expect(center[0] < 10 && center[2] > 245 && center[3] == 255)
         #expect(paper[0] > 245 && paper[1] > 245 && paper[3] == 255)
@@ -145,6 +147,29 @@ struct Story66MediaTests {
         let centerColumn = (0..<bitmap.height).map { pixel(x: bitmap.width / 2, y: $0) }
         #expect(centerColumn.first?[3] == 0)
         #expect(centerColumn.last?[3] == 0)
+    }
+
+    @Test func allStickerExportsShareTightTrimmedGeometryAndAreIdempotent() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = false
+        let subject = UIGraphicsImageRenderer(size: CGSize(width: 160, height: 160), format: format).image { ctx in
+            UIColor.systemOrange.setFill()
+            ctx.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: 160, height: 160))
+        }
+        let source = try #require(subject.cgImage)
+
+        let platedSticker = try DieCutStickerRenderer.renderTightlyTrimmedSticker(source, appearance: .foodDieCut)
+        let originalSticker = try DieCutStickerRenderer.renderOriginalPhoto(source)
+        let multiCaptureSticker = try #require(MealMultiCaptureViewModel.renderTightSticker(from: source)?.cgImage)
+
+        for export in [platedSticker, originalSticker, multiCaptureSticker] {
+            let recropped = AlphaTightCropper.crop(export)
+            #expect(recropped.width == export.width)
+            #expect(recropped.height == export.height)
+        }
+        #expect(platedSticker.width == multiCaptureSticker.width)
+        #expect(platedSticker.height == multiCaptureSticker.height)
     }
 
     @Test func encodedEdibleDownloadsOnceAndKeepsItsMIMEAndHash() async throws {

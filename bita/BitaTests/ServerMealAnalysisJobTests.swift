@@ -180,8 +180,9 @@ struct ServerMealAnalysisJobTests {
             }
             return bytes
         }
-        #expect(try pixel(in: foreground, x: 14, y: 14)[3] == 0)
-        let paper = try pixel(in: image, x: 11, y: 50)
+        let pad = Int((size.width * StickerStyle.paddingFraction).rounded())
+        #expect(try pixel(in: foreground, x: CGFloat(pad + 1), y: CGFloat(pad + 1))[3] == 0)
+        let paper = try pixel(in: image, x: CGFloat(max(1, pad - 2)), y: 50)
         #expect(paper[0] >= 250 && paper[1] >= 250 && paper[2] >= 250 && paper[3] == 255)
         #expect(try pixel(in: image, x: 50, y: 50) == [0, 0, 255, 255])
     }
