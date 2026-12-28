@@ -354,8 +354,7 @@ extension MealArchiveViewModel {
     }
 
     func save(_ result: PhotoCaptureResult, date: Date, language: String) async throws {
-        let calendar = Calendar.autoupdatingCurrent
-        AppLogger.info(.mealArchive, "确认保存 id=\(result.id) 食记日期=\(AppLogger.dateDescription(date, calendar: calendar)) 时区=\(calendar.timeZone.identifier)")
+        AppLogger.info(.mealArchive, "step=capture.confirm mealId=\(result.id) batch=false")
         if result.usesOriginalDisplay {
             try await saveImmediately(result, date: date)
             startAnalysis(result)

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖拍照状态、相机画面、主体轮廓和 StickerView。审核贴纸按拍摄 ID 缓存。
+ * [INPUT]: 依赖 PhotoReviewLayout 的全局预览框、拍照状态、相机画面、主体轮廓和 StickerView。审核贴纸按拍摄 ID 缓存。
  * [OUTPUT]: 提供照片审核画布与主体交接位置。
  * [POS]: 提取前显示原图。提取后可在原图与主体贴纸间切换。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -8,6 +8,7 @@ import SwiftUI
 
 /// 镜头照片保持在上方取景区域；主体展示使用全屏坐标。
 struct PhotoCaptureCanvas: View {
+    let reviewFrame: CGRect
     let viewModel: PhotoCaptureViewModel
     let landingNamespace: Namespace.ID?
     var hidesHandedOffImage = false
@@ -56,7 +57,8 @@ struct PhotoCaptureCanvas: View {
                         .accessibilityHidden(true)
                 }
                 if let result = viewModel.result, let image = viewModel.workingPreviewImage {
-                    photoLayers(result: result, image: image, size: geometry.size)
+                    photoLayers(result: result, image: image, size: geometry.size,
+                                target: reviewFrame.offsetBy(dx: -geometry.frame(in: .global).minX, dy: -geometry.frame(in: .global).minY))
                 } else if let image = viewModel.frozenPreviewImage {
                     Image(uiImage: image).resizable().scaledToFill()
                         .frame(width: geometry.size.width, height: previewHeight)
@@ -102,9 +104,9 @@ struct PhotoCaptureCanvas: View {
     }
 
     @ViewBuilder
-    private func photoLayers(result: PhotoCaptureResult, image: UIImage, size: CGSize) -> some View {
+    private func photoLayers(result: PhotoCaptureResult, image: UIImage, size: CGSize, target: CGRect) -> some View {
         if showsOriginal, result.subject == nil {
-            let frame = photoFrame(imageSize: image.size, in: size)
+            let frame = target
             StickerView.photo(image, cacheKey: "capture-original-\(result.id)")
                 .frame(width: frame.width, height: frame.height)
                 .position(x: frame.midX, y: frame.midY)
@@ -126,24 +128,21 @@ struct PhotoCaptureCanvas: View {
                 let sourceSize = CGSize(width: layout.canvas.width * scale, height: layout.canvas.height * scale)
                 let sourceCenter = CGPoint(x: photoFrame.minX + layout.crop.midX * scale,
                                            y: photoFrame.minY + layout.crop.midY * scale)
-                let targetSize = FoodImageSize.large.dimensions(in: size)
+                let targetSize = target.size
                 let targetScale = min(targetSize.width / layout.canvas.width, targetSize.height / layout.canvas.height)
-                let targetHeight = targetSize.height
-                let targetCenter = CGPoint(x: size.width / 2,
-                                           y: 54 + AppSpacing.large * 2 + 20 + targetHeight / 2)
+                let targetCenter = CGPoint(x: target.midX, y: target.midY)
                 let reviewing = viewModel.reviewPhase == .review
-                FoodImageView(size: .large, available: size) {
-                    ZStack {
+                ZStack {
                     if let subjectSticker, let originalSticker {
                         Image(uiImage: subjectSticker).resizable().scaledToFit()
                             .modifier(StickerFlipFace(angle: showsOriginal ? 180 : 0, isBack: false))
-                        Image(uiImage: originalSticker).resizable()
+                        Image(uiImage: originalSticker).resizable().scaledToFit()
                             .modifier(StickerFlipFace(angle: showsOriginal ? 180 : 0, isBack: true))
                     } else {
                         StickerSubjectPreview(image: subjectImage, bounds: subject.bounds, cacheKey: "capture-\(result.id.uuidString)")
                     }
-                    }
                 }
+                    .frame(width: target.width, height: target.height)
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
                         onSubjectFrameChange($0)
                     }
@@ -198,8 +197,8 @@ struct PhotoCaptureCanvas: View {
                 Image(uiImage: subjectImage)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: photoFrame.width, height: photoFrame.height)
-                    .position(x: photoFrame.midX, y: photoFrame.midY)
+                    .frame(width: target.width, height: target.height)
+                    .position(x: target.midX, y: target.midY)
                     .frame(width: size.width, height: size.height)
                     .accessibilityIdentifier("photo-capture-sticker-preview")
                     .accessibilityLabel(Text("photoCapture.reviewSingleSubject"))

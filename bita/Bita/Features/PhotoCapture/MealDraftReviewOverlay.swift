@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 CapturedMealDraft、MealMultiCaptureViewModel、PhotoCropView、StickerCutoutPipeline 与设计令牌。
+ * [INPUT]: 依赖 PhotoReviewLayout、CapturedMealDraft、MealMultiCaptureViewModel、PhotoCropView、StickerCutoutPipeline 与设计令牌。
  * [OUTPUT]: 提供 MealDraftReviewOverlay，用于食记多拍模式下单张草稿的原图/抠图切换、裁剪与确认。
  * [POS]: 点击多图缩略图后弹出；返回按钮放弃本次修改，仅点击确认才将变更写回草稿列表。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -30,9 +30,6 @@ struct MealDraftReviewOverlay: View {
     @State private var cropRect: CGRect?
     @State private var cropPreviewRect: CGRect?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(AppSession.self) private var session: AppSession?
-
-    private static let sideControlSize: CGFloat = 52
 
     init(
         draft: CapturedMealDraft,
@@ -68,94 +65,35 @@ struct MealDraftReviewOverlay: View {
     }
 
     var body: some View {
-        ZStack {
-            AppPaperTextureBackground()
-
-            // 主体/原图居中预览
-            Image(uiImage: previewImage)
-                .resizable()
-                .scaledToFit()
-                .frame(maxWidth: 320, maxHeight: 380)
-                .padding(.bottom, 96)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: workingDisplayMode)
-
-            // 右上角：切换原图 / 抠图
-            AppCircularNavigationControl {
-                Button {
-                    session?.emitFeedback(.impactLight)
-                    toggleOriginalMode()
-                } label: {
-                    AppIconView(icon: .photo, size: 26, isDecorative: true, tint: AppColor.iconPrimary)
-                        .frame(width: 56, height: 56)
-                        .contentShape(Circle())
+        PhotoReviewLayout(actions: PhotoReviewActions(
+            source: .draft, showsOriginal: workingDisplayMode == .original,
+            canToggle: canShowCutout, isBusy: isCropping,
+            onToggle: toggleOriginalMode, onBack: onCancel,
+            onConfirm: {
+                if case .pending = workingCutoutState {
+                    onCancel()
+                    return
                 }
-                .buttonStyle(.plain)
+                onCommit(workingOriginalData, workingOriginalImage, workingOriginalSticker,
+                         workingCutoutState, workingDisplayMode)
+            },
+            onCrop: { showsCrop = true }
+        )) { frame in
+            GeometryReader { geometry in
+                let origin = geometry.frame(in: .global).origin
+                Image(uiImage: previewImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: frame.width, height: frame.height)
+                    .position(x: frame.midX - origin.x, y: frame.midY - origin.y)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: workingDisplayMode)
             }
-            .disabled(isCropping || !canShowCutout)
-            .opacity(canShowCutout ? 1 : 0.45)
-            .accessibilityLabel(Text("photoCapture.toggleOriginal"))
-            .accessibilityValue(Text(workingDisplayMode == .original ? "photoCapture.originalSelected" : "photoCapture.subjectSelected"))
-            .accessibilityIdentifier("meal-draft-review-toggle-original")
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.trailing, AppSpacing.large)
-            .padding(.top, AppSpacing.xSmall)
-
-            // 底部控制栏：左侧返回（放弃修改）、中间确认（应用变更）、右侧裁剪
-            VStack {
-                Spacer(minLength: 0)
-                HStack {
-                    Button {
-                        session?.emitFeedback(.impactLight)
-                        onCancel()
-                    } label: {
-                        AppIconView(icon: .retake, size: AppIconSize.medium, isDecorative: true, tint: AppColor.iconPrimary)
-                            .frame(width: Self.sideControlSize, height: Self.sideControlSize)
-                    }
-                    .buttonStyle(CameraControlButtonStyle())
-                    .disabled(isCropping)
-                    .accessibilityLabel(Text("common.cancel"))
-                    .accessibilityIdentifier("meal-draft-review-cancel")
-
-                    Spacer(minLength: AppSpacing.regular)
-
-                    Button {
-                        session?.emitFeedback(.impactLight)
-                        onCommit(
-                            workingOriginalData,
-                            workingOriginalImage,
-                            workingOriginalSticker,
-                            workingCutoutState,
-                            workingDisplayMode
-                        )
-                    } label: {
-                        if isCropping {
-                            ProgressView().tint(AppColor.textInverse)
-                        } else {
-                            AppIconView(icon: .checkFat, size: AppIconSize.large, isDecorative: true, tint: AppColor.textInverse)
-                        }
-                    }
-                    .buttonStyle(CapturePrimaryButtonStyle(isLiveShutter: false, isLiveActive: false, captureTrigger: 0))
-                    .disabled(isCropping)
-                    .accessibilityLabel(Text("photoCapture.confirm"))
-                    .accessibilityIdentifier("meal-draft-review-confirm")
-
-                    Spacer(minLength: AppSpacing.regular)
-
-                    Button {
-                        session?.emitFeedback(.impactLight)
-                        showsCrop = true
-                    } label: {
-                        AppIconView(icon: .crop, size: AppIconSize.medium, isDecorative: true, tint: AppColor.iconPrimary)
-                            .frame(width: Self.sideControlSize, height: Self.sideControlSize)
-                    }
-                    .buttonStyle(CameraControlButtonStyle())
-                    .disabled(isCropping)
-                    .accessibilityLabel(Text("photoCrop.title"))
-                    .accessibilityIdentifier("meal-draft-review-crop")
-                }
-                .padding(.horizontal, AppSpacing.xxLarge)
-                .padding(.bottom, AppSpacing.large)
-            }
+        }
+        .background(AppPaperTextureBackground())
+        .onChange(of: draft.cutoutState) { _, state in
+            guard case .pending = workingCutoutState else { return }
+            workingCutoutState = state
+            workingDisplayMode = draft.displayMode
         }
         .overlay {
             if showsCrop {

@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 SwiftUI、PhotosUI、拍照审核状态、主体裁剪与选盘。
+ * [INPUT]: 依赖 PhotoReviewLayout、SwiftUI、PhotosUI、拍照审核状态、主体裁剪与选盘。
  * [OUTPUT]: 提供拍照、相册选图、审核与照片落地视图。
  * [POS]: 审核时可直接确认原图。原图交接提供成品请求。主体交接提供贴纸或裁切边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -265,25 +265,27 @@ struct PhotoCaptureView: View {
                 .offsetBy(dx: 0, dy: -geometry.safeAreaInsets.top)
             let origin = geometry.frame(in: .global).origin
             ZStack {
-                PhotoCaptureCanvas(viewModel: viewModel, landingNamespace: landingNamespace,
-                                   hidesHandedOffImage: hidesHandedOffImage,
-                                   mealAnalysis: mealAnalysis, onRetryAnalysis: { result in
-                                       onRetryAnalysis?(confirmedResult ?? result)
-                                   }, showsOriginal: showsOriginal, stickersReady: $stickersReady,
-                                   originalSticker: $originalSticker,
-                                   subjectSticker: $subjectSticker,
-                                   viewfinderFrame: viewfinder.offsetBy(dx: origin.x, dy: origin.y)) { frame in
-                    guard platePhoto == nil else { return }
-                    subjectFrame = frame
+                PhotoReviewLayout(actions: reviewActions) { reviewFrame in
+                    PhotoCaptureCanvas(reviewFrame: reviewFrame, viewModel: viewModel, landingNamespace: landingNamespace,
+                                       hidesHandedOffImage: hidesHandedOffImage,
+                                       mealAnalysis: mealAnalysis, onRetryAnalysis: { result in
+                                           onRetryAnalysis?(confirmedResult ?? result)
+                                       }, showsOriginal: showsOriginal, stickersReady: $stickersReady,
+                                       originalSticker: $originalSticker,
+                                       subjectSticker: $subjectSticker,
+                                       viewfinderFrame: viewfinder.offsetBy(dx: origin.x, dy: origin.y)) { frame in
+                        guard platePhoto == nil else { return }
+                        subjectFrame = frame
+                    }
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .gesture(MagnifyGesture()
+                        .onChanged { value in viewModel.updateZoom(magnification: value.magnification) }
+                        .onEnded { value in
+                            viewModel.updateZoom(magnification: value.magnification)
+                            viewModel.endZoomGesture()
+                        })
                 }
-                .ignoresSafeArea()
-                .contentShape(Rectangle())
-                .gesture(MagnifyGesture()
-                    .onChanged { value in viewModel.updateZoom(magnification: value.magnification) }
-                    .onEnded { value in
-                        viewModel.updateZoom(magnification: value.magnification)
-                        viewModel.endZoomGesture()
-                    })
                 if viewModel.reviewPhase == .live {
                 VStack(spacing: AppSpacing.small) {
                     ViewfinderCorners()
@@ -372,40 +374,18 @@ struct PhotoCaptureView: View {
                         .accessibilityIdentifier("photo-capture-dish-name")
                 }
 
-                if viewModel.canReviewOriginal && !hasConfirmedMealSubject && mealAnalysis == nil && !selectsPlate {
-                    AppCircularNavigationControl {
-                        Button {
-                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.55)) {
-                                showsOriginal.toggle()
-                                viewModel.setOriginalReview(showsOriginal)
-                            }
-                        } label: {
-                            AppIconView(icon: .photo, size: 26, isDecorative: true,
-                                          tint: AppColor.iconPrimary)
-                                .frame(width: 56, height: 56)
-                                .contentShape(Circle())
-                        }
-                        .buttonStyle(.plain)
-                    }
-                    .disabled(isConfirming)
-                    .accessibilityLabel(Text("photoCapture.toggleOriginal"))
-                    .accessibilityValue(Text(showsOriginal ? "photoCapture.originalSelected" : "photoCapture.subjectSelected"))
-                    .accessibilityIdentifier("photo-capture-toggle-original")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(.trailing, AppSpacing.large)
-                    .padding(.top, AppSpacing.xSmall)
-                }
-
                 if viewModel.reviewPhase == .live && (viewModel.phase == .denied || viewModel.phase == .unavailable) {
                     cameraStatus
                 }
 
-                VStack {
-                    Spacer(minLength: 0)
-                    controls()
+                if !isReviewingPhoto {
+                    VStack {
+                        Spacer(minLength: 0)
+                        controls()
+                    }
+                    .padding(.horizontal, AppSpacing.xxLarge)
+                    .padding(.bottom, AppSpacing.large)
                 }
-                .padding(.horizontal, AppSpacing.xxLarge)
-                .padding(.bottom, AppSpacing.large)
             }
         }
         .background(AppPaperTextureBackground())
@@ -652,122 +632,87 @@ struct PhotoCaptureView: View {
         .background(AppColor.cameraPreview.opacity(0.6), in: Capsule())
     }
 
+    private var isReviewingPhoto: Bool {
+        viewModel.result != nil && !hasConfirmedMealSubject
+    }
+
+    private var reviewActions: PhotoReviewActions? {
+        guard isReviewingPhoto else { return nil }
+        let canCrop = viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed
+        let toggle: (() -> Void)? = viewModel.canReviewOriginal && mealAnalysis == nil && !selectsPlate ? { toggleOriginal() } : nil
+        let close: (() -> Void)? = canCrop ? nil : { closeCapture() }
+        return PhotoReviewActions(
+            source: .capture, showsOriginal: showsOriginal,
+            confirmLabel: selectsPlate ? "platePicker.next" : "photoCapture.confirm",
+            canConfirm: canConfirmPhoto,
+            isProcessing: !showsOriginal && !canCrop, isBusy: isConfirming,
+            onToggle: toggle,
+            onBack: { _ = Task { await viewModel.retake() } },
+            onConfirm: confirmPhoto,
+            onCrop: {
+                if let id = viewModel.result?.id { onDiscard?(id) }
+                showsCrop = true
+            },
+            onClose: close
+        )
+    }
+
+    private func toggleOriginal() {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.55)) {
+            showsOriginal.toggle()
+            viewModel.setOriginalReview(showsOriginal)
+        }
+    }
+
     private func controls() -> some View {
         HStack {
             if hasConfirmedMealSubject {
-                Color.clear.frame(width: Self.sideControlSize, height: Self.sideControlSize).accessibilityHidden(true)
-            } else if viewModel.result == nil { albumControl }
-            else if showsOriginal || viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed { albumControl }
-            else {
-                Button {} label: { cameraControl(.photo) }
-                    .buttonStyle(CameraControlButtonStyle())
-                    .disabled(true)
-                    .accessibilityLabel(Text("photoCapture.album"))
-                    .accessibilityIdentifier("photo-capture-album-processing")
-            }
-
-            Spacer(minLength: AppSpacing.regular)
-
-            if !hasConfirmedMealSubject || (mealAnalysis?.isAnalyzing == false && mealAnalysis?.failed == false && mealAnalysis?.recognition != nil) {
-            let isLiveShutter = !isConfirming && !hasConfirmedMealSubject && viewModel.result == nil
-            Button {
-                if hasConfirmedMealSubject { return }
-                if viewModel.result != nil {
+                Color.clear.frame(width: Self.sideControlSize, height: Self.sideControlSize)
+            } else {
+                Button {
                     session?.emitFeedback(.impactLight)
-                    confirmPhoto()
-                    return
-                }
-                guard viewModel.canCapture else { return }
-                session?.emitFeedback(.impactSoft)
-                shutterFeedback += 1
-                Task { await viewModel.capture() }
-            } label: {
-                if isConfirming || (viewModel.result != nil && !showsOriginal
-                    && viewModel.reviewPhase != .review && viewModel.reviewPhase != .extractionFailed) {
-                    ProgressView()
-                        .tint(AppColor.textInverse)
-                        .accessibilityLabel(captureDate == nil ? Text("photoCapture.saving") : Text("photoCapture.recognizing"))
-                } else if hasConfirmedMealSubject {
-                    AppIconView(icon: .microphone, size: AppIconSize.large, isDecorative: true, tint: AppColor.textInverse)
-                } else if viewModel.result != nil {
-                    AppIconView(icon: .checkFat, size: AppIconSize.large, isDecorative: true, tint: AppColor.textInverse)
-                } else {
-                    Color.clear
-                }
+                    isPhotoPickerPresented = true
+                } label: { cameraControl(.photo) }
+                .buttonStyle(CameraControlButtonStyle())
+                .disabled(!viewModel.canSelectPhoto || isConfirming)
+                .accessibilityLabel(Text("photoCapture.album"))
+                .accessibilityValue(Text("photoCapture.selectionLimit \(viewModel.selectionLimit)"))
+                .accessibilityIdentifier("photo-capture-album")
             }
-            .buttonStyle(CapturePrimaryButtonStyle(
-                isLiveShutter: isLiveShutter,
-                isLiveActive: platePhoto == nil && viewModel.reviewPhase == .live,
-                captureTrigger: shutterFeedback
-            ))
-            .opacity(viewModel.reviewPhase == .extractionFailed && !showsOriginal ? 0.35 : 1)
-            .disabled(isConfirming || (viewModel.result == nil ? !viewModel.canCapture : !canConfirmPhoto))
-            .accessibilityLabel(LocalizedStringKey(hasConfirmedMealSubject ? "icon.microphone.label" :
-                (viewModel.result == nil ? "icon.capture.label"
-                : ((canConfirmPhoto || viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed) ? (selectsPlate ? "platePicker.next" : "photoCapture.confirm")
-                   : "photoCapture.extracting"))))
-            .accessibilityIdentifier(hasConfirmedMealSubject ? "meal-analysis-microphone" :
-                (viewModel.result == nil ? "photo-capture-shutter"
-                : ((canConfirmPhoto || viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed) ? "photo-capture-confirm" : "photo-capture-processing")))
-            .overlay(alignment: .top) {
-                if hasConfirmedMealSubject {
-                    MealMicrophoneTip()
-                        .alignmentGuide(.top) { $0[.bottom] + AppSpacing.small }
+            Spacer(minLength: AppSpacing.regular)
+            if !hasConfirmedMealSubject || (mealAnalysis?.isAnalyzing == false && mealAnalysis?.failed == false && mealAnalysis?.recognition != nil) {
+                Button {
+                    guard !hasConfirmedMealSubject, viewModel.canCapture else { return }
+                    session?.emitFeedback(.impactSoft)
+                    shutterFeedback += 1
+                    Task { await viewModel.capture() }
+                } label: {
+                    if hasConfirmedMealSubject {
+                        AppIconView(icon: .microphone, size: AppIconSize.large, isDecorative: true, tint: AppColor.textInverse)
+                    } else {
+                        Color.clear
+                    }
                 }
-            }
+                .buttonStyle(CapturePrimaryButtonStyle(
+                    isLiveShutter: !hasConfirmedMealSubject,
+                    isLiveActive: platePhoto == nil && viewModel.reviewPhase == .live,
+                    captureTrigger: shutterFeedback
+                ))
+                .disabled(isConfirming || (!hasConfirmedMealSubject && !viewModel.canCapture))
+                .accessibilityLabel(Text(hasConfirmedMealSubject ? "icon.microphone.label" : "icon.capture.label"))
+                .accessibilityIdentifier(hasConfirmedMealSubject ? "meal-analysis-microphone" : "photo-capture-shutter")
+                .overlay(alignment: .top) {
+                    if hasConfirmedMealSubject {
+                        MealMicrophoneTip()
+                            .alignmentGuide(.top) { $0[.bottom] + AppSpacing.small }
+                    }
+                }
             } else {
                 Color.clear.frame(width: 88, height: 88).accessibilityHidden(true)
             }
-
             Spacer(minLength: AppSpacing.regular)
-
-            if hasConfirmedMealSubject {
-                Color.clear.frame(width: Self.sideControlSize, height: Self.sideControlSize).accessibilityHidden(true)
-            } else if viewModel.result == nil {
-                Color.clear.frame(width: Self.sideControlSize, height: Self.sideControlSize).accessibilityHidden(true)
-            }
-            else if showsOriginal || viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed { closeControl }
-            else {
-                Color.clear.frame(width: Self.sideControlSize, height: Self.sideControlSize).accessibilityHidden(true)
-            }
+            Color.clear.frame(width: Self.sideControlSize, height: Self.sideControlSize).accessibilityHidden(true)
         }
-    }
-
-    private var albumControl: some View {
-        Button {
-            session?.emitFeedback(.impactLight)
-            if viewModel.result == nil { isPhotoPickerPresented = true }
-            else {
-                AppLogger.notice(.photoCapture, "点击重拍按钮，当前状态=\(viewModel.reviewPhase)")
-                Task { await viewModel.retake() }
-            }
-        } label: {
-            cameraControl(viewModel.result == nil ? .photo : .retake)
-        }
-        .buttonStyle(CameraControlButtonStyle())
-        .disabled((viewModel.result == nil && !viewModel.canSelectPhoto)
-                  || (viewModel.result != nil && !showsOriginal && viewModel.reviewPhase != .review && viewModel.reviewPhase != .extractionFailed) || isConfirming)
-        .accessibilityLabel(LocalizedStringKey(viewModel.result == nil ? "photoCapture.album" : "photoCapture.retake"))
-        .accessibilityValue(Text("photoCapture.selectionLimit \(viewModel.selectionLimit)"))
-        .accessibilityIdentifier(viewModel.result == nil ? "photo-capture-album" : "photo-capture-retake")
-    }
-
-    private var closeControl: some View {
-        Button {
-            session?.emitFeedback(.impactLight)
-            if viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed {
-                if let id = viewModel.result?.id { onDiscard?(id) }
-                hasConfirmedMealSubject = false
-                showsCrop = true
-            }
-            else { closeCapture() }
-        } label: {
-            cameraControl(viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed ? .crop : .close)
-        }
-        .buttonStyle(CameraControlButtonStyle())
-        .disabled(isConfirming)
-        .accessibilityLabel(LocalizedStringKey(viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed ? "photoCrop.title" : "icon.close.label"))
-        .accessibilityIdentifier(viewModel.reviewPhase == .review || viewModel.reviewPhase == .extractionFailed ? "photo-capture-crop" : "photo-capture-close")
     }
 
     private func closeCapture() {

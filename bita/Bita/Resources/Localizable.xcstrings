@@ -233,6 +233,27 @@
         }
       }
     },
+    "AppFilterTabs · iconUnderline" : {
+
+    },
+    "AppFilterTabs · softRelief" : {
+
+    },
+    "AppFilterTabs · stackedIconUnderline" : {
+
+    },
+    "AppPaperTexture" : {
+
+    },
+    "AppSectionNavigationBar" : {
+
+    },
+    "AppShellCaptureFace" : {
+
+    },
+    "AppToolbarIconButton / AppCountBadge" : {
+
+    },
     "auth.cancel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3838,7 +3859,6 @@
       }
     },
     "icon.microphone.label" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7665,6 +7685,7 @@
       }
     },
     "photoCapture.recognizing" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7698,7 +7719,6 @@
       }
     },
     "photoCapture.retake" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7796,6 +7816,7 @@
       }
     },
     "photoCapture.saving" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8487,27 +8508,6 @@
           }
         }
       }
-    },
-    "AppFilterTabs · iconUnderline" : {
-
-    },
-    "AppFilterTabs · softRelief" : {
-
-    },
-    "AppFilterTabs · stackedIconUnderline" : {
-
-    },
-    "AppPaperTexture" : {
-
-    },
-    "AppSectionNavigationBar" : {
-
-    },
-    "AppShellCaptureFace" : {
-
-    },
-    "AppToolbarIconButton / AppCountBadge" : {
-
     },
     "recipeDetail.action.addToCookingList" : {
       "extractionState" : "stale",

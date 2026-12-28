@@ -191,7 +191,6 @@ struct MealMultiCaptureView: View {
                         reviewingDraftID = nil
                     }
                 )
-                .ignoresSafeArea()
                 .transition(.opacity)
             }
         }

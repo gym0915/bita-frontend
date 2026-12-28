@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖食谱、灶单、图片、食记仓库、账号同步和食谱摆盘任务。
+ * [INPUT]: 依赖食谱、灶单、图片、食记仓库、账号同步、食谱摆盘任务和 AppLogger。
  * [OUTPUT]: 提供食谱详情、摆盘展示图保存和贴纸任务。
  * [POS]: 原图保存取消摆盘识别。主体保存提交前景识别。原图和盘图由成品门控加载。保存后更新列表与详情展示。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -258,6 +258,7 @@ final class RecipeDetailViewModel {
     }
 
     func addToMealRecord() async -> Bool {
+        AppLogger.info(.mealArchive, "step=recipe.saveTapped recipeId=\(recipeID)")
         guard !isAddingMeal else { return false }
         guard let recipe, let mealStore else {
             feedback = .mealRecordUnavailable
@@ -271,6 +272,7 @@ final class RecipeDetailViewModel {
             ).record(recipe: recipe, on: .now)
             return true
         } catch {
+            AppLogger.error(.mealArchive, "step=recipe.saveFailed recipeId=\(recipeID) \(AppLogger.diagnosticFields(error))")
             feedback = .mealRecordUnavailable
             return false
         }

@@ -633,10 +633,14 @@ final class SyncCoordinator {
 
     private func push(_ batch: [PendingSyncMutation]) async throws {
         try checkCanRequest()
-        let summary = batch.map {
-            "\($0.entityId.uuidString.lowercased()):\($0.operation.rawValue)@base\($0.baseRevision)#\($0.clientMutationId.uuidString.prefix(8).lowercased())"
-        }.joined(separator: ",")
-        AppLogger.info(.recipeSync, "push.send count=\(batch.count) items=[\(summary)]")
+        func logFailure(_ error: Error) {
+            for mutation in batch {
+                AppLogger.error(.recipeSync, "step=push.failed \(pushFields(mutation)) \(AppLogger.diagnosticFields(error))")
+            }
+        }
+        for mutation in batch {
+            AppLogger.info(.recipeSync, "step=push.send \(pushFields(mutation)) base=\(mutation.baseRevision)")
+        }
         let newlySentIDs = Set(batch.filter { !$0.awaitingAcknowledgment }.map(\.id))
         // 请求结果未知时保留原幂等键。新编辑排在这条记录之后。
         try setAwaitingAcknowledgment(true, for: newlySentIDs)
@@ -645,7 +649,7 @@ final class SyncCoordinator {
             response = try await api.push(.init(mutations: batch.map(\.dto)), deadline: .now + .seconds(20))
         } catch BackendAPIError.validationError(let message) {
             try checkActive()
-            AppLogger.warning(.recipeSync, "push.validationError count=\(batch.count) message=\(message ?? "")")
+            logFailure(BackendAPIError.validationError(message: message))
             try setAwaitingAcknowledgment(false, for: newlySentIDs)
             // =========================================================================
             // 400 毒丸隔离：单条直接标失败，小批量逐条拆推，大批量二分拆推以放行正常记录
@@ -663,11 +667,14 @@ final class SyncCoordinator {
             }
             return
         } catch let error as BackendAPIError where error == .networkUnavailable || error.invalidatesSession {
-            AppLogger.warning(.recipeSync, "push.aborted error=\(error) unlocking=\(newlySentIDs.count)")
+            logFailure(error)
             if !closed && !Task.isCancelled {
                 // 请求未送达或会话校验拒绝了请求。只解除本次新增的待确认状态。
                 try? setAwaitingAcknowledgment(false, for: newlySentIDs)
             }
+            throw error
+        } catch {
+            logFailure(error)
             throw error
         }
 
@@ -675,13 +682,17 @@ final class SyncCoordinator {
         var results: [UUID: SyncPushResultItem] = [:]
         for result in response.results {
             guard results.updateValue(result, forKey: result.clientMutationId) == nil else {
+                logFailure(BackendAPIError.invalidResponse)
                 throw BackendAPIError.invalidResponse
             }
         }
         guard results.count == batch.count, batch.allSatisfy({ mutation in
             guard let result = results[mutation.clientMutationId] else { return false }
             return result.entityId == mutation.entityId && result.entityType == mutation.entityType
-        }) else { throw BackendAPIError.invalidResponse }
+        }) else {
+            logFailure(BackendAPIError.invalidResponse)
+            throw BackendAPIError.invalidResponse
+        }
 
         var reachedConflictLimit = false
         for mutation in batch {
@@ -701,15 +712,18 @@ final class SyncCoordinator {
         })
     }
 
+    private func pushFields(_ mutation: PendingSyncMutation) -> String {
+        "\(mutation.entityType.rawValue)Id=\(mutation.entityId) mutationId=\(mutation.clientMutationId) op=\(mutation.operation.rawValue)"
+    }
+
     private func apply(_ result: SyncPushResultItem.Status, to mutation: PendingSyncMutation) throws {
-        let idTag = mutation.entityId.uuidString.lowercased()
         switch result {
         case .applied(let revision, let syncSeq):
-            AppLogger.info(.recipeSync, "push.applied entityId=\(idTag) op=\(mutation.operation.rawValue) rev=\(revision) syncSeq=\(syncSeq)")
+            AppLogger.info(.recipeSync, "step=push.applied \(pushFields(mutation)) rev=\(revision) syncSeq=\(syncSeq)")
             needsPullAfterPush = true
             try finish(mutation, revision: revision)
         case .rejected(let reason):
-            AppLogger.warning(.recipeSync, "push.rejected entityId=\(idTag) op=\(mutation.operation.rawValue) reason=\(reason.rawValue)")
+            AppLogger.warning(.recipeSync, "step=push.rejected \(pushFields(mutation)) reason=\(reason.rawValue)")
             if reason == .notFound, mutation.operation == .delete {
                 try saveQueue(queue.filter { $0.id != mutation.id })
             } else if reason == .invalidMediaReference,
@@ -719,6 +733,7 @@ final class SyncCoordinator {
                 try markFailed(mutation, code: reason.rawValue)
             }
         case .mealConflict(let record):
+            AppLogger.warning(.recipeSync, "step=push.conflict \(pushFields(mutation))")
             try resolveMealConflict(mutation, record: record)
         case .conflict(let record):
             try resolveRecipeConflict(mutation, record: record)
