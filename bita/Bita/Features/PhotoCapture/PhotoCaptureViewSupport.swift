@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖拍照视图模型、相机服务、主体提取器与设计系统控件。
- * [OUTPUT]: 提供拍照几何、按钮样式、失败文案与模型装配。
+ * [OUTPUT]: 提供 PhotoReviewLayout、PhotoReviewActions、拍照几何、按钮样式、失败文案与模型装配。
  * [POS]: 供拍照视图和审核画布复用。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -46,6 +46,7 @@ struct ViewfinderCorners: Shape {
 }
 
 struct CapturePrimaryButtonStyle: ButtonStyle {
+    static let controlSize: CGFloat = 88
     let isLiveShutter: Bool
     let isLiveActive: Bool
     let captureTrigger: Int
@@ -75,7 +76,7 @@ struct CapturePrimaryButtonStyle: ButtonStyle {
                         interactive: isEnabled
                     )
                     .appShadow(.surfaceFloating)
-                    .frame(width: 88, height: 88)
+                    .frame(width: Self.controlSize, height: Self.controlSize)
             }
         }
         .scaleEffect(reduceMotion ? 1 : (isPressed ? 0.86 : 1))
@@ -136,5 +137,120 @@ final class PhotoCaptureModelStorage: ObservableObject {
             service: resolvedService,
             extractor: resolvedExtractor
         )
+    }
+}
+
+struct PhotoReviewActions {
+    enum Source { case capture, draft }
+    let source: Source
+    let showsOriginal: Bool
+    var confirmLabel: LocalizedStringKey = "photoCapture.confirm"
+    var canToggle = true
+    var canConfirm = true
+    var isProcessing = false
+    var isBusy = false
+    var onToggle: (() -> Void)?
+    let onBack: () -> Void
+    let onConfirm: () -> Void
+    let onCrop: () -> Void
+    var onClose: (() -> Void)?
+}
+
+/// 控件留在安全区内。全屏相机通过全局坐标接收预览框。
+struct PhotoReviewLayout<Canvas: View>: View {
+    let actions: PhotoReviewActions?
+    @ViewBuilder let canvas: (CGRect) -> Canvas
+    @Environment(AppSession.self) private var session: AppSession?
+    private let toggleSize: CGFloat = 56
+
+    var body: some View {
+        GeometryReader { geometry in
+            let bounds = geometry.frame(in: .global)
+            let top = toggleSize + AppSpacing.xSmall
+            let bottom = CapturePrimaryButtonStyle.controlSize + AppSpacing.large
+            let available = max(0, bounds.height - top - bottom)
+            let size = FoodImageSize.large.dimensions(in: bounds.size)
+            let scale = min(1, available / max(1, size.height))
+            let frame = CGRect(x: bounds.midX - size.width * scale / 2,
+                               y: bounds.minY + top + (available - size.height * scale) / 2,
+                               width: size.width * scale, height: size.height * scale)
+            ZStack {
+                canvas(frame)
+                if let actions {
+                    VStack(spacing: 0) {
+                        if let toggle = actions.onToggle {
+                            AppCircularNavigationControl {
+                                Button { perform(toggle) } label: {
+                                    AppIconView(icon: .photo, size: 26, isDecorative: true, tint: AppColor.iconPrimary)
+                                        .frame(width: toggleSize, height: toggleSize)
+                                        .contentShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                            .disabled(!actions.canToggle)
+                            .opacity(actions.canToggle ? 1 : 0.45)
+                            .accessibilityLabel(Text("photoCapture.toggleOriginal"))
+                            .accessibilityValue(Text(actions.showsOriginal ? "photoCapture.originalSelected" : "photoCapture.subjectSelected"))
+                            .accessibilityIdentifier(actions.source == .draft ? "meal-draft-review-toggle-original" : "photo-capture-toggle-original")
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.trailing, AppSpacing.large)
+                            .padding(.top, AppSpacing.xSmall)
+                        }
+                        Spacer(minLength: 0)
+                        buttons(actions)
+                    }
+                    .disabled(actions.isBusy)
+                }
+            }
+            .frame(width: bounds.width, height: bounds.height)
+        }
+    }
+
+    private func perform(_ action: () -> Void) {
+        session?.emitFeedback(.impactLight)
+        action()
+    }
+
+    private func buttons(_ actions: PhotoReviewActions) -> some View {
+        let draft = actions.source == .draft
+        let prefix = draft ? "meal-draft-review-" : "photo-capture-"
+        return HStack {
+            Button { perform(actions.onBack) } label: {
+                sideIcon(actions.isProcessing ? .photo : .retake)
+            }
+            .buttonStyle(CameraControlButtonStyle())
+            .disabled(actions.isProcessing)
+            .accessibilityLabel(Text(draft ? "common.cancel" : actions.isProcessing ? "photoCapture.album" : "photoCapture.retake"))
+            .accessibilityIdentifier(prefix + (draft ? "cancel" : actions.isProcessing ? "album-processing" : "retake"))
+            Spacer(minLength: AppSpacing.regular)
+            Button { perform(actions.onConfirm) } label: {
+                if actions.isBusy || actions.isProcessing {
+                    ProgressView().tint(AppColor.textInverse)
+                } else {
+                    AppIconView(icon: .checkFat, size: AppIconSize.large, isDecorative: true, tint: AppColor.textInverse)
+                }
+            }
+            .buttonStyle(CapturePrimaryButtonStyle(isLiveShutter: false, isLiveActive: false, captureTrigger: 0))
+            .disabled(!actions.canConfirm || actions.isProcessing)
+            .accessibilityLabel(Text(actions.isProcessing ? "photoCapture.extracting" : actions.confirmLabel))
+            .accessibilityIdentifier(prefix + (actions.isProcessing ? "processing" : "confirm"))
+            Spacer(minLength: AppSpacing.regular)
+            Button { perform(actions.onClose ?? actions.onCrop) } label: {
+                sideIcon(actions.onClose == nil ? .crop : .close)
+            }
+            .buttonStyle(CameraControlButtonStyle())
+            .accessibilityLabel(Text(actions.onClose == nil ? "photoCrop.title" : "icon.close.label"))
+            .accessibilityIdentifier(prefix + (actions.onClose == nil ? "crop" : "close"))
+            .opacity(actions.isProcessing ? 0 : 1)
+            .disabled(actions.isProcessing)
+            .accessibilityHidden(actions.isProcessing)
+        }
+        .padding(.horizontal, AppSpacing.xxLarge)
+        .padding(.bottom, AppSpacing.large)
+    }
+
+    private func sideIcon(_ icon: AppIcon) -> some View {
+        AppIconView(icon: icon, size: AppIconSize.medium, isDecorative: true, tint: AppColor.iconPrimary)
+            .frame(width: 52, height: 52)
     }
 }

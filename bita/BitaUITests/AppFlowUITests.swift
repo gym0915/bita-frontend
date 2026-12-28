@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 XCTest 和 Bita 调试启动配置。
- * [OUTPUT]: 验证应用导航、食记盘图手势与菜单、一级导航 Logo 设置入口、连拍与换图转场、注销确认和入谱状态卡。
+ * [OUTPUT]: 验证应用导航、食记盘图手势与菜单、一级导航 Logo 设置入口、连拍预览安全区、换图切换与转场、注销确认和入谱状态卡。
  * [POS]: AppFlowUITests 的端到端界面测试入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -1049,6 +1049,33 @@ final class AppFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testMealDraftReviewToggleAvoidsStatusBar() {
+        let app = launchUITestApp(initialSection: "calendar")
+        let capture = app.buttons["context-action-meal-capture"]
+        XCTAssertTrue(capture.waitForExistence(timeout: 5))
+        capture.tap()
+        let shutter = app.buttons["meal-multi-capture-shutter"]
+        XCTAssertTrue(shutter.waitForExistence(timeout: 5))
+        XCTAssertTrue(shutter.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        let cameraTop = app.buttons["meal-multi-capture-close"].frame.minY
+        shutter.tap()
+        let edit = app.buttons["编辑这张照片"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 10))
+        edit.tap()
+        let toggle = app.buttons["meal-draft-review-toggle-original"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        assertReviewToggleAvoidsStatusBar(toggle, cameraTop: cameraTop)
+    }
+
+    @MainActor
+    private func assertReviewToggleAvoidsStatusBar(_ toggle: XCUIElement, cameraTop: CGFloat) {
+        // 取景页关闭按钮与预览按钮共用安全区，顶部间距分别为 12 和 8 点。
+        XCTAssertEqual(toggle.frame.minY, cameraTop - 4, accuracy: 2)
+        XCTAssertGreaterThanOrEqual(toggle.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(toggle.frame.height, 44)
+    }
+
+    @MainActor
     func testMealReplacementCameraShowsNameBesideCloseButton() {
         let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
         let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]
@@ -1066,7 +1093,7 @@ final class AppFlowUITests: XCTestCase {
     }
 
     @MainActor
-    func testMealDetailCanOpenReplacementCamera() {
+    func testMealDetailCanOpenReplacementCamera() throws {
         let app = launchUITestApp(initialSection: "calendar", mealDetailFixture: true)
         let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]
         XCTAssertTrue(meal.waitForExistence(timeout: 10))
@@ -1086,9 +1113,21 @@ final class AppFlowUITests: XCTestCase {
         XCTAssertTrue(shutter.waitForExistence(timeout: 5))
         expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: shutter)
         waitForExpectations(timeout: 5)
+        let cameraTop = close.frame.minY
         shutter.tap()
         XCTAssertTrue(confirm.waitForExistence(timeout: 20))
         XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        let toggle = app.buttons["photo-capture-toggle-original"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        assertReviewToggleAvoidsStatusBar(toggle, cameraTop: cameraTop)
+        XCTAssertTrue(toggle.isHittable)
+        let initialValue = try XCTUnwrap(toggle.value as? String)
+        toggle.tap()
+        expectation(for: NSPredicate(format: "value != nil AND value != %@", initialValue), evaluatedWith: toggle)
+        waitForExpectations(timeout: 5)
+        toggle.tap()
+        expectation(for: NSPredicate(format: "value == %@", initialValue), evaluatedWith: toggle)
+        waitForExpectations(timeout: 5)
         confirm.tap()
         XCTAssertTrue(confirm.waitForNonExistence(timeout: 10))
         XCTAssertTrue(replacement.isHittable)
@@ -1151,10 +1190,15 @@ final class AppFlowUITests: XCTestCase {
         XCTAssertTrue(shutter.waitForExistence(timeout: 3))
         expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: shutter)
         waitForExpectations(timeout: 3)
+        let cameraTop = close.frame.minY
         shutter.tap()
         let confirm = app.buttons["photo-capture-confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 20))
         XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+        let toggle = app.buttons["photo-capture-toggle-original"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        assertReviewToggleAvoidsStatusBar(toggle, cameraTop: cameraTop)
+        XCTAssertTrue(toggle.isHittable)
         confirm.tap()
         XCTAssertTrue(element("recipe-detail-saved-photo", in: app).waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["plate-picker-confirm"].exists)
