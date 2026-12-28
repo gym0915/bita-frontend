@@ -72,6 +72,9 @@ struct MealNutritionCalculatorTests {
         #expect(restored.ingredients[1].estimatedEatenGrams == 37)
         #expect(restored.ingredients[2] == deleted)
         #expect(restored.nutrition.proteinG == 16.91)
+        #expect(restored.estimatedEatenGrams == 0)
+        let scaled = Calculator.applying(edit(nil, grams: 220), to: Calculator.applying(edit(itemID, grams: 0), to: snapshot()))
+        #expect(scaled.foods[0].ingredients[0].estimatedEatenGrams == 200)
     }
 
     @Test func scalesOnlyIncludedIngredientsAndResidual() {

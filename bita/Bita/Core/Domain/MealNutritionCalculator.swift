@@ -164,12 +164,14 @@ enum MealNutritionCalculator {
             food.eaten = food.eaten || eaten
             result.foods[index] = recalculate(food, previous: snapshot.foods[index])
         } else {
-            let sameWeight = grams == nil || grams == food.estimatedEatenGrams
-            if eaten, sameWeight, food.eaten || food.ingredients.isEmpty {
-                result.foods[index].eaten = true
+            guard eaten else {
+                result.foods[index].eaten = false
+                if let grams { result.foods[index].estimatedEatenGrams = grams }
                 return result
             }
-            if eaten, !food.eaten, included(food).isEmpty {
+            food.eaten = true
+            if !snapshot.foods[index].eaten, included(food).isEmpty,
+               food.ingredients.contains(where: { !$0.isDeleted }) {
                 for index in food.ingredients.indices where !food.ingredients[index].isDeleted {
                     food.ingredients[index].eaten = true
                     if food.ingredients[index].estimatedEatenGrams == 0,
@@ -177,14 +179,19 @@ enum MealNutritionCalculator {
                         food.ingredients[index].estimatedEatenGrams = retained
                     }
                 }
+                food = recalculate(food, previous: snapshot.foods[index])
             }
-            food.eaten = eaten
-            if eaten, let grams, let current = food.estimatedEatenGrams, current > 0, grams != current,
-               !included(food).isEmpty {
-                scaleParts(&food, ratio: grams / current)
+            if let grams, grams != food.estimatedEatenGrams {
+                if let current = food.estimatedEatenGrams, current > 0, !included(food).isEmpty {
+                    scaleParts(&food, ratio: grams / current)
+                    food.estimatedEatenGrams = round2(current * (grams / current))
+                } else {
+                    food.estimatedEatenGrams = grams
+                }
+                food = recalculate(food)
+                food.estimatedEatenGrams = grams
             }
-            if let grams { food.estimatedEatenGrams = grams }
-            result.foods[index] = eaten ? recalculate(food) : food
+            result.foods[index] = food
         }
         return result
     }
