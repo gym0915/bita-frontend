@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用真实食记仓储和同步协调器，以及任务 API 替身。
- * [OUTPUT]: 验证对话修改的提交、轮询、增量拉取、无变更提示和失败重试。
+ * [OUTPUT]: 提供手动编辑测试共用的账号环境。验证语音修改的提交、轮询、增量拉取、无变更提示和失败重试。
  * [POS]: 覆盖本机对话与服务端营养快照的合并边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -299,7 +299,7 @@ struct ServerMealEditJobTests {
     }
 
     @MainActor
-    private final class Fixture {
+    final class Fixture {
         let layout: AccountStorageLayout
         let root: URL
         let backend = Backend()
@@ -394,14 +394,14 @@ struct ServerMealEditJobTests {
         nonisolated static func analysis(_ snapshot: MealNutritionSnapshot, version: Int,
                                          previousID: UUID?) -> MealSyncedNutritionAnalysisDTO {
             let totals = MealNutritionUpdate.Totals(snapshot: snapshot)
-            return .init(id: UUID(), version: version, previousSnapshotId: previousID, formatVersion: 1,
+            return .init(id: UUID(), version: version, previousSnapshotId: previousID, formatVersion: MealNutritionSnapshot.formatVersion,
                 snapshot: snapshot, totals: .init(energyKcal: totals.energy, proteinG: totals.protein,
                     fatG: totals.fat, carbsG: totals.carbs, fiberG: totals.fiber),
                 provider: nil, modelName: nil, promptVersion: nil, createdAt: .now)
         }
     }
 
-    private actor Backend: MealJobAPIProviding, SyncAPIProviding {
+    actor Backend: MealJobAPIProviding, SyncAPIProviding {
         enum Outcome: Equatable, Sendable { case success, unchanged, failed }
 
         private struct Submission {
@@ -440,6 +440,28 @@ struct ServerMealEditJobTests {
             meal.currentSnapshotId = newest.id
             publishMeal(meal, id: mealID)
             return newest
+        }
+
+        private(set) var manualRequests: [MealManualEditRequest] = []
+        private var manualError: BackendAPIError?
+
+        func failManualEdit(with error: BackendAPIError) { manualError = error }
+
+        func submitManualEdit(mealID: UUID, request: MealManualEditRequest,
+                              deadline: ContinuousClock.Instant) async throws -> MealManualEditResponse {
+            manualRequests.append(request)
+            while holdsSubmissionResponse { try await Task.sleep(for: .milliseconds(10)) }
+            if let manualError { throw manualError }
+            let meal = try #require(meals[mealID])
+            guard meal.currentSnapshotId == request.baseSnapshotId else {
+                throw BackendAPIError.mealSnapshotConflict
+            }
+            let base = try #require(meal.nutritionAnalyses.last)
+            var snapshot = base.snapshot
+            snapshot.foods[1].eaten = false
+            snapshot.name = "服务端确认的午饭"
+            let analysis = Fixture.analysis(snapshot, version: base.version + 1, previousID: base.id)
+            return .init(mealId: mealID, unchanged: false, revision: 2, syncSeq: 18, analysis: analysis)
         }
 
         func submitMealEdit(_ request: CreateMealEditJobRequest,
