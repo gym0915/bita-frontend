@@ -1315,6 +1315,27 @@ final class AppFlowUITests: XCTestCase {
     }
 
     @MainActor
+    func testMealPortionSheetCopy() {
+        let app = launchUITestApp(initialSection: "calendar", language: "zh-Hans", mealDetailFixture: true)
+        let meal = app.buttons["meal-photo-92000000-0000-0000-0000-000000000001"]
+        XCTAssertTrue(meal.waitForExistence(timeout: 10))
+        meal.tap()
+        let food = app.buttons["meal-detail-food-0-edit"]
+        XCTAssertTrue(food.waitForExistence(timeout: 10))
+        app.swipeUp()
+        food.tap()
+        XCTAssertTrue(app.buttons["meal-portion-confirm"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["米饭"].exists)
+        XCTAssertTrue(app.staticTexts["分量"].exists)
+        let eaten = app.buttons["meal-portion-status-eaten"]
+        let skipped = app.buttons["meal-portion-status-uneaten"]
+        XCTAssertEqual(eaten.label, "吃了")
+        XCTAssertEqual(skipped.label, "没吃")
+        skipped.tap()
+        XCTAssertFalse(app.staticTexts["恢复「吃」后可调"].exists)
+    }
+
+    @MainActor
     func testPhotoMealFoodRowsExpandIndependently() {
         let app = launchUITestApp(fixture: "standard", initialSection: "calendar", mealFoodLayoutFixture: true)
         app.buttons["context-action-meal-capture"].tap()

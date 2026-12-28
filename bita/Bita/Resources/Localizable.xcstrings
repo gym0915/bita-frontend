@@ -6642,13 +6642,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adjust portion"
+            "value" : "Portion"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "修改分量"
+            "value" : "分量"
           }
         }
       }
@@ -6744,7 +6744,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "吃"
+            "value" : "吃了"
           }
         }
       }
@@ -6861,22 +6861,6 @@
         }
       }
     },
-    "mealPortion.restore" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Select “Eaten” to adjust"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "恢复「吃」后可调"
-          }
-        }
-      }
-    },
     "mealPortion.skipped %@" : {
       "localizations" : {
         "en" : {
@@ -6925,18 +6909,18 @@
         }
       }
     },
-    "mealPortion.title %@" : {
+    "mealPortion.statusUneaten" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Edit portion for %@"
+            "value" : "Not eaten"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "修改%@分量"
+            "value" : "没吃"
           }
         }
       }

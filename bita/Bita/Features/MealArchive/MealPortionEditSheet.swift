@@ -100,7 +100,7 @@ struct MealPortionEditSheet: View {
     private var header: some View {
         HStack(alignment: .top, spacing: AppSpacing.regular) {
             VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
-                Text("mealPortion.title \(target.name)")
+                Text(verbatim: target.name)
                     .font(AppTypography.numericSheetTitle)
                     .lineLimit(1).minimumScaleFactor(0.82)
                 Group {
@@ -160,7 +160,7 @@ struct MealPortionEditSheet: View {
                 if value && selected {
                     AppIconView(icon: .check, size: 14, isDecorative: true, tint: AppColor.brandPrimary)
                 }
-                Text(value ? "mealPortion.eaten" : "mealPortion.uneaten")
+                Text(value ? "mealPortion.eaten" : "mealPortion.statusUneaten")
                     .appTypography(.buttonLabel)
                     .fontWeight(selected ? .semibold : .medium)
                     .foregroundStyle(selected ? color : AppColor.textSecondary)
@@ -192,11 +192,6 @@ struct MealPortionEditSheet: View {
             HStack {
                 Text("mealPortion.amount").appTypography(.caption).foregroundStyle(AppColor.textSecondary)
                 Spacer()
-                if !eaten {
-                    Text("mealPortion.restore")
-                        .font(AppTypography.microLabel(weight: .regular))
-                        .foregroundStyle(AppColor.textMuted)
-                }
             }
             VStack(spacing: AppSpacing.small) {
                 HStack(spacing: AppSpacing.xSmall) {
