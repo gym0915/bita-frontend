@@ -147,6 +147,20 @@ struct MealEditResponse: Sendable {
 }
 
 enum MealEditParser {
+    static func responseDecoder() -> JSONDecoder {
+        let decoder = JSONDecoder()
+        // 仅大写下划线后的首字符，保留 per100g 的小写单位。
+        decoder.keyDecodingStrategy = .custom { path in
+            let key = path.last?.stringValue ?? ""
+            let parts = key.split(separator: "_")
+            let name = parts.dropFirst().reduce(String(parts.first ?? "")) { prefix, part in
+                prefix + part.prefix(1).uppercased() + part.dropFirst()
+            }
+            return name.codingKey
+        }
+        return decoder
+    }
+
     static func parse(_ output: String, original: MealNutritionSnapshot) throws -> MealEditResult {
         let diagnosticID = UUID()
         do {
@@ -174,8 +188,7 @@ enum MealEditParser {
         }
         let extracted = try AIJSONResponse.extract(output)
         let data = extracted
-        let decoder = JSONDecoder()
-        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let decoder = responseDecoder()
         var result = try decoder.decode(MealEditResult.self, from: data)
         if let updated = result.snapshot, updated.name != original.name {
             result.changes.removeAll { change in
