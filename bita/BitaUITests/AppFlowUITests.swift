@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 XCTest 和 Bita 调试启动配置。
- * [OUTPUT]: 验证应用导航、食记盘图手势与菜单、一级导航 Logo 设置入口、连拍预览安全区、换图切换与转场、注销确认和入谱状态卡。
+ * [OUTPUT]: 验证应用导航、食记盘图手势、分量面板与菜单、一级导航 Logo 设置入口、连拍预览安全区、换图切换与转场、注销确认和入谱状态卡。
  * [POS]: AppFlowUITests 的端到端界面测试入口。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -1146,7 +1146,7 @@ final class AppFlowUITests: XCTestCase {
         let confirm = app.buttons["photo-capture-confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 20))
         confirm.tap()
-        XCTAssertTrue(app.buttons["meal-detail-food-0"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["meal-detail-food-0-edit"].waitForExistence(timeout: 20))
         let camera = app.buttons["meal-edit-camera"]
         XCTAssertTrue(scroll(app.scrollViews.firstMatch, untilHittable: camera))
         camera.tap()
@@ -1218,7 +1218,7 @@ final class AppFlowUITests: XCTestCase {
         let confirm = app.buttons["photo-capture-confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 20))
         confirm.tap()
-        XCTAssertTrue(app.buttons["meal-detail-food-0"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["meal-detail-food-0-edit"].waitForExistence(timeout: 20))
 
         app.buttons["meal-detail-back"].tap()
         XCTAssertTrue(capture.waitForExistence(timeout: 5))
@@ -1344,15 +1344,20 @@ final class AppFlowUITests: XCTestCase {
         let photo = reopened.buttons.matching(NSPredicate(format: "identifier MATCHES %@", "meal-photo-[0-9A-Fa-f-]{36}")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 10))
         photo.tap()
-        let detailFood = reopened.buttons["meal-detail-food-0"]
+        let detailFood = reopened.buttons["meal-detail-food-0-edit"]
         XCTAssertTrue(detailFood.waitForExistence(timeout: 10))
         reopened.swipeUp()
-        XCTAssertTrue(detailFood.label.contains("1大锅番茄鸡蛋汤"))
-        let detailIngredient = reopened.staticTexts["meal-detail-food-0-ingredient-0"]
+        XCTAssertTrue(detailFood.label.contains("番茄鸡蛋汤"))
+        let detailIngredient = reopened.buttons["meal-detail-food-0-ingredient-0"]
         XCTAssertFalse(detailIngredient.exists)
         detailFood.tap()
+        let confirmPortion = reopened.buttons["meal-portion-confirm"]
+        XCTAssertTrue(confirmPortion.waitForExistence(timeout: 5))
+        confirmPortion.tap()
+        XCTAssertFalse(detailIngredient.exists)
+        reopened.buttons["meal-detail-food-0-toggle"].tap()
         XCTAssertTrue(detailIngredient.waitForExistence(timeout: 5))
-        detailFood.tap()
+        reopened.buttons["meal-detail-food-0-toggle"].tap()
         XCTAssertFalse(detailIngredient.exists)
     }
 
@@ -1371,7 +1376,7 @@ final class AppFlowUITests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 20))
         confirm.tap()
 
-        let firstFood = app.buttons["meal-detail-food-0"]
+        let firstFood = app.buttons["meal-detail-food-0-edit"]
         XCTAssertTrue(firstFood.waitForExistence(timeout: 20))
         XCTAssertTrue(app.staticTexts["2 kcal"].firstMatch.waitForExistence(timeout: 10))
         let input = element("meal-edit-input", in: app)
@@ -1404,7 +1409,7 @@ final class AppFlowUITests: XCTestCase {
         let photo = reopened.buttons.matching(NSPredicate(format: "identifier MATCHES %@", "meal-photo-[0-9A-Fa-f-]{36}")).firstMatch
         XCTAssertTrue(photo.waitForExistence(timeout: 10))
         photo.tap()
-        XCTAssertTrue(reopened.buttons["meal-detail-food-0"].waitForExistence(timeout: 10))
+        XCTAssertTrue(reopened.buttons["meal-detail-food-0-edit"].waitForExistence(timeout: 10))
         XCTAssertFalse(reopened.staticTexts["2 kcal"].exists)
         XCTAssertTrue(reopened.staticTexts["1 kcal"].firstMatch.exists)
         let savedFeedback = reopened.staticTexts["meal-edit-feedback"].firstMatch
@@ -1559,7 +1564,7 @@ final class AppFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["黑椒香煎牛排"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["meal-detail-retry"].exists)
         XCTAssertFalse(app.staticTexts["整道食谱估算"].exists)
-        XCTAssertTrue(app.buttons["meal-detail-food-0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["meal-detail-food-0-edit"].waitForExistence(timeout: 5))
         let more = app.buttons["meal-detail-more"]
         XCTAssertTrue(more.waitForExistence(timeout: 5))
         more.tap()
@@ -1602,18 +1607,18 @@ final class AppFlowUITests: XCTestCase {
         let retry = app.buttons["meal-detail-retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 10))
         retry.tap()
-        XCTAssertTrue(app.buttons["meal-detail-food-0"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["meal-detail-food-0-edit"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["营养"].firstMatch.exists)
         XCTAssertFalse(app.staticTexts["整道食谱估算"].exists)
         XCTAssertTrue(app.staticTexts["韩式辣白菜"].firstMatch.exists)
-        let food = app.buttons["meal-detail-food-0"]
+        let food = app.buttons["meal-detail-food-0-edit"]
         XCTAssertTrue(food.waitForExistence(timeout: 5))
-        XCTAssertTrue(food.label.contains("1份韩式辣白菜"))
-        let ingredient = app.staticTexts["meal-detail-food-0-ingredient-0"]
+        XCTAssertTrue(food.label.contains("韩式辣白菜"))
+        let ingredient = app.buttons["meal-detail-food-0-ingredient-0"]
         XCTAssertFalse(ingredient.exists)
-        food.tap()
+        app.buttons["meal-detail-food-0-toggle"].tap()
         XCTAssertTrue(ingredient.waitForExistence(timeout: 5))
-        food.tap()
+        app.buttons["meal-detail-food-0-toggle"].tap()
         XCTAssertFalse(ingredient.exists)
         XCTAssertTrue(app.staticTexts["—"].firstMatch.exists)
         app.navigationBars.buttons.firstMatch.tap()
@@ -1641,10 +1646,10 @@ final class AppFlowUITests: XCTestCase {
         let retry = app.buttons["meal-detail-retry"]
         XCTAssertTrue(retry.waitForExistence(timeout: 10))
         retry.tap()
-        XCTAssertTrue(app.buttons["meal-detail-food-0"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["meal-detail-food-0-edit"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["营养"].firstMatch.exists)
         XCTAssertFalse(app.staticTexts["整道食谱估算"].exists)
-        XCTAssertTrue(app.buttons["meal-detail-food-0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["meal-detail-food-0-edit"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["—"].firstMatch.exists)
         XCTAssertFalse(retry.exists)
         app.navigationBars.buttons.firstMatch.tap()
