@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖食记仓储、同步契约、媒体传输与分割替身。
- * [OUTPUT]: 验证食记同步、营养版本、图片引用与跨设备摆盘。
+ * [INPUT]: 依赖摆盘映射、食记仓储、同步契约、媒体传输与分割替身。
+ * [OUTPUT]: 验证食谱保存食记、食记同步、营养版本、图片引用与跨设备摆盘。
  * [POS]: 覆盖从服务端食记正文到列表、详情与摆盘编辑的路径。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -18,6 +18,60 @@ struct MealSyncTests {
               recognitionInputRole: recognitionInputRole, images: images, plating: plating,
               pendingStickerBounds: pendingStickerBounds, edible: nil,
               imageRecognitionStatus: nil, currentSnapshotId: nil, nutritionAnalyses: [], edits: [])
+    }
+
+    @MainActor
+    private func recipeForeground() throws -> Data {
+        let bounds = CGRect(x: 0, y: 0, width: 24, height: 24)
+        let image = UIGraphicsImageRenderer(bounds: bounds).image { context in
+            UIColor.red.setFill()
+            context.fill(bounds)
+        }
+        return try #require(image.pngData())
+    }
+
+    @Test("食谱有前景图但无像素坐标时保留识别结果", arguments: [false, true])
+    @MainActor
+    func savesRecipeWithoutForegroundCoordinates(cached: Bool) async throws {
+        let store = try SwiftDataMealPhotoStore(inMemory: true)
+        let source = MealSyncRecognition(name: "米饭", edible: true, language: "zh", isPlatable: false,
+            subjectPoints: [], negativePoints: [], foregroundCoordinates: nil)
+        var analysis = PlatingStateMapper.recipeAnalysis(source)
+        #expect(analysis.coordinateSpace != "foreground_pixels_v1")
+        if cached {
+            analysis.coordinateSpace = "foreground_pixels_v1"
+            analysis.imageWidth = 0
+            analysis.imageHeight = 0
+        }
+        let snapshot = MealSnapshot(name: "午餐", source: .recipe, ingredients: [])
+        let id = try await store.createRecipe(snapshot: snapshot, images: ["foreground": recipeForeground()],
+            on: .now, platingPayload: JSONEncoder().encode(analysis))
+        let state = try #require(try store.platingRecord(for: id))
+        let recognition = try #require(state.recognition)
+        #expect(state.foregroundID != nil)
+        #expect(recognition.name == source.name)
+        #expect(recognition.edible == true)
+        #expect(recognition.isPlatable == false)
+        #expect(recognition.foregroundCoordinates == nil)
+    }
+
+    @Test("可摆盘食谱仅在有像素点时拒绝零尺寸", arguments: [false, true])
+    @MainActor
+    func validatesRecipePixelDimensions(hasPoints: Bool) async throws {
+        let store = try SwiftDataMealPhotoStore(inMemory: true)
+        let analysis = Recipe.PlatableAnalysis(isPlatable: true, subjectPoints: hasPoints ? [[1, 1]] : [],
+            imageWidth: 0, imageHeight: 0, promptVersion: "test", coordinateSpace: "foreground_pixels_v1",
+            edible: true, negativePoints: [])
+        let snapshot = MealSnapshot(name: "米饭", source: .recipe, ingredients: [])
+        let png = try recipeForeground()
+        do {
+            _ = try await store.createRecipe(snapshot: snapshot, images: ["foreground": png],
+                on: .now, platingPayload: JSONEncoder().encode(analysis))
+            #expect(!hasPoints)
+        } catch let error as CocoaError {
+            #expect(hasPoints)
+            #expect(error.code == .fileReadCorruptFile)
+        }
     }
 
     @Test("删除食记时保留其他食记引用的图片")

@@ -145,6 +145,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         if let subject, photo.visionSticker == nil {
             meal.pendingStickerBounds = try JSONEncoder().encode(subject.bounds)
         }
+        AppLogger.info(.mealArchive, "step=save.start mealId=\(meal.id) source=image hasRecognition=\(photo.recognition != nil)")
         var written: [URL] = []
         defer { mediaFiles.endActive(written.map(\.path)) }
         do {
@@ -170,8 +171,14 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                 meal.recognitions.append(result)
             }
             try saveContext(context)
+            AppLogger.info(.mealArchive, "step=save.success mealId=\(meal.id) rollback=false")
             onMealChanged?(photo.id, nil)
-        } catch { rollbackChanges(); remove(written); throw error }
+        } catch {
+            rollbackChanges()
+            remove(written)
+            AppLogger.error(.mealArchive, "step=save.failed mealId=\(meal.id) rollback=true \(AppLogger.diagnosticFields(error))")
+            throw error
+        }
     }
 
     func saveRecipe(snapshot: MealSnapshot, images: [String: Data], on date: Date,
@@ -199,6 +206,7 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
         var written: [URL] = []
         defer { mediaFiles.endActive(written.map(\.path)) }
         do {
+            AppLogger.info(.mealArchive, "step=save.start mealId=\(meal.id) recipeId=\(snapshot.sourceRecipeID?.uuidString ?? "-") hasRecognition=\(platingPayload != nil)")
             written = try await writeImages(images, meal: meal)
             try Task.checkCancellation()
             var initial = snapshot
@@ -226,7 +234,9 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
                     subjectPoints: analysis.normalizedSubjectPoints,
                     negativePoints: analysis.negativePoints
                 )
-                if analysis.coordinateSpace == "foreground_pixels_v1",
+                let hasPoints = analysis.subjectPoints?.isEmpty == false || !analysis.negativePoints.isEmpty
+                AppLogger.info(.mealArchive, "step=plating.decode mealId=\(meal.id) isPlatable=\(analysis.isPlatable) hasPoints=\(hasPoints) width=\(analysis.imageWidth) height=\(analysis.imageHeight)")
+                if analysis.isPlatable, hasPoints, analysis.coordinateSpace == "foreground_pixels_v1",
                    let foreground = meal.images.first(where: { $0.role == "foreground" }) {
                     let normalized = try MediaImageNormalizer().readCoordinateLockedFile(
                         at: imageDirectory.appending(path: foreground.fileName)
@@ -257,7 +267,13 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
             }
             context.insert(meal)
             try saveContext(context)
-        } catch { rollbackChanges(); remove(written); throw error }
+            AppLogger.info(.mealArchive, "step=save.success mealId=\(meal.id) rollback=false")
+        } catch {
+            rollbackChanges()
+            remove(written)
+            AppLogger.error(.mealArchive, "step=save.failed mealId=\(meal.id) rollback=true \(AppLogger.diagnosticFields(error))")
+            throw error
+        }
         onMealChanged?(meal.id, nil)
         return meal.id
     }
@@ -270,6 +286,9 @@ final class SwiftDataMealPhotoStore: MealPhotoStoring, MealSnapshotStoring, Meal
     func writeImages(_ images: [String: Data], meal: MealRecord) async throws -> [URL] {
         let entries = try await mediaFiles.writeImages(images, mealID: meal.id)
         for (role, url) in entries { meal.images.append(MealImageRecord(role: role, fileName: url.lastPathComponent)) }
+        for (role, url) in entries where role == "original" || role == "foreground" {
+            AppLogger.info(.mealArchive, "step=image.written mealId=\(meal.id) role=\(role) relativePath=\(url.lastPathComponent)")
+        }
         return entries.map(\.url)
     }
 

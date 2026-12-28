@@ -428,7 +428,9 @@ final class MediaUploadCoordinator {
         case .ready: "ready"
         case .failed: "failed"
         }
-        let fields = "\(event) itemId=\(id) ownerEntityType=\(item.ownerEntityType.rawValue) " +
+        let ownerKey = item.ownerEntityType == .meal ? "mealId" : "recipeId"
+        let fields = "step=\(event) \(ownerKey)=\(item.ownerEntityId) assetId=\(item.assetId?.uuidString ?? "-") " +
+            "itemId=\(id) ownerEntityType=\(item.ownerEntityType.rawValue) " +
             "role=\(item.role.rawValue) state=\(state) attemptCount=\(item.attemptCount)"
         if let error {
             AppLogger.error(.mediaUpload, "\(fields) \(AppLogger.diagnosticFields(error))")

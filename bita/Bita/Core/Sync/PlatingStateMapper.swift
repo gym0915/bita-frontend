@@ -51,7 +51,7 @@ enum PlatingStateMapper {
         return .init(isPlatable: value.isPlatable, subjectPoints: coordinates?.subjectPoints,
             imageWidth: coordinates?.imageWidth ?? 0, imageHeight: coordinates?.imageHeight ?? 0,
             promptVersion: "server-plating-recognition", name: value.name, language: value.language,
-            coordinateSpace: "foreground_pixels_v1", normalizedSubjectPoints: result.subjectPoints,
+            coordinateSpace: coordinates == nil ? nil : "foreground_pixels_v1", normalizedSubjectPoints: result.subjectPoints,
             edible: value.edible, negativePoints: result.negativePoints)
     }
 

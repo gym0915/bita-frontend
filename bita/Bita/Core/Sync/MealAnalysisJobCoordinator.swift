@@ -295,13 +295,15 @@ final class MealAnalysisJobCoordinator {
 
     private func submitMeal(_ id: UUID, payload: MealSyncPayloadDTO) async throws {
         guard let record = recordFor(id), record.status != .failed else { return }
-        try checkActive()
-        guard online() else { throw BackendAPIError.networkUnavailable }
-        try update(id) { $0.status = .submitting }
         let mealID = record.targetID
-        let deadline = ContinuousClock.now + .seconds(20)
+        let trace = "mealId=\(mealID) jobType=\(record.jobType.rawValue) localJobId=\(id)"
         let result: BackendJobSummary
+        AppLogger.info(.mealJob, "step=submit.start \(trace)")
         do {
+            try checkActive()
+            guard online() else { throw BackendAPIError.networkUnavailable }
+            try update(id) { $0.status = .submitting }
+            let deadline = ContinuousClock.now + .seconds(20)
             switch record.jobType {
             case .mealImageAnalysis:
                 let meal = try store.record(for: mealID)
@@ -330,11 +332,16 @@ final class MealAnalysisJobCoordinator {
                 throw BackendAPIError.invalidResponse
             }
         } catch BackendAPIError.mealAlreadyAnalyzed where record.jobType.producesInitialNutrition {
+            AppLogger.notice(.mealJob, "step=submit.alreadyAnalyzed \(trace)")
             try store.setServerAnalysisState("analyzing", blocksSync: false, for: mealID)
             try await pullMealResult(record, snapshotID: nil)
             try remove(id)
             return
+        } catch {
+            AppLogger.error(.mealJob, "step=submit.failed \(trace) \(AppLogger.diagnosticFields(error))")
+            throw error
         }
+        AppLogger.info(.mealJob, "step=submit.success \(trace) jobId=\(result.id)")
         try await accept(result, localID: id)
     }
 

@@ -20,6 +20,7 @@ extension MealArchiveViewModel {
                 result.visionSticker = try? await VisionStickerStore.shared.saveRendered(stickerData)
             }
             guard !isAccountClosed, !Task.isCancelled else { break }
+            AppLogger.info(.mealArchive, "step=capture.confirm mealId=\(result.id) batch=true")
             do {
                 try await saveImmediately(result, date: date)
                 startAnalysis(result)
@@ -29,7 +30,7 @@ extension MealArchiveViewModel {
             } catch {
                 AppLogger.error(
                     .mealArchive,
-                    "mealBatch.saveFailed mealID=\(draft.id) error=\(AppLogger.describe(error))"
+                    "step=capture.failed mealId=\(draft.id) \(AppLogger.diagnosticFields(error))"
                 )
             }
         }
