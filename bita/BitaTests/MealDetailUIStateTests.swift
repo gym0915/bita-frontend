@@ -49,13 +49,13 @@ struct MealDetailUIStateTests {
     func ingredientKeepsPreparedWeightSeparateFromIntake(foodEaten: Bool, ingredientEaten: Bool) {
         let ingredient = MealNutritionSnapshot.Ingredient(
             id: UUID(), name: "鸡蛋", category: "eggs", emoji: nil,
-            estimatedRetainedGrams: 100, estimatedEatenGrams: ingredientEaten ? 60 : 0,
+            estimatedRetainedGrams: 100, estimatedEatenGrams: 60,
             eaten: ingredientEaten, isDeleted: false, nutrition: .unknown, assumption: nil
         )
         let row = MealFoodIngredient(ingredient, foodEaten: foodEaten)
         #expect(row.name == "鸡蛋")
         #expect(row.isUneaten == !(foodEaten && ingredientEaten))
-        #expect(row.intakeGrams == (foodEaten && ingredientEaten ? 60 : nil))
+        #expect(row.intakeGrams == 60)
         #expect(row.preparedGrams == 100)
     }
 

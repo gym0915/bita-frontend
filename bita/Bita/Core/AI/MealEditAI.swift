@@ -1,22 +1,51 @@
 /**
- * [INPUT]: 依赖 AIJSONResponse 与食记营养快照。
- * [OUTPUT]: 提供食记快照、编辑结果、追问判定与响应校验。
+ * [INPUT]: 依赖 AIJSONResponse 与食记营养计算器。
+ * [OUTPUT]: 提供每 100g 基准、剩余营养、食记快照、编辑结果、追问判定与响应校验。
  * [POS]: 同步仓储与食记详情共用营养和编辑模型。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
 
+struct MealNutritionPer100g: Codable, Equatable, Sendable {
+    var proteinG: Double?
+    var fatG: Double?
+    var carbsG: Double?
+    var fiberG: Double?
+    var alcoholG: Double?
+    var labelKcalPer100G: Double?
+
+    var isValid: Bool {
+        [proteinG, fatG, carbsG, fiberG, alcoholG, labelKcalPer100G].compactMap { $0 }.allSatisfy { $0.isFinite && $0 >= 0 }
+    }
+}
+
+struct MealResidualNutrition: Codable, Equatable, Sendable {
+    var proteinG: Double = 0
+    var fatG: Double = 0
+    var carbsG: Double = 0
+    var fiberG: Double = 0
+    var alcoholG: Double?
+
+    var isValid: Bool {
+        [proteinG, fatG, carbsG, fiberG, alcoholG ?? 0].allSatisfy { $0.isFinite && $0 >= 0 }
+    }
+}
+
 struct MealNutritionSnapshot: Codable, Equatable, Sendable {
+    static let formatVersion = 2
+
     struct Nutrition: Codable, Equatable, Sendable {
         var energyKcal: Double?
         var proteinG: Double?
         var fatG: Double?
         var carbsG: Double?
         var fiberG: Double?
+        var alcoholG: Double?
+        var labelKcalPer100G: Double?
 
         static let unknown = Nutrition(energyKcal: nil, proteinG: nil, fatG: nil, carbsG: nil, fiberG: nil)
         var isValid: Bool {
-            [energyKcal, proteinG, fatG, carbsG, fiberG].allSatisfy { $0.map { $0.isFinite && $0 >= 0 } ?? true }
+            [energyKcal, proteinG, fatG, carbsG, fiberG, alcoholG, labelKcalPer100G].allSatisfy { $0.map { $0.isFinite && $0 >= 0 } ?? true }
         }
     }
     struct Ingredient: Codable, Equatable, Identifiable, Sendable {
@@ -31,6 +60,7 @@ struct MealNutritionSnapshot: Codable, Equatable, Sendable {
         var nutrition: Nutrition
         var assumption: String?
         var role: String = "main"
+        var nutritionPer100g = MealNutritionPer100g()
     }
     struct Food: Codable, Equatable, Identifiable, Sendable {
         var id: UUID
@@ -44,26 +74,15 @@ struct MealNutritionSnapshot: Codable, Equatable, Sendable {
         var ingredients: [Ingredient]
         var nutrition: Nutrition
         var assumption: String?
+        var nutritionPer100g = MealNutritionPer100g()
+        var residualNutrition = MealResidualNutrition()
     }
     var name: String
     var foods: [Food]
     var imageSummary: String?
     var exclusionReason: String?
 
-    var isValid: Bool {
-        let ids = foods.map(\.id) + foods.flatMap { $0.ingredients.map(\.id) }
-        guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              Set(ids).count == ids.count else { return false }
-        func valid(_ n: Double?) -> Bool { n.map { $0.isFinite && $0 >= 0 } ?? true }
-        return foods.allSatisfy { food in
-            !food.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-            valid(food.estimatedGrams) && valid(food.estimatedEatenGrams) && (food.eaten || food.estimatedEatenGrams == 0) && food.nutrition.isValid &&
-            food.ingredients.allSatisfy { ingredient in
-                !ingredient.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-                valid(ingredient.estimatedRetainedGrams) && valid(ingredient.estimatedEatenGrams) && (ingredient.eaten || ingredient.estimatedEatenGrams == 0) && ingredient.nutrition.isValid
-            }
-        }
-    }
+    var isValid: Bool { validationIssues.isEmpty }
 
     var validationIssues: [String] {
         var issues: [String] = []
@@ -76,15 +95,13 @@ struct MealNutritionSnapshot: Codable, Equatable, Sendable {
             if food.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.append("\(prefix) empty_name") }
             if invalid(food.estimatedGrams) { issues.append("\(prefix) invalid_estimated_grams") }
             if invalid(food.estimatedEatenGrams) { issues.append("\(prefix) invalid_eaten_grams") }
-            if !food.eaten && food.estimatedEatenGrams != 0 { issues.append("\(prefix) uneaten_with_nonzero_or_missing_grams") }
-            if !food.nutrition.isValid { issues.append("\(prefix) invalid_nutrition") }
+            if !food.nutrition.isValid || !food.nutritionPer100g.isValid || !food.residualNutrition.isValid { issues.append("\(prefix) invalid_nutrition") }
             for ingredient in food.ingredients {
                 let item = "\(prefix) ingredient=\(ingredient.id)"
                 if ingredient.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { issues.append("\(item) empty_name") }
                 if invalid(ingredient.estimatedRetainedGrams) { issues.append("\(item) invalid_retained_grams") }
                 if invalid(ingredient.estimatedEatenGrams) { issues.append("\(item) invalid_eaten_grams") }
-                if !ingredient.eaten && ingredient.estimatedEatenGrams != 0 { issues.append("\(item) uneaten_with_nonzero_or_missing_grams") }
-                if !ingredient.nutrition.isValid { issues.append("\(item) invalid_nutrition") }
+                if !ingredient.nutrition.isValid || !ingredient.nutritionPer100g.isValid { issues.append("\(item) invalid_nutrition") }
             }
         }
         return issues
@@ -210,17 +227,6 @@ enum MealEditParser {
                   changesByFood[food.id]?.contains(where: { $0.ingredientID == nil && $0.status == "delete" }) == true else { continue }
             for ingredientIndex in updated.foods[index].ingredients.indices {
                 updated.foods[index].ingredients[ingredientIndex].isDeleted = true
-            }
-        }
-        let zeroNutrition = MealNutritionSnapshot.Nutrition(energyKcal: 0, proteinG: 0, fatG: 0, carbsG: 0, fiberG: 0)
-        for index in updated.foods.indices where !updated.foods[index].eaten {
-            guard changesByFood[updated.foods[index].id]?.contains(where: { $0.ingredientID == nil }) == true else { continue }
-            updated.foods[index].estimatedEatenGrams = 0
-            updated.foods[index].nutrition = zeroNutrition
-            for ingredientIndex in updated.foods[index].ingredients.indices {
-                updated.foods[index].ingredients[ingredientIndex].eaten = false
-                updated.foods[index].ingredients[ingredientIndex].estimatedEatenGrams = 0
-                updated.foods[index].ingredients[ingredientIndex].nutrition = zeroNutrition
             }
         }
         guard updated.isValid else {
@@ -370,11 +376,9 @@ extension FixtureObjectRecognizer: MealEditing {
             for ingredientIndex in updated.foods[foodIndex].ingredients.indices {
                 let ingredient = updated.foods[foodIndex].ingredients[ingredientIndex]
                 guard message.contains(ingredient.name), message.contains("没吃") else { continue }
-                updated.foods[foodIndex].ingredients[ingredientIndex].eaten = false
-                updated.foods[foodIndex].ingredients[ingredientIndex].estimatedEatenGrams = 0
-                updated.foods[foodIndex].ingredients[ingredientIndex].nutrition = .init(energyKcal: 0, proteinG: 0, fatG: 0, carbsG: 0, fiberG: 0)
-                updated.foods[foodIndex].nutrition = updated.foods[foodIndex].ingredients.count == 1
-                    ? .init(energyKcal: 0, proteinG: 0, fatG: 0, carbsG: 0, fiberG: 0) : .unknown
+                let edit = MealManualEdit(foodID: updated.foods[foodIndex].id, ingredientID: ingredient.id,
+                                          eaten: false, estimatedEatenGrams: nil)
+                updated = MealNutritionCalculator.applying(edit, to: updated)
                 changes.append(.init(foodID: updated.foods[foodIndex].id, ingredientID: ingredient.id, before: "已食用", after: "未食用", displayText: ingredient.name + "未食用"))
             }
         }
