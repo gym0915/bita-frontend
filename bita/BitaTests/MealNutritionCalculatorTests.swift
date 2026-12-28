@@ -52,6 +52,28 @@ struct MealNutritionCalculatorTests {
         #expect(Calculator.applying(edit(itemID), to: off) == original)
     }
 
+    @Test func restoringWholeFoodRevivesOnlyActiveIngredientsAndRefillsExplicitZero() {
+        var original = snapshot()
+        var other = original.foods[0].ingredients[0]
+        other.id = UUID()
+        other.eaten = false
+        other.estimatedEatenGrams = 37
+        original.foods[0].ingredients.append(other)
+        var deleted = other
+        deleted.id = UUID()
+        deleted.isDeleted = true
+        original.foods[0].ingredients.append(deleted)
+        let off = Calculator.applying(edit(itemID, grams: 0), to: original)
+        let restored = Calculator.applying(edit(nil), to: off).foods[0]
+        #expect(restored.eaten)
+        #expect(restored.ingredients[0].eaten)
+        #expect(restored.ingredients[0].estimatedEatenGrams == 100)
+        #expect(restored.ingredients[1].eaten)
+        #expect(restored.ingredients[1].estimatedEatenGrams == 37)
+        #expect(restored.ingredients[2] == deleted)
+        #expect(restored.nutrition.proteinG == 16.91)
+    }
+
     @Test func scalesOnlyIncludedIngredientsAndResidual() {
         var original = snapshot()
         var other = original.foods[0].ingredients[0]

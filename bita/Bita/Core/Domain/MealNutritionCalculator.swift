@@ -169,6 +169,15 @@ enum MealNutritionCalculator {
                 result.foods[index].eaten = true
                 return result
             }
+            if eaten, !food.eaten, included(food).isEmpty {
+                for index in food.ingredients.indices where !food.ingredients[index].isDeleted {
+                    food.ingredients[index].eaten = true
+                    if food.ingredients[index].estimatedEatenGrams == 0,
+                       let retained = food.ingredients[index].estimatedRetainedGrams, retained > 0 {
+                        food.ingredients[index].estimatedEatenGrams = retained
+                    }
+                }
+            }
             food.eaten = eaten
             if eaten, let grams, let current = food.estimatedEatenGrams, current > 0, grams != current,
                !included(food).isEmpty {
