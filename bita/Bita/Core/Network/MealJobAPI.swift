@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖受保护请求、任务摘要、食谱冻结输入和食记摆盘契约。
- * [OUTPUT]: 提供食记任务接口、查询条件和食记及食谱分诊结果解码。
+ * [OUTPUT]: 提供手动分量编辑、食记任务接口、查询条件和食记及食谱分诊结果解码。
  * [POS]: 食记任务协调器通过此接口提交任务并轮询服务端状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -22,6 +22,10 @@ protocol MealJobAPIProviding: Sendable {
     func submitMealEdit(
         _ request: CreateMealEditJobRequest, deadline: ContinuousClock.Instant
     ) async throws -> MealEditSubmissionResponse
+
+    func submitManualEdit(
+        mealID: UUID, request: MealManualEditRequest, deadline: ContinuousClock.Instant
+    ) async throws -> MealManualEditResponse
 
     func fetchJobDetail(id: UUID, deadline: ContinuousClock.Instant) async throws -> BackendJobDetailResponse
     func listJobs(query: ListJobsQuery, deadline: ContinuousClock.Instant) async throws -> [BackendJobSummary]
@@ -106,6 +110,20 @@ struct CreateRecipeNutritionJobRequest: Encodable, Equatable, Sendable {
 struct MealEditFollowUpContextDTO: Codable, Equatable, Sendable {
     let previousMessage: String
     let question: String
+}
+
+struct MealManualEditRequest: Encodable, Equatable, Sendable {
+    let clientRequestId: UUID
+    let baseSnapshotId: UUID
+    let edits: [MealManualEdit]
+}
+
+struct MealManualEditResponse: Decodable, Sendable {
+    let mealId: UUID
+    let unchanged: Bool
+    let revision: Int
+    let syncSeq: Int64
+    let analysis: MealSyncedNutritionAnalysisDTO
 }
 
 struct CreateMealEditJobRequest: Encodable, Equatable, Sendable {
@@ -242,6 +260,13 @@ extension BackendAPIClient: MealJobAPIProviding {
         _ request: CreateMealEditJobRequest, deadline: ContinuousClock.Instant
     ) async throws -> MealEditSubmissionResponse {
         try await authorized("jobs/meal-edit", method: "POST", body: request, deadline: deadline)
+    }
+
+    func submitManualEdit(
+        mealID: UUID, request: MealManualEditRequest, deadline: ContinuousClock.Instant
+    ) async throws -> MealManualEditResponse {
+        try await authorized("meals/\(mealID.uuidString.lowercased())/manual-edit",
+                             method: "POST", body: request, deadline: deadline)
     }
 
     func listJobs(query: ListJobsQuery, deadline: ContinuousClock.Instant) async throws -> [BackendJobSummary] {

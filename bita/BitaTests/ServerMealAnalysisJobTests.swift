@@ -575,6 +575,11 @@ struct ServerMealAnalysisJobTests {
                 .init(mealId: request.mealId, snapshotId: nil, edible: false, title: nil)))
         }
 
+        func submitManualEdit(mealID: UUID, request: MealManualEditRequest,
+                              deadline: ContinuousClock.Instant) async throws -> MealManualEditResponse {
+            throw BackendAPIError.invalidResponse
+        }
+
         func submitMealEdit(_ request: CreateMealEditJobRequest,
                             deadline: ContinuousClock.Instant) async throws -> MealEditSubmissionResponse {
             throw BackendAPIError.invalidResponse
@@ -587,7 +592,7 @@ struct ServerMealAnalysisJobTests {
             var meal = try #require(meals[request.mealId])
             let id = UUID()
             let snapshot = MealNutritionSnapshot(name: "米饭", foods: [])
-            meal.nutritionAnalyses = [.init(id: id, version: 1, previousSnapshotId: nil, formatVersion: 1,
+            meal.nutritionAnalyses = [.init(id: id, version: 1, previousSnapshotId: nil, formatVersion: MealNutritionSnapshot.formatVersion,
                 snapshot: snapshot, totals: .init(energyKcal: 0, proteinG: 0, fatG: 0, carbsG: 0, fiberG: 0), provider: nil, modelName: nil, promptVersion: nil, createdAt: .now)]
             meal.currentSnapshotId = id
             meal.edible = true
