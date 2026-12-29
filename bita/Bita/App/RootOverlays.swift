@@ -558,7 +558,7 @@ struct AppSheetView: View {
     let failedRecipe: FailedRecipeGenerationItem?
     let accountStorageKey: String?
     let allowsRecipeSamples: Bool
-    let onRecipeSubmitted: (String, UUID?) -> RecipeGenerationSubmitResult
+    let onRecipeSubmitted: (String, UUID?) async -> RecipeGenerationSubmitResult
 
     @ViewBuilder
     var body: some View {
