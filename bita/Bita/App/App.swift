@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Apple 授权通知、账号作用域、食谱与食记同步桥和媒体管线。
+ * [INPUT]: 依赖 Apple 授权通知、账号订阅服务、食谱与食记同步桥和媒体管线。
  * [OUTPUT]: 提供应用入口、账号生命周期与注销结果页。
  * [POS]: 账号作用域持有派生成品、上传下载和缓存维护任务。成品落盘后调度配额维护。关闭时释放内存并取消任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -47,6 +47,7 @@ struct AppEntry: App {
 final class ActiveAccountScope {
     let userId: String
     let dependencies: AppDependencies
+    let subscriptions: SubscriptionManager
     let recipeGeneration: RecipeGenerationCoordinator
     let recipeSync: SyncCoordinator?
     let recipeArtworkCache: DerivedDisplayCache
@@ -74,6 +75,11 @@ final class ActiveAccountScope {
     init(userId: String, dependencies: AppDependencies) {
         self.userId = userId
         self.dependencies = dependencies
+        let session = dependencies.authSession
+        subscriptions = SubscriptionManager(userId: userId, client: session.client) { [weak session] in
+            guard session?.user?.userId == userId else { return }
+            await session?.handleSessionInvalidated()
+        }
         recipeArtworkCache = DerivedDisplayCache(directory: dependencies.accountLayout?.derivedDisplayDirectory)
         recipeGeneration = dependencies.makeRecipeGenerationCoordinator()
         recipeSync = dependencies.makeSyncCoordinator(userId: userId)
@@ -177,6 +183,7 @@ final class ActiveAccountScope {
     func close() {
         guard !isClosed else { return }
         isClosed = true
+        subscriptions.close()
         cacheMaintenance?.cancel()
         mealSyncBridge?.close()
         recipeSync?.closeAccount()
@@ -274,6 +281,7 @@ private struct AppStartupView: View {
             case .authenticated:
                 if let scope, scope.userId == activeUserId {
                     RootView(dependencies: scope.dependencies, accountScope: scope)
+                        .environment(scope.subscriptions)
                         .environment(scope.mediaDownload)
                         .environment(scope.recipeArtworkCache)
                         .id(scope.userId)
@@ -307,6 +315,7 @@ private struct AppStartupView: View {
             if let userId {
                 let accountScope = ActiveAccountScope(userId: userId, dependencies: dependencies.scoped(for: userId))
                 scope = accountScope
+                if dependencies.environment == .live { accountScope.subscriptions.start() }
                 session.onWillEndSession = { [weak accountScope] in accountScope?.close() }
                 Task { await dependencies.pushNotifications.handleSignedIn(userId: userId) }
             }
@@ -326,9 +335,13 @@ private struct AppStartupView: View {
         .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
             Task { await session.checkAppleCredential() }
         }
+        .onChange(of: session.isNetworkAvailable) { _, available in
+            if available { scope?.subscriptions.resume() }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 session.handleSceneBecameActive()
+                scope?.subscriptions.resume()
                 Task { await dependencies.pushNotifications.refreshAuthorizationStatus() }
             }
         }

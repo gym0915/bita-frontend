@@ -8,7 +8,7 @@
 - NotificationPrePromptSheet.swift：首次提交异步 AI 任务时展示通知价值前置引导弹层。
 - AppSectionView.swift：装配食谱库、灶单和食记首页。传入日历日期索引、回填和可见图下载回调。
 - CookingMealConfirmSheet.swift：显示已记录菜品列表，返回用户为本次食记选择的菜品。
-- App.swift 持有账号媒体缓存和任务，并在首次安装未登录时前置展示新客引导页。关闭时释放账号内存和合成任务。成品落盘后按队列保护条件维护媒体配额。
+- App.swift 注入账号订阅状态，管理交易监听与缓存。持有账号媒体缓存和任务，并在首次安装未登录时前置展示新客引导页。关闭时释放账号内存和合成任务。成品落盘后按队列保护条件维护媒体配额。
 - RootChromeState.swift：按路由同步顶部选中项和页面位置，保存导航外壳状态，将支持按压缩放与触感反馈的一级导航 Logo 作为当前栏目的设置入口。
 - RootOverlays.swift 装配底部浮层、入谱和拍照。食记确认启动营养分析。主体展示还启动摆盘识别。
 - RecipeCompletionToastView.swift：在前台显示新食谱。胶囊复用绑定盘面并转发打开和收起操作。

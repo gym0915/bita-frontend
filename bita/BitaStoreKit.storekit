@@ -1,0 +1,70 @@
+{
+  "identifier": "D0583B0A-47B5-403A-8698-52360DD7F6B0",
+  "nonRenewingSubscriptions": [],
+  "products": [],
+  "settings": {
+    "_locale": "zh_CN",
+    "_storefront": "CHN",
+    "_failTransactionsEnabled": false
+  },
+  "subscriptionGroups": [
+    {
+      "id": "900001",
+      "localizations": [],
+      "name": "食不食 Pro",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "18",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "900002",
+          "introductoryOffer": null,
+          "localizations": [
+            {
+              "description": "食不食 Pro 月度订阅",
+              "displayName": "Pro 月度",
+              "locale": "zh_CN"
+            }
+          ],
+          "productID": "com.guqinghua.bita.pro.monthly",
+          "recurringSubscriptionPeriod": "P1M",
+          "referenceName": "Pro monthly",
+          "subscriptionGroupID": "900001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "148",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "900003",
+          "introductoryOffer": {
+            "internalID": "900004",
+            "numberOfPeriods": 1,
+            "paymentMode": "free",
+            "subscriptionPeriod": "P1W"
+          },
+          "localizations": [
+            {
+              "description": "食不食 Pro 年度订阅",
+              "displayName": "Pro 年度",
+              "locale": "zh_CN"
+            }
+          ],
+          "productID": "com.guqinghua.bita.pro.yearly",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Pro yearly",
+          "subscriptionGroupID": "900001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}
