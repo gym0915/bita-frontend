@@ -10,6 +10,7 @@
 - iOS 项目的 Git 仓库根目录位于 `/Users/steve/project/Bita/bita_frontend`（远端 `git@github.com:gym0915/bita-frontend.git`，主分支 `main`）。代码、资源、测试和项目文档均写入该仓库。
 - AI 任务由服务端执行。服务端从 `bita_backend/prompts/` 读取提示词。
 - 不编写旧数据兼容或迁移代码。默认用户会自行清理旧数据，不主动删除用户数据。
+- 设计组件复用：UI 开发优先复用 `bita/Bita/Core/DesignSystem/Components/` 中的现有设计组件（如 Sheet 右上角圆形确认钮统一使用 `AppButton(background: .color(AppColor.brandPrimary), size: .icon, fillsWidth: false)`，禁用态 `.opacity(0.38)`）；若现有组件不满足，先沉淀为新的通用组件再复用，不在业务页面散落手写同类样式。
 - 编译时复用缓存的图标资源、现有 DerivedData 和 SwiftPM 缓存。普通代码修改不指定新的 DerivedData 路径，不清理缓存，不触发 PhosphorSwift 图标包冷编译。依赖、Xcode、SDK 或构建配置变化，以及缓存损坏时除外。
 - `runtime/apple` 是本地 SAMKit Swift Package 的事实来源。App 只链接 `SAMKit` product。
 - `/Users/steve/project/Bita/youpu` 是历史只读基线，不同步修改。`youpu-division/` 与本项目无关，不读取、不修改，也不作为参考。

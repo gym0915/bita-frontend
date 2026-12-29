@@ -160,7 +160,12 @@ enum MealNutritionCalculator {
         if let id = edit.ingredientID {
             guard let target = food.ingredients.firstIndex(where: { $0.id == id && !$0.isDeleted }) else { return snapshot }
             food.ingredients[target].eaten = eaten
-            if let grams { food.ingredients[target].estimatedEatenGrams = grams }
+            if let grams {
+                if grams != food.ingredients[target].estimatedEatenGrams {
+                    food.ingredients[target].isManualGrams = true
+                }
+                food.ingredients[target].estimatedEatenGrams = grams
+            }
             food.eaten = food.eaten || eaten
             result.foods[index] = recalculate(food, previous: snapshot.foods[index])
         } else {

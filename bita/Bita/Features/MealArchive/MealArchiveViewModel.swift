@@ -68,6 +68,8 @@ final class MealArchiveViewModel {
     }
     var results: [UUID: ObjectRecognition] = [:]
     var manualPreviews: [UUID: MealNutritionSnapshot] = [:]
+    var manualEditTails: [UUID: Task<Void, Never>] = [:]
+    var manualEditPendingCounts: [UUID: Int] = [:]
     private(set) var snapshotIDs: [UUID: UUID] = [:]
     private(set) var nutritionSnapshots: [UUID: MealNutritionSnapshot] = [:]
     var dailyBalance: MealBalanceSummary = .empty
@@ -403,12 +405,14 @@ final class MealArchiveViewModel {
                     update = nil
                 }
                 let status: MealEditChatItem.Status = edit.status == "running" ? .processing : (edit.status == "failed" ? .failed : .completed)
+                let needsFollowUp = !questions.isEmpty || (edit.status == "unchanged" && !(result?.unresolved.isEmpty ?? true))
                 return MealEditChatItem(id: edit.id, userText: edit.text, sentAt: edit.createdAt,
                                         repliedAt: edit.status == "running" ? nil : edit.updatedAt, feedback: feedback,
                                         nutritionUpdate: update,
                                         status: status,
                                         canRetry: status == .failed && !isEditing,
-                                        failureMessage: edit.failureMessage, outcome: edit.status)
+                                        failureMessage: edit.failureMessage, outcome: edit.status,
+                                        needsFollowUp: needsFollowUp)
             }
             AppLogger.mealEditTrace("refresh.loaded meal=\(id) owner=\(ObjectIdentifier(self)) statuses=\(edits.map(\.status))")
         } catch {

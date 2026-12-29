@@ -402,8 +402,8 @@ struct MealDetailView: View {
             isNavigationPinned = false
             if generatesPendingSticker { viewModel.startStickerIfNeeded(id: id) }
         }
-        .sheet(item: $editingTarget) { target in
-            MealPortionEditSheet(target: target) { eaten, grams in
+        .dockedBottomSheet(item: $editingTarget) { target, close in
+            MealPortionEditSheet(target: target, onDismiss: close) { eaten, grams in
                 guard let baseID = editingBaseID else { return }
                 let original = target.ingredient.map { $0.estimatedEatenGrams } ?? target.food.estimatedEatenGrams
                 let edit = MealManualEdit(foodID: target.food.id, ingredientID: target.ingredient?.id,

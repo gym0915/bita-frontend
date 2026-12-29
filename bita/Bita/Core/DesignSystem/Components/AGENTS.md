@@ -5,13 +5,13 @@
 - StickerPeelEffect.swift 在贴纸局部坐标内形变，再应用旋转、悬浮和投影。
 - StickerPeel.metal 合并食记和待掌勺盘图的模切外轮廓，按触点方向计算纸面弯曲和高光。
 - LocalImageView.swift 按文件 URL 或食谱引用加载图片。同时提供食物图片尺寸与加载骨架。
-- MealDetailNutritionViews.swift 展示食物与食材。食记详情传入编辑回调，拍照预览只读。
+- MealDetailNutritionViews.swift 展示食物标题，展开后显示单菜营养与食材明细。食记详情传入编辑回调，拍照预览只读。
 - AssetTrayPicker.swift 提供品牌色分类胶囊栏与固定多行可视窗纵向物料网格。
 - Button.swift 定义按钮角色、尺寸和按压样式。
 - ZoomTransition.swift 使用同一命名空间匹配入口与全屏页面，统一缩放和返回行为。
 - CircularNavigationControl.swift 绘制圆形导航控件。
 - ConfirmSheet.swift 提供暖纸风格通用底部确认与提示抽屉，替代系统 Alert。
-- ProgressiveSheet.swift 定义渐进披露抽屉阶段、跨屏半屏起跳策略与 progressiveSheet 修饰器，统一概览半屏到详情全屏交互。
+- ProgressiveSheet.swift 提供 progressiveSheet 系统挡位和 dockedBottomSheet 贴底抽屉。贴底抽屉支持内容定高、比例定高和拖拽展开。
 - FilterTabs.swift 展示可选标签并回写选择。
 - FlowLayout.swift 按可用宽度排列和换行子视图。
 - IconButton.swift 绘制图标按钮及其角色样式。

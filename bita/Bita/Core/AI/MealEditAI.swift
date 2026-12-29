@@ -32,7 +32,7 @@ struct MealResidualNutrition: Codable, Equatable, Sendable {
 }
 
 struct MealNutritionSnapshot: Codable, Equatable, Sendable {
-    static let formatVersion = 2
+    static let formatVersion = 1
 
     struct Nutrition: Codable, Equatable, Sendable {
         var energyKcal: Double?
@@ -61,6 +61,7 @@ struct MealNutritionSnapshot: Codable, Equatable, Sendable {
         var assumption: String?
         var role: String = "main"
         var nutritionPer100g = MealNutritionPer100g()
+        var isManualGrams: Bool? = nil
     }
     struct Food: Codable, Equatable, Identifiable, Sendable {
         var id: UUID

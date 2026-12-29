@@ -133,6 +133,7 @@ struct MealEditChatItem: Identifiable, Equatable {
     let canRetry: Bool
     let failureMessage: String?
     let outcome: String
+    var needsFollowUp: Bool = false
 
     var unchangedToast: String {
         let text = feedback.first?.text.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -402,94 +403,47 @@ struct MealEditComposer: View {
     }
 }
 
-/// 食记详情页的结构化分量调整记录（非对话气泡，仅展示已生效的变更明细与失败重试）。
+/// 食记详情页的极简语音调整记录（仅展示用户原话与右侧状态/重试）。
 struct MealAdjustmentLogView: View {
     let items: [MealEditChatItem]
     let onRetry: (UUID) -> Void
 
     private var visibleItems: [MealEditChatItem] {
         items.filter { item in
+            let hasPrompt = !item.userText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            guard hasPrompt else { return false }
             switch item.status {
-            case .completed:
-                return item.outcome != "unchanged" && !item.feedback.isEmpty
+            case .processing, .completed:
+                return true
             case .failed:
                 return item.canRetry
-            case .processing:
-                return false
             }
         }
     }
 
     var body: some View {
         if !visibleItems.isEmpty {
-            VStack(alignment: .leading, spacing: AppSpacing.regular) {
-                HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xSmall) {
-                    Text("调整记录")
-                        .appTypography(.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                    if visibleItems.count > 1 {
-                        Text(verbatim: "· \(visibleItems.count) 次")
-                            .appTypography(.caption)
-                            .foregroundStyle(AppColor.textSecondary.opacity(0.8))
-                    }
-                }
+            VStack(alignment: .leading, spacing: AppSpacing.small) {
+                Text("调整记录")
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.textSecondary)
 
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(visibleItems.enumerated()), id: \.element.id) { index, item in
-                        let isLast = index == visibleItems.count - 1
-                        HStack(alignment: .top, spacing: AppSpacing.small) {
-                            VStack(spacing: 0) {
-                                Circle()
-                                    .fill(item.status == .failed ? AppColor.textSecondary.opacity(0.5) : AppColor.textPrimary.opacity(0.75))
-                                    .frame(width: 6, height: 6)
-                                    .padding(.top, 6)
-                                if !isLast {
-                                    Rectangle()
-                                        .fill(AppColor.borderSubtle.opacity(0.65))
-                                        .frame(width: 1)
-                                        .frame(maxHeight: .infinity)
-                                        .padding(.top, 4)
-                                }
-                            }
-                            .frame(width: 10)
+                VStack(alignment: .leading, spacing: AppSpacing.small) {
+                    ForEach(visibleItems) { item in
+                        let trimmedPrompt = item.userText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        HStack(alignment: .center, spacing: AppSpacing.small) {
+                            Circle()
+                                .fill(dotColor(for: item))
+                                .frame(width: 5, height: 5)
 
-                            VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
-                                let trimmedPrompt = item.userText.trimmingCharacters(in: .whitespacesAndNewlines)
-                                if !trimmedPrompt.isEmpty {
-                                    HStack(alignment: .firstTextBaseline, spacing: AppSpacing.small) {
-                                        Text(verbatim: "“\(trimmedPrompt)”")
-                                            .appTypography(.caption)
-                                            .foregroundStyle(AppColor.textSecondary)
-                                            .lineLimit(2)
-                                        Spacer(minLength: AppSpacing.xSmall)
-                                        Text(verbatim: MealLocalDateFormatter.formatMealTime(item.repliedAt ?? item.sentAt, timezoneIdentifier: TimeZone.current.identifier))
-                                            .appTypography(.caption)
-                                            .foregroundStyle(AppColor.textSecondary.opacity(0.7))
-                                            .fixedSize()
-                                    }
-                                }
+                            Text(verbatim: "“\(trimmedPrompt)”")
+                                .appTypography(.callout)
+                                .foregroundStyle(AppColor.textPrimary)
+                                .lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
 
-                                if item.status == .failed {
-                                    HStack(spacing: AppSpacing.small) {
-                                        Text(item.failureMessage ?? "更新失败，请重试")
-                                            .appTypography(.body)
-                                            .foregroundStyle(AppColor.textSecondary)
-                                        Spacer()
-                                        Button("重试") { onRetry(item.id) }
-                                            .appTypography(.caption)
-                                            .foregroundStyle(AppColor.textPrimary)
-                                    }
-                                } else {
-                                    VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
-                                        ForEach(Array(item.feedback.enumerated()), id: \.offset) { _, row in
-                                            adjustmentRowText(row)
-                                                .appTypography(.body)
-                                                .fixedSize(horizontal: false, vertical: true)
-                                        }
-                                    }
-                                }
-                            }
-                            .padding(.bottom, isLast ? 0 : AppSpacing.medium)
+                            trailingStatus(for: item)
+                                .fixedSize()
                         }
                     }
                 }
@@ -502,17 +456,57 @@ struct MealAdjustmentLogView: View {
         }
     }
 
-    private func adjustmentRowText(_ row: MealEditChatItem.Feedback) -> Text {
-        if row.isWarning {
-            return Text(row.text).foregroundStyle(AppColor.textSecondary)
+    private func dotColor(for item: MealEditChatItem) -> Color {
+        switch item.status {
+        case .failed:
+            return AppColor.textSecondary.opacity(0.6)
+        case .processing:
+            return AppColor.brandPrimary.opacity(0.55)
+        case .completed:
+            return item.needsFollowUp ? AppColor.brandPrimary.opacity(0.85) : AppColor.textSecondary.opacity(0.65)
         }
-        let parts = row.text.components(separatedBy: " → ")
-        if parts.count == 2 {
-            let before = Text(parts[0]).foregroundStyle(AppColor.textSecondary)
-            let arrow = Text(" → ").foregroundStyle(AppColor.textSecondary.opacity(0.6))
-            let after = Text(parts[1]).foregroundStyle(AppColor.textPrimary).fontWeight(.semibold)
-            return Text("\(before)\(arrow)\(after)")
+    }
+
+    @ViewBuilder
+    private func trailingStatus(for item: MealEditChatItem) -> some View {
+        switch item.status {
+        case .processing:
+            HStack(spacing: 4) {
+                ProgressView()
+                    .controlSize(.mini)
+                Text("处理中")
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+            }
+        case .failed:
+            Button("重试") { onRetry(item.id) }
+                .buttonStyle(.plain)
+                .appTypography(.caption)
+                .fontWeight(.medium)
+                .foregroundStyle(AppColor.textPrimary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(AppColor.surfaceSubtle, in: Capsule())
+                .overlay(Capsule().strokeBorder(AppColor.borderSubtle, lineWidth: 1))
+        case .completed:
+            if item.needsFollowUp {
+                Text("请确认")
+                    .appTypography(.caption)
+                    .fontWeight(.medium)
+                    .foregroundStyle(AppColor.brandPrimary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(AppColor.brandPrimary.opacity(0.10), in: Capsule())
+            } else {
+                let darkGreen = Color(red: 0.16, green: 0.36, blue: 0.24)
+                Text("已修改")
+                    .appTypography(.caption)
+                    .fontWeight(.medium)
+                    .foregroundStyle(darkGreen)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(darkGreen.opacity(0.11), in: Capsule())
+            }
         }
-        return Text(row.text).foregroundStyle(AppColor.textPrimary)
     }
 }

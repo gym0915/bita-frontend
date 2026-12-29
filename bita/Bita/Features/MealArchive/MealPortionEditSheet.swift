@@ -13,6 +13,12 @@ struct MealPortionEditTarget: Identifiable {
 
     var id: UUID { ingredient?.id ?? food.id }
     var name: String { ingredient?.name ?? food.name }
+    var emoji: String? {
+        if let ingredient {
+            return ingredient.emoji ?? ingredient.category.flatMap { MealIngredientCategory.emoji(for: $0) }
+        }
+        return food.emoji
+    }
     var eaten: Bool { food.eaten && (ingredient?.eaten ?? true) }
 
     var reference: Double {
@@ -29,13 +35,13 @@ struct MealPortionEditTarget: Identifiable {
 
 struct MealPortionEditSheet: View {
     let target: MealPortionEditTarget
+    var onDismiss: (() -> Void)? = nil
     let onConfirm: (Bool, Double) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppSession.self) private var session: AppSession?
     @Namespace private var segmentNamespace
-    @State private var height: CGFloat = 460
     @State private var eaten: Bool
     @State private var grams: Double
     @State private var input = ""
@@ -48,37 +54,41 @@ struct MealPortionEditSheet: View {
 
     private static let maximum = 50_000.0
 
-    init(target: MealPortionEditTarget, onConfirm: @escaping (Bool, Double) -> Void) {
+    init(target: MealPortionEditTarget, onDismiss: (() -> Void)? = nil, onConfirm: @escaping (Bool, Double) -> Void) {
         self.target = target
+        self.onDismiss = onDismiss
         self.onConfirm = onConfirm
         _grams = State(initialValue: target.grams)
         _eaten = State(initialValue: target.eaten)
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: AppSpacing.medium) {
-                header
-                status
-                amount
-                AppButton(role: .primary, background: .brand, action: confirm) {
-                    Text("common.confirm")
-                }
-                .accessibilityIdentifier("meal-portion-confirm")
+    private var hasChanges: Bool {
+        if eaten != target.eaten { return true }
+        if editing {
+            let raw = input.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: ".")
+            if raw.allSatisfy({ $0.isNumber || $0 == "." }), let value = Double(raw), value.isFinite {
+                let clamped = MealNutritionCalculator.round2(min(Self.maximum, max(0, value)))
+                return clamped != target.grams
             }
-            .foregroundStyle(AppColor.textPrimary)
-            .padding(.horizontal, AppSpacing.large)
-            .padding(.top, AppSpacing.large + AppSpacing.xxSmall)
-            .padding(.bottom, AppSpacing.large)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0.rounded(.up) }
-            .background { Color.clear.contentShape(Rectangle()).onTapGesture { commitInput() } }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.immediately)
-        .presentationDetents(typeSize.isAccessibilitySize || height > 560 ? [.medium, .large] : [.height(max(390, height))])
-        .presentationDragIndicator(.visible)
-        .presentationCornerRadius(AppRadius.sheet)
-        .presentationBackground { AppPaperTextureBackground() }
+        return grams != target.grams
+    }
+
+    private func closeSheet() {
+        if let onDismiss { onDismiss() } else { dismiss() }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.medium) {
+            header
+            status
+            amount
+        }
+        .foregroundStyle(AppColor.textPrimary)
+        .padding(.horizontal, AppSpacing.large)
+        .padding(.top, AppSpacing.small)
+        .padding(.bottom, AppSpacing.large)
+        .background { Color.clear.contentShape(Rectangle()).onTapGesture { commitInput() } }
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
                 Spacer()
@@ -100,9 +110,16 @@ struct MealPortionEditSheet: View {
     private var header: some View {
         HStack(alignment: .top, spacing: AppSpacing.regular) {
             VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
-                Text(verbatim: target.name)
-                    .font(AppTypography.numericSheetTitle)
-                    .lineLimit(1).minimumScaleFactor(0.82)
+                HStack(spacing: AppSpacing.xSmall) {
+                    if let emoji = target.emoji {
+                        Text(verbatim: emoji)
+                            .font(AppTypography.numericSheetTitle)
+                            .accessibilityHidden(true)
+                    }
+                    Text(verbatim: target.name)
+                        .font(AppTypography.numericSheetTitle)
+                        .lineLimit(1).minimumScaleFactor(0.82)
+                }
                 Group {
                     if target.ingredient != nil {
                         Text(verbatim: (target.food.quantityText ?? "") + target.food.name)
@@ -117,38 +134,31 @@ struct MealPortionEditSheet: View {
                 .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            Button { dismiss() } label: {
-                AppIconView(icon: .close, size: AppIconSize.small, isDecorative: true, tint: AppColor.iconSecondary)
-                    .frame(width: 32, height: 32)
-                    .background(AppColor.surfaceSubtle, in: Circle())
-                    .overlay { Circle().strokeBorder(AppColor.borderSubtle, lineWidth: AppBorder.hairline) }
-                    .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
-                    .contentShape(Rectangle())
+            AppButton(background: .color(AppColor.brandPrimary), size: .icon, fillsWidth: false, action: confirm) {
+                AppIconView(icon: .check, size: AppIconSize.regular, isDecorative: true, tint: AppColor.textInverse)
             }
-            .buttonStyle(.plain)
-            .offset(x: 6, y: -6)
-            .accessibilityLabel("common.close")
+            .opacity(hasChanges ? 1 : 0.38)
+            .disabled(!hasChanges)
+            .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: hasChanges)
+            .offset(x: 4, y: -4)
+            .accessibilityLabel("common.confirm")
+            .accessibilityIdentifier("meal-portion-confirm")
         }
     }
 
     private var status: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
-            Text("mealPortion.status").appTypography(.caption).foregroundStyle(AppColor.textSecondary)
-            HStack(spacing: 0) {
-                segment(true)
-                segment(false)
-            }
-            .padding(.horizontal, AppSpacing.xxSmall)
-            .frame(height: 48)
-            .background(AppColor.surfaceSubtle, in: Capsule())
-            .overlay { Capsule().strokeBorder(AppColor.borderSubtle, lineWidth: AppBorder.hairline) }
-            .animation(AppMotion.emphasis(reduceMotion: reduceMotion), value: eaten)
+        HStack(spacing: 0) {
+            segment(true)
+            segment(false)
         }
+        .padding(.horizontal, AppSpacing.xxSmall)
+        .frame(height: 46)
+        .background(AppColor.surfaceSubtle, in: Capsule())
+        .animation(AppMotion.emphasis(reduceMotion: reduceMotion), value: eaten)
     }
 
     private func segment(_ value: Bool) -> some View {
         let selected = value == eaten
-        let color = value ? AppColor.brandPrimary : AppColor.textPrimary
         return Button {
             commitInput()
             guard eaten != value else { return }
@@ -156,31 +166,21 @@ struct MealPortionEditSheet: View {
             eaten = value
             if value && grams == 0 { grams = target.reference }
         } label: {
-            HStack(spacing: 6) {
-                if value && selected {
-                    AppIconView(icon: .check, size: 14, isDecorative: true, tint: AppColor.brandPrimary)
+            Text(value ? "mealPortion.eaten" : "mealPortion.statusUneaten")
+                .appTypography(.buttonLabel)
+                .fontWeight(selected ? .semibold : .medium)
+                .foregroundStyle(selected ? AppColor.textInverse : AppColor.textSecondary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 38)
+                .background {
+                    if selected {
+                        Capsule()
+                            .fill(AppColor.brandPrimary)
+                            .matchedGeometryEffect(id: "portion-eaten-segment", in: segmentNamespace)
+                    }
                 }
-                Text(value ? "mealPortion.eaten" : "mealPortion.statusUneaten")
-                    .appTypography(.buttonLabel)
-                    .fontWeight(selected ? .semibold : .medium)
-                    .foregroundStyle(selected ? color : AppColor.textSecondary)
-            }
-            .frame(maxWidth: .infinity)
-            .frame(height: 40)
-            .background {
-                if selected {
-                    Capsule().fill(AppColor.surfaceRaised)
-                        .overlay { Capsule().fill(AppColor.brandPrimary.opacity(value ? 0.11 : 0)) }
-                        .overlay {
-                            Capsule().strokeBorder(value ? AppColor.brandPrimary.opacity(0.28) : AppColor.borderSubtle,
-                                                   lineWidth: value ? AppBorder.standard : AppBorder.hairline)
-                        }
-                        .appShadow(.recipeListCard)
-                        .matchedGeometryEffect(id: "portion-eaten-segment", in: segmentNamespace)
-                }
-            }
-            .frame(height: AppTouchTarget.minimum)
-            .contentShape(Rectangle())
+                .frame(height: AppTouchTarget.minimum)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -221,28 +221,22 @@ struct MealPortionEditSheet: View {
     }
 
     private var numericValue: some View {
-        VStack(spacing: AppSpacing.xxSmall) {
-            HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xxSmall) {
-                Group {
-                    if editing {
-                        TextField("", text: $input, selection: $selection)
-                            .multilineTextAlignment(.center)
-                            .keyboardType(.decimalPad)
-                            .tint(AppColor.brandPrimary)
-                            .focused($focused)
-                            .onAppear { focused = true }
-                    } else {
-                        Text(verbatim: formatted(grams)).contentTransition(.numericText())
-                    }
+        HStack(alignment: .firstTextBaseline, spacing: AppSpacing.xxSmall) {
+            Group {
+                if editing {
+                    TextField("", text: $input, selection: $selection)
+                        .multilineTextAlignment(.center)
+                        .keyboardType(.decimalPad)
+                        .tint(AppColor.brandPrimary)
+                        .focused($focused)
+                        .onAppear { focused = true }
+                } else {
+                    Text(verbatim: formatted(grams)).contentTransition(.numericText())
                 }
-                .font(AppTypography.numericInputHero).monospacedDigit()
-                .lineLimit(1).minimumScaleFactor(0.5)
-                Text(verbatim: "g").appTypography(.callout).foregroundStyle(AppColor.textSecondary)
             }
-            Text(editing ? "mealPortion.range" : "mealPortion.input")
-                .font(AppTypography.microLabel(weight: .regular))
-                .foregroundStyle(AppColor.textMuted)
-                .lineLimit(1).minimumScaleFactor(0.75)
+            .font(AppTypography.numericInputHero).monospacedDigit()
+            .lineLimit(1).minimumScaleFactor(0.5)
+            Text(verbatim: "g").appTypography(.callout).foregroundStyle(AppColor.textSecondary)
         }
         .frame(maxWidth: .infinity, minHeight: AppTouchTarget.minimum)
         .contentShape(Rectangle())
@@ -291,7 +285,7 @@ struct MealPortionEditSheet: View {
             session?.emitFeedback(.impactSoft)
             onConfirm(eaten, grams)
         }
-        dismiss()
+        closeSheet()
     }
 
     private func stepButton(increasing: Bool) -> some View {

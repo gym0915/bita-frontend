@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖营养快照、AppSession 触觉和设计系统。
- * [OUTPUT]: 提供食物和食材编辑入口、独立展开按钮与未吃标记。
+ * [OUTPUT]: 提供食物与食材编辑入口、未吃标记及可展开的单菜营养和食材明细。
  * [POS]: 食记详情传入编辑回调。拍照预览使用只读模式。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -15,6 +15,7 @@ struct MealFoodIngredient {
     var role: String
     var isUneaten = false
     var preparedGrams: Double? = nil
+    var isManualGrams = false
 
     var displayName: String {
         name
@@ -35,7 +36,8 @@ extension MealFoodIngredient {
         let isUneaten = !foodEaten || !ingredient.eaten
         self.init(id: ingredient.id, name: ingredient.name, category: ingredient.category, emoji: ingredient.emoji,
                   intakeGrams: ingredient.estimatedEatenGrams,
-                  role: ingredient.role, isUneaten: isUneaten, preparedGrams: ingredient.estimatedRetainedGrams)
+                  role: ingredient.role, isUneaten: isUneaten, preparedGrams: ingredient.estimatedRetainedGrams,
+                  isManualGrams: ingredient.isManualGrams == true)
     }
 }
 
@@ -65,6 +67,14 @@ struct MealFoodRow: View {
     @Environment(AppSession.self) private var session: AppSession?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var summary: MealFoodNutrition? {
+        showsNutritionSummary ? nutrition : nil
+    }
+
+    private var canExpand: Bool {
+        summary != nil || !ingredients.isEmpty
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: onEdit == nil ? AppSpacing.regular : 0) {
             if let onEdit {
@@ -78,11 +88,15 @@ struct MealFoodRow: View {
                     .accessibilityIdentifier("\(identifier)-edit")
                     .accessibilityLabel(isUneaten ? Text("mealPortion.skipped \(name)") : Text("mealPortion.included \(name)"))
                     .accessibilityHint("mealPortion.editHint")
-                    if !ingredients.isEmpty {
+                    if canExpand {
                         Button(action: toggle) {
-                            arrow
-                                .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
-                                .contentShape(Rectangle())
+                            HStack(spacing: 0) {
+                                Spacer(minLength: 0)
+                                arrow
+                                    .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: AppTouchTarget.minimum, alignment: .trailing)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .padding(.trailing, -10)
@@ -91,7 +105,7 @@ struct MealFoodRow: View {
                         .accessibilityValue(Text(isExpanded ? "mealDetail.ingredientsExpanded" : "mealDetail.ingredientsCollapsed"))
                     }
                 }
-            } else if ingredients.isEmpty {
+            } else if !canExpand {
                 title
             } else {
                 Button(action: toggle) {
@@ -102,6 +116,11 @@ struct MealFoodRow: View {
                 .accessibilityValue(Text(isExpanded ? "mealDetail.ingredientsExpanded" : "mealDetail.ingredientsCollapsed"))
             }
             if isExpanded {
+                if let summary {
+                    nutritionSummary(summary)
+                        .padding(.leading, AppSpacing.large)
+                        .padding(.vertical, AppSpacing.small)
+                }
                 ForEach(Array(ingredients.enumerated()), id: \.offset) { index, item in
                     Group {
                         if let onEdit {
@@ -158,6 +177,7 @@ struct MealFoodRow: View {
             }
             Text(verbatim: item.displayName)
                 .foregroundStyle(item.isUneaten ? AppColor.textMuted : AppColor.textPrimary)
+            if item.isUneaten { uneatenBadge }
             if onEdit == nil, let roleKey = item.roleLabelKey {
                 Text(roleKey).appTypography(.caption)
                     .foregroundStyle(AppColor.textSecondary)
@@ -166,14 +186,12 @@ struct MealFoodRow: View {
             }
             if nutrition != nil {
                 Spacer(minLength: 0)
-                HStack(spacing: 6) {
-                    Text(verbatim: item.intakeGrams.map { "≈\(formattedGrams($0)) g" } ?? "—")
-                        .contentTransition(.numericText())
-                        .appTypography(.quantity)
-                        .foregroundStyle(item.isUneaten ? AppColor.textMuted : AppColor.textSecondary)
-                    if item.isUneaten { uneatenBadge }
-                }
-                .fixedSize()
+                let prefix = item.isManualGrams ? "" : "≈"
+                Text(verbatim: item.intakeGrams.map { "\(prefix)\(formattedGrams($0)) g" } ?? "—")
+                    .contentTransition(.numericText())
+                    .appTypography(.quantity)
+                    .foregroundStyle(item.isUneaten ? AppColor.textMuted : AppColor.textSecondary)
+                    .fixedSize()
             }
         }
         .appTypography(.body)
@@ -202,40 +220,39 @@ struct MealFoodRow: View {
     }
 
     private var title: some View {
-        VStack(alignment: .leading, spacing: AppSpacing.small) {
-            HStack(alignment: .firstTextBaseline) {
-                if let symbol = displayEmoji {
-                    Text(verbatim: symbol).opacity(isUneaten ? 0.42 : 1).accessibilityHidden(true)
-                }
-                Text(verbatim: isUneaten ? name : quantity.trimmingCharacters(in: .whitespacesAndNewlines) + name)
-                    .appTypography(titleStyle)
-                    .foregroundStyle(isUneaten ? AppColor.textMuted : AppColor.textPrimary)
-                Spacer(minLength: AppSpacing.small)
-                if isUneaten { uneatenBadge }
-                if let nutrition, showsNutritionSummary, !isUneaten {
-                    Text(nutrition.energy.map { "\($0.formatted(.number.precision(.fractionLength(0)))) kcal" } ?? "— kcal")
-                        .contentTransition(.numericText())
-                        .appTypography(usesCompactNutrition ? .quantity : .body)
-                        .foregroundStyle(usesCompactNutrition ? AppColor.textSecondary : AppColor.textPrimary)
-                }
+        HStack(alignment: .firstTextBaseline) {
+            if let symbol = displayEmoji {
+                Text(verbatim: symbol).opacity(isUneaten ? 0.42 : 1).accessibilityHidden(true)
             }
-            if let nutrition, showsNutritionSummary, !isUneaten {
-                if usesCompactNutrition {
-                    HStack(alignment: .top, spacing: AppSpacing.small) {
-                        compactNutrient("mealDetail.protein", nutrition.protein)
-                        compactNutrient("mealDetail.fat", nutrition.fat)
-                        compactNutrient("mealDetail.carbs", nutrition.carbs)
-                        compactNutrient("mealDetail.fiber", nutrition.fiber)
-                    }
-                } else {
-                    HStack(spacing: AppSpacing.small) {
-                        nutrientLabel("mealDetail.protein", nutrition.protein)
-                        nutrientLabel("mealDetail.fat", nutrition.fat)
-                        nutrientLabel("mealDetail.carbs", nutrition.carbs)
-                        nutrientLabel("mealDetail.fiber", nutrition.fiber)
-                    }
-                    .foregroundStyle(AppColor.textSecondary)
+            Text(verbatim: isUneaten || summary != nil ? name : quantity.trimmingCharacters(in: .whitespacesAndNewlines) + name)
+                .appTypography(titleStyle)
+                .foregroundStyle(isUneaten ? AppColor.textMuted : AppColor.textPrimary)
+            if isUneaten { uneatenBadge }
+            Spacer(minLength: AppSpacing.small)
+        }
+    }
+
+    private func nutritionSummary(_ nutrition: MealFoodNutrition) -> some View {
+        VStack(alignment: .leading, spacing: AppSpacing.small) {
+            Text(nutrition.energy.map { "\($0.formatted(.number.precision(.fractionLength(0)))) kcal" } ?? "— kcal")
+                .contentTransition(.numericText())
+                .appTypography(usesCompactNutrition ? .quantity : .body)
+                .foregroundStyle(usesCompactNutrition ? AppColor.textSecondary : AppColor.textPrimary)
+            if usesCompactNutrition {
+                HStack(alignment: .top, spacing: AppSpacing.small) {
+                    compactNutrient("mealDetail.protein", nutrition.protein)
+                    compactNutrient("mealDetail.fat", nutrition.fat)
+                    compactNutrient("mealDetail.carbs", nutrition.carbs)
+                    compactNutrient("mealDetail.fiber", nutrition.fiber)
                 }
+            } else {
+                HStack(spacing: AppSpacing.small) {
+                    nutrientLabel("mealDetail.protein", nutrition.protein)
+                    nutrientLabel("mealDetail.fat", nutrition.fat)
+                    nutrientLabel("mealDetail.carbs", nutrition.carbs)
+                    nutrientLabel("mealDetail.fiber", nutrition.fiber)
+                }
+                .foregroundStyle(AppColor.textSecondary)
             }
         }
     }
@@ -272,17 +289,11 @@ private struct PortionRowStyle: ButtonStyle {
         let fill = isFood ? AppColor.brandPrimary.opacity(0.05) : AppColor.surfaceSubtle
         configuration.label
             .background {
-                shape.fill(active ? AppColor.brandPrimary.opacity(0.07) : fill)
-                    .overlay {
-                        if active {
-                            shape.strokeBorder(AppColor.brandPrimary.opacity(0.18), lineWidth: AppBorder.hairline)
-                        }
-                    }
+                shape.fill(fill)
                     .padding(.horizontal, isFood ? -AppSpacing.xSmall : -10)
-                    .opacity(active || pressed ? 1 : 0)
+                    .opacity(pressed ? 1 : 0)
             }
             .scaleEffect(pressed && !isFood && !reduceMotion ? 0.985 : 1)
             .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: pressed)
-            .animation(AppMotion.feedback(reduceMotion: reduceMotion), value: active)
     }
 }
