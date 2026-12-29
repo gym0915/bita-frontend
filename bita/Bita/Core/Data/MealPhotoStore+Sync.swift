@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖食记仓储、服务端食记正文、图片元数据和共用摆盘映射。读取媒体资产版本以构建成品请求。
  * [OUTPUT]: 按角色导出展示图和临时前景。原图模式只导出 original。应用服务端营养、对话、摆盘与洞洞墙摆放参数。为原图和盘图提供下载描述。
- * [POS]: 同步页共用食记写入事务。服务端编辑 ID 关联本地对话。
+ * [POS]: 同步页与手动编辑共用营养快照写入逻辑。服务端编辑 ID 关联本地对话。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -159,6 +159,7 @@ extension SwiftDataMealPhotoStore {
     func updateMealServerRevision(entityId: UUID, revision: Int) throws {
         guard let meal = try record(for: entityId), (meal.serverRevision ?? -1) < revision else { return }
         meal.serverRevision = revision
+        meal.serverSyncSeq = nil
         do { try saveContext(context) } catch { rollbackChanges(); throw error }
     }
 
@@ -219,6 +220,7 @@ extension SwiftDataMealPhotoStore {
             try replaceSyncedEdits(in: meal, with: data.edits, analyses: data.nutritionAnalyses)
             if meal.isSyncedFromRemote { meal.createdAt = data.mealDate }
             meal.syncedTitle = data.title; meal.recognitionInputRole = data.recognitionInputRole
+            if meal.serverRevision != revision { meal.serverSyncSeq = nil }
             meal.serverRevision = revision
             if let bounds = data.pendingStickerBounds {
                 meal.pendingStickerBounds = try JSONEncoder().encode(PlatingStateMapper.bounds(bounds))
@@ -292,6 +294,31 @@ extension SwiftDataMealPhotoStore {
         } catch { rollbackChanges(); throw error }
     }
 
+    func applyManualEditAnalysis(_ response: MealManualEditResponse, baseSnapshotID: UUID) throws {
+        guard let meal = try record(for: response.mealId) else { throw BackendAPIError.mealNotFound }
+        let analysis = response.analysis
+        guard analysis.formatVersion == MealNutritionSnapshot.formatVersion,
+              (response.unchanged ? analysis.id == baseSnapshotID : analysis.previousSnapshotId == baseSnapshotID)
+        else { throw BackendAPIError.invalidResponse }
+        guard (meal.serverRevision ?? 0) <= response.revision,
+              meal.currentSnapshotID == baseSnapshotID || meal.currentSnapshotID == analysis.id
+        else { throw BackendAPIError.mealSnapshotConflict }
+
+        do {
+            if !meal.nutritionAnalyses.contains(where: { $0.id == analysis.id }) {
+                try appendNutrition(analysis, to: meal)
+            }
+            meal.currentSnapshotID = analysis.id
+            meal.serverRevision = response.revision
+            meal.serverSyncSeq = response.syncSeq
+            if !response.unchanged { meal.updatedAt = max(meal.updatedAt, analysis.createdAt) }
+            try saveMealChanges()
+        } catch {
+            rollbackChanges()
+            throw error
+        }
+    }
+
     private func replaceSyncedNutrition(in meal: MealRecord, with analyses: [MealSyncedNutritionAnalysisDTO]) throws {
         let local = Dictionary(uniqueKeysWithValues: meal.nutritionAnalyses.map { ($0.id, $0) })
         let remoteIDs = Set(analyses.map(\.id))
@@ -299,18 +326,22 @@ extension SwiftDataMealPhotoStore {
         meal.nutritionAnalyses.removeAll { !remoteIDs.contains($0.id) }
         for analysis in removed { context.delete(analysis) }
 
-        let encoder = JSONEncoder()
         for remote in analyses.sorted(by: { $0.version < $1.version }) where local[remote.id] == nil {
-            let payload = try encoder.encode(remote.snapshot)
-            let analysis = MealNutritionAnalysisRecord(version: remote.version,
-                previousSnapshotID: remote.previousSnapshotId, payload: payload, provider: remote.provider,
-                modelName: remote.modelName, promptVersion: remote.promptVersion)
-            analysis.id = remote.id
-            analysis.formatVersion = remote.formatVersion
-            analysis.totalsPayload = try encoder.encode(remote.totals)
-            analysis.createdAt = remote.createdAt
-            meal.nutritionAnalyses.append(analysis)
+            try appendNutrition(remote, to: meal)
         }
+    }
+
+    private func appendNutrition(_ remote: MealSyncedNutritionAnalysisDTO, to meal: MealRecord) throws {
+        let encoder = JSONEncoder()
+        let payload = try encoder.encode(remote.snapshot)
+        let analysis = MealNutritionAnalysisRecord(version: remote.version,
+            previousSnapshotID: remote.previousSnapshotId, payload: payload, provider: remote.provider,
+            modelName: remote.modelName, promptVersion: remote.promptVersion)
+        analysis.id = remote.id
+        analysis.formatVersion = remote.formatVersion
+        analysis.totalsPayload = try encoder.encode(remote.totals)
+        analysis.createdAt = remote.createdAt
+        meal.nutritionAnalyses.append(analysis)
     }
 
     private func replaceSyncedEdits(in meal: MealRecord, with edits: [MealSyncedEditDTO],

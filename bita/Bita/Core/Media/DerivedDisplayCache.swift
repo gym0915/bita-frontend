@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖账号目录、媒体下载、原图贴纸渲染器和盘图合成器。
+ * [INPUT]: 依赖场景状态、账号目录、媒体下载、原图贴纸渲染器和盘图合成器。
  * [OUTPUT]: 提供原图和盘图请求、完整成品缓存、共用显示门控和成品就绪回调。
- * [POS]: 合并同键合成请求。成品落盘并完成解码后才更新界面。
+ * [POS]: 合并同键合成请求。成品落盘并完成解码后更新界面。回到前台时重试未完成的请求。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import CryptoKit
@@ -256,6 +256,8 @@ struct DerivedArtworkImage: View {
     @Environment(DerivedDisplayCache.self) private var cache: DerivedDisplayCache?
     @Environment(MediaDownloadCoordinator.self) private var download: MediaDownloadCoordinator?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var foregroundRetry = 0
     @State private var rendered: RenderedArtwork?
 
     struct RenderedArtwork {
@@ -288,7 +290,11 @@ struct DerivedArtworkImage: View {
                 Color.clear
             }
         }
-        .task(id: "\(request.key)|\(retry)") {
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, rendered?.key != request.key else { return }
+            foregroundRetry += 1
+        }
+        .task(id: "\(request.key)|\(retry)|\(foregroundRetry)") {
             guard let cache else { return }
             if let cached = cache.image(for: request) {
                 rendered = RenderedArtwork(key: request.key, transitionSourceKey: request.transitionSourceKey, image: cached)

@@ -10,9 +10,6 @@
     " %@ g" : {
 
     },
-    " → " : {
-
-    },
     "—" : {
 
     },
@@ -107,16 +104,6 @@
         }
       }
     },
-    "%@%@%@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@%2$@%3$@"
-          }
-        }
-      }
-    },
     "%@×" : {
 
     },
@@ -138,9 +125,6 @@
           }
         }
       }
-    },
-    "≈%@ g" : {
-
     },
     "01" : {
 
@@ -859,6 +843,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭"
+          }
+        }
+      }
+    },
+    "common.confirm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认"
           }
         }
       }
@@ -6193,7 +6193,104 @@
         }
       }
     },
+    "mealDetail.nutritionEstimateInfo.done" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "知道了"
+          }
+        }
+      }
+    },
+    "mealDetail.nutritionEstimateInfo.energy" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Energy estimates use standard factors of **4 kcal/g** for protein and available carbohydrates, **9 kcal/g** for fat and **7 kcal/g** for alcohol. A clearly visible nutrition label takes priority for packaged foods."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "热量按国际通用能量换算系数计算（蛋白质 **4 kcal/g**、可利用碳水 **4 kcal/g**、脂肪 **9 kcal/g**、酒精 **7 kcal/g**）。清晰拍到营养成分表的包装食品优先参考标签数值。"
+          }
+        }
+      }
+    },
+    "mealDetail.nutritionEstimateInfo.hint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to learn how nutrition is estimated."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点查看营养估算说明"
+          }
+        }
+      }
+    },
+    "mealDetail.nutritionEstimateInfo.portions" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estimates may miss cooking oil or seasonings and misjudge portions. Tap a dish or ingredient to adjust it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片中不可见的烹调油、调料及分量可能存在偏差，点击菜品或食材可随时手动调整。"
+          }
+        }
+      }
+    },
+    "mealDetail.nutritionEstimateInfo.reference" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These estimates are for everyday food tracking only. They do not constitute medical or professional nutrition advice."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有数据仅供日常饮食记录参考，不构成医疗或专业营养建议。"
+          }
+        }
+      }
+    },
+    "mealDetail.nutritionEstimateInfo.title" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How nutrition is estimated"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "营养估算说明"
+          }
+        }
+      }
+    },
     "mealDetail.preparedWeight %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6526,6 +6623,7 @@
       }
     },
     "mealEdit.notEaten" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6736,6 +6834,399 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在更新营养数据…"
+          }
+        }
+      }
+    },
+    "mealPortion.amount" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portion"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分量"
+          }
+        }
+      }
+    },
+    "mealPortion.busy" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating data. Please wait."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在更新数据，请稍候"
+          }
+        }
+      }
+    },
+    "mealPortion.conflict" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nutrition information changed elsewhere. Your record has been refreshed."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "营养记录已在其他位置更新，已为你刷新"
+          }
+        }
+      }
+    },
+    "mealPortion.decrease %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtract %@ grams"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "减少 %@ 克"
+          }
+        }
+      }
+    },
+    "mealPortion.detail %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingredients in %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@食材明细"
+          }
+        }
+      }
+    },
+    "mealPortion.dish" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adjust the whole dish"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整道菜分量调整"
+          }
+        }
+      }
+    },
+    "mealPortion.eaten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eaten"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吃了"
+          }
+        }
+      }
+    },
+    "mealPortion.editHint" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to change the portion or eating status."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "轻点修改分量或食用状态"
+          }
+        }
+      }
+    },
+    "mealPortion.failed" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update failed. Try again later."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新失败，请稍后重试"
+          }
+        }
+      }
+    },
+    "mealPortion.included %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, eaten"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，已吃"
+          }
+        }
+      }
+    },
+    "mealPortion.increase %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add %@ grams"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "增加 %@ 克"
+          }
+        }
+      }
+    },
+    "mealPortion.input" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap to enter weight"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击数字可直接输入"
+          }
+        }
+      }
+    },
+    "mealPortion.offline" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Network unavailable. Reconnect and try again."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前离线或网络异常，请联网后重试"
+          }
+        }
+      }
+    },
+    "mealPortion.range" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Range 0 – 50000 g"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "范围 0 – 50000 g"
+          }
+        }
+      }
+    },
+    "mealPortion.skipped %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, not eaten"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，未吃"
+          }
+        }
+      }
+    },
+    "mealPortion.skippedWeight %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, about %@ grams, not eaten"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，约 %@ 克，未吃"
+          }
+        }
+      }
+    },
+    "mealPortion.status" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eating status"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "食用状态"
+          }
+        }
+      }
+    },
+    "mealPortion.statusUneaten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not eaten"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没吃"
+          }
+        }
+      }
+    },
+    "mealPortion.uneaten" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not eaten"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没吃"
+          }
+        }
+      }
+    },
+    "mealPortion.updated" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Portion updated."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已更新分量记录"
+          }
+        }
+      }
+    },
+    "mealPortion.value %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ grams. Tap to enter a number."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 克，轻点输入数字"
+          }
+        }
+      }
+    },
+    "mealPortion.voiceBusy" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A voice adjustment is in progress. Try again shortly."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在处理语音分量调整，请稍候再试"
+          }
+        }
+      }
+    },
+    "mealPortion.weight %@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, about %@ grams"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@，约 %@ 克"
+          }
+        }
+      }
+    },
+    "mealPortion.whole %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About %@ g in total"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "整份约 %@ g"
           }
         }
       }
@@ -11116,7 +11607,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "食谱"
+            "value" : "入谱"
           }
         }
       }
@@ -13723,6 +14214,9 @@
         }
       }
     },
+    "处理中" : {
+
+    },
     "完成" : {
 
     },
@@ -13796,6 +14290,9 @@
           }
         }
       }
+    },
+    "已修改" : {
+
     },
     "已勾选" : {
 
@@ -14212,6 +14709,9 @@
 
     },
     "试着按住下方说：「这是一杯无糖美式」" : {
+
+    },
+    "请确认" : {
 
     },
     "调味品" : {

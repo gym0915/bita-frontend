@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖食记归档状态、账号仓储和任务协调器。
- * [OUTPUT]: 提供营养分析、重试、状态和后台执行。
+ * [OUTPUT]: 提供营养分析、重试、状态和后台执行。按日和周汇总营养快照及手动预览。
  * [POS]: 复用食记归档模型的状态与生命周期。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -245,7 +245,12 @@ extension MealArchiveViewModel {
             do {
                 let sources = try balanceStore.balanceSources(fromLocalDate: range.startLocalDate,
                                                               toExclusiveLocalDate: range.endExclusiveLocalDate)
-                return MealBalanceAggregator.summarize(sources)
+                guard !manualPreviews.isEmpty else { return MealBalanceAggregator.summarize(sources) }
+                return MealBalanceAggregator.summarize(sources.map { source in
+                    guard let preview = manualPreviews[source.mealID] else { return source }
+                    return MealBalanceSource(mealID: source.mealID, mealDate: source.mealDate,
+                                             mealLocalDate: source.mealLocalDate, snapshot: preview)
+                })
             } catch {
                 AppLogger.warning(.mealArchive, "饮食均衡统计读取失败 错误=\(AppLogger.describe(error))")
             }

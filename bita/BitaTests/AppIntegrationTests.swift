@@ -85,7 +85,7 @@ struct AppIntegrationTests {
             let modified = try JSONDecoder().decode(MealNutritionSnapshot.self, from: second.payload)
             #expect(modified.foods.first?.ingredients.first?.id == ingredientID)
             #expect(modified.foods.first?.ingredients.first?.eaten == false)
-            #expect(modified.foods.first?.ingredients.first?.estimatedEatenGrams == 0)
+            #expect(modified.foods.first?.ingredients.first?.estimatedEatenGrams == firstSnapshot.foods.first?.ingredients.first?.estimatedEatenGrams)
             let edit = try #require(try store.edits(for: mealID).first)
             #expect(edit.text == "我没吃蘑菇")
             #expect(edit.status == "succeeded")
@@ -96,7 +96,7 @@ struct AppIntegrationTests {
         #expect(restored.version == 2)
         let result = try JSONDecoder().decode(MealNutritionSnapshot.self, from: restored.payload)
         #expect(result.foods.first?.ingredients.first?.eaten == false)
-        #expect(result.foods.first?.ingredients.first?.estimatedEatenGrams == 0)
+        #expect(result.foods.first?.ingredients.first?.estimatedEatenGrams == nil)
         #expect(try reopened.edits(for: mealID).first?.text == "我没吃蘑菇")
     }
 

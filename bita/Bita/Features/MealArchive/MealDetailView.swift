@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖共享缩放转场。依赖食记分析状态、记录时区、图片交接、选盘视图和派生成品缓存。
- * [OUTPUT]: 提供营养卡、录音遮罩和逐字转写、语音调整、失败重试与摆盘入口。换图时传入当前食记名。
+ * [OUTPUT]: 提供营养卡、录音遮罩和逐字转写、手动分量编辑、营养估算说明、语音调整、失败重试与摆盘入口。换图时传入当前食记名。
  * [POS]: 原图和盘图使用同一个成品显示门控。图片与分析各用独立骨架。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -18,7 +18,10 @@ struct MealDetailView: View {
     var onImageFrame: ((CGRect) -> Void)? = nil
     @StateObject private var imageHandoff = PhotoImageHandoff()
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
+    @State private var editingTarget: MealPortionEditTarget?
+    @State private var editingBaseID: UUID?
+    @State private var notice: MealArchiveViewModel.PortionNotice?
+    @State private var noticeID = UUID()
     @Environment(AppSession.self) private var session: AppSession?
     @Environment(MediaDownloadCoordinator.self) private var mediaDownload: MediaDownloadCoordinator?
     @Environment(DerivedDisplayCache.self) private var derivedDisplayCache: DerivedDisplayCache?
@@ -241,7 +244,7 @@ struct MealDetailView: View {
                 if nutritionPresentation == .completed || nutritionPresentation == .inedible {
                     MealEditComposer(
                         isCorrection: nutritionPresentation == .inedible,
-                        isProcessing: (viewModel.editChats[id] ?? []).contains { $0.status == .processing },
+                        isProcessing: viewModel.manualPreviews[id] != nil || (viewModel.editChats[id] ?? []).contains { $0.status == .processing },
                         items: viewModel.editChats[id] ?? [],
                         onSubmit: { viewModel.submitMealEdit(id: id, text: $0) },
                         onCamera: {
@@ -399,6 +402,37 @@ struct MealDetailView: View {
             isNavigationPinned = false
             if generatesPendingSticker { viewModel.startStickerIfNeeded(id: id) }
         }
+        .dockedBottomSheet(item: $editingTarget) { target, close in
+            MealPortionEditSheet(target: target, onDismiss: close) { eaten, grams in
+                guard let baseID = editingBaseID else { return }
+                let original = target.ingredient.map { $0.estimatedEatenGrams } ?? target.food.estimatedEatenGrams
+                let edit = MealManualEdit(foodID: target.food.id, ingredientID: target.ingredient?.id,
+                                          eaten: eaten, estimatedEatenGrams: grams == original || (!eaten && grams == target.grams) ? nil : grams)
+                Task {
+                    if let result = await viewModel.submitPortion(id: id, baseID: baseID, edit: edit,
+                                                                  reduceMotion: reduceMotion) {
+                        showNotice(result)
+                    }
+                }
+            }
+        }
+        .overlay(alignment: .top) {
+            if let notice {
+                Text(LocalizedStringKey(notice.rawValue))
+                    .appTypography(.callout)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .padding(.horizontal, AppSpacing.regular)
+                    .padding(.vertical, AppSpacing.xSmall)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(AppSpacing.large)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+                    .task(id: noticeID) {
+                        do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                        withAnimation(AppMotion.feedback(reduceMotion: reduceMotion)) { self.notice = nil }
+                    }
+            }
+        }
         .task(id: viewModel.nutritionSnapshots[id]) {
             guard let snapshot = viewModel.nutritionSnapshots[id] else { return }
             AppLogger.logMealNutritionSnapshot(snapshot, mealID: id)
@@ -413,6 +447,24 @@ struct MealDetailView: View {
         } action: { size in
             if !isEditFocused { imagePageSize = size }
         }
+    }
+
+    private func showNotice(_ result: MealArchiveViewModel.PortionNotice) {
+        if result != .updated { session?.emitFeedback(.warning) }
+        withAnimation(AppMotion.feedback(reduceMotion: reduceMotion)) {
+            noticeID = UUID()
+            notice = result
+        }
+    }
+
+    private func openPortion(_ food: MealNutritionSnapshot.Food, ingredientID: UUID?) {
+        guard liveTranscript == nil, viewModel.canEditPortion(id: id) else {
+            showNotice(.busy)
+            return
+        }
+        session?.emitFeedback(.selection)
+        editingBaseID = viewModel.snapshotIDs[id]
+        editingTarget = MealPortionEditTarget(food: food, ingredient: food.ingredients.first { $0.id == ingredientID })
     }
 
     private func cancelPlating() {
@@ -516,18 +568,19 @@ struct MealDetailView: View {
     private func snapshotNutrition(_ result: MealNutritionSnapshot) -> some View {
         let visibleFoods = result.foods.filter { !$0.isDeleted }
         let includedFoods = visibleFoods.filter { $0.eaten }
+        let totals = MealNutritionCalculator.totals(result)
         let partial = includedFoods.contains { food in
             [food.nutrition.energyKcal, food.nutrition.proteinG, food.nutrition.fatG,
              food.nutrition.carbsG, food.nutrition.fiberG].contains { $0 == nil }
         }
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: AppSpacing.regular) {
-                heading(result.name, energy: total(includedFoods.map { $0.nutrition.energyKcal }))
+                heading(result.name, energy: totals.energyKcal)
                 HStack(alignment: .top, spacing: AppSpacing.small) {
-                    nutrient("mealDetail.protein", total(includedFoods.map { $0.nutrition.proteinG }))
-                    nutrient("mealDetail.fat", total(includedFoods.map { $0.nutrition.fatG }))
-                    nutrient("mealDetail.carbs", total(includedFoods.map { $0.nutrition.carbsG }))
-                    nutrient("mealDetail.fiber", total(includedFoods.map { $0.nutrition.fiberG }))
+                    nutrient("mealDetail.protein", totals.proteinG)
+                    nutrient("mealDetail.fat", totals.fatG)
+                    nutrient("mealDetail.carbs", totals.carbsG)
+                    nutrient("mealDetail.fiber", totals.fiberG)
                 }
                 if partial {
                     Text("mealEdit.partialNutrition").appTypography(.detailStepNumber)
@@ -536,7 +589,12 @@ struct MealDetailView: View {
             }
             .padding(AppSpacing.regular)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.white.opacity(colorScheme == .dark ? 0.06 : 0.55))
+            .background(AppColor.surfaceRaised)
+
+            Rectangle()
+                .fill(AppColor.borderSubtle.opacity(0.65))
+                .frame(height: AppBorder.hairline)
+                .padding(.horizontal, AppSpacing.regular)
 
             let showsFoodNutrition = visibleFoods.count > 1
             VStack(alignment: .leading, spacing: AppSpacing.regular) {
@@ -555,13 +613,11 @@ struct MealDetailView: View {
                         identifier: "meal-detail-food-\(index)", titleStyle: .bodyEmphasized,
                         usesCompactNutrition: true,
                         showsNutritionSummary: showsFoodNutrition,
-                        isUneaten: !food.eaten)
+                        isUneaten: !food.eaten, editingID: editingTarget?.id, foodID: food.id,
+                        onEdit: { openPortion(food, ingredientID: $0) })
                 }
-                Text("mealDetail.nutritionEstimateDisclaimer")
-                    .appTypography(.caption)
-                    .foregroundStyle(AppColor.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier(Self.nutritionDisclaimerAccessibilityIdentifier)
+                MealNutritionEstimateInfoSheet()
+                    .padding(.top, AppSpacing.small - AppSpacing.regular)
             }
             .padding(AppSpacing.regular)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -572,13 +628,6 @@ struct MealDetailView: View {
         .background(AppColor.surfaceRaised)
         .clipShape(RoundedRectangle(cornerRadius: AppRadius.card))
         .appShadow(.surfaceFloating)
-    }
-
-    private func total(_ values: [Double?]) -> Double? {
-        let known = values.compactMap { $0 }
-        if values.isEmpty { return 0 }
-        guard !known.isEmpty else { return nil }
-        return known.reduce(0, +)
     }
 
     private func nutrient(_ title: LocalizedStringKey, _ grams: Double?) -> some View {

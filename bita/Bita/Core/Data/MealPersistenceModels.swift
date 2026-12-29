@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 SwiftData、食记日期键、食记快照和摆盘值。
- * [OUTPUT]: 定义食记、洞洞墙摆放参数、图片角色、原图贴纸标记、派生成品请求及仓储接口。
+ * [OUTPUT]: 定义食记同步版本与手动编辑序号、洞洞墙摆放参数、图片角色、原图贴纸标记、派生成品请求及仓储接口。
  * [POS]: 食记数据层共享的持久化与视图契约。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -83,6 +83,7 @@ final class MealRecord {
     var pendingStickerBounds: Data?
     var wallPlacementData: Data?
     var serverRevision: Int?
+    var serverSyncSeq: Int64?
     var syncedTitle: String?
     var isSyncedFromRemote: Bool = false
     @Relationship(deleteRule: .cascade, inverse: \MealInitialInputRecord.meal) var initialInputs: [MealInitialInputRecord] = []
@@ -169,7 +170,7 @@ final class MealNutritionAnalysisRecord {
     var createdAt: Date
     init(version: Int, previousSnapshotID: UUID?, payload: Data, provider: String?, modelName: String?, promptVersion: String?) {
         id = UUID(); self.version = version; self.previousSnapshotID = previousSnapshotID
-        formatVersion = 1; self.payload = payload; self.provider = provider
+        formatVersion = MealNutritionSnapshot.formatVersion; self.payload = payload; self.provider = provider
         self.modelName = modelName; self.promptVersion = promptVersion; createdAt = .now
     }
 }
