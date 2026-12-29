@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖可控任务 API、账号任务文件、食谱仓库和会话协调器。
- * [OUTPUT]: 验证任务轮询、菜名与进度、多菜重试和错误解码。
+ * [OUTPUT]: 验证计费拦截、任务轮询、菜名与进度、多菜重试和错误解码。
  * [POS]: 用假响应覆盖服务端入谱的单测边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -390,6 +390,33 @@ struct ServerRecipeJobTests {
         #expect(requests.last?.clientRequestId != initial.clientRequestId)
         #expect(requests.last?.retryOfJobId == nil)
         #expect(coordinator.activeTasks.first?.plateSeedID == initial.plateSeedID)
+    }
+
+    @Test func inPlaceLimitKeepsDraftAndAllowsResubmission() async throws {
+        let api = FakeRecipeJobAPI(submissions: [.failure(.billing(.freeConcurrency)), .success(.queued)])
+        let store = InMemoryActiveRecipeJobStore(records: [savedRecord(status: .queued)])
+        let coordinator = makeCoordinator(api: api, store: store, foreground: { false })
+        defer { coordinator.closeAccount() }
+
+        let source = "蛋炒饭"
+        let blocked = await coordinator.submitInPlace(sourceText: source)
+        #expect(blocked == .billingBlocked)
+        #expect(try store.loadAll().count == 1)
+        #expect(coordinator.failedTasks.isEmpty)
+        let accepted = await coordinator.submitInPlace(sourceText: source)
+        #expect(accepted == .submitted)
+        #expect(try store.loadAll().contains { $0.sourceText == source && $0.status == .queued })
+    }
+
+    @Test func backgroundLimitKeepsOriginalText() async throws {
+        let api = FakeRecipeJobAPI(submissions: [.failure(.billing(.subscriberConcurrency))])
+        let store = InMemoryActiveRecipeJobStore(records: [])
+        let coordinator = makeCoordinator(api: api, store: store, foreground: { false })
+        defer { coordinator.closeAccount() }
+
+        #expect(coordinator.submit(sourceText: "蛋炒饭") == .submitted)
+        try await waitUntil { coordinator.failedTasks.first?.errorCode == "SUBSCRIBER_CONCURRENCY_LIMIT" }
+        #expect(try store.loadAll().first?.sourceText == "蛋炒饭")
     }
 
     @Test func offlineSubmitWaitsForManualRetry() async throws {

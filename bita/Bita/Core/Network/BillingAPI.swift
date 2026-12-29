@@ -48,7 +48,7 @@ struct UsageSnapshot: Codable, Sendable {
 
 enum BillingIssue: Equatable, Sendable {
     case freeConcurrency, subscriberConcurrency, freeAIDisabled, dailyMealEdit
-    case quota(tier: MembershipTier?, isTrial: Bool?, resetsAt: Date?, limit: Int?)
+    case quota(tier: MembershipTier?, isTrial: Bool?, resetsAt: Date?, limit: Int?, message: String? = nil)
     case otherAccount, unavailable
 
     var code: String {
@@ -69,6 +69,7 @@ enum BillingIssue: Equatable, Sendable {
             let isTrial: Bool?
             let resetsAt: Date?
             let limit: Int?
+            let message: String?
         }
         switch (status, code) {
         case (429, "FREE_CONCURRENCY_LIMIT"): return .freeConcurrency
@@ -81,7 +82,7 @@ enum BillingIssue: Equatable, Sendable {
             let context = (try? decoder.decode(Envelope.self, from: data))?.details
                 ?? (try? decoder.decode(Context.self, from: data))
             return .quota(tier: context?.tier, isTrial: context?.isTrial,
-                          resetsAt: context?.resetsAt, limit: context?.limit)
+                          resetsAt: context?.resetsAt, limit: context?.limit, message: context?.message)
         case (409, "TRANSACTION_OWNED_BY_ANOTHER_ACCOUNT"), (403, "TRANSACTION_ACCOUNT_MISMATCH"):
             return .otherAccount
         case (503, "BILLING_UNAVAILABLE"): return .unavailable

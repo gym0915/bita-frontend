@@ -2,6 +2,7 @@
 
 > L2 | Parent: [项目规范](../../AGENTS.md)
 
+- MealMultiCaptureCutoutTests.swift 验证连拍上限变化、草稿保留与并发抠图。
 - BillingTests.swift 验证本地订阅商品、服务端快照、账号隔离和配额提示。
 - CurrentRecipeFixtures.swift 创建食谱模型测试数据。
 - CurrentRecipeModelTests.swift 检查食谱映射、盘面载荷、媒体摆盘协议与远端清空。
@@ -33,7 +34,7 @@
 
 - AccountDataIsolationTests.swift 验证账号存储和图片隔离，以及未同步实体去重。验证退出或会话失效后保留队列与缓存、清理媒体临时文件和倒计时，以及重新挂载后续传。
 - AuthSessionTests.swift 验证后端地址配置解析、会话存储、安装标识、认证与任务共用单飞刷新、主动校验、会话收口顺序和换号时清除提示。
-- ServerRecipeJobTests.swift 验证分诊流转、菜名和进度展示、任务轮询、多菜精确重试和错误解码。
+- ServerRecipeJobTests.swift 验证计费拦截、分诊流转、菜名和进度展示、任务轮询、多菜精确重试和错误解码。
 
 - SyncRecoveryTests.swift 验证引导与增量写入失败、回填版本守卫、墓碑、队列分批退避、400 毒丸拆分隔离与切号重建。
 - Story66MediaTests.swift 验证透明像素边距、原图和盘图的成品门控、磁盘复用及缓存淘汰保护。

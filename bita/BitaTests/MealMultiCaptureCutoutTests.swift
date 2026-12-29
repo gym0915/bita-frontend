@@ -171,7 +171,7 @@ struct MealMultiCaptureCutoutTests {
     @Test("多图连拍草稿可并发完成前景抠图并生成无二次裁切风险的提交载荷")
     @MainActor
     func multiCaptureProducesCutoutAndSafeResult() async throws {
-        let model = MealMultiCaptureViewModel(captureService: MultiCaptureSimulatorService(), cutoutLimit: 2)
+        let model = MealMultiCaptureViewModel(maxDraftCount: 2, captureService: MultiCaptureSimulatorService(), cutoutLimit: 2)
         await model.capturePhoto()
         await model.capturePhoto()
         #expect(model.drafts.count == 2)
@@ -201,6 +201,12 @@ struct MealMultiCaptureCutoutTests {
         #expect(model.drafts.count == 2)
         #expect(model.canCaptureMore == false)
         #expect(model.remainingSlots == 0)
+        let ids = model.drafts.map(\.id)
+        model.updateMaxDraftCount(1)
+        #expect(model.drafts.map(\.id) == ids)
+        #expect(!model.canCaptureMore)
+        model.updateMaxDraftCount(6)
+        #expect(model.remainingSlots == 4)
 
         let first = try #require(model.drafts.first)
         model.updateDraft(

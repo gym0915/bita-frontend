@@ -29,11 +29,11 @@ struct MembershipPrompt: Identifiable {
         case .subscriberConcurrency: self.init(reason, "正在整理的食谱已达上限，请稍后重试", upgrade: false)
         case .freeAIDisabled: self.init(reason, "当前 AI 功能仅限 Pro 会员使用", upgrade: true)
         case .dailyMealEdit: self.init(reason, "今日语音调整已达合理使用上限，明日 0 点恢复", upgrade: false)
-        case let .quota(tier, trial, reset, limit):
+        case let .quota(tier, trial, reset, limit, message):
             let free = (tier ?? snapshot?.tier ?? usage?.tier) == .free
             if !free && (trial ?? snapshot?.isTrial ?? usage?.isTrial ?? false) {
                 let amount = limit.map { "（\($0) 次）" } ?? ""
-                self.init(reason, "试用期 AI 体验额度\(amount)已用完，转为正式会员后解锁完整月额度", upgrade: false)
+                self.init(reason, message ?? "试用期 AI 体验额度\(amount)已用完，转为正式会员后解锁完整月额度", upgrade: false)
             } else {
                 let date = (reset ?? usage?.resetsAt).map {
                     let formatter = DateFormatter()

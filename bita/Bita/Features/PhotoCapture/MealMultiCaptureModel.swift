@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 PhotoCaptureService、StickerCutoutPipeline、CutoutGate、StickerImageRenderer、PhotosUI、SwiftUI 与 UIKit。
  * [OUTPUT]: 提供 MealCaptureDisplayMode、CutoutSubject、MealCutoutState、CapturedMealDraft 与 MealMultiCaptureViewModel。
- * [POS]: 管理食记多图连拍会话、上限门控、相册多选与受闸门控制的后台端侧 Vision 静默预抠图管线。
+ * [POS]: 管理食记多图连拍会话、动态权益上限门控、相册多选与受闸门控制的后台端侧 Vision 静默预抠图管线。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -111,9 +111,7 @@ struct CapturedMealDraft: Identifiable {
 @MainActor
 @Observable
 final class MealMultiCaptureViewModel {
-    static let defaultMaxDraftCount = 6
-
-    let maxDraftCount: Int
+    private(set) var maxDraftCount: Int
     let captureService: any PhotoCaptureService
     private let cutoutGate: CutoutGate
     private var cutoutTasks: [UUID: Task<Void, Never>] = [:]
@@ -139,8 +137,13 @@ final class MealMultiCaptureViewModel {
     var remainingSlots: Int { max(0, maxDraftCount - drafts.count) }
     var hasDrafts: Bool { !drafts.isEmpty }
 
+    /// 上限变化只影响新增照片。
+    func updateMaxDraftCount(_ limit: Int) {
+        maxDraftCount = max(1, limit)
+    }
+
     init(
-        maxDraftCount: Int = defaultMaxDraftCount,
+        maxDraftCount: Int,
         captureService: (any PhotoCaptureService)? = nil,
         cutoutLimit: Int = 2
     ) {

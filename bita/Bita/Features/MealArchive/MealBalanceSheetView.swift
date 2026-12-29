@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 MealBalanceSummary、WeeklyCalendarDates、MealLocalDateFormatter、Swift Charts、ProgressiveSheet 与设计系统令牌。
- * [OUTPUT]: 提供 MealBalanceSheetView，遵循渐进披露抽屉规范，以八类环形图、食材明细和交互式周图展示摄入与食材来源。
+ * [INPUT]: 依赖 MealBalanceSummary、WeeklyCalendarDates、MealLocalDateFormatter、SubscriptionManager、Swift Charts、ProgressiveSheet 与设计系统令牌。
+ * [OUTPUT]: 提供 MealBalanceSheetView，遵循渐进披露抽屉规范，以八类环形图、食材明细、交互式周图及非 Pro 周趋势模糊门控展示摄入与食材来源。
  * [POS]: 洞洞墙手账索引贴呼出的营养统计面板。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -26,6 +26,11 @@ struct MealBalanceSheetView: View {
     @State private var expandedItem: String?
     @Namespace private var scopeNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(SubscriptionManager.self) private var subscriptions: SubscriptionManager?
+
+    private var isWeeklyLocked: Bool {
+        scope == .week && subscriptions?.hasFullNutritionHistory == false
+    }
 
     private var activeSummary: MealBalanceSummary {
         switch scope {
@@ -85,6 +90,9 @@ struct MealBalanceSheetView: View {
             }
             .id(scope)
             .scrollIndicators(.hidden)
+            .blur(radius: isWeeklyLocked ? 8 : 0)
+            .allowsHitTesting(!isWeeklyLocked)
+            .accessibilityHidden(isWeeklyLocked)
         }
         .background(AppColor.surfaceCanvas.ignoresSafeArea())
         .onAppear {
@@ -94,6 +102,7 @@ struct MealBalanceSheetView: View {
         }
         .onChange(of: scope) { _, newScope in
             if newScope == .week {
+                subscriptions?.requestNutritionHistory()
                 weeklySummary = loadWeeklySummary()
             }
         }

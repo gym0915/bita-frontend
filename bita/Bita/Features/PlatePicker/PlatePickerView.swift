@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、AppStageTrayScaffold、AppAssetTrayPicker、AppMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
- * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（清透物理水面光学提取过渡页，保留旧版涟漪、液态流动与贴纸描光备选）。
+ * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、SubscriptionManager、AppStageTrayScaffold、AppAssetTrayPicker、AppMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
+ * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效 + 会员餐盘保存门控）与 PlatingPreparationView（清透物理水面光学提取过渡页，保留旧版涟漪、液态流动与贴纸描光备选）。
  * [POS]: 食谱详情与食记详情共用的纯器皿选盘与食物提取界面。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -42,6 +42,7 @@ struct PlatePickerView: View {
     @State private var settleTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppSession.self) private var session: AppSession?
+    @Environment(SubscriptionManager.self) private var subscriptions: SubscriptionManager?
 
     init(photo: PhotoCaptureResult, foodImage: UIImage?, dishName: String?, foodIsInFlight: Bool, onFoodFrameChange: @escaping (CGRect) -> Void, onBack: @escaping () -> Void,
          initialSelection: PlateSelection = PlateSelection(), isEditingSavedPlate: Bool = false,
@@ -87,6 +88,7 @@ struct PlatePickerView: View {
             Spacer(minLength: AppSpacing.small)
             AppButton(background: .glass, size: .icon, fillsWidth: false) {
                 guard confirmationTask == nil else { return }
+                guard subscriptions?.allowPlateSave(isPremium: viewModel.isSelectedPlatePremium) ?? true else { return }
                 confirmationTask = Task {
                     defer { confirmationTask = nil }
                     if await viewModel.confirm(save: onConfirm) {
