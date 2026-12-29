@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 MealPhotoStoring 及修订/贴纸/摆盘存储协议、食记任务协调器、对话模型与 MobileSAM 分割。
- * [OUTPUT]: 提供 MealArchiveViewModel，管理食记分页、按日 LRU 快照缓存、AI 识别、营养修订、贴纸、摆盘与洞洞墙位置状态。
+ * [OUTPUT]: 提供 MealArchiveViewModel，管理食记分页、按日 LRU 快照缓存、AI 识别、营养修订与手动分量预览、贴纸、摆盘与洞洞墙位置状态。
  * [POS]: 持有食记页面与分页状态。媒体和分析操作复用账号仓储。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -67,6 +67,10 @@ final class MealArchiveViewModel {
         AppLogger.notice(.mealArchive, "sticker.state mealID=\(id) from=\(previous?.rawValue ?? "none") to=\(state?.rawValue ?? "none")")
     }
     var results: [UUID: ObjectRecognition] = [:]
+    var manualPreviews: [UUID: MealNutritionSnapshot] = [:]
+    var manualEditTails: [UUID: Task<Void, Never>] = [:]
+    var manualEditPendingCounts: [UUID: Int] = [:]
+    private(set) var snapshotIDs: [UUID: UUID] = [:]
     private(set) var nutritionSnapshots: [UUID: MealNutritionSnapshot] = [:]
     var dailyBalance: MealBalanceSummary = .empty
     private(set) var editChats: [UUID: [MealEditChatItem]] = [:]
@@ -333,6 +337,12 @@ final class MealArchiveViewModel {
         execution.finish(success: true)
     }
 
+    func previewManualEdit(_ snapshot: MealNutritionSnapshot, id: UUID) {
+        manualPreviews[id] = snapshot
+        nutritionSnapshots[id] = snapshot
+        refreshDailyBalance()
+    }
+
     func refreshMealRevision(id: UUID) {
         guard let revisions = store as? any MealRevisionStoring else { return }
         do {
@@ -350,7 +360,8 @@ final class MealArchiveViewModel {
             }
             if let revision = try revisions.currentRevision(for: id) {
                 let snapshot = try JSONDecoder().decode(MealNutritionSnapshot.self, from: revision.payload)
-                nutritionSnapshots[id] = snapshot
+                snapshotIDs[id] = revision.id
+                nutritionSnapshots[id] = manualPreviews[id] ?? snapshot
                 if analyses[id]?.isAnalyzing != true {
                     analyses[id] = MealAnalysisDisplay(isAnalyzing: false, name: snapshot.name)
                 }
@@ -362,6 +373,7 @@ final class MealArchiveViewModel {
                     photo.recognitionFailed = false
                 }
             } else {
+                snapshotIDs[id] = nil
                 nutritionSnapshots[id] = nil
             }
             refreshDailyBalance()
@@ -393,12 +405,14 @@ final class MealArchiveViewModel {
                     update = nil
                 }
                 let status: MealEditChatItem.Status = edit.status == "running" ? .processing : (edit.status == "failed" ? .failed : .completed)
+                let needsFollowUp = !questions.isEmpty || (edit.status == "unchanged" && !(result?.unresolved.isEmpty ?? true))
                 return MealEditChatItem(id: edit.id, userText: edit.text, sentAt: edit.createdAt,
                                         repliedAt: edit.status == "running" ? nil : edit.updatedAt, feedback: feedback,
                                         nutritionUpdate: update,
                                         status: status,
                                         canRetry: status == .failed && !isEditing,
-                                        failureMessage: edit.failureMessage, outcome: edit.status)
+                                        failureMessage: edit.failureMessage, outcome: edit.status,
+                                        needsFollowUp: needsFollowUp)
             }
             AppLogger.mealEditTrace("refresh.loaded meal=\(id) owner=\(ObjectIdentifier(self)) statuses=\(edits.map(\.status))")
         } catch {
@@ -443,6 +457,7 @@ final class MealArchiveViewModel {
     }
 
     private func canStartMealEdit(id: UUID) -> Bool {
+        guard manualPreviews[id] == nil else { return false }
         if mealJobs != nil { return true }
 #if DEBUG
         return !usesServerAnalysis && editTasks[id] == nil && recognizer is any MealEditing
@@ -741,6 +756,7 @@ final class MealArchiveViewModel {
         editTasks[id]?.cancel()
         editTasks[id] = nil
 #endif
+        snapshotIDs[id] = nil
         nutritionSnapshots[id] = nil
         refreshDailyBalance()
         editChats[id] = nil

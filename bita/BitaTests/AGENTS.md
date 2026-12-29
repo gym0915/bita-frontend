@@ -19,6 +19,8 @@
 - MealDetailUIStateTests.swift 验证营养展示状态、远端失败重试、估算说明和未食用重量展示。
 - MealTimezoneAndMetadataTests.swift 验证日期归属、日周统计、详情时分和裁剪后的拍摄时刻。
 - MealVoiceInputTests.swift 验证短按、上滑、定稿提交和中断取消。
+- MealManualEditViewModelTests.swift 使用模拟接口与 SwiftData 验证预览、持久化、互斥、冲突刷新和回滚。
+- MealNutritionCalculatorTests.swift 验证分量换算、标签热量、食用状态联动、步长与快捷分量。
 - MealEditAITests.swift 检查食记编辑请求和响应。
 - MasonryLayoutTests.swift 检查瀑布流坐标、列归属、窗口裁剪和单列边界。
 - RecipeEntryPolishTests.swift 提供入谱体验测试套件，验证失败卡摘录、草稿持久化与隔离、完成轻提示边界及新增中英文文案。

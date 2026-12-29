@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 使用账号任务文件、食记仓储、媒体上传、同步协调器、共用摆盘映射与食记任务 API及 AppLogger。
- * [OUTPUT]: 提交食记营养、摆盘与分量修改任务，恢复已受理的轮询，并回写食谱摆盘坐标。
- * [POS]: 原图只用于营养分析。摆盘临时绑定识别前景。计费拒绝保留食记同步。
+ * [OUTPUT]: 同步手动分量编辑，冲突时拉取最新食记。提交食记营养、摆盘与分量修改任务，恢复已受理的轮询，并回写食谱摆盘坐标。
+ * [POS]: 原图只用于营养分析。摆盘临时绑定识别前景。计费拒绝保留食记同步。保留可恢复的服务端任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -28,6 +28,7 @@ final class MealAnalysisJobCoordinator {
     private var records: [ActiveMealJobRecord] = []
     private var preparingMeals: [UUID: Task<Void, Never>] = [:]
     private var tasks: [UUID: (requestID: UUID, task: Task<Void, Never>)] = [:]
+    private var manualEdits: Set<UUID> = []
     private var restored = false
     private var closed = false
 
@@ -95,6 +96,35 @@ final class MealAnalysisJobCoordinator {
     func isAwaitingEditAcknowledgement(_ localID: UUID) -> Bool {
         guard let record = recordFor(localID) else { return false }
         return record.jobType == .mealEdit && record.status == .submitting && record.serverJobId == nil
+    }
+
+    func submitManualEdit(mealID: UUID, request: MealManualEditRequest) async throws {
+        try checkActive()
+        guard online() else { throw BackendAPIError.networkUnavailable }
+        guard !records.contains(where: {
+            $0.jobType == .mealEdit && $0.targetID == mealID && $0.status != .failed
+        }), manualEdits.insert(mealID).inserted else { throw BackendAPIError.mealEditInProgress }
+        defer { manualEdits.remove(mealID) }
+
+        do {
+            do {
+                let response = try await api.submitManualEdit(mealID: mealID, request: request,
+                                                              deadline: .now + .seconds(20))
+                try checkActive()
+                guard response.mealId == mealID else { throw BackendAPIError.invalidResponse }
+                try store.applyManualEditAnalysis(response, baseSnapshotID: request.baseSnapshotId)
+            } catch BackendAPIError.mealSnapshotConflict {
+                try checkActive()
+                try await pull()
+                try checkActive()
+                guard let refreshed = try store.record(for: mealID) else { throw BackendAPIError.mealNotFound }
+                guard refreshed.currentSnapshotID != request.baseSnapshotId else { throw BackendAPIError.timeout }
+                throw BackendAPIError.mealSnapshotConflict
+            }
+        } catch let error as BackendAPIError where error.invalidatesSession {
+            if !Task.isCancelled { await invalidateSession() }
+            throw error
+        }
     }
 
     func startEdit(mealID: UUID, request: MealEditRequest) {

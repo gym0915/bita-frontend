@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖认证存储、单飞刷新与 URLSession。
  * [OUTPUT]: 提供 Apple 登录、通用接管、鉴权请求、注销进度查询凭证传递、构建地址配置和后端错误类型。
- * [POS]: 统一鉴权请求和错误映射。向账号订阅服务发送任务事件。分诊配额错误保留剩余名额。
+ * [POS]: 统一鉴权请求、食记与任务错误映射。向账号订阅服务发送任务事件。分诊配额错误保留剩余名额。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -54,7 +54,7 @@ enum BackendAPIError: Error, Equatable, Sendable {
     case invalidCredentials, validationError(message: String?), takeoverTokenInvalid, takeoverConflict
     case billing(BillingIssue)
     case jobNotFound, idempotencyConflict, jobRetryNotAllowed, mealAlreadyAnalyzed
-    case mealSnapshotConflict, mealEditInProgress, mealNoNutritionSnapshot
+    case mealNotFound, mealSnapshotConflict, mealEditInProgress, mealNoNutritionSnapshot
     case mediaNotFound, mediaDeleted, mediaObjectMissing, mediaVerificationFailed
     case mediaInUse(referenceCount: Int?)
     case tooManyActiveJobs(message: String?)
@@ -79,6 +79,7 @@ enum BackendAPIError: Error, Equatable, Sendable {
         case (_, "ACCOUNT_DELETED"): return .accountDeleted
         case (500...599, _): return .serverError(status)
         case (400, "VALIDATION_ERROR"): return .validationError(message: payload?.message)
+        case (404, "MEAL_NOT_FOUND"): return .mealNotFound
         case (404, "JOB_NOT_FOUND"): return .jobNotFound
         case (404, "MEDIA_NOT_FOUND"): return .mediaNotFound
         case (409, "MEDIA_DELETED"): return .mediaDeleted

@@ -155,10 +155,10 @@ struct MealSyncTests {
         var revised = initial
         revised.name = "按实际摄入量调整"
         let first = MealSyncedNutritionAnalysisDTO(id: firstID, version: 1, previousSnapshotId: nil,
-            formatVersion: 1, snapshot: initial, totals: totals, provider: "provider", modelName: "model",
+            formatVersion: MealNutritionSnapshot.formatVersion, snapshot: initial, totals: totals, provider: "provider", modelName: "model",
             promptVersion: "v1", createdAt: date)
         let second = MealSyncedNutritionAnalysisDTO(id: secondID, version: 2, previousSnapshotId: firstID,
-            formatVersion: 1, snapshot: revised, totals: totals, provider: "provider", modelName: "model",
+            formatVersion: MealNutritionSnapshot.formatVersion, snapshot: revised, totals: totals, provider: "provider", modelName: "model",
             promptVersion: "v2", createdAt: date)
         let change = MealEditChange(foodID: food.id, ingredientID: ingredient.id, before: "90克", after: "80克",
                                     displayText: "吃了80克", status: "modify")

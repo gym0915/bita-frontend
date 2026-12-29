@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 combinedStickerContour 图文模切、UIKit 长按识别器、共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
+ * [INPUT]: 依赖场景状态、combinedStickerContour 图文模切、UIKit 长按识别器、共用折叠导航、原生刷新、洞洞墙支撑模块、StickerPeelEffect、角落彩虹贴纸、食记照片与饮食摘要。
  * [OUTPUT]: 提供 MealArchiveCanvas（交错竖孔洞洞墙、一行 3 盘图防重叠摆放、拆解式 Peel-Off 长按揭起/拖放/旋转/点击落地交互与切换日期动效）和 MealMicrophoneTip。
- * [POS]: 食记主页洞洞墙画布。原图和盘图就绪后依次落下，空间位置与角度实时持久化同步。
+ * [POS]: 食记主页洞洞墙画布。前台按就绪顺序播放贴纸入场动画，空间位置与角度实时持久化同步。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -40,6 +40,7 @@ struct MealArchiveCanvas: View {
     @GestureState private var rotationTouch: CGPoint?
     @State private var rotateLastRadians: [UUID: Double] = [:]
     @State private var rotateLiveDegrees: [UUID: Double] = [:]
+    @Environment(\.scenePhase) private var scenePhase
     @State private var entranceQueue: [UUID] = []
     @State private var entranceSettledIDs: Set<UUID> = []
     @State private var showDeleteError = false
@@ -95,7 +96,7 @@ struct MealArchiveCanvas: View {
                         platedRetry += 1
                     }
                 )
-                .onChange(of: selection) { _, date in
+                .onChange(of: selectedDateKey) { _, dateKey in
                     landActiveSticker(animated: false)
                     livePlacements.removeAll()
                     peelDirections.removeAll()
@@ -103,7 +104,7 @@ struct MealArchiveCanvas: View {
                     entranceSettledIDs.removeAll()
                     Task { @MainActor in
                         await Task.yield()
-                        guard selection == date else { return }
+                        guard selectedDateKey == dateKey else { return }
                         if headerCollapseDistance > 0 {
                             scrollPosition.scrollTo(y: headerCollapseDistance)
                         } else {
@@ -144,6 +145,10 @@ struct MealArchiveCanvas: View {
                 dailySummary: dailyBalance,
                 loadWeeklySummary: onLoadWeeklyBalance
             )
+            .presentationDetents([.fraction(0.62), .large])
+            .presentationDragIndicator(.visible)
+            .presentationCornerRadius(AppRadius.sheet)
+            .presentationBackground { AppPaperTextureBackground() }
         }
     }
 
@@ -259,8 +264,8 @@ struct MealArchiveCanvas: View {
                 .allowsHitTesting(false)
         }
         .padding(.top, AppSpacing.xSmall)
-        .task(id: entranceQueue.first) {
-            guard let id = entranceQueue.first else { return }
+        .task(id: scenePhase == .active ? entranceQueue.first : nil) {
+            guard scenePhase == .active, let id = entranceQueue.first else { return }
             if reduceMotion {
                 entranceSettledIDs.formUnion(entranceQueue)
                 entranceQueue.removeAll()

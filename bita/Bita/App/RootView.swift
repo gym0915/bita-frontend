@@ -28,7 +28,7 @@ struct RootView: View {
     @State private var cookingList: CookingListViewModel
     private var cookingCountdownStore: CookingCountdownStore { dependencies.cookingCountdownStore }
     @State private var timerNavigationRequest: CookingCountdownStore.NavigationRequest?
-    @State private var calendarSelection = Date()
+    @State private var calendarSelection = Calendar.autoupdatingCurrent.startOfDay(for: Date())
     @State private var calendarTimezone = TimeZone.current
     @State private var hydratingCalendar: CalendarSelection?
     @State private var calendarPaginationTask: Task<Void, Never>?
