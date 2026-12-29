@@ -34,7 +34,7 @@ struct MealManualEditViewModelTests {
         #expect(await fixture.backend.manualRequests.isEmpty)
     }
 
-    @Test("预览刷新当日汇总，禁止重复提交，重开后读取服务端版本")
+    @Test("预览刷新当日汇总，相同修改不重复提交，重开后读取服务端版本")
     func previewAndPersist() async throws {
         let fixture = try Fixture(onDisk: true)
         defer { fixture.close() }
@@ -56,7 +56,7 @@ struct MealManualEditViewModelTests {
         #expect(try fixture.store.currentRevision(for: meal.id)?.id == meal.snapshot.id)
         #expect(!vm.submitMealEdit(id: meal.id, text: "米饭减半"))
         let duplicate = await vm.submitPortion(id: meal.id, baseID: meal.snapshot.id, edit: change, reduceMotion: true)
-        #expect(duplicate == .busy)
+        #expect(duplicate == nil)
         await fixture.backend.holdSubmissionResponse(false)
         #expect(await submission.value == .updated)
         let requests = await fixture.backend.manualRequests
