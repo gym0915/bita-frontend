@@ -58,6 +58,14 @@ struct PlatePickerView: View {
         self.onSaved = onSaved
     }
 
+    private var hasAllPlateSkins: Bool {
+        subscriptions.map { $0.isPro && $0.entitlements?.features.plateSkins == "all" } ?? true
+    }
+
+    private func showsPremiumBadge(for template: PlateTemplate) -> Bool {
+        !hasAllPlateSkins && PlatePickerViewModel.isPremiumTemplate(template)
+    }
+
     var body: some View {
         AppStageTrayScaffold {
             header
@@ -118,11 +126,30 @@ struct PlatePickerView: View {
                     .frame(width: previewSide, height: previewSide)
 
                 VStack(spacing: AppSpacing.xxSmall) {
-                    Text(selectionTitle)
-                        .appTypography(.title)
-                        .id(viewModel.selection.template.id)
-                        .transition(.opacity)
-                        .accessibilityIdentifier("plate-picker-name")
+                    HStack(spacing: AppSpacing.xSmall) {
+                        Text(selectionTitle)
+                            .appTypography(.title)
+                            .id(viewModel.selection.template.id)
+                            .transition(.opacity)
+                            .accessibilityIdentifier("plate-picker-name")
+
+                        if showsPremiumBadge(for: viewModel.selection.template) {
+                            Text("Pro 限定")
+                                .font(AppTypography.microLabel(size: 11, weight: .semibold))
+                                .foregroundStyle(AppColor.membershipGold)
+                                .padding(.horizontal, AppSpacing.xSmall)
+                                .padding(.vertical, 3)
+                                .background(
+                                    LinearGradient(
+                                        colors: AppColor.membershipCardGradient,
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: Capsule()
+                                )
+                                .accessibilityIdentifier("plate-picker-stage-pro-badge")
+                        }
+                    }
                     if let name = dishName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
                         Text(name).appTypography(.caption).foregroundStyle(AppColor.textSecondary)
                             .accessibilityIdentifier("plate-picker-dish-name")
@@ -424,12 +451,38 @@ struct PlatePickerView: View {
                     categoryTitle(category)
                 },
                 itemContent: { template, _ in
-                    if let asset = template.assetName {
-                        Image(asset)
-                            .resizable()
-                            .scaledToFit()
-                            .appShadow(.imageSoft)
-                            .padding(AppSpacing.xSmall)
+                    ZStack(alignment: .topTrailing) {
+                        if let asset = template.assetName {
+                            Image(asset)
+                                .resizable()
+                                .scaledToFit()
+                                .appShadow(.imageSoft)
+                                .padding(AppSpacing.xSmall)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+
+                        if showsPremiumBadge(for: template) {
+                            Text("Pro")
+                                .font(AppTypography.microLabel(size: 9, weight: .semibold))
+                                .foregroundStyle(AppColor.membershipGold)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(
+                                    LinearGradient(
+                                        colors: AppColor.membershipCardGradient,
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: Capsule()
+                                )
+                                .overlay {
+                                    Capsule()
+                                        .strokeBorder(AppColor.membershipGold.opacity(0.45), lineWidth: AppBorder.hairline)
+                                }
+                                .padding(AppSpacing.xxSmall)
+                                .accessibilityLabel("Pro 会员限定")
+                                .accessibilityIdentifier("plate-picker-pro-badge-\(template.id)")
+                        }
                     }
                 }
             )

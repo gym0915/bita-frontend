@@ -261,15 +261,25 @@ struct RecipeLibraryView: View {
     }
 
     private func triageSheet(record: ActiveRecipeJobRecord, result: RecipeTriageResult) -> some View {
-        NavigationStack {
+        let effectiveLimit = effectiveSelectionLimit(remainingSlots: result.remainingSlots)
+        return NavigationStack {
             VStack(alignment: .leading, spacing: AppSpacing.regular) {
-                Text("发现 \(result.candidates.count) 道食谱").font(.title2.bold())
-                if result.remainingSlots == 0 {
-                    let message = subscriptions?.entitlements.map {
-                        "当前已有 \($0.limits.maxActiveRecipeJobs) 道菜正在整理中，请稍后再试"
-                    } ?? "当前整理队列已满，请稍后再试"
-                    Text(message)
-                        .foregroundStyle(AppColor.textSecondary)
+                VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
+                    Text("发现 \(result.candidates.count) 道食谱")
+                        .appTypography(.title)
+                        .foregroundStyle(AppColor.textPrimary)
+                    if result.remainingSlots == 0 {
+                        let message = subscriptions?.entitlements.map {
+                            "当前已有 \($0.limits.maxActiveRecipeJobs) 道菜正在整理中，请稍后再试"
+                        } ?? "当前整理队列已满，请稍后再试"
+                        Text(message)
+                            .appTypography(.callout)
+                            .foregroundStyle(AppColor.statusWarning)
+                    } else if effectiveLimit > 0 {
+                        Text("本次最多可同时选择 \(effectiveLimit) 道食谱开始整理")
+                            .appTypography(.callout)
+                            .foregroundStyle(AppColor.textSecondary)
+                    }
                 }
                 ScrollView {
                     LazyVStack(spacing: AppSpacing.small) {
@@ -293,54 +303,103 @@ struct RecipeLibraryView: View {
                                 }
                             } label: {
                                 HStack(alignment: .top, spacing: AppSpacing.regular) {
-                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(candidate.title).font(.headline)
-                                        Text(candidate.summary).font(.subheadline).foregroundStyle(AppColor.textSecondary)
+                                    ZStack {
+                                        Circle()
+                                            .strokeBorder(
+                                                selected ? AppColor.brandPrimary : AppColor.borderSubtle,
+                                                lineWidth: selected ? AppBorder.emphasized : AppBorder.standard
+                                            )
+                                            .frame(width: 22, height: 22)
+                                        if selected {
+                                            Circle()
+                                                .fill(AppColor.brandPrimary)
+                                                .frame(width: 22, height: 22)
+                                            AppIconView(icon: .check, size: 12, isDecorative: true, tint: AppColor.textInverse)
+                                        }
                                     }
-                                    Spacer()
+                                    .padding(.top, 2)
+                                    .accessibilityHidden(true)
+
+                                    VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
+                                        Text(candidate.title)
+                                            .appTypography(.bodyEmphasized)
+                                            .foregroundStyle(AppColor.textPrimary)
+                                        Text(candidate.summary)
+                                            .appTypography(.callout)
+                                            .foregroundStyle(AppColor.textSecondary)
+                                    }
+                                    Spacer(minLength: 0)
                                 }
-                                .foregroundStyle(AppColor.textPrimary)
                                 .padding(AppSpacing.regular)
-                                .background(AppColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
+                                .background(
+                                    selected ? AppColor.brandPrimary.opacity(0.06) : AppColor.surfaceRaised,
+                                    in: RoundedRectangle(cornerRadius: AppRadius.controlLarge, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: AppRadius.controlLarge, style: .continuous)
+                                        .strokeBorder(
+                                            selected ? AppColor.brandPrimary : AppColor.borderSubtle,
+                                            lineWidth: selected ? AppBorder.emphasized : AppBorder.hairline
+                                        )
+                                }
                                 .opacity(disabled ? 0.45 : 1)
-                            }.disabled(disabled || generation.isConfirming || record.confirmation != nil)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(disabled || generation.isConfirming || record.confirmation != nil)
                         }
                     }
                 }
                 .scrollIndicators(.hidden)
-                if let error = generation.confirmationError { Text(error).foregroundStyle(AppColor.statusWarning) }
-                Button("开始整理（已选 \(selectedCandidates.count) 道）") {
-                    Task {
-                        if let subscriptions, !subscriptions.allowRecipeSelection(count: selectedCandidates.count) {
-                            return
+
+                if let error = generation.confirmationError {
+                    Text(error)
+                        .appTypography(.callout)
+                        .foregroundStyle(AppColor.statusWarning)
+                }
+
+                VStack(spacing: AppSpacing.xSmall) {
+                    AppButton(
+                        role: .primary,
+                        background: .brand,
+                        isLoading: generation.isConfirming
+                    ) {
+                        Task {
+                            if let subscriptions, !subscriptions.allowRecipeSelection(count: selectedCandidates.count) {
+                                return
+                            }
+                            if await generation.confirmSelection(id: record.localID, candidateIDs: selectedCandidates) {
+                                showsTriageSelection = false
+                            }
                         }
-                        if await generation.confirmSelection(id: record.localID, candidateIDs: selectedCandidates) {
+                    } label: {
+                        Text("开始整理（已选 \(selectedCandidates.count) 道）")
+                    }
+                    .disabled(selectedCandidates.isEmpty || (record.confirmation == nil && selectedCandidates.count > result.remainingSlots) || generation.isConfirming)
+
+                    AppButton(role: .secondary, background: .clear) {
+                        if generation.cancelSelection(id: record.localID) {
+                            selectedCandidates.removeAll()
                             showsTriageSelection = false
                         }
+                    } label: {
+                        Text("取消整理")
+                            .foregroundStyle(AppColor.textSecondary)
                     }
+                    .disabled(generation.isConfirming)
+                    .accessibilityIdentifier("recipe-triage-cancel")
                 }
-                .frame(maxWidth: .infinity)
-                .padding(AppSpacing.regular)
-                .foregroundStyle(AppColor.textInverse)
-                .background(AppColor.brandPrimary, in: RoundedRectangle(cornerRadius: 12))
-                .disabled(selectedCandidates.isEmpty || (record.confirmation == nil && selectedCandidates.count > result.remainingSlots) || generation.isConfirming)
-                Button("取消整理") {
-                    if generation.cancelSelection(id: record.localID) {
-                        selectedCandidates.removeAll()
-                        showsTriageSelection = false
-                    }
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(AppColor.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .disabled(generation.isConfirming)
-                .accessibilityIdentifier("recipe-triage-cancel")
             }
             .padding(AppSpacing.large)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { showsTriageSelection = false } } }
+            .background(AppPaperTextureBackground())
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { showsTriageSelection = false }
+                }
+            }
         }
+        .membershipPromptHost()
         .presentationDetents([.large])
+        .presentationCornerRadius(AppRadius.sheet)
         .task { await generation.refreshSelection(id: record.localID) }
         .onChange(of: subscriptions?.isPro) { _, _ in
             Task { await generation.refreshSelection(id: record.localID) }

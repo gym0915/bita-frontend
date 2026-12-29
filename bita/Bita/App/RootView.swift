@@ -36,6 +36,7 @@ struct RootView: View {
     @State private var cookingDuplicateState: CookingMealDuplicates?
     @State private var cookingMealError = false
     @State private var toastCenter = RootToastCenter()
+    @State private var promptStack = MembershipPromptPresentationStack()
     @State private var pushForegroundRefreshTask: Task<Void, Never>?
     @State private var manualRefreshTask: Task<Void, Never>?
     @State private var syncedMealReloadTask: Task<Bool, Never>?
@@ -409,6 +410,8 @@ struct RootView: View {
                 AppColor.surfaceCanvas
             }
         }
+        .membershipPromptHost()
+        .environment(promptStack)
         .environment(session)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
         .preferredColorScheme(.light)

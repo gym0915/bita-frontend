@@ -138,7 +138,7 @@ struct MealMultiCaptureView: View {
                 .allowsHitTesting(false)
                 .animation(.easeOut(duration: 0.2), value: viewModel.hasDrafts)
 
-                // 左上角：关闭按钮 × + 年月日（紧贴安全区下沿）
+                // 顶部栏：左侧关闭 × + 年月日，右侧连拍张数胶囊
                 HStack(alignment: .center, spacing: AppSpacing.small) {
                     Button {
                         session?.emitFeedback(.impactLight)
@@ -160,9 +160,22 @@ struct MealMultiCaptureView: View {
                         .lineLimit(1)
                         .allowsHitTesting(false)
                         .accessibilityIdentifier("meal-multi-capture-date")
+
+                    Spacer(minLength: AppSpacing.xSmall)
+
+                    if let burstLimit = burstEntitlementLimit, viewModel.hasDrafts {
+                        Text(verbatim: "\(viewModel.drafts.count) / \(burstLimit)")
+                            .appTypography(.metadata, lineSpacing: 0)
+                            .monospacedDigit()
+                            .foregroundStyle(AppColor.cameraOverlay)
+                            .padding(.horizontal, AppSpacing.small)
+                            .padding(.vertical, AppSpacing.xxSmall + 2)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .environment(\.colorScheme, .dark)
+                            .accessibilityIdentifier("meal-multi-capture-burst-count")
+                    }
                 }
-                .padding(.leading, AppSpacing.large)
-                .padding(.trailing, AppSpacing.screen)
+                .padding(.horizontal, AppSpacing.large)
                 .padding(.top, AppSpacing.small)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
@@ -249,6 +262,7 @@ struct MealMultiCaptureView: View {
             }
         }
         .sensoryFeedback(.impact(weight: .medium, intensity: 0.8), trigger: viewModel.hapticToken)
+        .membershipPromptHost()
     }
 
     // MARK: - 取景画布

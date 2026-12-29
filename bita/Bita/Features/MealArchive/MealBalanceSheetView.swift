@@ -24,6 +24,7 @@ struct MealBalanceSheetView: View {
     @State private var weeklySummary: MealBalanceSummary?
     @State private var selectedGroup: MealBalanceGroup?
     @State private var expandedItem: String?
+    @State private var showsPaywall = false
     @Namespace private var scopeNamespace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(SubscriptionManager.self) private var subscriptions: SubscriptionManager?
@@ -93,6 +94,12 @@ struct MealBalanceSheetView: View {
             .blur(radius: isWeeklyLocked ? 8 : 0)
             .allowsHitTesting(!isWeeklyLocked)
             .accessibilityHidden(isWeeklyLocked)
+            .overlay {
+                if isWeeklyLocked {
+                    weeklyLockedOverlay
+                        .transition(.opacity)
+                }
+            }
         }
         .background(AppColor.surfaceCanvas.ignoresSafeArea())
         .onAppear {
@@ -104,6 +111,8 @@ struct MealBalanceSheetView: View {
             if newScope == .week {
                 subscriptions?.requestNutritionHistory()
                 weeklySummary = loadWeeklySummary()
+            } else if subscriptions?.prompt?.reason == .nutritionHistory {
+                subscriptions?.prompt = nil
             }
         }
         .onChange(of: dailySummary) { _, _ in
@@ -117,9 +126,97 @@ struct MealBalanceSheetView: View {
             resetSelection()
             weeklySummary = scope == .week ? loadWeeklySummary() : nil
         }
+        .onDisappear {
+            if subscriptions?.prompt?.reason == .nutritionHistory {
+                subscriptions?.prompt = nil
+            }
+        }
+        .sheet(isPresented: $showsPaywall) {
+            if let subscriptions {
+                MembershipPaywallView(contextMessage: weeklyPromptMessage)
+                    .environment(subscriptions)
+            }
+        }
+        .membershipPromptHost(
+            isSuppressed: showsPaywall,
+            suppressedReasons: isWeeklyLocked ? [.nutritionHistory] : []
+        )
         .progressiveSheet(stage: $sheetStage)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("meal-balance-sheet")
+    }
+
+    // =========================================================================
+    // 非 Pro 周趋势模糊解锁浮层卡
+    // =========================================================================
+
+    private var weeklyPromptMessage: String {
+        if let prompt = subscriptions?.prompt, prompt.reason == .nutritionHistory {
+            return prompt.message
+        }
+        return "升级 Pro 查看完整营养趋势与周饮食均衡复盘"
+    }
+
+    private var weeklyUnlockButtonTitle: String {
+        if let offer = subscriptions?.trialOffer {
+            let span = MembershipFormatting.periodDescription(offer.period)
+            if !span.isEmpty {
+                return "开启 \(span)免费试用解锁完整趋势"
+            }
+            return "开启免费试用解锁完整趋势"
+        }
+        return "升级 Pro 解锁完整趋势"
+    }
+
+    private var weeklyLockedOverlay: some View {
+        VStack(spacing: AppSpacing.regular) {
+            AppIconView(
+                icon: .starFour,
+                size: AppIconSize.expressive,
+                isDecorative: true,
+                tint: AppColor.brandPrimary
+            )
+            .frame(width: 48, height: 48)
+            .background(AppColor.brandPrimary.opacity(0.10), in: Circle())
+
+            VStack(spacing: AppSpacing.xxSmall) {
+                Text("完整营养趋势")
+                    .appTypography(.title)
+                    .foregroundStyle(AppColor.textPrimary)
+
+                Text(verbatim: weeklyPromptMessage)
+                    .appTypography(.callout)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            AppButton(role: .primary, background: .brand) {
+                subscriptions?.requestNutritionHistory()
+                if subscriptions?.prompt?.reason == .nutritionHistory {
+                    subscriptions?.prompt = nil
+                }
+                showsPaywall = true
+            } label: {
+                Text(verbatim: weeklyUnlockButtonTitle)
+            }
+            .accessibilityIdentifier("meal-balance-weekly-unlock")
+
+            Text("当日营养摘要免费开放 · 数据永不锁死")
+                .appTypography(.caption)
+                .foregroundStyle(AppColor.textMuted)
+        }
+        .padding(AppSpacing.large)
+        .frame(maxWidth: 320)
+        .background(AppColor.surfaceRaised.opacity(0.95), in: RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: AppRadius.card, style: .continuous)
+                .strokeBorder(AppColor.borderSubtle, lineWidth: AppBorder.hairline)
+        }
+        .appShadow(.surfaceFloating)
+        .padding(.horizontal, AppSpacing.large)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("meal-balance-weekly-locked-card")
     }
 
     // =========================================================================

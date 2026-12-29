@@ -35,6 +35,11 @@
 		AE1400000000000000000005 /* SessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000004 /* SessionCoordinator.swift */; };
 		AE1400000000000000000007 /* BackendAPIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000006 /* BackendAPIClient.swift */; };
 		BA9900000000000000000022 /* MembershipPrompt.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9900000000000000000021 /* MembershipPrompt.swift */; };
+		BA9900000000000000000052 /* MembershipSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9900000000000000000051 /* MembershipSupport.swift */; };
+		BA9900000000000000000054 /* MembershipPaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9900000000000000000053 /* MembershipPaywallView.swift */; };
+		BA990000000000000000005A /* MembershipPaywallSections.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9900000000000000000059 /* MembershipPaywallSections.swift */; };
+		BA9900000000000000000056 /* MembershipPromptPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9900000000000000000055 /* MembershipPromptPresenter.swift */; };
+		BA9900000000000000000058 /* SettingsMembershipSection.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9900000000000000000057 /* SettingsMembershipSection.swift */; };
 		BA9900000000000000000012 /* SubscriptionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9900000000000000000011 /* SubscriptionManager.swift */; };
 		BA9900000000000000000002 /* BillingAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9900000000000000000001 /* BillingAPI.swift */; };
 		AE1400000000000000000009 /* SingleFlightTokenRefresher.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */; };
@@ -330,6 +335,11 @@
 		AE1400000000000000000004 /* SessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionCoordinator.swift; sourceTree = "<group>"; };
 		AE1400000000000000000006 /* BackendAPIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackendAPIClient.swift; sourceTree = "<group>"; };
 		BA9900000000000000000021 /* MembershipPrompt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipPrompt.swift; sourceTree = "<group>"; };
+		BA9900000000000000000051 /* MembershipSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipSupport.swift; sourceTree = "<group>"; };
+		BA9900000000000000000053 /* MembershipPaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipPaywallView.swift; sourceTree = "<group>"; };
+		BA9900000000000000000059 /* MembershipPaywallSections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipPaywallSections.swift; sourceTree = "<group>"; };
+		BA9900000000000000000055 /* MembershipPromptPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MembershipPromptPresenter.swift; sourceTree = "<group>"; };
+		BA9900000000000000000057 /* SettingsMembershipSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsMembershipSection.swift; sourceTree = "<group>"; };
 		BA9900000000000000000011 /* SubscriptionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubscriptionManager.swift; sourceTree = "<group>"; };
 		BA9900000000000000000001 /* BillingAPI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BillingAPI.swift; sourceTree = "<group>"; };
 		AE1400000000000000000008 /* SingleFlightTokenRefresher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SingleFlightTokenRefresher.swift; sourceTree = "<group>"; };
@@ -935,6 +945,7 @@
 				C70100000000000000000003 /* Bita/Core/Domain/MealSnapshot.swift */,
 				AF99774B25FD4CC3AD91B36C /* Bita/Core/Domain/MealLocalDateFormatter.swift */,
 				100000000000000000000021 /* Settings */,
+				BA9900000000000000000050 /* Membership */,
 				100000000000000000000022 /* RecipeEntry */,
 				100000000000000000000025 /* RecipeLibrary */,
 				100000000000000000000026 /* RecipeDetail */,
@@ -999,9 +1010,21 @@
 			isa = PBXGroup;
 			children = (
 				C00000000000000000000042 /* SettingsView.swift */,
+				BA9900000000000000000057 /* SettingsMembershipSection.swift */,
 				DE8400000000000000000001 /* AccountDeletionView.swift */,
 			);
 			path = Settings;
+			sourceTree = "<group>";
+		};
+		BA9900000000000000000050 /* Membership */ = {
+			isa = PBXGroup;
+			children = (
+				BA9900000000000000000051 /* MembershipSupport.swift */,
+				BA9900000000000000000053 /* MembershipPaywallView.swift */,
+				BA9900000000000000000059 /* MembershipPaywallSections.swift */,
+				BA9900000000000000000055 /* MembershipPromptPresenter.swift */,
+			);
+			path = Membership;
 			sourceTree = "<group>";
 		};
 		100000000000000000000022 /* RecipeEntry */ = {
@@ -1445,6 +1468,11 @@
 				B40000000000000000000008 /* MobileSAMBoxSegmenter.swift in Sources */,
 				B40000000000000000000019 /* Logger.swift in Sources */,
 				B00000000000000000000036 /* SettingsView.swift in Sources */,
+				BA9900000000000000000058 /* SettingsMembershipSection.swift in Sources */,
+				BA9900000000000000000052 /* MembershipSupport.swift in Sources */,
+				BA9900000000000000000054 /* MembershipPaywallView.swift in Sources */,
+				BA990000000000000000005A /* MembershipPaywallSections.swift in Sources */,
+				BA9900000000000000000056 /* MembershipPromptPresenter.swift in Sources */,
 				DE8400000000000000000000 /* AccountDeletionView.swift in Sources */,
 				B00000000000000000000037 /* RecipeEntryViewModel.swift in Sources */,
 				B00000000000000000000038 /* RecipeEntryView.swift in Sources */,

@@ -81,6 +81,7 @@ struct RecipeEntryView: View {
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: showsSampleSuggestions)
         .background(AppPaperTextureBackground())
+        .membershipPromptHost()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recipe-entry-screen")
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in

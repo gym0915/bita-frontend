@@ -8,7 +8,7 @@
 - CameraPreview.swift 显示相机画面并将对焦触点转换为设备坐标。
 - MealDraftReviewOverlay.swift 提供食记多拍模式下单张草稿的原图切换、裁剪与确认精修。
 - MealMultiCaptureModel.swift 管理食记多图连拍会话、动态权益上限更新、并发抠图调度与贴纸成品渲染。
-- MealMultiCaptureView.swift 装配食记多图连拍取景、SubscriptionManager 连拍张数权限校验、底部缩略图条与确认操作。
+- MealMultiCaptureView.swift 装配食记多图连拍取景、SubscriptionManager 连拍张数权限校验、连拍张数胶囊、最上层会员提示宿主、底部缩略图条与确认操作。
 - PhotoCaptureCanvas.swift 按共享预览框绘制审核图片，保留全屏取景与主体动画。审核原图用 StickerView。
 - PhotoCaptureService.swift 配置镜头、预览、快门、对焦和变焦。Debug 测试在缺少样本时生成照片。
 - PhotoCaptureView.swift 装配照片审核和选盘。原图交接提供贴纸请求。主体交接提供裁切边界。

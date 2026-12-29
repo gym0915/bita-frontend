@@ -14,6 +14,6 @@
 - RecipeCompletionToastView.swift：在前台显示新食谱。胶囊复用绑定盘面并转发打开和收起操作。
 - RootToastCenter.swift：统一管理 5 类顶层轻提示状态、自动消失任务与顶部 Toast 叠层视图。
 - RootPushRouteHandler.swift：处理远程推送深链同步校验与前台推送防抖刷新。
-- RootView.swift：按账号权益分流入谱提交。装配账号导航、日期回填、图片下载与顶层弹层入口，委托 Toast 与推送路由模块。
+- RootView.swift：按账号权益分流入谱提交，持有全局会员提示弹层栈并挂载最上层消费宿主。装配账号导航、日期回填、图片下载与顶层弹层入口，委托 Toast 与推送路由模块。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

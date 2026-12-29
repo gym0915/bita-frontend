@@ -2,6 +2,8 @@
 
 > L2 | Parent: [上级目录](../AGENTS.md)
 
-- SettingsView.swift 以会员卡显示账号和订阅开放状态，分组展示数据同步、任务完成提醒通知状态、存储和设备偏好。数据同步汇总记录和图片，并重试失败的图片上传。Debug 版展示同步游标、队列统计、游标重置、冲突日志和会话校验。
+- SettingsView.swift 装配设置主页、账号同步状态、任务完成提醒、存储、隐私/协议外链、退出与注销入口及 Debug 同步诊断区。
+- SettingsMembershipSection.swift 提供设置页会员卡与「会员与 AI 额度」分组，动态展示当前档位、剩余额度、宽限期提醒与管理订阅入口。
+- AccountDeletionView.swift 展示注销说明、Apple 订阅续费提示与永久注销清理结果。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

@@ -149,4 +149,30 @@ struct BillingTests {
         #expect(BillingIssue.decode(status: 402, code: "FREE_AI_DISABLED", data: data) == .freeAIDisabled)
         #expect(BillingIssue.decode(status: 409, code: "TRANSACTION_OWNED_BY_ANOTHER_ACCOUNT", data: data) == .otherAccount)
     }
+
+    @Test func presentationStackTracksTopmostHostAndLegalLinksValid() {
+        let stack = MembershipPromptPresentationStack()
+        let rootID = UUID()
+        let sheetID = UUID()
+        let nestedID = UUID()
+
+        #expect(stack.topHostID == nil)
+        stack.register(rootID)
+        #expect(stack.topHostID == rootID)
+        stack.register(sheetID)
+        #expect(stack.topHostID == sheetID)
+        stack.register(nestedID)
+        #expect(stack.topHostID == nestedID)
+        stack.unregister(nestedID)
+        #expect(stack.topHostID == sheetID)
+        stack.unregister(sheetID)
+        #expect(stack.topHostID == rootID)
+        stack.unregister(rootID)
+        #expect(stack.topHostID == nil)
+
+        #expect(MembershipLegalLinks.termsURL.scheme == "https")
+        #expect(MembershipLegalLinks.privacyURL.scheme == "https")
+        #expect(MembershipFormatting.planTitle(for: SubscriptionManager.Plan.yearly.rawValue, products: [:]) == "Pro 年度")
+        #expect(MembershipFormatting.planTitle(for: SubscriptionManager.Plan.monthly.rawValue, products: [:]) == "Pro 月度")
+    }
 }
