@@ -24,6 +24,6 @@
 		<string>JetBrainsMono.ttf</string>
 	</array>
 	<key>DevBackendURL</key>
-	<string>http://$(DEV_BACKEND_HOST):$(DEV_BACKEND_PORT)</string>
+	<string>https://staging-api.bita.net.cn</string>
 </dict>
 </plist>

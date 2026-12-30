@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖食谱、灶单、图片、食记仓库、账号同步、食谱摆盘任务和 AppLogger。
+ * [INPUT]: 依赖 PlateImageComposer、食谱、灶单、图片、食记仓库、账号同步、食谱摆盘任务和 AppLogger。
  * [OUTPUT]: 提供食谱详情、摆盘展示图保存和贴纸任务。
  * [POS]: 原图保存取消摆盘识别。主体保存提交前景识别。原图和盘图由成品门控加载。保存后更新列表与详情展示。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -546,7 +546,7 @@ final class RecipeDetailViewModel {
               let foodPath = recipe.foodImagePath else { return nil }
         let foodURL = RecipeImageReference.url(for: foodPath)
         let food = await Task.detached(priority: .userInitiated) { () -> Data? in
-            guard let food = try? Data(contentsOf: foodURL), UIImage(data: food) != nil else { return nil }
+            guard let food = try? Data(contentsOf: foodURL), PlateImageComposer.visibleFood(food) != nil else { return nil }
             return food
         }.value
         try Task.checkCancellation()
@@ -575,11 +575,11 @@ final class RecipeDetailViewModel {
             let url = RecipeImageReference.url(for: path, directory: directory)
             do {
                 let data = try await Task.detached { try Data(contentsOf: url) }.value
-                if let image = UIImage(data: data) {
+                if let image = PlateImageComposer.visibleFood(data) {
                     result.editableFoodImage = data
                     AppLogger.info(.plating, "复用食物图成功 路径=\(url.path) 字节数=\(data.count) 尺寸=\(image.size) 不调用 MobileSAM")
                 } else {
-                    AppLogger.error(.plating, "食物图解码失败，将调用 MobileSAM 路径=\(url.path) 字节数=\(data.count)")
+                    AppLogger.error(.plating, "食物图无可见内容或解码失败，将调用 MobileSAM 路径=\(url.path) 字节数=\(data.count)")
                 }
             } catch {
                 AppLogger.error(.plating, "食物图读取失败，将调用 MobileSAM 路径=\(url.path) 错误=\(AppLogger.describe(error))")
@@ -614,13 +614,11 @@ final class RecipeDetailViewModel {
             let segmentation = try await segmenter.segment(photo, box: box, id: result.id, negativePoints: analysis.negativePoints)
             AppLogger.info(.plating, "MobileSAM 返回 掩码尺寸=\(segmentation.pixelSize.width)x\(segmentation.pixelSize.height) 分数=\(segmentation.selectedScore) 候选分数=\(segmentation.candidateScores)")
             try Task.checkCancellation()
-            let subject = try await Task.detached { try PhotoSubjectBuilder.build(photo: photo, segmentation: segmentation) }.value
-            guard let food = PlateImageComposer.croppedFood(subject)?.pngData() else {
-                AppLogger.error(.plating, "MobileSAM 处理失败：食物图裁切或编码失败")
-                throw RecipeImageError.invalidSubject
-            }
+            let food = try await Task.detached {
+                try PlateImageComposer.editableFood(foreground: photo, segmentation: segmentation)
+            }.value
             result.editableFoodImage = food
-            AppLogger.info(.plating, "MobileSAM 食物图生成成功 字节数=\(food.count) 主体范围=\(subject.bounds)")
+            AppLogger.info(.plating, "MobileSAM 食物图生成成功 字节数=\(food.count)")
         }
         try Task.checkCancellation()
         let latestImagePath = try repository.recipe(id: recipeID)?.imagePath

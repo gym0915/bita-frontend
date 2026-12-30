@@ -2240,6 +2240,9 @@ struct AppIntegrationTests {
         model.load()
         let cached = try #require(try await model.loadSavedPlating())
         #expect(cached.editableFoodImage == source)
+        let empty = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32)).image { _ in }
+        try #require(empty.pngData()).write(to: foodURL)
+        #expect(try await model.loadSavedPlating() == nil)
         try FileManager.default.removeItem(at: foodURL)
         #expect(try await model.loadSavedPlating()?.editableFoodImage == nil)
         try source.write(to: foodURL)
@@ -2901,6 +2904,35 @@ struct AppIntegrationTests {
         await #expect(throws: (any Error).self) {
             try await composer.compose(missing, selection: PlateSelection(template: .defaultOption()))
         }
+    }
+
+    @Test("选盘舞台显示可食图的中心像素")
+    @MainActor
+    func platePreviewPixels() throws {
+        var photo = makeTransparentPhotoResult()
+        let foreground = PreparedPhoto(data: photo.workingImage, pixelWidth: 128, pixelHeight: 128)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let mask = UIGraphicsImageRenderer(size: CGSize(width: 128, height: 128), format: format).image { context in
+            UIColor.black.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 128, height: 128))
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 24, height: 24))
+        }
+        let segmentation = MobileSAMSegmentation(mask: try #require(mask.pngData()),
+            pixelSize: foreground.pixelSize, selectedScore: 1, candidateScores: [1])
+        let subject = try PhotoSubjectBuilder.build(photo: foreground, segmentation: segmentation)
+        let empty = try #require(PlateImageComposer.croppedFood(subject)?.cgImage)
+        #expect(StickerImageGeometry.contentBounds(in: empty) == nil)
+        photo.editableFoodImage = try PlateImageComposer.editableFood(foreground: foreground, segmentation: segmentation)
+        photo.subject = nil
+        let picker = PlatePickerView(photo: photo, foodImage: nil, dishName: "橙子",
+            foodIsInFlight: false, onFoodFrameChange: { _ in }, onBack: {},
+            onConfirm: { _ in }, onSaved: {})
+        let renderer = ImageRenderer(content: picker.frame(width: 390, height: 844))
+        let image = try #require(renderer.cgImage)
+        let pixels = stride(from: 100, through: 520, by: 20).map { rgba(image, x: 195, y: $0) }
+        #expect(pixels.filter { $0[0] > 220 && $0[1] < 100 && $0[2] < 100 }.count > 2)
     }
 
     @Test("放盘前将偏心食物裁出并原像素居中补成正方形")

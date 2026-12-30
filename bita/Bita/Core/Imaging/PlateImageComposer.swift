@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖 CoreImage/ImageIO/UIKit、PlateSelection 几何常量与 DieCutStickerRenderer 模切渲染引擎。
- * [OUTPUT]: 提供 PlateImageComposing 协议、PlateCompositionError 与 PlateImageComposer 离线合成器。
+ * [INPUT]: 依赖 StickerImageGeometry、PhotoSubjectBuilder、CoreImage/ImageIO/UIKit、PlateSelection 几何常量与 DieCutStickerRenderer 模切渲染引擎。
+ * [OUTPUT]: 校验食物图可见范围。提供 PlateImageComposing 协议、PlateCompositionError 与 PlateImageComposer 离线合成器。
  * [POS]: 选盘合成出口，将器皿与食物合成后直接完成四边紧致裁切与 .dieCut 模切贴纸烘焙，供食谱与食记共享同一视觉资产。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -21,6 +21,29 @@ actor PlateImageComposer: PlateImageComposing {
 
     init(maximumPlateSide: CGFloat? = nil) {
         self.maximumPlateSide = maximumPlateSide
+    }
+
+    nonisolated static func visibleFood(_ data: Data) -> UIImage? {
+        guard let image = UIImage(data: data), let source = image.cgImage,
+              StickerImageGeometry.contentBounds(in: source) != nil else { return nil }
+        return image
+    }
+
+    /// 分割框可能只覆盖透明背景。此时复用已抠出的前景。
+    nonisolated static func editableFood(foreground: PreparedPhoto, segmentation: MobileSAMSegmentation) throws -> Data {
+        let subject = try PhotoSubjectBuilder.build(photo: foreground, segmentation: segmentation)
+        if let food = croppedFood(subject), let pixels = food.cgImage,
+           StickerImageGeometry.contentBounds(in: pixels) != nil, let data = food.pngData() {
+            return data
+        }
+        guard let source = UIImage(data: foreground.data)?.cgImage,
+              let bounds = StickerImageGeometry.contentBounds(in: source),
+              ![CGImageAlphaInfo.none, .noneSkipFirst, .noneSkipLast].contains(source.alphaInfo),
+              let crop = source.cropping(to: bounds),
+              let data = UIImage(cgImage: crop).pngData() else {
+            throw PlateCompositionError.invalidImage
+        }
+        return data
     }
 
     /// 先裁出食物，再按原像素居中补为正方形；预览与保存共用同一透明画布。

@@ -78,13 +78,15 @@ struct MealFoodRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: onEdit == nil ? AppSpacing.regular : 0) {
             if let onEdit {
-                HStack(alignment: .top, spacing: 0) {
+                HStack(alignment: .center, spacing: 0) {
                     Button { onEdit(nil) } label: {
-                        title
-                            .frame(maxWidth: .infinity, minHeight: AppTouchTarget.minimum, alignment: .leading)
+                        titleContent
+                            .padding(.trailing, canExpand ? AppSpacing.small : 0)
+                            .frame(maxWidth: canExpand ? nil : .infinity, minHeight: AppTouchTarget.minimum, alignment: .leading)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(PortionRowStyle(active: editingID != nil && editingID == foodID, isFood: true))
+                    .layoutPriority(1)
                     .accessibilityIdentifier("\(identifier)-edit")
                     .accessibilityLabel(isUneaten ? Text("mealPortion.skipped \(name)") : Text("mealPortion.included \(name)"))
                     .accessibilityHint("mealPortion.editHint")
@@ -95,7 +97,7 @@ struct MealFoodRow: View {
                                 arrow
                                     .frame(width: AppTouchTarget.minimum, height: AppTouchTarget.minimum)
                             }
-                            .frame(maxWidth: .infinity, minHeight: AppTouchTarget.minimum, alignment: .trailing)
+                            .frame(minWidth: AppTouchTarget.minimum, maxWidth: .infinity, minHeight: AppTouchTarget.minimum, alignment: .trailing)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -219,7 +221,7 @@ struct MealFoodRow: View {
         return lead?.category.flatMap { MealIngredientCategory.emoji(for: $0) }
     }
 
-    private var title: some View {
+    private var titleContent: some View {
         HStack(alignment: .firstTextBaseline) {
             if let symbol = displayEmoji {
                 Text(verbatim: symbol).opacity(isUneaten ? 0.42 : 1).accessibilityHidden(true)
@@ -227,7 +229,15 @@ struct MealFoodRow: View {
             Text(verbatim: isUneaten || summary != nil ? name : quantity.trimmingCharacters(in: .whitespacesAndNewlines) + name)
                 .appTypography(titleStyle)
                 .foregroundStyle(isUneaten ? AppColor.textMuted : AppColor.textPrimary)
+                .lineLimit(1)
+                .truncationMode(.tail)
             if isUneaten { uneatenBadge }
+        }
+    }
+
+    private var title: some View {
+        HStack(alignment: .firstTextBaseline) {
+            titleContent
             Spacer(minLength: AppSpacing.small)
         }
     }

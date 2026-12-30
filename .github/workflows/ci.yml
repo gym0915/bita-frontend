@@ -17,7 +17,7 @@ jobs:
   ios-ci:
     name: iOS Build & Test
     runs-on: ${{ github.run_attempt == '1' && 'macos-15' || 'macos-15-intel' }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
