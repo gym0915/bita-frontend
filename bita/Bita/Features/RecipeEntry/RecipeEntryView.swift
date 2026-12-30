@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、UIKit、设计系统、草稿存储和原文校验。
- * [OUTPUT]: 提供入谱编辑器和提交结果反馈。
- * [POS]: 提交后立即清空草稿并关页。失败或拒绝任务可独立编辑原文。
+ * [OUTPUT]: 提供入谱编辑器和异步提交结果反馈。
+ * [POS]: 仅在提交被接收后清空草稿并关页；遇计费拦截时保留草稿并留在当前页。失败或拒绝任务可独立编辑原文。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -17,6 +17,8 @@ struct RecipeEntryView: View {
     @State private var didLoadDraft = false
     @State private var sourceText: String
     @State private var isSubmitting = false
+    @State private var didSubmit = false
+    @State private var submitTask: Task<Void, Never>?
     @State private var isKeyboardVisible = false
     @State private var clearedSource: String?
     @State private var notice: FooterNotice?
@@ -48,14 +50,14 @@ struct RecipeEntryView: View {
 
     let replacingFailedTaskID: UUID?
     let allowsSampleSuggestions: Bool
-    let onConfirm: (String, UUID?) -> RecipeGenerationSubmitResult
+    let onConfirm: (String, UUID?) async -> RecipeGenerationSubmitResult
 
     init(
         initialSourceText: String = "",
         replacingFailedTaskID: UUID? = nil,
         accountStorageKey: String? = nil,
         allowsSampleSuggestions: Bool = true,
-        onConfirm: @escaping (String, UUID?) -> RecipeGenerationSubmitResult
+        onConfirm: @escaping (String, UUID?) async -> RecipeGenerationSubmitResult
     ) {
         _draftStore = State(initialValue: RecipeEntryDraftStore(
             replacingFailedTaskID: replacingFailedTaskID, accountStorageKey: accountStorageKey
@@ -79,6 +81,7 @@ struct RecipeEntryView: View {
         }
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: showsSampleSuggestions)
         .background(AppPaperTextureBackground())
+        .membershipPromptHost()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recipe-entry-screen")
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
@@ -95,7 +98,11 @@ struct RecipeEntryView: View {
                 notice = .draftRestored
             }
         }
-        .onDisappear { flushDraft(closing: true) }
+        .interactiveDismissDisabled(isSubmitting)
+        .onDisappear {
+            submitTask?.cancel()
+            flushDraft(closing: true)
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { flushDraft(closing: false) }
         }
@@ -247,6 +254,7 @@ struct RecipeEntryView: View {
     }
 
     private func clearSource() {
+        guard !isSubmitting else { return }
         notice = nil
         draftStore?.flush(sourceText)
         clearedSource = sourceText
@@ -280,7 +288,7 @@ struct RecipeEntryView: View {
                 .appTypography(.titleEditorial, lineSpacing: 0)
                 .foregroundStyle(AppColor.textPrimary)
             Spacer(minLength: AppSpacing.regular)
-            AppButton(background: .color(AppColor.brandPrimary), size: .icon, fillsWidth: false, action: confirm) {
+            AppButton(background: .color(AppColor.brandPrimary), size: .icon, isLoading: isSubmitting, fillsWidth: false, action: confirm) {
                 AppIconView(icon: .check, size: AppIconSize.regular, isDecorative: true, tint: AppColor.textInverse)
             }
             .opacity(isOutsideLengthRange ? 0.38 : 1)
@@ -304,7 +312,7 @@ struct RecipeEntryView: View {
     }
 
     private func replaceSource(_ text: String) {
-        guard text != sourceText else { return }
+        guard !isSubmitting, text != sourceText else { return }
         sourceText = text
         clearedSource = nil
         draftStore?.scheduleSave(text)
@@ -315,11 +323,12 @@ struct RecipeEntryView: View {
     }
 
     private func flushDraft(closing: Bool) {
-        guard didLoadDraft, !isSubmitting else { return }
+        guard didLoadDraft, !didSubmit else { return }
         draftStore?.flush(closing ? sourceText : clearedSource ?? sourceText)
     }
 
     private func paste() {
+        guard !isSubmitting else { return }
         guard let text = UIPasteboard.general.string, !text.isEmpty else {
             notice = .clipboardEmpty
             return
@@ -329,6 +338,7 @@ struct RecipeEntryView: View {
     }
 
     private func applySample(_ sample: SampleRecipe) {
+        guard !isSubmitting else { return }
         let text = String(localized: String.LocalizationValue(sample.textKey), locale: locale)
         replaceSource(text)
         session?.emitFeedback(.selection)
@@ -354,20 +364,26 @@ struct RecipeEntryView: View {
         }
 
         isSubmitting = true
-        let result = onConfirm(source, replacingFailedTaskID)
-        if result == .submitted {
-            sourceText = ""
-            draftStore?.flush("")
-            dismiss()
-            return
-        }
+        submitTask = Task { @MainActor in
+            defer { submitTask = nil }
+            let result = await onConfirm(source, replacingFailedTaskID)
+            if result == .submitted {
+                didSubmit = true
+                sourceText = ""
+                draftStore?.flush("")
+                dismiss()
+                return
+            }
 
-        isSubmitting = false
-        switch result {
-        case .duplicateInActiveQueue: showWarning(.duplicateActive)
-        case .duplicateInFailedQueue: showWarning(.duplicateFailed)
-        case .invalidInput, .saveFailed: session?.emitFeedback(.warning)
-        case .submitted: break
+            isSubmitting = false
+            guard !Task.isCancelled else { return }
+            switch result {
+            case .duplicateInActiveQueue: showWarning(.duplicateActive)
+            case .duplicateInFailedQueue: showWarning(.duplicateFailed)
+            case .billingBlocked: break
+            case .invalidInput, .saveFailed: session?.emitFeedback(.warning)
+            case .submitted: break
+            }
         }
     }
 }

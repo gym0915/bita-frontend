@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Observation/UIKit、PlateSelection 器皿目录、PlateImageComposing 离线合成器与 DieCutStickerRenderer 纯纸片轮廓渲染器。
- * [OUTPUT]: 提供 PlatePickerViewModel，驱动纯器皿选盘/换盘、旋转/缩放/偏移、零延迟盘子 .dieCut 纸片轮廓缓存预热与确认提交。
+ * [OUTPUT]: 提供 PlatePickerViewModel，驱动纯器皿选盘/换盘、基础与会员器皿判定、旋转/缩放/偏移、零延迟盘子 .dieCut 纸片轮廓缓存预热与确认提交。
  * [POS]: 选盘页状态中心，食谱详情与食记详情共用，确认产物统一为 .dieCut 盘子贴纸 PNG。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -116,6 +116,18 @@ final class PlatePickerViewModel {
                 platePaperSilhouettes[id] = image
             }
         }
+    }
+
+    private static let basicPlateIDs: Set<String> = [
+        "vessel_builtin_000001", "vessel_builtin_000002", "vessel_builtin_000003"
+    ]
+
+    static func isPremiumTemplate(_ template: PlateTemplate) -> Bool {
+        !basicPlateIDs.contains(template.id)
+    }
+
+    var isSelectedPlatePremium: Bool {
+        Self.isPremiumTemplate(selection.template)
     }
 
     var canConfirm: Bool {

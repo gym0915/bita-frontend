@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 使用账号任务文件、食记仓储、媒体上传、同步协调器、共用摆盘映射与食记任务 API及 AppLogger。
  * [OUTPUT]: 同步手动分量编辑，冲突时拉取最新食记。提交食记营养、摆盘与分量修改任务，恢复已受理的轮询，并回写食谱摆盘坐标。
- * [POS]: 原图只用于营养分析。摆盘临时绑定识别前景。保留可恢复的服务端任务。
+ * [POS]: 原图只用于营养分析。摆盘临时绑定识别前景。计费拒绝保留食记同步。保留可恢复的服务端任务。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -564,7 +564,13 @@ final class MealAnalysisJobCoordinator {
             } catch {
                 logFailure(error, record: recordFor(id) ?? record)
                 traceEdit(recordFor(id) ?? record, "task.error code=\(errorCode(error)) cancelled=\(Task.isCancelled)")
-                if !closed && !Task.isCancelled { fail(id, code: errorCode(error)) }
+                if !closed && !Task.isCancelled {
+                    if case BackendAPIError.billing(let issue) = error {
+                        fail(id, code: issue.code, blockSync: false)
+                    } else {
+                        fail(id, code: errorCode(error))
+                    }
+                }
             }
         }
         tasks[id] = (requestID, task)
@@ -576,10 +582,10 @@ final class MealAnalysisJobCoordinator {
         await onSessionInvalidated()
     }
 
-    private func fail(_ id: UUID, code: String, message: String? = nil, serverJobFailed: Bool = false) {
+    private func fail(_ id: UUID, code: String, message: String? = nil, serverJobFailed: Bool = false, blockSync: Bool = true) {
         guard let record = recordFor(id), record.status != .failed else { return }
         if record.targetType == .meal && record.jobType.producesInitialNutrition {
-            setMealStatus(record.targetID, status: "failed", blockSync: true)
+            setMealStatus(record.targetID, status: "failed", blockSync: blockSync)
         }
         do {
             try update(id) {

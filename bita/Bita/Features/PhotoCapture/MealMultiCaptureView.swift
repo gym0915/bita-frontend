@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 MealMultiCaptureViewModel、MealDraftReviewOverlay、CameraPreview、PhotoCaptureFraming、CapturePrimaryButtonStyle 与设计令牌。
+ * [INPUT]: 依赖 MealMultiCaptureViewModel、MealDraftReviewOverlay、CameraPreview、PhotoCaptureFraming、CapturePrimaryButtonStyle、SubscriptionManager 与设计令牌。
  * [OUTPUT]: 提供 MealMultiCaptureFlowView 与 MealMultiCaptureView（与食谱拍照统一视觉的食记多拍相机页）。
- * [POS]: 承载食记多图连拍取景、年月日标题、底部缩略图条、单张精修分支与确认直达食记页。
+ * [POS]: 承载食记多图连拍取景、连拍权益门控、年月日标题、底部缩略图条、单张精修分支与确认直达食记页。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import PhotosUI
@@ -17,7 +17,7 @@ struct MealMultiCaptureFlowView: View {
 
     init(
         captureDate: Date = .now,
-        maxDraftCount: Int = MealMultiCaptureViewModel.defaultMaxDraftCount,
+        maxDraftCount: Int = 1,
         onConfirmBatch: @escaping (@escaping () async -> [CapturedMealDraft]) -> Void,
         onClose: @escaping () -> Void
     ) {
@@ -63,8 +63,31 @@ struct MealMultiCaptureView: View {
     @State private var reviewingDraftID: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppSession.self) private var session: AppSession?
+    @Environment(SubscriptionManager.self) private var subscriptions: SubscriptionManager?
 
     private static let sideControlSize: CGFloat = 52
+
+    private var burstEntitlementLimit: Int? {
+        subscriptions?.entitlements?.limits.maxMealPhotoBurstCount
+    }
+
+    /// 免费账号达到上限后仍可点按快门查看提示。
+    private var canAttemptMoreCapture: Bool {
+        if let subscriptions, !subscriptions.isPro {
+            return true
+        }
+        return viewModel.canCaptureMore
+    }
+
+    private func syncBurstLimit() {
+        guard let subscriptions else { return }
+        viewModel.updateMaxDraftCount(subscriptions.entitlements?.limits.maxMealPhotoBurstCount ?? 1)
+    }
+
+    private func allowAdditionalPhotos(_ addingCount: Int) -> Bool {
+        guard addingCount > 0 else { return true }
+        return subscriptions?.allowMealPhoto(count: viewModel.drafts.count + addingCount) ?? true
+    }
 
     private var reviewingDraft: CapturedMealDraft? {
         guard let reviewingDraftID else { return nil }
@@ -115,7 +138,7 @@ struct MealMultiCaptureView: View {
                 .allowsHitTesting(false)
                 .animation(.easeOut(duration: 0.2), value: viewModel.hasDrafts)
 
-                // 左上角：关闭按钮 × + 年月日（紧贴安全区下沿）
+                // 顶部栏：左侧关闭 × + 年月日，右侧连拍张数胶囊
                 HStack(alignment: .center, spacing: AppSpacing.small) {
                     Button {
                         session?.emitFeedback(.impactLight)
@@ -137,9 +160,22 @@ struct MealMultiCaptureView: View {
                         .lineLimit(1)
                         .allowsHitTesting(false)
                         .accessibilityIdentifier("meal-multi-capture-date")
+
+                    Spacer(minLength: AppSpacing.xSmall)
+
+                    if let burstLimit = burstEntitlementLimit, viewModel.hasDrafts {
+                        Text(verbatim: "\(viewModel.drafts.count) / \(burstLimit)")
+                            .appTypography(.metadata, lineSpacing: 0)
+                            .monospacedDigit()
+                            .foregroundStyle(AppColor.cameraOverlay)
+                            .padding(.horizontal, AppSpacing.small)
+                            .padding(.vertical, AppSpacing.xxSmall + 2)
+                            .background(.ultraThinMaterial, in: Capsule())
+                            .environment(\.colorScheme, .dark)
+                            .accessibilityIdentifier("meal-multi-capture-burst-count")
+                    }
                 }
-                .padding(.leading, AppSpacing.large)
-                .padding(.trailing, AppSpacing.screen)
+                .padding(.horizontal, AppSpacing.large)
                 .padding(.top, AppSpacing.small)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
@@ -203,10 +239,17 @@ struct MealMultiCaptureView: View {
             matching: .images,
             preferredItemEncoding: .current
         )
+        .onAppear {
+            syncBurstLimit()
+        }
+        .onChange(of: burstEntitlementLimit) { _, _ in
+            syncBurstLimit()
+        }
         .onChange(of: selectedPickerItems) { _, items in
             guard !items.isEmpty else { return }
             let picked = items
             selectedPickerItems = []
+            guard allowAdditionalPhotos(picked.count) else { return }
             Task {
                 _ = await viewModel.importPhotos(from: picked)
             }
@@ -219,6 +262,7 @@ struct MealMultiCaptureView: View {
             }
         }
         .sensoryFeedback(.impact(weight: .medium, intensity: 0.8), trigger: viewModel.hapticToken)
+        .membershipPromptHost()
     }
 
     // MARK: - 取景画布
@@ -276,6 +320,7 @@ struct MealMultiCaptureView: View {
                     .appTypography(.body)
                     .foregroundStyle(.white.opacity(0.85))
                 Button {
+                    guard allowAdditionalPhotos(1) else { return }
                     isPhotoPickerPresented = true
                 } label: {
                     Text("打开相册")
@@ -344,6 +389,7 @@ struct MealMultiCaptureView: View {
         HStack {
             // 左侧：相册多选
             Button {
+                guard allowAdditionalPhotos(1) else { return }
                 session?.emitFeedback(.impactLight)
                 isPhotoPickerPresented = true
             } label: {
@@ -351,8 +397,8 @@ struct MealMultiCaptureView: View {
                     .frame(width: Self.sideControlSize, height: Self.sideControlSize)
             }
             .buttonStyle(CameraControlButtonStyle())
-            .disabled(!viewModel.canCaptureMore)
-            .opacity(viewModel.canCaptureMore ? 1 : 0.65)
+            .disabled(!canAttemptMoreCapture)
+            .opacity(canAttemptMoreCapture ? 1 : 0.65)
             .accessibilityLabel("从相册选择照片")
             .accessibilityIdentifier("meal-multi-capture-album")
 
@@ -360,6 +406,8 @@ struct MealMultiCaptureView: View {
 
             // 中间：统一贝壳胡桃漆器快门
             Button {
+                guard !viewModel.isCapturing else { return }
+                guard allowAdditionalPhotos(1) else { return }
                 session?.emitFeedback(.impactSoft)
                 Task { await viewModel.capturePhoto() }
             } label: {
@@ -370,7 +418,7 @@ struct MealMultiCaptureView: View {
                 isLiveActive: viewModel.isPreviewing || !viewModel.captureService.usesLivePreview,
                 captureTrigger: viewModel.shutterFlashToken
             ))
-            .disabled(!viewModel.canCaptureMore)
+            .disabled(!canAttemptMoreCapture)
             .accessibilityLabel("拍摄食物照片")
             .accessibilityIdentifier("meal-multi-capture-shutter")
 

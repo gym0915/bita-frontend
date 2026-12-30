@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、AppStageTrayScaffold、AppAssetTrayPicker、AppMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
- * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效）与 PlatingPreparationView（清透物理水面光学提取过渡页，保留旧版涟漪、液态流动与贴纸描光备选）。
+ * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、SubscriptionManager、AppStageTrayScaffold、AppAssetTrayPicker、AppMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
+ * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效 + 会员餐盘保存门控）与 PlatingPreparationView（清透物理水面光学提取过渡页，保留旧版涟漪、液态流动与贴纸描光备选）。
  * [POS]: 食谱详情与食记详情共用的纯器皿选盘与食物提取界面。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -42,6 +42,7 @@ struct PlatePickerView: View {
     @State private var settleTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppSession.self) private var session: AppSession?
+    @Environment(SubscriptionManager.self) private var subscriptions: SubscriptionManager?
 
     init(photo: PhotoCaptureResult, foodImage: UIImage?, dishName: String?, foodIsInFlight: Bool, onFoodFrameChange: @escaping (CGRect) -> Void, onBack: @escaping () -> Void,
          initialSelection: PlateSelection = PlateSelection(), isEditingSavedPlate: Bool = false,
@@ -55,6 +56,14 @@ struct PlatePickerView: View {
         self.onBack = onBack
         self.onConfirm = onConfirm
         self.onSaved = onSaved
+    }
+
+    private var hasAllPlateSkins: Bool {
+        subscriptions.map { $0.isPro && $0.entitlements?.features.plateSkins == "all" } ?? true
+    }
+
+    private func showsPremiumBadge(for template: PlateTemplate) -> Bool {
+        !hasAllPlateSkins && PlatePickerViewModel.isPremiumTemplate(template)
     }
 
     var body: some View {
@@ -87,6 +96,7 @@ struct PlatePickerView: View {
             Spacer(minLength: AppSpacing.small)
             AppButton(background: .glass, size: .icon, fillsWidth: false) {
                 guard confirmationTask == nil else { return }
+                guard subscriptions?.allowPlateSave(isPremium: viewModel.isSelectedPlatePremium) ?? true else { return }
                 confirmationTask = Task {
                     defer { confirmationTask = nil }
                     if await viewModel.confirm(save: onConfirm) {
@@ -116,11 +126,30 @@ struct PlatePickerView: View {
                     .frame(width: previewSide, height: previewSide)
 
                 VStack(spacing: AppSpacing.xxSmall) {
-                    Text(selectionTitle)
-                        .appTypography(.title)
-                        .id(viewModel.selection.template.id)
-                        .transition(.opacity)
-                        .accessibilityIdentifier("plate-picker-name")
+                    HStack(spacing: AppSpacing.xSmall) {
+                        Text(selectionTitle)
+                            .appTypography(.title)
+                            .id(viewModel.selection.template.id)
+                            .transition(.opacity)
+                            .accessibilityIdentifier("plate-picker-name")
+
+                        if showsPremiumBadge(for: viewModel.selection.template) {
+                            Text("Pro 限定")
+                                .font(AppTypography.microLabel(size: 11, weight: .semibold))
+                                .foregroundStyle(AppColor.membershipGold)
+                                .padding(.horizontal, AppSpacing.xSmall)
+                                .padding(.vertical, 3)
+                                .background(
+                                    LinearGradient(
+                                        colors: AppColor.membershipCardGradient,
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: Capsule()
+                                )
+                                .accessibilityIdentifier("plate-picker-stage-pro-badge")
+                        }
+                    }
                     if let name = dishName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
                         Text(name).appTypography(.caption).foregroundStyle(AppColor.textSecondary)
                             .accessibilityIdentifier("plate-picker-dish-name")
@@ -422,12 +451,38 @@ struct PlatePickerView: View {
                     categoryTitle(category)
                 },
                 itemContent: { template, _ in
-                    if let asset = template.assetName {
-                        Image(asset)
-                            .resizable()
-                            .scaledToFit()
-                            .appShadow(.imageSoft)
-                            .padding(AppSpacing.xSmall)
+                    ZStack(alignment: .topTrailing) {
+                        if let asset = template.assetName {
+                            Image(asset)
+                                .resizable()
+                                .scaledToFit()
+                                .appShadow(.imageSoft)
+                                .padding(AppSpacing.xSmall)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+
+                        if showsPremiumBadge(for: template) {
+                            Text("Pro")
+                                .font(AppTypography.microLabel(size: 9, weight: .semibold))
+                                .foregroundStyle(AppColor.membershipGold)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(
+                                    LinearGradient(
+                                        colors: AppColor.membershipCardGradient,
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    ),
+                                    in: Capsule()
+                                )
+                                .overlay {
+                                    Capsule()
+                                        .strokeBorder(AppColor.membershipGold.opacity(0.45), lineWidth: AppBorder.hairline)
+                                }
+                                .padding(AppSpacing.xxSmall)
+                                .accessibilityLabel("Pro 会员限定")
+                                .accessibilityIdentifier("plate-picker-pro-badge-\(template.id)")
+                        }
                     }
                 }
             )

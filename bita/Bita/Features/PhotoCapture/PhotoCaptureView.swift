@@ -140,6 +140,7 @@ struct PhotoCaptureView: View {
                 .transition(.opacity)
             }
         }
+        .membershipPromptHost()
         .overlay {
             if showsCrop, let image = viewModel.cropSourceImage {
                 PhotoCropView(image: image, initialRect: viewModel.cropRect, initialPreviewRect: viewModel.cropPreviewRect,

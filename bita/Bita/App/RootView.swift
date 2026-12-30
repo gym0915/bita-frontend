@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖共享缩放转场。依赖账号作用域、同步、媒体下载和业务视图模型。
+ * [INPUT]: 依赖共享缩放转场。依赖账号作用域、订阅状态、同步、媒体下载和业务视图模型。
  * [OUTPUT]: 提供应用根视图 RootView。
- * [POS]: 装配首页与设置页缩放转场，显示入谱提交提示并维护媒体缓存。
+ * [POS]: 装配首页与设置页缩放转场，按订阅档位分流极速与原地入谱提交并维护媒体缓存。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -18,6 +18,7 @@ struct RootView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(SubscriptionManager.self) private var subscriptions: SubscriptionManager?
 
     @State private var router: AppRouter
     @State private var chromeState = RootChromeState()
@@ -35,6 +36,7 @@ struct RootView: View {
     @State private var cookingDuplicateState: CookingMealDuplicates?
     @State private var cookingMealError = false
     @State private var toastCenter = RootToastCenter()
+    @State private var promptStack = MembershipPromptPresentationStack()
     @State private var pushForegroundRefreshTask: Task<Void, Never>?
     @State private var manualRefreshTask: Task<Void, Never>?
     @State private var syncedMealReloadTask: Task<Bool, Never>?
@@ -408,6 +410,8 @@ struct RootView: View {
                 AppColor.surfaceCanvas
             }
         }
+        .membershipPromptHost()
+        .environment(promptStack)
         .environment(session)
         .environment(\.locale, Locale(identifier: "zh-Hans"))
         .preferredColorScheme(.light)
@@ -464,8 +468,14 @@ struct RootView: View {
         }
     }
 
-    private func submitRecipeEntry(_ sourceText: String, replacingFailedTaskID: UUID?) -> RecipeGenerationSubmitResult {
-        let result = recipeGeneration.submit(sourceText: sourceText, replacingFailedTaskID: replacingFailedTaskID)
+    private func submitRecipeEntry(_ sourceText: String, replacingFailedTaskID: UUID?) async -> RecipeGenerationSubmitResult {
+        let isPro = (accountScope?.subscriptions ?? subscriptions)?.isPro ?? false
+        let result: RecipeGenerationSubmitResult
+        if isPro {
+            result = recipeGeneration.submit(sourceText: sourceText, replacingFailedTaskID: replacingFailedTaskID)
+        } else {
+            result = await recipeGeneration.submitInPlace(sourceText: sourceText, replacingFailedTaskID: replacingFailedTaskID)
+        }
         guard result == .submitted else { return result }
         router.selectedSection = .home
         router.setPath([], for: .home)

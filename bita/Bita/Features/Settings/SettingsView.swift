@@ -1,10 +1,11 @@
 /**
- * [INPUT]: 依赖 SwiftUI、设置行、认证和同步协调器。
+ * [INPUT]: 依赖 SwiftUI、StoreKit、设置行、认证、同步协调器、SubscriptionManager 与 MembershipPaywallView。
  * [OUTPUT]: 提供 SettingsView 和 SettingsViewModel。
- * [POS]: 会员卡显示账号和订阅状态。账号区提供退出与注销入口，汇总记录与图片的同步状态，并重试图片上传。Debug 开发区显示游标、队列、冲突和会话校验。
+ * [POS]: 会员卡与会员额度分组实时展示账号订阅档位、AI 剩余额度、宽限期提醒与系统管理订阅入口。账号区提供退出与注销入口，汇总记录与图片的同步状态。Debug 开发区显示游标、队列、冲突和会话校验。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
+import StoreKit
 import SwiftUI
 
 #if DEBUG
@@ -99,9 +100,12 @@ struct SettingsView: View {
     @State private var syncToast: String?
     @State private var syncToastID = 0
     @State private var showsDeletion = false
+    @State private var showsPaywall = false
+    @State private var showsManageSubscriptions = false
     @State private var logoutCount = 0
     @State private var confirmsLogout = false
     @Environment(AppSession.self) private var session
+    @Environment(SubscriptionManager.self) private var subscriptions: SubscriptionManager?
     @State private var settings: SettingsViewModel
 
     init(dependencies: AppDependencies, recipeSync: SyncCoordinator? = nil, mediaUpload: MediaUploadCoordinator? = nil,
@@ -122,10 +126,30 @@ struct SettingsView: View {
 
         Form {
             Section {
-                MembershipCard(name: authSession.user?.displayName, subtitle: authSession.user?.accountSubtitle)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                SettingsMembershipCard(
+                    name: authSession.user?.displayName,
+                    subtitle: authSession.user?.accountSubtitle,
+                    subscriptions: subscriptions
+                ) {
+                    session.emitFeedback(.selection)
+                    showsPaywall = true
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+
+            if let subscriptions {
+                SettingsMembershipSection(
+                    subscriptions: subscriptions,
+                    onOpenPaywall: {
+                        session.emitFeedback(.selection)
+                        showsPaywall = true
+                    },
+                    onManageSubscriptions: {
+                        showsManageSubscriptions = true
+                    }
+                )
             }
 
             Section {
@@ -167,13 +191,9 @@ struct SettingsView: View {
             Section {
                 informationRow(.support, title: "settings.support.title")
                     .listRowBackground(AppColor.surfaceCanvas)
-                informationRow(.privacy, title: "settings.privacy.title")
+                legalLinkRow(.privacy, title: "settings.privacy.title", url: MembershipLegalLinks.privacyURL)
                     .listRowBackground(AppColor.surfaceCanvas)
-                informationRow(.legal, title: "settings.legal.title")
-                    .listRowBackground(AppColor.surfaceCanvas)
-                Text("settings.information.message")
-                    .appTypography(.caption)
-                    .foregroundStyle(AppColor.textSecondary)
+                legalLinkRow(.legal, title: "settings.legal.title", url: MembershipLegalLinks.termsURL)
                     .listRowBackground(AppColor.surfaceCanvas)
             } header: {
                 settingsSectionTitle("关于")
@@ -246,13 +266,26 @@ struct SettingsView: View {
         }
         .task {
             settings.loadStorageSummary()
-            await pushNotifications.refreshAuthorizationStatus()
+            async let pushTask: () = pushNotifications.refreshAuthorizationStatus()
+            async let subTask: () = subscriptions?.refresh() ?? ()
+            _ = await (pushTask, subTask)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
-                Task { await pushNotifications.refreshAuthorizationStatus() }
+                Task {
+                    await pushNotifications.refreshAuthorizationStatus()
+                    await subscriptions?.refresh()
+                }
             }
         }
+        .sheet(isPresented: $showsPaywall) {
+            if let subscriptions {
+                MembershipPaywallView()
+                    .environment(subscriptions)
+            }
+        }
+        .manageSubscriptionsSheet(isPresented: $showsManageSubscriptions)
+        .membershipPromptHost(isSuppressed: showsPaywall)
         .accessibilityIdentifier("settings-screen")
     }
 
@@ -398,71 +431,22 @@ struct SettingsView: View {
         .frame(minHeight: 44)
         .contentShape(Rectangle())
     }
-}
 
-private struct MembershipCard: View {
-    let name: String?
-    let subtitle: String?
-    private let gold = AppColor.membershipGold
+    private func legalLinkRow(_ icon: AppIcon, title: LocalizedStringKey, url: URL) -> some View {
+        Link(destination: url) {
+            HStack(spacing: AppSpacing.small) {
+                AppIconView(icon: icon, size: AppIconSize.regular, isDecorative: true)
+                    .frame(width: 32, height: 32)
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 30) {
-            HStack {
-                Text("食不食会员")
-                    .font(AppTypography.membershipEditorialTitle)
-                    .tracking(2)
-                Spacer()
-                Image("BrandNavigationBadge")
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 40, height: 40)
-                    .accessibilityHidden(true)
+                Text(title)
+                    .appTypography(.controlLabel)
+                    .foregroundStyle(AppColor.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                AppIconView(icon: .disclosure, size: AppIconSize.small, isDecorative: true, tint: AppColor.iconSecondary)
             }
-            .foregroundStyle(gold)
-
-            VStack(alignment: .leading, spacing: 5) {
-                if let name {
-                    Text(name)
-                        .font(.headline)
-                        .foregroundStyle(.white)
-                    if let subtitle, !subtitle.isEmpty {
-                        Text(subtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.white.opacity(0.8))
-                    }
-                }
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("settings-auth-account")
-
-            Text("订阅暂未开放")
-                .font(.caption.weight(.medium))
-                .foregroundStyle(gold)
-                .accessibilityIdentifier("settings-membership-status")
-        }
-        .padding(20)
-        .background {
-            ZStack {
-                LinearGradient(colors: AppColor.membershipCardGradient,
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
-                Canvas { context, size in
-                    for index in 0..<24 {
-                        let step = CGFloat(index)
-                        let rect = CGRect(x: size.width * 0.54 + step * 4,
-                                          y: -size.height * 0.4 + step * 3,
-                                          width: size.width * 0.72, height: size.height * 1.65)
-                        context.stroke(Path(ellipseIn: rect), with: .color(gold.opacity(0.27)), lineWidth: 0.6)
-                    }
-                }
-                .allowsHitTesting(false)
-            }
-        }
-        .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 19, style: .continuous)
-                .strokeBorder(gold.opacity(0.32), lineWidth: 0.7)
-                .padding(4)
-                .allowsHitTesting(false)
+            .frame(minHeight: AppTouchTarget.minimum)
+            .contentShape(Rectangle())
         }
     }
 }

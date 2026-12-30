@@ -18,7 +18,7 @@
 - 不提交 `.DS_Store`、`xcuserdata`、DerivedData、真实 API Key 或签名私有配置。
 
 - `bita/Bita/App/` 装配认证入口、账号同步、业务上下文和应用级倒计时。
-- `bita/Bita/Core/` 保存会话协调器、后端客户端、Keychain、账号仓库和同步状态机。
+- `bita/Bita/Core/` 保存会话协调器、后端客户端、Keychain、账号仓库、订阅权益和同步状态机。
 - `bita/Bita/Features/` 包含登录、食谱库、食谱详情、灶单、食记和设置。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

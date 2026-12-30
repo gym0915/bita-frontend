@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖食谱库模型、任务状态、共用折叠导航和原生刷新。
- * [OUTPUT]: 提供食谱库、分诊提示、候选选择、叠牌任务卡和媒体下载入口。
- * [POS]: 展示分诊结果和叠牌任务卡，保留原有折叠与完成过渡动画。仅在食谱页可见时自动打开候选。
+ * [INPUT]: 依赖食谱库模型、任务状态、订阅状态、共用折叠导航和原生刷新。
+ * [OUTPUT]: 提供食谱库、分诊提示、权益受控候选选择、叠牌任务卡和媒体下载入口。
+ * [POS]: 展示分诊结果和叠牌任务卡，按订阅方案校验多食谱勾选上限，保留原有折叠与完成过渡动画。仅在食谱页可见时自动打开候选。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -30,6 +30,7 @@ struct RecipeLibraryView: View {
 
     @Environment(AppSession.self) private var session
     @Environment(CookingListViewModel.self) private var cookingList
+    @Environment(SubscriptionManager.self) private var subscriptions: SubscriptionManager?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @FocusState private var searchIsFocused: Bool
     @State private var entranceInterrupted = false
@@ -241,84 +242,176 @@ struct RecipeLibraryView: View {
         }
     }
 
+    private func effectiveSelectionLimit(remainingSlots: Int) -> Int {
+        guard let subscriptions else { return remainingSlots }
+        let planLimit = subscriptions.entitlements?.limits.maxRecipeSelectionCount ?? 1
+        return min(remainingSlots, planLimit)
+    }
+
     private func openTriageSelection() {
         guard let result = generation.pendingSelection?.triageResult else { return }
         if let confirmation = generation.pendingSelection?.confirmation {
             selectedCandidates = Set(confirmation.selections.map(\.candidateId))
         } else {
-            selectedCandidates = result.candidates.count <= result.remainingSlots
+            let limit = effectiveSelectionLimit(remainingSlots: result.remainingSlots)
+            selectedCandidates = result.candidates.count <= limit
                 ? Set(result.candidates.map(\.candidateId)) : []
         }
         showsTriageSelection = true
     }
 
     private func triageSheet(record: ActiveRecipeJobRecord, result: RecipeTriageResult) -> some View {
-        NavigationStack {
+        let effectiveLimit = effectiveSelectionLimit(remainingSlots: result.remainingSlots)
+        return NavigationStack {
             VStack(alignment: .leading, spacing: AppSpacing.regular) {
-                Text("发现 \(result.candidates.count) 道食谱").font(.title2.bold())
-                if result.remainingSlots == 0 {
-                    Text("当前已有 5 道菜正在整理中，请稍后再试")
-                        .foregroundStyle(AppColor.textSecondary)
+                VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
+                    Text("发现 \(result.candidates.count) 道食谱")
+                        .appTypography(.title)
+                        .foregroundStyle(AppColor.textPrimary)
+                    if result.remainingSlots == 0 {
+                        let message = subscriptions?.entitlements.map {
+                            "当前已有 \($0.limits.maxActiveRecipeJobs) 道菜正在整理中，请稍后再试"
+                        } ?? "当前整理队列已满，请稍后再试"
+                        Text(message)
+                            .appTypography(.callout)
+                            .foregroundStyle(AppColor.statusWarning)
+                    } else if effectiveLimit > 0 {
+                        Text("本次最多可同时选择 \(effectiveLimit) 道食谱开始整理")
+                            .appTypography(.callout)
+                            .foregroundStyle(AppColor.textSecondary)
+                    }
                 }
                 ScrollView {
                     LazyVStack(spacing: AppSpacing.small) {
                         ForEach(result.candidates) { candidate in
                             let selected = selectedCandidates.contains(candidate.candidateId)
-                            let disabled = !selected && selectedCandidates.count >= result.remainingSlots
+                            let canUpgradeForMoreSelection = subscriptions.map { !$0.isPro } ?? false
+                            let disabled = !selected && (
+                                result.remainingSlots == 0
+                                    || (!canUpgradeForMoreSelection && selectedCandidates.count >= result.remainingSlots)
+                            )
                             Button {
-                                if selected { selectedCandidates.remove(candidate.candidateId) }
-                                else { selectedCandidates.insert(candidate.candidateId) }
+                                if selected {
+                                    selectedCandidates.remove(candidate.candidateId)
+                                } else {
+                                    let nextCount = selectedCandidates.count + 1
+                                    if let subscriptions, !subscriptions.allowRecipeSelection(count: nextCount) {
+                                        return
+                                    }
+                                    guard nextCount <= result.remainingSlots else { return }
+                                    selectedCandidates.insert(candidate.candidateId)
+                                }
                             } label: {
                                 HStack(alignment: .top, spacing: AppSpacing.regular) {
-                                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text(candidate.title).font(.headline)
-                                        Text(candidate.summary).font(.subheadline).foregroundStyle(AppColor.textSecondary)
+                                    ZStack {
+                                        Circle()
+                                            .strokeBorder(
+                                                selected ? AppColor.brandPrimary : AppColor.borderSubtle,
+                                                lineWidth: selected ? AppBorder.emphasized : AppBorder.standard
+                                            )
+                                            .frame(width: 22, height: 22)
+                                        if selected {
+                                            Circle()
+                                                .fill(AppColor.brandPrimary)
+                                                .frame(width: 22, height: 22)
+                                            AppIconView(icon: .check, size: 12, isDecorative: true, tint: AppColor.textInverse)
+                                        }
                                     }
-                                    Spacer()
+                                    .padding(.top, 2)
+                                    .accessibilityHidden(true)
+
+                                    VStack(alignment: .leading, spacing: AppSpacing.xxSmall) {
+                                        Text(candidate.title)
+                                            .appTypography(.bodyEmphasized)
+                                            .foregroundStyle(AppColor.textPrimary)
+                                        Text(candidate.summary)
+                                            .appTypography(.callout)
+                                            .foregroundStyle(AppColor.textSecondary)
+                                    }
+                                    Spacer(minLength: 0)
                                 }
-                                .foregroundStyle(AppColor.textPrimary)
                                 .padding(AppSpacing.regular)
-                                .background(AppColor.surfaceSubtle, in: RoundedRectangle(cornerRadius: 12))
+                                .background(
+                                    selected ? AppColor.brandPrimary.opacity(0.06) : AppColor.surfaceRaised,
+                                    in: RoundedRectangle(cornerRadius: AppRadius.controlLarge, style: .continuous)
+                                )
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: AppRadius.controlLarge, style: .continuous)
+                                        .strokeBorder(
+                                            selected ? AppColor.brandPrimary : AppColor.borderSubtle,
+                                            lineWidth: selected ? AppBorder.emphasized : AppBorder.hairline
+                                        )
+                                }
                                 .opacity(disabled ? 0.45 : 1)
-                            }.disabled(disabled || generation.isConfirming || record.confirmation != nil)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(disabled || generation.isConfirming || record.confirmation != nil)
                         }
                     }
                 }
                 .scrollIndicators(.hidden)
-                if let error = generation.confirmationError { Text(error).foregroundStyle(AppColor.statusWarning) }
-                Button("开始整理（已选 \(selectedCandidates.count) 道）") {
-                    Task {
-                        if await generation.confirmSelection(id: record.localID, candidateIDs: selectedCandidates) {
+
+                if let error = generation.confirmationError {
+                    Text(error)
+                        .appTypography(.callout)
+                        .foregroundStyle(AppColor.statusWarning)
+                }
+
+                VStack(spacing: AppSpacing.xSmall) {
+                    AppButton(
+                        role: .primary,
+                        background: .brand,
+                        isLoading: generation.isConfirming
+                    ) {
+                        Task {
+                            if let subscriptions, !subscriptions.allowRecipeSelection(count: selectedCandidates.count) {
+                                return
+                            }
+                            if await generation.confirmSelection(id: record.localID, candidateIDs: selectedCandidates) {
+                                showsTriageSelection = false
+                            }
+                        }
+                    } label: {
+                        Text("开始整理（已选 \(selectedCandidates.count) 道）")
+                    }
+                    .disabled(selectedCandidates.isEmpty || (record.confirmation == nil && selectedCandidates.count > result.remainingSlots) || generation.isConfirming)
+
+                    AppButton(role: .secondary, background: .clear) {
+                        if generation.cancelSelection(id: record.localID) {
+                            selectedCandidates.removeAll()
                             showsTriageSelection = false
                         }
+                    } label: {
+                        Text("取消整理")
+                            .foregroundStyle(AppColor.textSecondary)
                     }
+                    .disabled(generation.isConfirming)
+                    .accessibilityIdentifier("recipe-triage-cancel")
                 }
-                .frame(maxWidth: .infinity)
-                .padding(AppSpacing.regular)
-                .foregroundStyle(AppColor.textInverse)
-                .background(AppColor.brandPrimary, in: RoundedRectangle(cornerRadius: 12))
-                .disabled(selectedCandidates.isEmpty || (record.confirmation == nil && selectedCandidates.count > result.remainingSlots) || generation.isConfirming)
-                Button("取消整理") {
-                    if generation.cancelSelection(id: record.localID) {
-                        selectedCandidates.removeAll()
-                        showsTriageSelection = false
-                    }
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(AppColor.textSecondary)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .disabled(generation.isConfirming)
-                .accessibilityIdentifier("recipe-triage-cancel")
             }
             .padding(AppSpacing.large)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("关闭") { showsTriageSelection = false } } }
+            .background(AppPaperTextureBackground())
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("关闭") { showsTriageSelection = false }
+                }
+            }
         }
+        .membershipPromptHost()
         .presentationDetents([.large])
+        .presentationCornerRadius(AppRadius.sheet)
         .task { await generation.refreshSelection(id: record.localID) }
+        .onChange(of: subscriptions?.isPro) { _, _ in
+            Task { await generation.refreshSelection(id: record.localID) }
+        }
         .onChange(of: result.remainingSlots) { _, slots in
             guard record.confirmation == nil else { return }
-            selectedCandidates = result.candidates.count <= slots ? Set(result.candidates.map(\.candidateId)) : []
+            let limit = effectiveSelectionLimit(remainingSlots: slots)
+            if selectedCandidates.isEmpty {
+                selectedCandidates = result.candidates.count <= limit ? Set(result.candidates.map(\.candidateId)) : []
+            } else if selectedCandidates.count > limit {
+                selectedCandidates = []
+            }
         }
     }
 
