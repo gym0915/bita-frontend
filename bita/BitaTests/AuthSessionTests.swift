@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖会话存储、认证与任务客户端和会话协调器。
- * [OUTPUT]: 验证认证错误、会话收口顺序和未同步提示清除。
+ * [OUTPUT]: 验证后端地址、认证错误、会话收口顺序和未同步提示清除。
  * [POS]: 使用独立 Keychain 服务和可控 HTTP 响应检查认证边界。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -500,6 +500,21 @@ struct AuthSessionTests {
         #expect(coordinator.state == .authenticated(isOffline: status != 200))
         #expect(!coordinator.pendingSessionRevokedNotice)
         #expect(store.loadSession() == testSession)
+    }
+
+    @Test func debugBundleDefaultsToStagingAndReleaseIgnoresIt() {
+        let staging = Bundle.main.object(forInfoDictionaryKey: "DevBackendURL") as? String
+        #expect(staging == "https://staging-api.bita.net.cn")
+        if ProcessInfo.processInfo.environment["DEV_BACKEND_URL"] == nil {
+            #expect(BackendConfiguration.current.baseURL?.absoluteString == staging)
+        }
+
+        let release = BackendConfiguration.resolve(
+            devURL: staging,
+            releaseURL: "https://api.bita.net.cn",
+            allowInsecureDevURL: false
+        )
+        #expect(release.baseURL?.absoluteString == "https://api.bita.net.cn")
     }
 
     @Test func backendConfigurationEnforcesReleaseHTTPSAndDebugFallback() {
