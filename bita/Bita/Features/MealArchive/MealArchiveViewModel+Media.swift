@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖食记归档状态、账号仓储和任务协调器。
+ * [INPUT]: 依赖 PlateImageComposer、食记归档状态、账号仓储和任务协调器。
  * [OUTPUT]: 提供按需下载、换图、贴纸和摆盘。换图后更新成品请求。换成原图时取消摆盘任务。
  * [POS]: 复用食记归档模型的状态与生命周期。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -143,7 +143,7 @@ extension MealArchiveViewModel {
             return nil
         }
         let (display, food) = try await store.platingAssets(for: id)
-        guard let food, UIImage(data: food) != nil else { return nil }
+        guard let food, PlateImageComposer.visibleFood(food) != nil else { return nil }
         try Task.checkCancellation()
         let (latestDisplay, _) = try await store.platingAssets(for: id)
         guard latestDisplay == display else { throw CocoaError(.fileReadUnknown) }
@@ -161,7 +161,7 @@ extension MealArchiveViewModel {
               points.allSatisfy({ $0.count == 2 }) else { throw CocoaError(.fileReadUnknown) }
         let (display, savedFood) = try await store.platingAssets(for: id)
         var photo = PhotoCaptureResult(id: UUID(), originalData: Data(), workingImage: Data())
-        if let savedFood, UIImage(data: savedFood) != nil { photo.editableFoodImage = savedFood }
+        if let savedFood, PlateImageComposer.visibleFood(savedFood) != nil { photo.editableFoodImage = savedFood }
         if photo.editableFoodImage == nil {
             if let localStore = store as? SwiftDataMealPhotoStore,
                let role = try localStore.platingForegroundRole(for: id) {
@@ -179,9 +179,9 @@ extension MealArchiveViewModel {
             onForegroundReady(URL(fileURLWithPath: path), recognition)
             let box = MobileSAMBox(x0: points[0][0], y0: points[0][1], x1: points[2][0], y1: points[2][1])
             let segmentation = try await segmenter.segment(prepared, box: box, id: photo.id, negativePoints: recognition.negativePoints)
-            let subject = try await Task.detached { try PhotoSubjectBuilder.build(photo: prepared, segmentation: segmentation) }.value
-            guard let food = PlateImageComposer.croppedFood(subject)?.pngData() else { throw CocoaError(.fileReadCorruptFile) }
-            photo.editableFoodImage = food
+            photo.editableFoodImage = try await Task.detached {
+                try PlateImageComposer.editableFood(foreground: prepared, segmentation: segmentation)
+            }.value
         }
         try Task.checkCancellation()
         let (latest, _) = try await store.platingAssets(for: id)
