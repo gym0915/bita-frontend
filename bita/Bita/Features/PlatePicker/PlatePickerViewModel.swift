@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Observation/UIKit、PlateSelection 器皿目录、PlatingAssetImageLoader 双源加载器、PlateImageComposing 离线合成器与 DieCutStickerRenderer 纯纸片轮廓渲染器。
- * [OUTPUT]: 提供 PlatePickerViewModel，驱动双源器皿选盘/换盘、基础与会员器皿判定、旋转/缩放/偏移、零延迟盘子 .dieCut 纸片轮廓缓存预热与确认提交。
+ * [OUTPUT]: 提供 PlatePickerViewModel，驱动双源器皿选盘/换盘、器皿权限判定、旋转/缩放/偏移、零延迟盘子 .dieCut 纸片轮廓缓存预热与确认提交。 权限优先读取 isPro，缺失时按基础盘 ID 判定。
  * [POS]: 选盘页状态中心，食谱详情与食记详情共用，确认产物统一为 .dieCut 盘子贴纸 PNG。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -194,7 +194,10 @@ final class PlatePickerViewModel {
     ]
 
     static func isPremiumTemplate(_ template: PlateTemplate) -> Bool {
-        !basicPlateIDs.contains(template.id)
+        if let isPro = template.isPro {
+            return isPro
+        }
+        return !basicPlateIDs.contains(template.id)
     }
 
     var isSelectedPlatePremium: Bool {

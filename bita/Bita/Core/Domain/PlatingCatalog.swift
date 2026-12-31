@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 Foundation、Observation、os、BackendConfiguration 与 PlateSelection 内置器皿模型。
  * [OUTPUT]: 提供 PlatingAssetSource、RemotePlatingCatalogPayload、PlatingCatalogSnapshot、PlatingCatalogMerger、PlatingCatalogDiskStore 与 PlatingCatalogStore。
- * [POS]: 动态摆盘目录的领域真相源与本地优先存储中心，合并内置与云端单盘三图实体，支持相对路径解析与已下架盘子兜底。
+ * [POS]: 动态摆盘目录的领域真相源与本地优先存储中心，合并内置与云端单盘三图实体，仅为权限完整的缓存恢复 ETag，支持相对路径解析与已下架盘子兜底。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -312,7 +312,8 @@ final class PlatingCatalogStore: Observable, @unchecked Sendable {
         self.diskStore = diskStore
         if loadsDiskCacheOnInit, let cached = diskStore.load() {
             let merged = PlatingCatalogMerger.merge(builtin: builtin, remote: cached.catalog, baseURL: baseURL)
-            let initialETag = cached.etag ?? cached.catalog.catalogVersion
+            let hasAccessFlags = cached.catalog.vessels.allSatisfy { $0.isPro != nil }
+            let initialETag = hasAccessFlags ? (cached.etag ?? cached.catalog.catalogVersion) : nil
             self.lock = OSAllocatedUnfairLock(initialState: State(snapshot: merged, etag: initialETag, revision: 0))
         } else {
             self.lock = OSAllocatedUnfairLock(initialState: State(snapshot: builtin, etag: nil, revision: 0))
