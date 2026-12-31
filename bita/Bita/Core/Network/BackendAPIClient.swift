@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖认证存储、单飞刷新与 URLSession。
  * [OUTPUT]: 提供 Apple 登录、通用接管、鉴权请求、注销进度查询凭证传递、构建地址配置和后端错误类型。
- * [POS]: 统一鉴权请求、食记与任务错误映射。向账号订阅服务发送任务事件。分诊配额错误保留剩余名额。
+ * [POS]: 从 /me 同步当前会话的短 ID。统一鉴权请求、食记与任务错误映射。向账号订阅服务发送任务事件。分诊配额错误保留剩余名额。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -223,7 +223,9 @@ struct BackendAPIClient: Sendable {
     }
 
     func me(deadline: ContinuousClock.Instant) async throws -> BackendIdentity {
-        try await authorized("me", deadline: deadline)
+        let identity: BackendIdentity = try await authorized("me", deadline: deadline)
+        try? await refresher.cacheShortId(from: identity)
+        return identity
     }
 
     func logout(deadline: ContinuousClock.Instant) async throws {
