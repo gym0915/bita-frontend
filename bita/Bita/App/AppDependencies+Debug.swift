@@ -236,7 +236,8 @@ extension AppDependencies {
             recipeRepository: repository,
             cookingListRepository: cookingListRepository,
             recipeBackgroundActivity: ImmediateRecipeBackgroundActivityManager(),
-            pushNotifications: PushNotificationCoordinator(api: nil)
+            pushNotifications: PushNotificationCoordinator(api: nil),
+            platingCatalogSync: PlatingCatalogSyncService(api: nil, store: .shared)
         )
     }
 

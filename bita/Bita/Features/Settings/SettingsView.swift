@@ -1,12 +1,13 @@
 /**
- * [INPUT]: 依赖 SwiftUI、StoreKit、设置行、认证、同步协调器、SubscriptionManager 与 MembershipPaywallView。
+ * [INPUT]: 依赖 SwiftUI、UIKit 剪贴板、StoreKit、设置行、认证、同步协调器、SubscriptionManager 与 MembershipPaywallView。
  * [OUTPUT]: 提供 SettingsView 和 SettingsViewModel。
- * [POS]: 会员卡与会员额度分组实时展示账号订阅档位、AI 剩余额度、宽限期提醒与系统管理订阅入口。账号区提供退出与注销入口，汇总记录与图片的同步状态。Debug 开发区显示游标、队列、冲突和会话校验。
+ * [POS]: 会员卡与会员额度分组实时展示账号订阅档位、AI 剩余额度、宽限期提醒与系统管理订阅入口。账号区提供短 ID 复制、退出与注销入口，汇总记录与图片的同步状态。Debug 开发区显示游标、队列、冲突和会话校验。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
 import StoreKit
 import SwiftUI
+import UIKit
 
 #if DEBUG
 private struct DevelopmentSyncSection: View {
@@ -97,6 +98,7 @@ struct SettingsView: View {
     private let onRetryMealSync: () -> Void
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
+    @State private var copyIDCount = 0
     @State private var syncToast: String?
     @State private var syncToastID = 0
     @State private var showsDeletion = false
@@ -129,11 +131,20 @@ struct SettingsView: View {
                 SettingsMembershipCard(
                     name: authSession.user?.displayName,
                     subtitle: authSession.user?.accountSubtitle,
-                    subscriptions: subscriptions
+                    shortId: authSession.user?.shortId,
+                    subscriptions: subscriptions,
+                    onCopyShortId: {
+                        guard let shortId = authSession.user?.shortId else { return }
+                        UIPasteboard.general.string = shortId
+                        copyIDCount += 1
+                        syncToast = "已复制 ID"
+                        syncToastID += 1
+                    }
                 ) {
                     session.emitFeedback(.selection)
                     showsPaywall = true
                 }
+                .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: copyIDCount)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
@@ -200,6 +211,29 @@ struct SettingsView: View {
             }
             if let user = authSession.user {
                 Section {
+                    if let shortId = user.shortId {
+                        Button {
+                            UIPasteboard.general.string = shortId
+                            copyIDCount += 1
+                            syncToast = "已复制 ID"
+                            syncToastID += 1
+                        } label: {
+                            HStack {
+                                Text(verbatim: "ID: \(shortId)")
+                                    .appTypography(.body)
+                                    .monospacedDigit()
+                                Spacer()
+                                Image(systemName: "doc.on.doc")
+                                    .foregroundStyle(AppColor.brandPrimary)
+                                    .accessibilityHidden(true)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityHint("复制 ID")
+                        .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: copyIDCount)
+                        .listRowBackground(AppColor.surfaceCanvas)
+                    }
                     AppSettingsRow(icon: .settings, title: "auth.logout.action") {
                         logoutCount = authSession.pendingChangesCounter(user.userId)
                         confirmsLogout = true

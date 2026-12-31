@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Security 和 Synchronization。
- * [OUTPUT]: 提供登录来源、Apple 标识、令牌有效期和认证会话、安装标识和两种会话存储。
+ * [OUTPUT]: 提供含可选短 ID 的用户模型、登录来源、Apple 标识、令牌有效期和认证会话、安装标识和两种会话存储。
  * [POS]: 隔离激活会话与安装标识。退出保留安装标识，注销清除安装标识。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -17,6 +17,7 @@ enum AuthProvider: String, Codable, Sendable {
 
 struct AuthUser: Codable, Equatable, Sendable {
     let userId: String
+    var shortId: String?
     let account: String
     let displayName: String
     var provider: AuthProvider = .devPassword
@@ -28,6 +29,10 @@ extension AuthUser {
     init(from decoder: Decoder) throws {
         let fields = try decoder.container(keyedBy: CodingKeys.self)
         userId = try fields.decode(String.self, forKey: .userId)
+        let id = try fields.decodeIfPresent(String.self, forKey: .shortId)
+        shortId = id.flatMap { value in
+            value.utf8.count == 8 && value.utf8.allSatisfy { (48...57).contains($0) } ? value : nil
+        }
         displayName = try fields.decode(String.self, forKey: .displayName)
         provider = try fields.decodeIfPresent(AuthProvider.self, forKey: .provider) ?? .devPassword
         email = try fields.decodeIfPresent(String.self, forKey: .email)
@@ -38,7 +43,7 @@ extension AuthUser {
 }
 
 struct AuthSession: Codable, Equatable, Sendable {
-    let user: AuthUser
+    var user: AuthUser
     let sessionId: String
     let accessToken: String
     let refreshToken: String

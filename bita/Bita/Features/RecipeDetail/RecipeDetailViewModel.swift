@@ -290,7 +290,7 @@ final class RecipeDetailViewModel {
         }
         guard recipe.imagePath?.isEmpty == false || recipe.foodImagePath != nil else { return VesselTemplate.defaultArtwork }
         guard let id = recipe.vesselID else { return nil }
-        return VesselTemplate.options.first { $0.id == id }
+        return VesselTemplate.resolve(id: id)
     }
 
     var vesselTheme: VesselTemplate.ThemeColor? {
@@ -300,7 +300,7 @@ final class RecipeDetailViewModel {
     var savedPlateSelection: PlateSelection {
         let fallback = PlateTemplate.defaultOption()
         guard let recipe, let vesselID = recipe.vesselID,
-              let vessel = PlateTemplate.options.first(where: { $0.id == vesselID }) else {
+              let vessel = PlateTemplate.resolve(id: vesselID) else {
             return PlateSelection(template: fallback)
         }
         guard let placement = recipe.platePlacement else { return PlateSelection(template: vessel) }

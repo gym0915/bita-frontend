@@ -1,30 +1,36 @@
 /**
- * [INPUT]: 依赖 Observation/UIKit、PlateSelection 器皿目录、PlateImageComposing 离线合成器与 DieCutStickerRenderer 纯纸片轮廓渲染器。
- * [OUTPUT]: 提供 PlatePickerViewModel，驱动纯器皿选盘/换盘、基础与会员器皿判定、旋转/缩放/偏移、零延迟盘子 .dieCut 纸片轮廓缓存预热与确认提交。
+ * [INPUT]: 依赖 Observation/UIKit、PlateSelection 器皿目录、PlatingAssetImageLoader 双源加载器、PlateImageComposing 离线合成器与 DieCutStickerRenderer 纯纸片轮廓渲染器。
+ * [OUTPUT]: 提供 PlatePickerViewModel，驱动双源器皿选盘/换盘、基础与会员器皿判定、旋转/缩放/偏移、零延迟盘子 .dieCut 纸片轮廓缓存预热与确认提交。
  * [POS]: 选盘页状态中心，食谱详情与食记详情共用，确认产物统一为 .dieCut 盘子贴纸 PNG。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
 import UIKit
 
-/// 全局缓存内置器皿的 0° 模切白纸轮廓（不含阴影），旋转时随盘子同步转动，阴影由外层保持垂直朝下。
+/// 全局缓存器皿的 0° 模切白纸轮廓（不含阴影），旋转时随盘子同步转动，阴影由外层保持垂直朝下。
 private enum PlatePaperSilhouetteStore {
     private static let stageSide: CGFloat = 512
     // NSCache 官方保证线程安全，允许后台预热与主线程同步读取共享缓存。
     private nonisolated(unsafe) static let cache: NSCache<NSString, UIImage> = {
         let cache = NSCache<NSString, UIImage>()
-        cache.countLimit = 32
+        cache.countLimit = 48
         return cache
     }()
 
-    nonisolated static func cached(for assetName: String) -> UIImage? {
-        cache.object(forKey: assetName as NSString)
+    nonisolated static func cached(for cacheKey: String) -> UIImage? {
+        cache.object(forKey: cacheKey as NSString)
     }
 
-    nonisolated static func renderIfNeeded(for assetName: String) -> UIImage? {
-        if let hit = cached(for: assetName) { return hit }
+    nonisolated static func renderIfNeeded(for assetName: String, cacheKey: String) -> UIImage? {
+        if let hit = cached(for: cacheKey) { return hit }
+        guard let plateImage = UIImage(named: assetName) else { return nil }
+        return renderIfNeeded(cacheKey: cacheKey, image: plateImage)
+    }
+
+    nonisolated static func renderIfNeeded(cacheKey: String, image plateImage: UIImage) -> UIImage? {
+        if let hit = cached(for: cacheKey) { return hit }
         return autoreleasepool {
-            guard let plateCG = UIImage(named: assetName)?.cgImage else { return nil }
+            guard let plateCG = plateImage.cgImage else { return nil }
             let side = Int(stageSide)
             guard let context = CGContext(
                 data: nil,
@@ -49,7 +55,7 @@ private enum PlatePaperSilhouetteStore {
                 return nil
             }
             let image = UIImage(cgImage: paperCG, scale: 1, orientation: .up)
-            cache.setObject(image, forKey: assetName as NSString)
+            cache.setObject(image, forKey: cacheKey as NSString)
             return image
         }
     }
@@ -66,55 +72,120 @@ final class PlatePickerViewModel {
     private(set) var confirmationFailed = false
     private(set) var previewImage: UIImage?
     private(set) var platePaperSilhouettes: [String: UIImage] = [:]
+    private(set) var loadedPlateImages: [String: UIImage] = [:]
     private var previewData: Data?
     private var previewSelection: PlateSelection?
     private let composer: any PlateImageComposing
+    private let imageLoader: PlatingAssetImageLoader
 
     init(photo: PhotoCaptureResult, foodImage: UIImage? = nil, initialSelection: PlateSelection = PlateSelection(),
-         composer: any PlateImageComposing = PlateImageComposer()) {
+         composer: any PlateImageComposing = PlateImageComposer(),
+         imageLoader: PlatingAssetImageLoader = .shared) {
         self.photo = photo
         self.composer = composer
+        self.imageLoader = imageLoader
         selection = initialSelection
         // 跨页时复用已解码主体，避免飞行动画开始时再次裁切大图。
         self.foodImage = foodImage ?? photo.editableFoodImage.flatMap(UIImage.init(data:))
             ?? photo.subject.flatMap { PlateImageComposer.croppedFood($0) }
-        selectedVessels[selection.template.vesselType] = selection.template
+        selectedVessels[PlatePickerCategory.forTemplate(selection.template).id] = selection.template
         // 首帧同步确保当前选中盘子立即可见白边，其余已缓存盘子直接注入，未缓存盘子后台预热。
         for option in PlateTemplate.options {
-            if let asset = option.assetName, let cached = PlatePaperSilhouetteStore.cached(for: asset) {
+            if let cached = PlatePaperSilhouetteStore.cached(for: option.fullImageCacheKey) {
                 platePaperSilhouettes[option.id] = cached
             }
         }
-        if platePaperSilhouettes[selection.template.id] == nil,
-           let asset = selection.template.assetName,
-           let rendered = PlatePaperSilhouetteStore.renderIfNeeded(for: asset) {
-            platePaperSilhouettes[selection.template.id] = rendered
+        if platePaperSilhouettes[selection.template.id] == nil {
+            if let asset = selection.template.assetName,
+               let rendered = PlatePaperSilhouetteStore.renderIfNeeded(for: asset, cacheKey: selection.template.fullImageCacheKey) {
+                platePaperSilhouettes[selection.template.id] = rendered
+            } else if let cachedPlate = imageLoader.cachedImage(for: selection.template, variant: .full) {
+                loadedPlateImages[selection.template.fullImageCacheKey] = cachedPlate
+                if let rendered = PlatePaperSilhouetteStore.renderIfNeeded(
+                    cacheKey: selection.template.fullImageCacheKey,
+                    image: cachedPlate
+                ) {
+                    platePaperSilhouettes[selection.template.id] = rendered
+                }
+            }
+        }
+    }
+
+    /// 纯只读返回指定盘子的完整展示图；严禁在 View.body 求值期间写 @Observable 状态。
+    func plateImage(for template: PlateTemplate) -> UIImage? {
+        if let ready = loadedPlateImages[template.fullImageCacheKey] { return ready }
+        return imageLoader.cachedImage(for: template, variant: .full)
+    }
+
+    /// 按需异步加载完整盘面图并补齐其 0° 模切白纸轮廓（云端盘与已下架盘共用）。
+    func ensurePlateImageLoaded(for template: PlateTemplate) async {
+        let cacheKey = template.fullImageCacheKey
+        let plateImage: UIImage?
+        if let ready = loadedPlateImages[cacheKey] {
+            plateImage = ready
+        } else if let cached = imageLoader.cachedImage(for: template, variant: .full) {
+            loadedPlateImages[cacheKey] = cached
+            plateImage = cached
+        } else {
+            let fetched = await imageLoader.loadFullImage(for: template)
+            guard !Task.isCancelled else { return }
+            if let fetched {
+                loadedPlateImages[cacheKey] = fetched
+            }
+            plateImage = fetched
+        }
+        guard let plateImage, platePaperSilhouettes[template.id] == nil else { return }
+        let silhouette = await Task.detached(priority: .userInitiated) {
+            PlatePaperSilhouetteStore.renderIfNeeded(cacheKey: cacheKey, image: plateImage)
+        }.value
+        guard !Task.isCancelled else { return }
+        if let silhouette {
+            platePaperSilhouettes[template.id] = silhouette
         }
     }
 
     /// 纯只读返回指定盘子的 0° 模切白纸轮廓；严禁在 View.body 求值期间写 @Observable 状态或同步执行 EDT。
     func paperSilhouette(for template: PlateTemplate) -> UIImage? {
         if let ready = platePaperSilhouettes[template.id] { return ready }
-        guard let asset = template.assetName else { return nil }
-        return PlatePaperSilhouetteStore.cached(for: asset)
+        return PlatePaperSilhouetteStore.cached(for: template.fullImageCacheKey)
     }
 
     /// 进入选盘页后在后台逐个预热未缓存器皿白纸轮廓，控制峰值内存并在每张就绪后安全回写主线程。
     func warmUpPlatePaperSilhouettes() async {
-        let missing = PlateTemplate.options.compactMap { option -> (String, String)? in
-            guard platePaperSilhouettes[option.id] == nil, let asset = option.assetName else { return nil }
-            return (option.id, asset)
-        }
-        guard !missing.isEmpty else { return }
-        for (id, asset) in missing {
+        await ensurePlateImageLoaded(for: selection.template)
+        let candidates = PlatePickerCategory.options.flatMap(\.templates)
+        for option in candidates {
             guard !Task.isCancelled else { return }
-            let image = await Task.detached(priority: .userInitiated) {
-                PlatePaperSilhouetteStore.renderIfNeeded(for: asset)
-            }.value
-            guard !Task.isCancelled else { return }
-            if let image {
-                platePaperSilhouettes[id] = image
+            guard platePaperSilhouettes[option.id] == nil else { continue }
+            let cacheKey = option.fullImageCacheKey
+            if let asset = option.assetName {
+                let image = await Task.detached(priority: .userInitiated) {
+                    PlatePaperSilhouetteStore.renderIfNeeded(for: asset, cacheKey: cacheKey)
+                }.value
+                guard !Task.isCancelled else { return }
+                if let image {
+                    platePaperSilhouettes[option.id] = image
+                }
+            } else if let cachedPlate = imageLoader.cachedImage(for: option, variant: .full) {
+                loadedPlateImages[cacheKey] = cachedPlate
+                let image = await Task.detached(priority: .userInitiated) {
+                    PlatePaperSilhouetteStore.renderIfNeeded(cacheKey: cacheKey, image: cachedPlate)
+                }.value
+                guard !Task.isCancelled else { return }
+                if let image {
+                    platePaperSilhouettes[option.id] = image
+                }
             }
+        }
+    }
+
+    /// 云端目录在选盘页打开期间刷新后，保持当前选择与放置参数不变，并同步同 ID 器皿的最新元数据。
+    func reconcileCatalogUpdate() {
+        if let refreshed = PlateTemplate.resolve(id: selection.template.id),
+           refreshed != selection.template {
+            selection.template = refreshed
+            selectedVessels[PlatePickerCategory.forTemplate(refreshed).id] = refreshed
+            clearPreviewCache()
         }
     }
 
@@ -140,11 +211,11 @@ final class PlatePickerViewModel {
     func selectCategory(_ category: PlatePickerCategory) {
         guard photo.isPlatable else { return }
         guard category != self.category else { return }
-        let template: PlateTemplate?
-        switch category {
-        case .vessel(let type): template = selectedVessels[type] ?? category.templates.first
+        let templates = category.templates
+        let remembered = selectedVessels[category.id].flatMap { candidate in
+            templates.first(where: { $0.id == candidate.id })
         }
-        guard let template else { return }
+        guard let template = remembered ?? templates.first else { return }
         select(template)
     }
 
@@ -153,7 +224,7 @@ final class PlatePickerViewModel {
         guard photo.isPlatable else { return }
         guard selection.template != template else { return }
         selection.template = template
-        selectedVessels[template.vesselType] = template
+        selectedVessels[PlatePickerCategory.forTemplate(template).id] = template
         clearPreviewCache()
         confirmationFailed = false
     }
@@ -162,8 +233,11 @@ final class PlatePickerViewModel {
     func adjacentTemplate(step: Int) -> PlateTemplate? {
         guard !isConfirming, !didConfirm, photo.isPlatable, step != 0 else { return nil }
         let templates = category.templates
-        guard templates.count > 1,
-              let currentIndex = templates.firstIndex(of: selection.template) else { return nil }
+        guard !templates.isEmpty else { return nil }
+        guard let currentIndex = templates.firstIndex(where: { $0.id == selection.template.id }) else {
+            return step > 0 ? templates.first : templates.last
+        }
+        guard templates.count > 1 else { return nil }
         let nextIndex = ((currentIndex + step) % templates.count + templates.count) % templates.count
         let target = templates[nextIndex]
         return target == selection.template ? nil : target
@@ -180,8 +254,8 @@ final class PlatePickerViewModel {
     /// 根据同分类内索引差计算切盘滑入方向（+1 从右侧滑入，-1 从左侧滑入）。
     func swapDirection(to target: PlateTemplate) -> Int {
         let templates = category.templates
-        guard let currentIndex = templates.firstIndex(of: selection.template),
-              let targetIndex = templates.firstIndex(of: target),
+        guard let currentIndex = templates.firstIndex(where: { $0.id == selection.template.id }),
+              let targetIndex = templates.firstIndex(where: { $0.id == target.id }),
               currentIndex != targetIndex else {
             return 1
         }

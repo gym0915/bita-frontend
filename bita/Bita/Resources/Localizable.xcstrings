@@ -4267,6 +4267,9 @@
         }
       }
     },
+    "ID %@" : {
+
+    },
     "loupe.dismiss" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14261,6 +14264,9 @@
       }
     },
     "处理中" : {
+
+    },
+    "复制 ID" : {
 
     },
     "完成" : {

@@ -125,7 +125,7 @@ extension MealArchiveViewModel {
     }
 
     private func savedPlatingSelection(_ state: MealPlatingRecord) -> PlateSelection {
-        if let vesselID = state.vesselID, let vessel = PlateTemplate.options.first(where: { $0.id == vesselID }) {
+        if let vesselID = state.vesselID, let vessel = PlateTemplate.resolve(id: vesselID) {
             return state.placement.map { PlateSelection(template: vessel, placement: $0) } ?? PlateSelection(template: vessel)
         }
         return PlateSelection()

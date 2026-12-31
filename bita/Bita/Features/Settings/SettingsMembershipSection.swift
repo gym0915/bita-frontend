@@ -9,8 +9,26 @@ import SwiftUI
 struct SettingsMembershipCard: View {
     let name: String?
     let subtitle: String?
+    let shortId: String?
     let subscriptions: SubscriptionManager?
+    let onCopyShortId: (() -> Void)?
     let onTap: () -> Void
+
+    init(
+        name: String?,
+        subtitle: String?,
+        shortId: String? = nil,
+        subscriptions: SubscriptionManager?,
+        onCopyShortId: (() -> Void)? = nil,
+        onTap: @escaping () -> Void
+    ) {
+        self.name = name
+        self.subtitle = subtitle
+        self.shortId = shortId
+        self.subscriptions = subscriptions
+        self.onCopyShortId = onCopyShortId
+        self.onTap = onTap
+    }
 
     private let gold = AppColor.membershipGold
 
@@ -76,9 +94,29 @@ struct SettingsMembershipCard: View {
                             .appTypography(.callout)
                             .foregroundStyle(AppColor.textInverse.opacity(0.8))
                     }
+                    if let shortId, !shortId.isEmpty {
+                        Button {
+                            onCopyShortId?()
+                        } label: {
+                            HStack(spacing: AppSpacing.xxSmall) {
+                                Text(verbatim: "ID: \(shortId)")
+                                    .appTypography(.caption)
+                                    .monospacedDigit()
+                                Image(systemName: "doc.on.doc")
+                                    .font(.system(size: 11, weight: .medium))
+                                    .accessibilityHidden(true)
+                            }
+                            .foregroundStyle(AppColor.textInverse.opacity(0.75))
+                            .padding(.top, 2)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("ID \(shortId)")
+                        .accessibilityHint("复制 ID")
+                        .accessibilityIdentifier("settings-membership-short-id")
+                    }
                 }
             }
-            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("settings-auth-account")
 
             HStack(alignment: .center, spacing: AppSpacing.small) {

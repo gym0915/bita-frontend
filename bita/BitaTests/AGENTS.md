@@ -44,5 +44,6 @@
 - RecipeSyncTests+MediaAndRecovery.swift 覆盖食谱展示角色、摆盘资产复用、同步恢复和线协议。
 
 - RecipePresentationAndCookingListTests.swift 验证详情、灶单快照、计时器和食谱分类。
+- PlatingCatalogSyncTests.swift 验证三图契约、相对路径、同 ID 下架优先级、离线图片复用、合成及 200/304 缓存与节流。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

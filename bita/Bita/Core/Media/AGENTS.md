@@ -9,6 +9,7 @@
 - MediaUploadCoordinator.swift 持久化三步上传阶段。限制并发和哈希复用。区分食谱同步与单次识别上传。根据任务权限启动上传。食记重传前移除旧资产索引。
 - MediaUploadPreparer.swift 按角色选用持久图编码。校验识别前景的固定画布和上传元数据。
 - AlphaTightCropper.swift 扫描 Alpha 范围并保留三像素边距。用原始像素裁切持久图。
-- DerivedDisplayCache.swift 按资产或本地文件版本缓存原图贴纸与盘图。离屏合成、原子落盘和解码后显示，向调用方报告成品就绪。回到前台时重试未完成的请求。关闭账号时取消任务。
+- DerivedDisplayCache.swift 按资产或本地文件版本缓存原图贴纸与盘图，支持云端与已下架器皿解析。离屏合成、原子落盘和解码后显示，向调用方报告成品就绪。回到前台时重试未完成的请求。关闭账号时取消任务。
+- PlatingAssetImageLoader.swift 按槽位加载内置与远程图片，按盘子 ID 和 URL 摘要复用下架完整图缓存。
 
 [PROTOCOL]: Update this header on change, then check AGENTS.md

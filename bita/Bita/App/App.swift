@@ -284,6 +284,7 @@ private struct AppStartupView: View {
                         .environment(scope.subscriptions)
                         .environment(scope.mediaDownload)
                         .environment(scope.recipeArtworkCache)
+                        .environment(dependencies.platingCatalogSync)
                         .id(scope.userId)
                 } else {
                     BootCheckingView(phase: .booting)
@@ -330,19 +331,30 @@ private struct AppStartupView: View {
             session.onSessionInvalidatedCleanup = { [push = dependencies.pushNotifications] in
                 await push.handleSessionInvalidated()
             }
+            if dependencies.environment == .live {
+                Task { await dependencies.platingCatalogSync.syncIfNeeded(trigger: .launch) }
+            }
             await session.start()
         }
         .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
             Task { await session.checkAppleCredential() }
         }
         .onChange(of: session.isNetworkAvailable) { _, available in
-            if available { scope?.subscriptions.resume() }
+            if available {
+                scope?.subscriptions.resume()
+                if dependencies.environment == .live {
+                    Task { await dependencies.platingCatalogSync.syncIfNeeded(trigger: .networkRestored) }
+                }
+            }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 session.handleSceneBecameActive()
                 scope?.subscriptions.resume()
                 Task { await dependencies.pushNotifications.refreshAuthorizationStatus() }
+                if dependencies.environment == .live {
+                    Task { await dependencies.platingCatalogSync.syncIfNeeded(trigger: .foreground) }
+                }
             }
         }
         .authRevokedAlert(session)

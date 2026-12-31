@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖激活会话存储和令牌刷新请求。
- * [OUTPUT]: 提供单飞刷新与会话代际校验。
+ * [OUTPUT]: 提供短 ID 缓存、单飞刷新与会话代际校验。
  * [POS]: 串行提交激活会话。拒绝退出后返回的刷新结果。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -27,6 +27,16 @@ actor SingleFlightTokenRefresher {
 
     func checkCurrent(_ snapshot: Snapshot) throws {
         guard snapshot.generation == generation else { throw BackendAPIError.noSession }
+    }
+
+    func cacheShortId(from identity: BackendIdentity) throws {
+        guard let shortId = identity.user.shortId,
+              var session = try store.loadSession(),
+              session.sessionId == identity.sessionId,
+              session.user.userId == identity.user.userId,
+              session.user.shortId != shortId else { return }
+        session.user.shortId = shortId
+        try store.saveSession(session)
     }
 
     func activate(_ session: AuthSession) throws {
@@ -63,7 +73,7 @@ actor SingleFlightTokenRefresher {
             }
             try checkCurrent(expired)
             let session = AuthSession(
-                user: expired.session.user, sessionId: expired.session.sessionId,
+                user: try current().session.user, sessionId: expired.session.sessionId,
                 accessToken: tokens.accessToken, refreshToken: tokens.refreshToken,
                 appleUserIdentifier: expired.session.appleUserIdentifier, accessTokenExpiresAt: tokens.expiration
             )

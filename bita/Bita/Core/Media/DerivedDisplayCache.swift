@@ -89,7 +89,7 @@ struct PlatedArtworkRequest: Equatable, DerivedArtworkRequest {
 
     init?(id: UUID, vesselID: String?, placement: PlatePlacement?, foodPath: String?,
           localURL: URL?, descriptor: MediaDownloadDescriptor?) {
-        guard let vesselID, let vessel = PlateTemplate.options.first(where: { $0.id == vesselID }),
+        guard let vesselID, let vessel = PlateTemplate.resolve(id: vesselID),
               localURL != nil || descriptor != nil else { return nil }
         recipeID = id
         selection = placement.map { PlateSelection(template: vessel, placement: $0) } ?? PlateSelection(template: vessel)
@@ -108,7 +108,13 @@ struct PlatedArtworkRequest: Equatable, DerivedArtworkRequest {
             let value: Double = abs($0) < 0.0000005 ? 0 : $0
             return String(format: "%.6f", locale: Locale(identifier: "en_US_POSIX"), value)
         }
-        let value = ([sourceKey, selection.template.id] + parameters + ["3"]).joined(separator: "|")
+        var components = [sourceKey, selection.template.id] + parameters + ["3"]
+        if let sha = selection.template.sha256, !sha.isEmpty {
+            components.append(sha)
+        } else if selection.template.isRemote {
+            components.append(selection.template.imageUrl)
+        }
+        let value = components.joined(separator: "|")
         return artworkDigest(Data(value.utf8))
     }
 

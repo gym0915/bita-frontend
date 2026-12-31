@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖认证存储、单飞刷新与 URLSession。
  * [OUTPUT]: 提供 Apple 登录、通用接管、鉴权请求、注销进度查询凭证传递、构建地址配置和后端错误类型。
- * [POS]: 统一鉴权请求、食记与任务错误映射。向账号订阅服务发送任务事件。分诊配额错误保留剩余名额。
+ * [POS]: 从 /me 同步当前会话的短 ID。统一鉴权请求、食记与任务错误映射。向账号订阅服务发送任务事件。分诊配额错误保留剩余名额。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -223,7 +223,9 @@ struct BackendAPIClient: Sendable {
     }
 
     func me(deadline: ContinuousClock.Instant) async throws -> BackendIdentity {
-        try await authorized("me", deadline: deadline)
+        let identity: BackendIdentity = try await authorized("me", deadline: deadline)
+        try? await refresher.cacheShortId(from: identity)
+        return identity
     }
 
     func logout(deadline: ContinuousClock.Instant) async throws {
@@ -364,6 +366,71 @@ struct BackendAPIClient: Sendable {
             }
         }
     }
+    enum ConditionalGetResponse<Response: Decodable & Sendable>: Sendable {
+        case notModified(etag: String?)
+        case modified(Response, etag: String?)
+    }
+
+    /// 公开只读条件 GET（不携带鉴权头），支持 If-None-Match / 304 与 ETag 提取。
+    func publicConditionalGet<Response: Decodable & Sendable>(
+        _ path: String,
+        ifNoneMatch etag: String? = nil,
+        deadline: ContinuousClock.Instant = .now + .seconds(15)
+    ) async throws -> ConditionalGetResponse<Response> {
+        guard let baseURL else { throw BackendAPIError.notConfigured }
+        try Task.checkCancellation()
+        let remaining = ContinuousClock.now.duration(to: deadline)
+        guard remaining > .zero else { throw BackendAPIError.timeout }
+        let time = remaining.components
+        let endpoint = baseURL.appending(path: "api/v1/\(path)")
+        var request = URLRequest(
+            url: endpoint,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: Double(time.seconds) + Double(time.attoseconds) / 1e18
+        )
+        request.httpMethod = "GET"
+        if let cleanETag = etag?.trimmingCharacters(in: .whitespacesAndNewlines), !cleanETag.isEmpty {
+            request.setValue(cleanETag, forHTTPHeaderField: "If-None-Match")
+        }
+        let outbound = request
+        do {
+            return try await withThrowingTaskGroup(of: ConditionalGetResponse<Response>.self) { group in
+                group.addTask {
+                    let (data, response) = try await transport(outbound)
+                    guard let http = response as? HTTPURLResponse else { throw BackendAPIError.invalidResponse }
+                    let responseETag = http.value(forHTTPHeaderField: "ETag")
+                    if http.statusCode == 304 {
+                        return .notModified(etag: responseETag ?? etag)
+                    }
+                    guard http.statusCode == 200 else {
+                        throw BackendAPIError.decode(status: http.statusCode, data: data)
+                    }
+                    guard let value = try? Self.responseDecoder().decode(Response.self, from: data) else {
+                        throw BackendAPIError.invalidResponse
+                    }
+                    return .modified(value, etag: responseETag)
+                }
+                group.addTask {
+                    try await ContinuousClock().sleep(until: deadline)
+                    throw BackendAPIError.timeout
+                }
+                defer { group.cancelAll() }
+                guard let result = try await group.next() else { throw BackendAPIError.invalidResponse }
+                return result
+            }
+        } catch let error as URLError {
+            switch error.code {
+            case .cancelled where Task.isCancelled:
+                throw CancellationError()
+            case .notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+                 .dataNotAllowed, .internationalRoamingOff, .callIsActive:
+                throw BackendAPIError.networkUnavailable
+            default:
+                throw BackendAPIError.timeout
+            }
+        }
+    }
+
     static func requestEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .custom { date, encoder in

@@ -297,6 +297,10 @@ struct RootView: View {
         .onChange(of: recipeLibrary.stickerCoordinator.revision) { _, _ in
             recipeLibrary.load()
         }
+        .onChange(of: dependencies.platingCatalogSync.store.revision) { _, _ in
+            guard mealArchive.selectedDate != nil else { return }
+            Task { await mealArchive.reloadSyncedMeals(date: calendarSelection) }
+        }
     }
 
     var body: some View {

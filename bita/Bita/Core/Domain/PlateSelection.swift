@@ -1,5 +1,5 @@
 /**
- * [INPUT]: 依赖 Foundation、CoreGraphics 与 UIKit。
+ * [INPUT]: 依赖 Foundation、CoreGraphics、UIKit 与 PlatingCatalog 动态目录存储。
  * [OUTPUT]: 提供器皿模板、选盘分类、选择状态与合成布局常量。
  * [POS]: 选盘数据模型，供选盘视图、状态中心与图片合成器共用。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
@@ -8,11 +8,13 @@ import Foundation
 import CoreGraphics
 import UIKit
 
-/// 内置器皿属性与素材引用；类别由 vesselType 决定，不写入稳定标识。
+/// 内置与云端器皿属性与素材引用；类别由 vesselType 决定，不写入稳定标识。
 struct VesselTemplate: Codable, Hashable, Identifiable, Sendable {
     struct ThemeColor: Codable, Hashable, Sendable {
         let light: String
         let dark: String
+
+        static let defaultNeutral = ThemeColor(light: "#FFF1E8", dark: "#30221B")
     }
 
     struct SecondaryColor: Codable, Hashable, Sendable {
@@ -41,17 +43,180 @@ struct VesselTemplate: Codable, Hashable, Identifiable, Sendable {
     let pattern: String
     let visualComplexity: String
     let patternPlacement: String
+    let thumbUrl: String?
+    let plainImageUrl: String?
+    let textureImageUrl: String?
+    let sha256: String?
+    let plainSha256: String?
+    let textureSha256: String?
+    let sortOrder: Int?
+    let isRetired: Bool
 
-    private struct Catalog: Decodable {
+    init(
+        id: String,
+        name: String,
+        nameEn: String? = nil,
+        imageUrl: String,
+        width: Int = 1254,
+        height: Int = 1254,
+        hasAlpha: Bool = true,
+        vesselType: String = "plate",
+        shape: String = "circle",
+        innerShape: String? = nil,
+        material: String = "ceramic",
+        viewAngle: String = "top",
+        primaryColor: String = "beige",
+        secondaryColors: [SecondaryColor] = [],
+        innerColor: String? = nil,
+        themePrimaryColor: ThemeColor = .defaultNeutral,
+        style: [String] = [],
+        pattern: String = "other",
+        visualComplexity: String = "medium",
+        patternPlacement: String = "full",
+        thumbUrl: String? = nil,
+        plainImageUrl: String? = nil,
+        textureImageUrl: String? = nil,
+        sha256: String? = nil,
+        plainSha256: String? = nil,
+        textureSha256: String? = nil,
+        sortOrder: Int? = nil,
+        isRetired: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.nameEn = nameEn ?? name
+        self.imageUrl = imageUrl
+        self.width = width
+        self.height = height
+        self.hasAlpha = hasAlpha
+        self.vesselType = vesselType
+        self.shape = shape
+        self.innerShape = innerShape
+        self.material = material
+        self.viewAngle = viewAngle
+        self.primaryColor = primaryColor
+        self.secondaryColors = secondaryColors
+        self.innerColor = innerColor
+        self.themePrimaryColor = themePrimaryColor
+        self.style = style
+        self.pattern = pattern
+        self.visualComplexity = visualComplexity
+        self.patternPlacement = patternPlacement
+        self.thumbUrl = thumbUrl
+        self.plainImageUrl = plainImageUrl
+        self.textureImageUrl = textureImageUrl
+        self.sha256 = sha256
+        self.plainSha256 = plainSha256
+        self.textureSha256 = textureSha256
+        self.sortOrder = sortOrder
+        self.isRetired = isRetired
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, nameEn, imageUrl, width, height, hasAlpha
+        case vesselType, shape, innerShape, material, viewAngle
+        case primaryColor, secondaryColors, innerColor, themePrimaryColor
+        case style, pattern, visualComplexity, patternPlacement
+        case thumbUrl, plainImageUrl, textureImageUrl
+        case sha256, plainSha256, textureSha256, sortOrder, isRetired
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        let decodedName = try container.decodeIfPresent(String.self, forKey: .name)
+        name = (decodedName?.isEmpty == false ? decodedName : nil) ?? id
+        let decodedNameEn = try container.decodeIfPresent(String.self, forKey: .nameEn)
+        nameEn = (decodedNameEn?.isEmpty == false ? decodedNameEn : nil) ?? name
+        imageUrl = try container.decode(String.self, forKey: .imageUrl)
+        width = try container.decodeIfPresent(Int.self, forKey: .width) ?? 1254
+        height = try container.decodeIfPresent(Int.self, forKey: .height) ?? 1254
+        hasAlpha = try container.decodeIfPresent(Bool.self, forKey: .hasAlpha) ?? true
+        let decodedType = try container.decodeIfPresent(String.self, forKey: .vesselType)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        vesselType = decodedType?.isEmpty == false ? decodedType! : "plate"
+        shape = try container.decodeIfPresent(String.self, forKey: .shape) ?? "circle"
+        innerShape = try container.decodeIfPresent(String.self, forKey: .innerShape)
+        material = try container.decodeIfPresent(String.self, forKey: .material) ?? "ceramic"
+        viewAngle = try container.decodeIfPresent(String.self, forKey: .viewAngle) ?? "top"
+        primaryColor = try container.decodeIfPresent(String.self, forKey: .primaryColor) ?? "beige"
+        secondaryColors = try container.decodeIfPresent([SecondaryColor].self, forKey: .secondaryColors) ?? []
+        innerColor = try container.decodeIfPresent(String.self, forKey: .innerColor)
+        themePrimaryColor = try container.decodeIfPresent(ThemeColor.self, forKey: .themePrimaryColor) ?? .defaultNeutral
+        style = try container.decodeIfPresent([String].self, forKey: .style) ?? []
+        pattern = try container.decodeIfPresent(String.self, forKey: .pattern) ?? "other"
+        visualComplexity = try container.decodeIfPresent(String.self, forKey: .visualComplexity) ?? "medium"
+        patternPlacement = try container.decodeIfPresent(String.self, forKey: .patternPlacement) ?? "full"
+        thumbUrl = Self.trimmedOptional(try container.decodeIfPresent(String.self, forKey: .thumbUrl))
+        plainImageUrl = Self.trimmedOptional(try container.decodeIfPresent(String.self, forKey: .plainImageUrl))
+        textureImageUrl = Self.trimmedOptional(try container.decodeIfPresent(String.self, forKey: .textureImageUrl))
+        sha256 = Self.trimmedOptional(try container.decodeIfPresent(String.self, forKey: .sha256))
+        plainSha256 = Self.trimmedOptional(try container.decodeIfPresent(String.self, forKey: .plainSha256))
+        textureSha256 = Self.trimmedOptional(try container.decodeIfPresent(String.self, forKey: .textureSha256))
+        sortOrder = try container.decodeIfPresent(Int.self, forKey: .sortOrder)
+        isRetired = try container.decodeIfPresent(Bool.self, forKey: .isRetired) ?? false
+    }
+
+    private static func trimmedOptional(_ value: String?) -> String? {
+        guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+            return nil
+        }
+        return trimmed
+    }
+
+    func resolvingRelativeURLs(relativeTo baseURL: URL?) -> VesselTemplate {
+        let resolvedImage = PlatingAssetSource.normalizedURLString(imageUrl, baseURL: baseURL)
+        let resolvedThumb = thumbUrl.map { PlatingAssetSource.normalizedURLString($0, baseURL: baseURL) }
+        let resolvedPlain = plainImageUrl.map { PlatingAssetSource.normalizedURLString($0, baseURL: baseURL) }
+        let resolvedTexture = textureImageUrl.map { PlatingAssetSource.normalizedURLString($0, baseURL: baseURL) }
+        guard resolvedImage != imageUrl
+                || resolvedThumb != thumbUrl
+                || resolvedPlain != plainImageUrl
+                || resolvedTexture != textureImageUrl else {
+            return self
+        }
+        return VesselTemplate(
+            id: id,
+            name: name,
+            nameEn: nameEn,
+            imageUrl: resolvedImage,
+            width: width,
+            height: height,
+            hasAlpha: hasAlpha,
+            vesselType: vesselType,
+            shape: shape,
+            innerShape: innerShape,
+            material: material,
+            viewAngle: viewAngle,
+            primaryColor: primaryColor,
+            secondaryColors: secondaryColors,
+            innerColor: innerColor,
+            themePrimaryColor: themePrimaryColor,
+            style: style,
+            pattern: pattern,
+            visualComplexity: visualComplexity,
+            patternPlacement: patternPlacement,
+            thumbUrl: resolvedThumb,
+            plainImageUrl: resolvedPlain,
+            textureImageUrl: resolvedTexture,
+            sha256: sha256,
+            plainSha256: plainSha256,
+            textureSha256: textureSha256,
+            sortOrder: sortOrder,
+            isRetired: isRetired
+        )
+    }
+
+    struct BuiltinCatalog: Decodable, Sendable {
         let schemaVersion: Int
         let vessels: [VesselTemplate]
         let defaultArtwork: VesselTemplate
     }
 
     /// 打包目录损坏属于构建错误，禁止静默回退到不存在的旧盘子。
-    private static let catalog: Catalog = {
+    static let builtinCatalog: BuiltinCatalog = {
         guard let data = NSDataAsset(name: "VesselCatalog")?.data,
-              let catalog = try? JSONDecoder().decode(Catalog.self, from: data),
+              let catalog = try? JSONDecoder().decode(BuiltinCatalog.self, from: data),
               catalog.schemaVersion == 2, !catalog.vessels.isEmpty,
               Set(catalog.vessels.map(\.id)).count == catalog.vessels.count,
               catalog.vessels.allSatisfy({ $0.assetName != nil }) else {
@@ -60,21 +225,67 @@ struct VesselTemplate: Codable, Hashable, Identifiable, Sendable {
         return catalog
     }()
 
-    static var options: [VesselTemplate] { catalog.vessels }
+    static var options: [VesselTemplate] {
+        PlatingCatalogStore.shared.vessels
+    }
 
     /// 占位图仅提供展示主题，永不加入可选器皿。
-    static var defaultArtwork: VesselTemplate { catalog.defaultArtwork }
+    static var defaultArtwork: VesselTemplate {
+        PlatingCatalogStore.shared.defaultArtwork
+    }
+
+    static func resolve(id: String) -> VesselTemplate? {
+        PlatingCatalogStore.shared.resolveVessel(id: id)
+    }
+
+    static func retired(id: String, imageUrl: String) -> VesselTemplate {
+        VesselTemplate(
+            id: id,
+            name: id,
+            nameEn: id,
+            imageUrl: imageUrl,
+            isRetired: true
+        )
+    }
 
     static func defaultOption(in options: [VesselTemplate] = options) -> VesselTemplate {
-        options.first ?? Self.options[0]
+        options.first ?? Self.options.first ?? builtinCatalog.vessels[0]
     }
 
     var rawValue: String { id }
     var nameKey: String { "vessel." + id + ".name" }
+
     var assetName: String? {
-        guard imageUrl.hasPrefix("asset://") else { return nil }
-        let name = String(imageUrl.dropFirst("asset://".count))
-        return name.isEmpty ? nil : name
+        PlatingAssetSource.bundleAssetName(from: imageUrl)
+    }
+
+    var isRemote: Bool {
+        let trimmed = imageUrl.trimmingCharacters(in: .whitespacesAndNewlines)
+        return assetName == nil && (PlatingAssetSource.remoteURL(from: trimmed) != nil || trimmed.hasPrefix("/"))
+    }
+
+    var effectiveThumbUrl: String {
+        if let thumbUrl, !thumbUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return thumbUrl
+        }
+        return imageUrl
+    }
+
+    var fullImageCacheKey: String {
+        "\(id)|\(sha256 ?? "")|\(imageUrl)"
+    }
+
+    /// 内置器皿优先走 Localizable.xcstrings；云端器皿按当前语言回退 name / nameEn，避免展示原始 key。
+    func localizedDisplayName(locale: Locale = .current) -> String {
+        let sentinel = "__BITA_MISSING_VESSEL_KEY__"
+        let localized = Bundle.main.localizedString(forKey: nameKey, value: sentinel, table: nil)
+        if localized != sentinel {
+            return localized
+        }
+        if locale.language.languageCode?.identifier == "en" {
+            return nameEn.isEmpty ? name : nameEn
+        }
+        return name.isEmpty ? nameEn : name
     }
 }
 

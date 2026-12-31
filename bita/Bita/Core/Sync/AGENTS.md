@@ -4,6 +4,7 @@
 
 - MealAnalysisJobCoordinator.swift 同步手动分量编辑并刷新冲突快照。提交营养、语音修改和摆盘任务。计费拒绝保留食记同步。原图只用于营养分析。摆盘任务临时绑定前景。
 - MealSyncBridge.swift 按食记展示形态补齐上传。显式识别请求临时加入所需图片。保留同步合并基准。
+- PlatingCatalogSyncService.swift 在启动、切前台和打开选盘页时合并同步请求，200 保存目录，304 持久化变更的 ETag。
 - PlatingStateMapper.swift 双向映射食谱与食记摆盘。归一化图片坐标，将服务端矩形对角点展开为本地四角。
 - RecipeSyncBridge.swift 为唯一展示角色准备上传副本。确认时回填资产元数据与账号文件路径。
 - ServerMealMapper.swift 转换食记图片角色和分析任务的食谱冻结输入。
