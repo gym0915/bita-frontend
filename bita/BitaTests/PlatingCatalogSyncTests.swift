@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Foundation、Testing、UIKit、os 与 Bita 模块的动态摆盘目录、同步服务、双源图片加载器及离线合成器。
- * [OUTPUT]: 验证器皿权限、旧缓存刷新、单盘三图统一 vessels 契约解码、相对路径补全、双源合并、已下架盘子渲染、ETag 304/200 落盘节流与磁盘缓存加载。
+ * [OUTPUT]: 验证在架选盘与历史图片隔离、器皿权限、旧缓存刷新、单盘三图统一 vessels 契约解码、相对路径补全、双源合并、已下架盘子渲染、ETag 304/200 落盘节流与磁盘缓存加载。
  * [POS]: 动态摆盘目录同步阶段 3 单元测试套件。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -235,6 +235,31 @@ struct PlatingCatalogSyncTests {
         #expect(updatedBuiltin?.imageUrl == "https://cdn.example.com/override/002.png")
         #expect(updatedBuiltin?.plainImageUrl == "https://cdn.example.com/override/002_plain.png")
         #expect(PlatePickerCategory.options == [.vessel("plate")])
+    }
+
+    @MainActor
+    @Test("历史盘保留图片，选盘页打开和刷新时只预览在架盘")
+    func retiredPlateIsHistoryOnly() throws {
+        let id = "vessel_cloud_d45e0ea8"
+        let url = "https://example.com/retired.png"
+        let payload = RemotePlatingCatalogPayload(retiredUrls: [id: url])
+        let catalog = PlatingCatalogMerger.merge(builtin: .builtin, remote: payload)
+        let history = try #require(catalog.resolveVessel(id: id))
+        #expect(history.imageUrl == url)
+        #expect(history.isRetired)
+        let photo = PhotoCaptureResult(id: UUID(), originalData: Data(), workingImage: Data())
+        let initial = PlateSelection(template: history, angle: 15)
+        let picker = PlatePickerViewModel(photo: photo, initialSelection: initial)
+        #expect(picker.selection.template == PlateTemplate.options.first)
+        #expect(picker.selection.placement == initial.placement)
+        #expect(!picker.isSelectedPlatePremium)
+        let replacement = try #require(catalog.vessels.dropFirst().first)
+        picker.reconcileCatalogUpdate(options: [replacement])
+        #expect(picker.selection.template == replacement)
+        #expect(picker.selection.placement == initial.placement)
+        picker.reconcileCatalogUpdate(options: [])
+        #expect(picker.selection.template == PlateTemplate.defaultArtwork)
+        #expect(!picker.canConfirm)
     }
 
     @Test("缺少权限的缓存保留离线器皿，下次同步请求完整目录")
