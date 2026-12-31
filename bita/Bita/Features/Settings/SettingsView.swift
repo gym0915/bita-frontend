@@ -131,11 +131,20 @@ struct SettingsView: View {
                 SettingsMembershipCard(
                     name: authSession.user?.displayName,
                     subtitle: authSession.user?.accountSubtitle,
-                    subscriptions: subscriptions
+                    shortId: authSession.user?.shortId,
+                    subscriptions: subscriptions,
+                    onCopyShortId: {
+                        guard let shortId = authSession.user?.shortId else { return }
+                        UIPasteboard.general.string = shortId
+                        copyIDCount += 1
+                        syncToast = "已复制 ID"
+                        syncToastID += 1
+                    }
                 ) {
                     session.emitFeedback(.selection)
                     showsPaywall = true
                 }
+                .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: copyIDCount)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .listRowSeparator(.hidden)
