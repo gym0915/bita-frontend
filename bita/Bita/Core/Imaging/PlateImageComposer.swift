@@ -17,6 +17,12 @@ enum PlateCompositionError: Error, Equatable { case invalidImage, missingTemplat
 
 /// 合成、四边紧致透明裁切、模切贴纸烘焙与 PNG 编码均离开主 actor，盘沿旋转不会带动照片旋转。
 actor PlateImageComposer: PlateImageComposing {
+    private let maximumPlateSide: CGFloat?
+
+    init(maximumPlateSide: CGFloat? = nil) {
+        self.maximumPlateSide = maximumPlateSide
+    }
+
     nonisolated static func visibleFood(_ data: Data) -> UIImage? {
         guard let image = UIImage(data: data), let source = image.cgImage,
               StickerImageGeometry.contentBounds(in: source) != nil else { return nil }
@@ -82,8 +88,9 @@ actor PlateImageComposer: PlateImageComposing {
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             format.opaque = false
-            // 以素材像素尺寸合成，旋转只扩展透明画布，随后由模切管线统一四边紧致裁切与留白。
-            let side = plate.size.width * plate.scale
+            // 默认以素材像素尺寸合成，旋转只扩展透明画布，随后由模切管线统一四边紧致裁切与留白。
+            let nativeSide = plate.size.width * plate.scale
+            let side = min(nativeSide, maximumPlateSide ?? nativeSide)
             let canvas = ceil(side * PlateCompositionLayout.canvasScale(angle: selection.angle))
             let renderer = UIGraphicsImageRenderer(size: CGSize(width: canvas, height: canvas), format: format)
             let rect = CGRect(x: (canvas - side) / 2, y: (canvas - side) / 2, width: side, height: side)

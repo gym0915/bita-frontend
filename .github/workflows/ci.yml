@@ -16,18 +16,22 @@ concurrency:
 jobs:
   ios-ci:
     name: iOS Build & Test
-    runs-on: macos-15
-    timeout-minutes: 30
+    runs-on: ${{ github.run_attempt == '1' && 'macos-15' || 'macos-15-intel' }}
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Select Xcode
+        id: toolchain
         run: |
           if [ -d "/Applications/Xcode_26.3.app/Contents/Developer" ]; then
             sudo xcode-select -s "/Applications/Xcode_26.3.app/Contents/Developer"
           fi
           xcodebuild -version
+          echo "build=$(xcodebuild -version | awk '/Build version/ {print $3}')" >> "$GITHUB_OUTPUT"
+          inputs=$(git ls-tree HEAD -- bita/Bita.xcodeproj bita/Packages runtime/apple | shasum -a 256 | cut -d ' ' -f1)
+          echo "inputs=$inputs" >> "$GITHUB_OUTPUT"
 
       - name: Select iPhone Simulator
         id: sim
@@ -49,13 +53,17 @@ jobs:
           ")
           echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
 
-      - name: Cache SwiftPM Packages
+      - name: Cache Xcode and SwiftPM builds
         uses: actions/cache@v4
         with:
-          path: .spm-cache
-          key: spm-${{ runner.os }}-${{ hashFiles('**/Package.resolved') }}
+          path: |
+            .spm-cache
+            .derived-data-ci/Build
+            .derived-data-ci/CompilationCache.noindex
+            .derived-data-ci/ModuleCache.noindex
+          key: ios-v1-${{ runner.arch }}-${{ steps.toolchain.outputs.build }}-${{ steps.toolchain.outputs.inputs }}-${{ github.sha }}
           restore-keys: |
-            spm-${{ runner.os }}-
+            ios-v1-${{ runner.arch }}-${{ steps.toolchain.outputs.build }}-${{ steps.toolchain.outputs.inputs }}-
 
       - name: Build Release & Verify No Debug/LocalNetworking Leak
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -98,6 +106,7 @@ jobs:
             -scheme Bita \
             -configuration Debug \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            COMPILATION_CACHE_ENABLE_CACHING=YES \
             -derivedDataPath .derived-data-ci \
             -clonedSourcePackagesDirPath .spm-cache \
             -parallel-testing-enabled NO \

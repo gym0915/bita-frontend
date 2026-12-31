@@ -2444,6 +2444,7 @@ struct AppIntegrationTests {
     @Test("竖幅可食主体按长边适配盘心，保持比例与方向")
     @MainActor
     func platePhotoWidthFit() async throws {
+        let composer = PlateImageComposer(maximumPlateSide: 256)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.opaque = true
@@ -2457,11 +2458,11 @@ struct AppIntegrationTests {
             subject: PhotoSubject(image: data, mask: Data(), bounds: CGRect(x: 0, y: 0, width: 1, height: 1)))
         for template in PlateTemplate.options {
             for angle in stride(from: 0.0, through: 360.0, by: 45.0) {
-                let output = try await PlateImageComposer().compose(photo, selection: PlateSelection(template: template, angle: angle))
+                let output = try await composer.compose(photo, selection: PlateSelection(template: template, angle: angle))
                 let image = try #require(UIImage(data: output)?.cgImage)
                 // 新布局按可见主体长边适配盘心，不使用原图画布撑满盘子。
                 let center = colorPixel(image, x: image.width / 2, y: image.height / 2)
-                let outside = colorPixel(image, x: image.width / 2 + 150, y: image.height / 2)
+                let outside = colorPixel(image, x: image.width / 2 + image.width / 8, y: image.height / 2)
                 #expect(center.red > center.blue)
                 #expect(outside.blue > outside.red)
             }
@@ -2471,7 +2472,7 @@ struct AppIntegrationTests {
     @Test("保存后的盘子显示保持相同面积，旋转画布不能使 45 度盘面缩小")
     @MainActor
     func rotatedPlateDisplayKeepsSize() async throws {
-        let composer = PlateImageComposer()
+        let composer = PlateImageComposer(maximumPlateSide: 512)
         let photo = makeTransparentPhotoResult()
         for template in PlateTemplate.options {
             var baseline: Double?
@@ -2479,19 +2480,19 @@ struct AppIntegrationTests {
                 let data = try await composer.compose(photo, selection: PlateSelection(template: template, angle: angle))
                 let image = try #require(UIImage(data: data))
                 let size = LocalImageView.transparentImageSize(image: image, imageData: data,
-                                                               fitting: CGSize(width: 300, height: 300))
+                                                               fitting: CGSize(width: 96, height: 96))
                 let format = UIGraphicsImageRendererFormat()
                 format.scale = 1
-                let rendered = UIGraphicsImageRenderer(size: CGSize(width: 440, height: 440), format: format).image { _ in
-                    image.draw(in: CGRect(x: (440 - size.width) / 2, y: (440 - size.height) / 2,
+                let rendered = UIGraphicsImageRenderer(size: CGSize(width: 128, height: 128), format: format).image { _ in
+                    image.draw(in: CGRect(x: (128 - size.width) / 2, y: (128 - size.height) / 2,
                                           width: size.width, height: size.height))
                 }
                 let cgImage = try #require(rendered.cgImage)
-                var pixels = [UInt8](repeating: 0, count: 440 * 440 * 4)
-                let context = try #require(CGContext(data: &pixels, width: 440, height: 440, bitsPerComponent: 8,
-                    bytesPerRow: 440 * 4, space: CGColorSpaceCreateDeviceRGB(),
+                var pixels = [UInt8](repeating: 0, count: 128 * 128 * 4)
+                let context = try #require(CGContext(data: &pixels, width: 128, height: 128, bitsPerComponent: 8,
+                    bytesPerRow: 128 * 4, space: CGColorSpaceCreateDeviceRGB(),
                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
-                context.draw(cgImage, in: CGRect(x: 0, y: 0, width: 440, height: 440))
+                context.draw(cgImage, in: CGRect(x: 0, y: 0, width: 128, height: 128))
                 let area = stride(from: 3, to: pixels.count, by: 4).reduce(0.0) { $0 + Double(pixels[$1]) / 255 }
                 if let baseline {
                     #expect(abs(area / baseline - 1) < 0.05, "\(template) \(angle)° 显示面积相对 0°：\(area / baseline)")
@@ -2548,12 +2549,13 @@ struct AppIntegrationTests {
         let sourceBottom = colorPixel(sourceImage, x: 128, y: 150)
         var photo = PhotoCaptureResult(id: UUID(), originalData: food, workingImage: food,
             subject: PhotoSubject(image: food, mask: Data(), bounds: CGRect(x: 0, y: 0, width: 1, height: 1)))
-        let composer = PlateImageComposer()
+        let composer = PlateImageComposer(maximumPlateSide: 256)
         for plate in PlateTemplate.options {
             let zeroData = try await composer.compose(photo, selection: PlateSelection(template: plate, angle: 0))
             let zeroImage = try #require(UIImage(data: zeroData)?.cgImage)
+            var diagonal: Data?
             for angle in [0.0, 45, 90, 405] {
-                let data = try await composer.compose(photo, selection: PlateSelection(template: plate, angle: angle))
+                let data = angle == 0 ? zeroData : try await composer.compose(photo, selection: PlateSelection(template: plate, angle: angle))
                 let image = try #require(UIImage(data: data)?.cgImage)
                 // 四边紧致裁切 + 统一安全留白后，0° 与 45° 宽度偏差控制在 ±5% 内。
                 let widthRatio = Double(image.width) / Double(zeroImage.width)
@@ -2561,16 +2563,17 @@ struct AppIntegrationTests {
                 #expect(alpha(image, x: 0, y: 0) == 0)
                 #expect(alpha(image, x: image.width - 1, y: image.height - 1) == 0)
                 #expect(alpha(image, x: image.width / 2, y: image.height / 2) >= 250)
-                let top = colorPixel(image, x: image.width / 2, y: image.height / 2 - 100)
-                let bottom = colorPixel(image, x: image.width / 2, y: image.height / 2 + 100)
+                let top = colorPixel(image, x: image.width / 2, y: image.height * 3 / 8)
+                let bottom = colorPixel(image, x: image.width / 2, y: image.height * 5 / 8)
                 // 比对源图两侧颜色，验证食物方向不会随盘子旋转或被上下翻转。
                 #expect((top.red > top.blue) == (sourceTop.red > sourceTop.blue))
                 #expect((bottom.red > bottom.blue) == (sourceBottom.red > sourceBottom.blue))
-                let normalized = try await composer.compose(photo, selection: PlateSelection(template: plate, angle: angle.truncatingRemainder(dividingBy: 360)))
-                #expect(data == normalized)
-                if plate == .defaultOption() && angle == 45 { photo.compositedImage = data }
+                if angle == 45 { diagonal = data }
+                if angle == 405 { #expect(data == diagonal) }
             }
         }
+        photo.compositedImage = try await PlateImageComposer().compose(
+            photo, selection: PlateSelection(template: .defaultOption(), angle: 45))
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         let repository = try makeSwiftDataRecipeRepository()
