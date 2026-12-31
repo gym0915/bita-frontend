@@ -1,7 +1,7 @@
 /**
- * [INPUT]: 依赖 StickerImageGeometry、PhotoSubjectBuilder、CoreImage/ImageIO/UIKit、PlateSelection 几何常量与 DieCutStickerRenderer 模切渲染引擎。
+ * [INPUT]: 依赖 StickerImageGeometry、PhotoSubjectBuilder、CoreImage/ImageIO/UIKit、PlateSelection 几何常量、PlatingAssetImageLoader 双源加载器与 DieCutStickerRenderer 模切渲染引擎。
  * [OUTPUT]: 校验食物图可见范围。提供 PlateImageComposing 协议、PlateCompositionError 与 PlateImageComposer 离线合成器。
- * [POS]: 选盘合成出口，将器皿与食物合成后直接完成四边紧致裁切与 .dieCut 模切贴纸烘焙，供食谱与食记共享同一视觉资产。
+ * [POS]: 选盘合成出口，支持内置与云端/已下架器皿图合成并完成四边紧致裁切与 .dieCut 模切贴纸烘焙，供食谱与食记共享同一视觉资产。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import CoreImage
@@ -18,9 +18,11 @@ enum PlateCompositionError: Error, Equatable { case invalidImage, missingTemplat
 /// 合成、四边紧致透明裁切、模切贴纸烘焙与 PNG 编码均离开主 actor，盘沿旋转不会带动照片旋转。
 actor PlateImageComposer: PlateImageComposing {
     private let maximumPlateSide: CGFloat?
+    private let imageLoader: PlatingAssetImageLoader
 
-    init(maximumPlateSide: CGFloat? = nil) {
+    init(maximumPlateSide: CGFloat? = nil, imageLoader: PlatingAssetImageLoader = .shared) {
         self.maximumPlateSide = maximumPlateSide
+        self.imageLoader = imageLoader
     }
 
     nonisolated static func visibleFood(_ data: Data) -> UIImage? {
@@ -68,21 +70,19 @@ actor PlateImageComposer: PlateImageComposing {
         return UIImage(cgImage: square)
     }
 
-    func compose(_ photo: PhotoCaptureResult, selection: PlateSelection) throws -> Data {
+    func compose(_ photo: PhotoCaptureResult, selection: PlateSelection) async throws -> Data {
         try Task.checkCancellation()
         guard photo.isPlatable else {
             throw PlateCompositionError.invalidImage
         }
-        guard let asset = selection.template.assetName else {
+        guard let plate = await imageLoader.loadFullImage(for: selection.template) else {
             throw PlateCompositionError.missingTemplate
         }
+        try Task.checkCancellation()
         return try autoreleasepool {
             guard let food = photo.editableFoodImage.flatMap(UIImage.init(data:))
                     ?? photo.subject.flatMap(Self.croppedFood) else {
                 throw PlateCompositionError.invalidImage
-            }
-            guard let plate = UIImage(named: asset) else {
-                throw PlateCompositionError.missingTemplate
             }
 
             let format = UIGraphicsImageRendererFormat()

@@ -39,6 +39,7 @@ struct AppDependencies {
     let cookingListRepository: any CookingListRepository
     let recipeBackgroundActivity: any RecipeBackgroundActivityManaging
     let pushNotifications: PushNotificationCoordinator
+    let platingCatalogSync: PlatingCatalogSyncService
 
     var initialSection: AppSection {
 #if DEBUG
@@ -97,7 +98,8 @@ struct AppDependencies {
             recipeRepository: repositories.recipes,
             cookingListRepository: repositories.cookingList,
             recipeBackgroundActivity: base?.recipeBackgroundActivity ?? SystemRecipeBackgroundActivityManager(),
-            pushNotifications: base?.pushNotifications ?? PushNotificationCoordinator(api: session.client)
+            pushNotifications: base?.pushNotifications ?? PushNotificationCoordinator(api: session.client),
+            platingCatalogSync: base?.platingCatalogSync ?? PlatingCatalogSyncService(api: session.client, store: .shared)
         )
 #if DEBUG
         if let base {

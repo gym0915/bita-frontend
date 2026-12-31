@@ -3,7 +3,8 @@
 > L2 | Parent: [上级目录](../AGENTS.md)
 
 - BillingAPI.swift 定义订阅快照与计费错误，提交 Apple 交易，分发账号任务事件。
-- BackendAPIClient.swift 从 /me 同步短 ID，发送鉴权请求并报告任务事件。映射食记和任务错误，并保留分诊配额剩余名额。
+- BackendAPIClient.swift 从 /me 同步短 ID，发送鉴权请求与公开条件 GET（If-None-Match/304/ETag），报告任务事件并映射后端错误。
+- PlatingCatalogAPI.swift 封装 GET /api/v1/catalog/plating-assets 公开只读摆盘目录拉取契约。
 - MediaAPI.swift 定义媒体上传、核验、下载签名和删除接口。使用共享鉴权客户端批量签名。账号作用域通过适配器接收会话失效回调。
 - ObjectStorageTransferClient.swift 使用独立会话把文件传入或传出对象存储，返回脱敏的传输错误。
 - RecipeJobAPI.swift 定义分诊提交、候选确认、精确重试、盘面种子、任务菜名和进度契约。

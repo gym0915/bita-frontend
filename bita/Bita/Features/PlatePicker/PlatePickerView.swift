@@ -1,6 +1,6 @@
 /**
- * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、SubscriptionManager、AppStageTrayScaffold、AppAssetTrayPicker、AppMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
- * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效 + 会员餐盘保存门控）与 PlatingPreparationView（清透物理水面光学提取过渡页，保留旧版涟漪、液态流动与贴纸描光备选）。
+ * [INPUT]: 依赖通用布局 Token； 依赖 SwiftUI、PlatePickerViewModel、PlatingCatalogSyncService、PlatingAssetImageView、SubscriptionManager、AppStageTrayScaffold、AppAssetTrayPicker、AppMotion、BackgroundDissolve.metal 提取特效与 AppSession 触觉服务。
+ * [OUTPUT]: 提供 PlatePickerView（固定舞台 + 底部可滑托盘 + 装盘浮落动效 + 双源器皿渲染 + 会员餐盘保存门控）与 PlatingPreparationView（清透物理水面光学提取过渡页，保留旧版涟漪、液态流动与贴纸描光备选）。
  * [POS]: 食谱详情与食记详情共用的纯器皿选盘与食物提取界面。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -41,8 +41,10 @@ struct PlatePickerView: View {
     @State private var swapGeneration: UInt64 = 0
     @State private var settleTask: Task<Void, Never>?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @Environment(AppSession.self) private var session: AppSession?
     @Environment(SubscriptionManager.self) private var subscriptions: SubscriptionManager?
+    @Environment(PlatingCatalogSyncService.self) private var catalogSync: PlatingCatalogSyncService?
 
     init(photo: PhotoCaptureResult, foodImage: UIImage?, dishName: String?, foodIsInFlight: Bool, onFoodFrameChange: @escaping (CGRect) -> Void, onBack: @escaping () -> Void,
          initialSelection: PlateSelection = PlateSelection(), isEditingSavedPlate: Bool = false,
@@ -78,7 +80,20 @@ struct PlatePickerView: View {
         .allowsHitTesting(!foodIsInFlight)
         .background(AppPaperTextureBackground())
         .foregroundStyle(AppColor.textPrimary)
-        .task { await viewModel.warmUpPlatePaperSilhouettes() }
+        .task {
+            async let syncTask: Void = {
+                _ = await catalogSync?.syncIfNeeded(trigger: .platePicker)
+            }()
+            async let warmUpTask: Void = viewModel.warmUpPlatePaperSilhouettes()
+            _ = await (syncTask, warmUpTask)
+        }
+        .task(id: viewModel.selection.template.fullImageCacheKey) {
+            await viewModel.ensurePlateImageLoaded(for: viewModel.selection.template)
+        }
+        .onChange(of: PlatingCatalogStore.shared.revision) { _, _ in
+            viewModel.reconcileCatalogUpdate()
+            Task { await viewModel.warmUpPlatePaperSilhouettes() }
+        }
         .onDisappear {
             confirmationTask?.cancel()
             settleTask?.cancel()
@@ -127,7 +142,7 @@ struct PlatePickerView: View {
 
                 VStack(spacing: AppSpacing.xxSmall) {
                     HStack(spacing: AppSpacing.xSmall) {
-                        Text(selectionTitle)
+                        Text(verbatim: selectionTitle)
                             .appTypography(.title)
                             .id(viewModel.selection.template.id)
                             .transition(.opacity)
@@ -203,7 +218,7 @@ struct PlatePickerView: View {
             : PlateCompositionLayout.foodShadowOffsetRatio)
 
         return ZStack {
-            if let asset = viewModel.selection.template.assetName, let food = viewModel.foodImage {
+            if let food = viewModel.foodImage {
                 // 模切白纸轮廓与盘子同步旋转，外层固定垂直朝下厚底影；换盘时按方向轻旋滑换。
                 ZStack {
                     if let paper = viewModel.paperSilhouette(for: viewModel.selection.template) {
@@ -212,8 +227,13 @@ struct PlatePickerView: View {
                             .frame(width: size, height: size)
                             .allowsHitTesting(false)
                     }
-                    Image(asset).resizable().scaledToFit()
-                        .frame(width: side, height: side)
+                    if let plateImage = viewModel.plateImage(for: viewModel.selection.template) {
+                        Image(uiImage: plateImage).resizable().scaledToFit()
+                            .frame(width: side, height: side)
+                    } else {
+                        AppImageLoadingSkeleton(isRound: true)
+                            .frame(width: side, height: side)
+                    }
                 }
                 .frame(width: size, height: size)
                 .rotationEffect(.degrees(viewModel.selection.angle))
@@ -329,7 +349,7 @@ struct PlatePickerView: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("platePicker.preview")
-        .accessibilityValue(Text(selectionTitle))
+        .accessibilityValue(Text(verbatim: selectionTitle))
         .accessibilityIdentifier("plate-picker-preview")
         .overlay(alignment: .bottomTrailing) {
             AppButton(background: .glass, size: .icon, fillsWidth: false) {
@@ -436,7 +456,7 @@ struct PlatePickerView: View {
                 categoriesAccessibilityID: "plate-picker-categories",
                 itemAccessibilityPrefix: "plate-picker-option-",
                 itemsAccessibilityID: "plate-picker-grid",
-                itemAccessibilityLabel: { Text(LocalizedStringKey($0.nameKey)) },
+                itemAccessibilityLabel: { Text(verbatim: $0.localizedDisplayName(locale: locale)) },
                 onSelectCategory: { category in
                     guard category != viewModel.category else { return }
                     session?.emitFeedback(.selection)
@@ -452,14 +472,10 @@ struct PlatePickerView: View {
                 },
                 itemContent: { template, _ in
                     ZStack(alignment: .topTrailing) {
-                        if let asset = template.assetName {
-                            Image(asset)
-                                .resizable()
-                                .scaledToFit()
-                                .appShadow(.imageSoft)
-                                .padding(AppSpacing.xSmall)
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        }
+                        PlatingAssetImageView(template: template, variant: .thumb)
+                            .appShadow(.imageSoft)
+                            .padding(AppSpacing.xSmall)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                         if showsPremiumBadge(for: template) {
                             Text("Pro")
@@ -489,8 +505,8 @@ struct PlatePickerView: View {
         }
     }
 
-    private var selectionTitle: LocalizedStringKey {
-        LocalizedStringKey(viewModel.selection.template.nameKey)
+    private var selectionTitle: String {
+        viewModel.selection.template.localizedDisplayName(locale: locale)
     }
 
     private func categoryTitle(_ category: PlatePickerCategory) -> Text {
