@@ -3,7 +3,7 @@
 > L2 | Parent: [项目规范](../../AGENTS.md)
 
 - MealMultiCaptureCutoutTests.swift 验证连拍上限变化、草稿保留与并发抠图。
-- BillingTests.swift 验证本地订阅商品、服务端快照、账号隔离和配额提示。
+- BillingTests.swift 验证本地订阅商品、服务端快照、试用转免费后的活动券余额、账号隔离和配额提示。
 - CurrentRecipeFixtures.swift 创建食谱模型测试数据。
 - CurrentRecipeModelTests.swift 检查食谱映射、盘面载荷、媒体摆盘协议与远端清空。
 - SyncMergeBlocksTests.swift 验证跨块合并、同块优先级、营养只读和队列基准。

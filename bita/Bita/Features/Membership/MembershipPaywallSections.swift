@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、StoreKit、SubscriptionManager、MembershipSupport 与 Core/DesignSystem 令牌及组件。
  * [OUTPUT]: 提供 MembershipQuotaProgressBar、MembershipHeroCard、MembershipPlanCard、MembershipBenefitsCard 与 MembershipTrustBaselineCard。
- * [POS]: 会员页与设置页共用的展示子模块，统一胡桃金标卡片、额度进度条、方案选择卡与数据永不锁死声明。
+ * [POS]: 会员页与设置页共用的展示子模块，统一胡桃金标卡片、额度进度条、试用额度和方案选择卡与数据永不锁死声明。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import StoreKit
@@ -132,17 +132,17 @@ struct MembershipPlanCard: View {
     let plan: SubscriptionManager.Plan
     let product: Product
     let trialEligible: Bool
+    let trialQuota: Int?
     let isSelected: Bool
     let isDisabled: Bool
     let action: () -> Void
 
     var body: some View {
-        let introOffer = plan == .yearly
-            ? MembershipFormatting.freeTrialOffer(for: product, eligible: trialEligible)
-            : nil
+        let introOffer = MembershipFormatting.freeTrialOffer(for: product, eligible: trialEligible)
         let cyclePrice = MembershipFormatting.formattedPriceWithCycle(for: product)
+        let trialDetail = trialQuota.map { "（含 \($0) 次 AI 额度）" } ?? ""
         let subtitle: String = if let introOffer {
-            "\(MembershipFormatting.periodDescription(introOffer.period))免费试用，随后 \(cyclePrice)"
+            "\(MembershipFormatting.periodDescription(introOffer.period))免费试用\(trialDetail)，随后 \(cyclePrice)"
         } else if plan == .yearly {
             "按年自动续订，随时可在系统设置取消"
         } else {
@@ -280,10 +280,7 @@ struct MembershipBenefitsCard: View {
                 return "畅享高额度 AI 食谱整理、食记拍照识图，以及不限次语音分量调整"
             }
             let base = entitlements.limits.monthlyAiQuota
-            let bonus = entitlements.limits.firstMonthBonusQuota
-            let currentNote = bonus > 0
-                ? "当前方案每月 \(base) 次（首月另赠 \(bonus) 次）"
-                : "当前方案每月 \(base) 次"
+            let currentNote = "当前方案每月 \(base) 次"
             return "\(currentNote)；升级 Pro 享更高月度 AI 额度与不限次语音调整"
         }
         return "畅享高额度 AI 食谱整理、拍照识图与不限次语音分量调整"

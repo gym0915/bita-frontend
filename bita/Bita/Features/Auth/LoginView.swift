@@ -12,6 +12,7 @@ struct LoginView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var apple = AppleSignInCoordinator()
     @State private var isRecheckingNetwork = false
+    @State private var presentedLegalDocument: LegalDocumentKind?
 
     var body: some View {
         GeometryReader { geometry in
@@ -48,10 +49,23 @@ struct LoginView: View {
                     DevLoginView(session: session)
 #endif
                     Spacer(minLength: AppSpacing.large)
-                    Text("登录即表示你同意《用户协议》和《隐私政策》")
-                        .appTypography(.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-                        .multilineTextAlignment(.center)
+                    HStack(spacing: 0) {
+                        Text("登录即表示你同意")
+                        Button("《用户协议》") {
+                            presentedLegalDocument = .terms
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(AppColor.textPrimary)
+                        Text("和")
+                        Button("《隐私政策》") {
+                            presentedLegalDocument = .privacy
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(AppColor.textPrimary)
+                    }
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.textSecondary)
+                    .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: 400)
                 .padding(AppSpacing.large)
@@ -61,6 +75,9 @@ struct LoginView: View {
         }
         .background(AppColor.surfaceCanvas.ignoresSafeArea())
         .authTakeoverAlert(session)
+        .sheet(item: $presentedLegalDocument) { kind in
+            LegalDocumentSheet(kind: kind)
+        }
     }
 
     private var offlineCard: some View {

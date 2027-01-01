@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 使用内存会话、测试传输和独立偏好存储。
- * [OUTPUT]: 验证订阅接口、离线权益、配额提示和账号隔离。
+ * [OUTPUT]: 验证订阅接口、基础与活动券余额、离线权益、配额提示和账号隔离。
  * [POS]: 覆盖服务端快照驱动的会员状态。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -30,12 +30,21 @@ struct BillingTests {
             } else {
                 if request.httpMethod == "POST" {
                     #expect(url.path == "/api/v1/billing/apple/transactions")
-                    let body = try JSONDecoder().decode([String: String].self, from: #require(request.httpBody))
+                    struct Delivery: Decodable {
+                        let signedTransactionInfo: String
+                        let restore: Bool?
+                    }
+                    let body = try JSONDecoder().decode(Delivery.self, from: #require(request.httpBody))
                     if let transactions {
-                        let jws = try #require(body["signedTransactionInfo"])
+                        let jws = body.signedTransactionInfo
                         try await transactions.submit(jws)
                     } else {
-                        #expect(body == ["signedTransactionInfo": "fixture"])
+                        if body.signedTransactionInfo == "restore-fixture" {
+                            #expect(body.restore == true)
+                        } else {
+                            #expect(body.signedTransactionInfo == "fixture")
+                            #expect(body.restore == nil)
+                        }
                     }
                 } else { #expect(url.path == "/api/v1/entitlements") }
                 json = """
@@ -75,6 +84,7 @@ struct BillingTests {
         #expect(cached.isStale && cached.usage?.remaining == 31)
         #expect(SubscriptionManager(userId: "b", client: api, defaults: defaults).usage == nil)
         let rights = try await api.syncTransaction("fixture", for: "a")
+        _ = try await api.syncTransaction("restore-fixture", for: "a", restore: true)
         #expect(rights.appAccountToken != nil)
         await #expect(throws: BackendAPIError.noSession) { try await api.syncTransaction("fixture", for: "b") }
         manager.close()
@@ -132,6 +142,26 @@ struct BillingTests {
         #expect(await server.attempts == 2)
         for await result in Transaction.unfinished {
             #expect(result.unsafePayloadValue.id != transaction.id)
+        }
+    }
+
+    @Test func trialExpiryKeepsVoucherBalance() throws {
+        for trial in [true, false] {
+            let data = Data("""
+            {"tier":"\(trial ? "pro" : "free")","isTrial":\(trial),"freeAiEnabled":true,
+             "periodKey":"2027-01","used":\(trial ? 77 : 7),"reserved":0,
+             "remaining":\(trial ? 8 : 28),"limit":\(trial ? 85 : 35),"baseLimit":\(trial ? 70 : 20),
+             "bonusLimit":15,"baseRemaining":\(trial ? 0 : 20),"bonusRemaining":8,
+             "resetsAt":"2027-01-15T06:20:00Z","activeRecipeJobs":0,"maxActiveRecipeJobs":1,"mealEditDailyUsed":0}
+            """.utf8)
+            let usage = try BackendAPIClient.responseDecoder().decode(UsageSnapshot.self, from: data)
+            #expect(usage.baseRemaining == (trial ? 0 : 20))
+            #expect(usage.bonusRemaining == 8)
+            #expect(usage.remaining == (trial ? 8 : 28))
+            let caption = MembershipFormatting.quotaCaption(usage, graceUntil: nil)
+            #expect(caption.contains("活动券 8 次"))
+            #expect(caption.contains(trial ? "试用结束" : "免费额度重置"))
+            #expect(caption.contains("14:20"))
         }
     }
 

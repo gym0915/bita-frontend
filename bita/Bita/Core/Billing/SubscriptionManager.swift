@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖账号鉴权客户端、StoreKit 2 和账号快照缓存。
  * [OUTPUT]: 提供订阅、用量、购买和恢复状态。
- * [POS]: 每个登录账号持有一个实例。交易由服务端确认后完成。
+ * [POS]: 每个登录账号持有一个实例。主动恢复由服务端验证历史交易归属。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Foundation
@@ -21,6 +21,7 @@ final class SubscriptionManager {
     enum Catalog: Equatable { case idle, loading, loaded, failed }
     private struct Delivery: Hashable {
         let id: UInt64
+        let restore: Bool
         let revokedAt: Date?
         let expiresAt: Date?
     }
@@ -241,7 +242,7 @@ final class SubscriptionManager {
                 guard !closed else { return }
                 guard Plan(rawValue: result.unsafePayloadValue.productID) != nil else { continue }
                 do {
-                    try await submit(result)
+                    try await submit(result, restore: true)
                     found = true
                 } catch { failure = error }
             }
@@ -270,18 +271,18 @@ final class SubscriptionManager {
         }
     }
 
-    private func submit(_ result: VerificationResult<Transaction>) async throws {
+    private func submit(_ result: VerificationResult<Transaction>, restore: Bool = false) async throws {
         guard !closed, case .verified(let transaction) = result,
               Plan(rawValue: transaction.productID) != nil else { throw BackendAPIError.invalidResponse }
-        if let owner = transaction.appAccountToken, let current = entitlements?.appAccountToken, owner != current {
+        if !restore, let owner = transaction.appAccountToken, let current = entitlements?.appAccountToken, owner != current {
             throw BackendAPIError.billing(.otherAccount)
         }
         let jws = result.jwsRepresentation
-        let key = Delivery(id: transaction.id, revokedAt: transaction.revocationDate, expiresAt: transaction.expirationDate)
+        let key = Delivery(id: transaction.id, restore: restore, revokedAt: transaction.revocationDate, expiresAt: transaction.expirationDate)
         if let existing = submissions[key] { return try await existing.value }
         let task = Task<Void, Error> {
             guard !closed else { throw CancellationError() }
-            let snapshot = try await client.syncTransaction(jws, for: userId)
+            let snapshot = try await client.syncTransaction(jws, for: userId, restore: restore)
             guard !closed else { throw CancellationError() }
             revision += 1
             isRefreshing = false
