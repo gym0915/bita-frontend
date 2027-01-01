@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、SubscriptionManager、MembershipSupport、AppSettingsRow 与 Core/DesignSystem 令牌。
  * [OUTPUT]: 提供 SettingsMembershipCard 与 SettingsMembershipSection。
- * [POS]: 设置页专属的会员卡与「会员与 AI 额度」分组组件，动态绑定服务端 EntitlementSnapshot 与 UsageSnapshot。
+ * [POS]: 设置页专属的会员卡与「会员与 AI 额度」分组组件，按服务端快照展示基础余额、活动券与周期时间。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import SwiftUI
@@ -196,6 +196,7 @@ struct SettingsMembershipSection: View {
     let subscriptions: SubscriptionManager
     let onOpenPaywall: () -> Void
     let onManageSubscriptions: () -> Void
+    var onOpenLegal: ((LegalDocumentKind) -> Void)? = nil
 
     var body: some View {
         Section {
@@ -229,10 +230,6 @@ struct SettingsMembershipSection: View {
                 AppSettingsRow(icon: .starFour, title: "会员权益详情", action: onOpenPaywall)
                     .accessibilityIdentifier("settings-membership-details")
                     .listRowBackground(AppColor.surfaceCanvas)
-
-                AppSettingsRow(icon: .settings, title: "管理订阅", action: onManageSubscriptions)
-                    .accessibilityIdentifier("settings-manage-subscriptions")
-                    .listRowBackground(AppColor.surfaceCanvas)
             } else {
                 AppSettingsRow(icon: .starFour, title: "升级食不食 Pro", action: onOpenPaywall)
                     .accessibilityIdentifier("settings-upgrade-pro")
@@ -248,12 +245,18 @@ struct SettingsMembershipSection: View {
                     .appTypography(.caption)
                     .foregroundStyle(AppColor.textMuted)
                 HStack(spacing: AppSpacing.small) {
-                    Link("用户协议", destination: MembershipLegalLinks.termsURL)
+                    Button("用户协议") {
+                        onOpenLegal?(.terms)
+                    }
+                    .buttonStyle(.plain)
                     Text("·").foregroundStyle(AppColor.textMuted)
-                    Link("隐私政策", destination: MembershipLegalLinks.privacyURL)
+                    Button("隐私政策") {
+                        onOpenLegal?(.privacy)
+                    }
+                    .buttonStyle(.plain)
                 }
                 .appTypography(.caption)
-                .tint(AppColor.textSecondary)
+                .foregroundStyle(AppColor.textSecondary)
             }
             .padding(.top, AppSpacing.xxSmall)
         }
@@ -308,7 +311,7 @@ struct SettingsMembershipSection: View {
 
             VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                 HStack(alignment: .firstTextBaseline) {
-                    Text(verbatim: usage.isTrial ? "试用期剩余 AI 额度" : "本月剩余 AI 额度")
+                    Text(verbatim: "可用 AI 次数")
                         .appTypography(.controlLabel)
                         .foregroundStyle(AppColor.textPrimary)
                     Spacer()
@@ -321,17 +324,12 @@ struct SettingsMembershipSection: View {
 
                 progressBar
 
-                HStack(spacing: AppSpacing.xSmall) {
-                    Text(verbatim: "将于 \(MembershipFormatting.resetDate(usage.resetsAt)) 重置")
-                        .appTypography(.caption)
-                        .foregroundStyle(AppColor.textSecondary)
-
-                    if usage.bonusLimit > 0 {
-                        Text(verbatim: "· 含首月加成 +\(usage.bonusLimit)")
-                            .appTypography(.caption)
-                            .foregroundStyle(AppColor.brandPrimary)
-                    }
-                }
+                Text(verbatim: MembershipFormatting.quotaCaption(
+                        usage,
+                        graceUntil: entitlements?.status == "grace_period" ? entitlements?.gracePeriodExpiresAt : nil
+                    ))
+                    .appTypography(.caption)
+                    .foregroundStyle(AppColor.textSecondary)
 
                 if usage.activeRecipeJobs > 0 {
                     Text(verbatim: "当前有 \(usage.activeRecipeJobs) 道食谱正在整理中")

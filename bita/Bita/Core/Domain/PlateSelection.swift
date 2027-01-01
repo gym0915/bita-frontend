@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Foundation、CoreGraphics、UIKit 与 PlatingCatalog 动态目录存储。
- * [OUTPUT]: 提供器皿模板、选盘分类、选择状态与合成布局常量。
+ * [OUTPUT]: 提供含可选 Pro 标记的器皿模板、选盘分类、选择状态与合成布局常量。
  * [POS]: 选盘数据模型，供选盘视图、状态中心与图片合成器共用。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -50,6 +50,7 @@ struct VesselTemplate: Codable, Hashable, Identifiable, Sendable {
     let plainSha256: String?
     let textureSha256: String?
     let sortOrder: Int?
+    let isPro: Bool?
     let isRetired: Bool
 
     init(
@@ -80,6 +81,7 @@ struct VesselTemplate: Codable, Hashable, Identifiable, Sendable {
         plainSha256: String? = nil,
         textureSha256: String? = nil,
         sortOrder: Int? = nil,
+        isPro: Bool? = nil,
         isRetired: Bool = false
     ) {
         self.id = id
@@ -109,6 +111,7 @@ struct VesselTemplate: Codable, Hashable, Identifiable, Sendable {
         self.plainSha256 = plainSha256
         self.textureSha256 = textureSha256
         self.sortOrder = sortOrder
+        self.isPro = isPro
         self.isRetired = isRetired
     }
 
@@ -118,7 +121,7 @@ struct VesselTemplate: Codable, Hashable, Identifiable, Sendable {
         case primaryColor, secondaryColors, innerColor, themePrimaryColor
         case style, pattern, visualComplexity, patternPlacement
         case thumbUrl, plainImageUrl, textureImageUrl
-        case sha256, plainSha256, textureSha256, sortOrder, isRetired
+        case sha256, plainSha256, textureSha256, sortOrder, isPro, isRetired
     }
 
     init(from decoder: Decoder) throws {
@@ -154,6 +157,7 @@ struct VesselTemplate: Codable, Hashable, Identifiable, Sendable {
         plainSha256 = Self.trimmedOptional(try container.decodeIfPresent(String.self, forKey: .plainSha256))
         textureSha256 = Self.trimmedOptional(try container.decodeIfPresent(String.self, forKey: .textureSha256))
         sortOrder = try container.decodeIfPresent(Int.self, forKey: .sortOrder)
+        isPro = try container.decodeIfPresent(Bool.self, forKey: .isPro)
         isRetired = try container.decodeIfPresent(Bool.self, forKey: .isRetired) ?? false
     }
 
@@ -203,6 +207,7 @@ struct VesselTemplate: Codable, Hashable, Identifiable, Sendable {
             plainSha256: plainSha256,
             textureSha256: textureSha256,
             sortOrder: sortOrder,
+            isPro: isPro,
             isRetired: isRetired
         )
     }

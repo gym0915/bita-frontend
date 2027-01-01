@@ -1,11 +1,10 @@
 /**
- * [INPUT]: 依赖 SwiftUI、UIKit 剪贴板、StoreKit、设置行、认证、同步协调器、SubscriptionManager 与 MembershipPaywallView。
+ * [INPUT]: 依赖 SwiftUI、UIKit 剪贴板、OpenURLAction、设置行、认证、同步协调器、SubscriptionManager 与 MembershipPaywallView。
  * [OUTPUT]: 提供 SettingsView 和 SettingsViewModel。
- * [POS]: 会员卡与会员额度分组实时展示账号订阅档位、AI 剩余额度、宽限期提醒与系统管理订阅入口。账号区提供短 ID 复制、退出与注销入口，汇总记录与图片的同步状态。Debug 开发区显示游标、队列、冲突和会话校验。
+ * [POS]: 会员卡与会员额度分组实时展示账号订阅档位、AI 剩余额度、宽限期提醒。账号区提供短 ID 复制、Apple 订阅管理、退出与注销入口，汇总记录与图片的同步状态。Debug 开发区显示游标、队列、冲突和会话校验。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import Observation
-import StoreKit
 import SwiftUI
 import UIKit
 
@@ -103,7 +102,8 @@ struct SettingsView: View {
     @State private var syncToastID = 0
     @State private var showsDeletion = false
     @State private var showsPaywall = false
-    @State private var showsManageSubscriptions = false
+    private let subscriptionURL = URL(string: "https://apps.apple.com/account/subscriptions")!
+    @State private var presentedLegalDocument: LegalDocumentKind?
     @State private var logoutCount = 0
     @State private var confirmsLogout = false
     @Environment(AppSession.self) private var session
@@ -158,7 +158,10 @@ struct SettingsView: View {
                         showsPaywall = true
                     },
                     onManageSubscriptions: {
-                        showsManageSubscriptions = true
+                        openURL(subscriptionURL)
+                    },
+                    onOpenLegal: { kind in
+                        presentedLegalDocument = kind
                     }
                 )
             }
@@ -202,9 +205,9 @@ struct SettingsView: View {
             Section {
                 informationRow(.support, title: "settings.support.title")
                     .listRowBackground(AppColor.surfaceCanvas)
-                legalLinkRow(.privacy, title: "settings.privacy.title", url: MembershipLegalLinks.privacyURL)
+                legalLinkRow(.privacy, title: "settings.privacy.title", kind: .privacy)
                     .listRowBackground(AppColor.surfaceCanvas)
-                legalLinkRow(.legal, title: "settings.legal.title", url: MembershipLegalLinks.termsURL)
+                legalLinkRow(.legal, title: "settings.legal.title", kind: .terms)
                     .listRowBackground(AppColor.surfaceCanvas)
             } header: {
                 settingsSectionTitle("关于")
@@ -234,6 +237,12 @@ struct SettingsView: View {
                         .sensoryFeedback(.impact(weight: .light, intensity: 0.7), trigger: copyIDCount)
                         .listRowBackground(AppColor.surfaceCanvas)
                     }
+                    AppSettingsRow(icon: .settings, title: "管理 Apple 订阅") {
+                        openURL(subscriptionURL)
+                    }
+                    .accessibilityIdentifier("settings-manage-subscriptions")
+                    .listRowBackground(AppColor.surfaceCanvas)
+
                     AppSettingsRow(icon: .settings, title: "auth.logout.action") {
                         logoutCount = authSession.pendingChangesCounter(user.userId)
                         confirmsLogout = true
@@ -318,7 +327,9 @@ struct SettingsView: View {
                     .environment(subscriptions)
             }
         }
-        .manageSubscriptionsSheet(isPresented: $showsManageSubscriptions)
+        .sheet(item: $presentedLegalDocument) { kind in
+            LegalDocumentSheet(kind: kind)
+        }
         .membershipPromptHost(isSuppressed: showsPaywall)
         .accessibilityIdentifier("settings-screen")
     }
@@ -466,8 +477,10 @@ struct SettingsView: View {
         .contentShape(Rectangle())
     }
 
-    private func legalLinkRow(_ icon: AppIcon, title: LocalizedStringKey, url: URL) -> some View {
-        Link(destination: url) {
+    private func legalLinkRow(_ icon: AppIcon, title: LocalizedStringKey, kind: LegalDocumentKind) -> some View {
+        Button {
+            presentedLegalDocument = kind
+        } label: {
             HStack(spacing: AppSpacing.small) {
                 AppIconView(icon: icon, size: AppIconSize.regular, isDecorative: true)
                     .frame(width: 32, height: 32)
@@ -482,6 +495,7 @@ struct SettingsView: View {
             .frame(minHeight: AppTouchTarget.minimum)
             .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 }
 

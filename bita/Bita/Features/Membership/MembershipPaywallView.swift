@@ -1,7 +1,7 @@
 /**
  * [INPUT]: 依赖 SwiftUI、StoreKit、SubscriptionManager、MembershipSupport、MembershipPaywallSections、AppSession 与 Core/DesignSystem 令牌及组件。
  * [OUTPUT]: 提供 MembershipPaywallView，覆盖加载、离线、未订阅、购买/验签中、取消、待审批、同步失败重试、试用中、正式已订阅与宽限期全状态。
- * [POS]: 会员订阅与权益展示页，由设置页与全场景转化提示弹出；所有价格、试用周期与额度均实时读取 StoreKit 与服务端快照。
+ * [POS]: 会员订阅与权益展示页，由设置页与全场景转化提示弹出；所有价格、试用周期、基础额度与活动券余额均实时读取 StoreKit 与服务端快照。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
 import StoreKit
@@ -18,6 +18,7 @@ struct MembershipPaywallView: View {
     @State private var openedWhilePro = false
     @State private var didCaptureInitialTier = false
     @State private var showsManageSubscriptions = false
+    @State private var presentedLegalDocument: LegalDocumentKind?
 
     var body: some View {
         @Bindable var boundSubscriptions = subscriptions
@@ -89,6 +90,9 @@ struct MembershipPaywallView: View {
             }
             .interactiveDismissDisabled(subscriptions.operation.isBusy)
             .manageSubscriptionsSheet(isPresented: $showsManageSubscriptions)
+            .sheet(item: $presentedLegalDocument) { kind in
+                LegalDocumentSheet(kind: kind)
+            }
             .onAppear {
                 if !didCaptureInitialTier {
                     didCaptureInitialTier = true
@@ -263,7 +267,7 @@ struct MembershipPaywallView: View {
 
                     VStack(alignment: .leading, spacing: AppSpacing.xSmall) {
                         HStack {
-                            Text(verbatim: isTrialActive ? "试用期剩余体验额度" : "本月剩余 AI 额度")
+                            Text(verbatim: "可用 AI 次数")
                                 .appTypography(.controlLabel)
                                 .foregroundStyle(AppColor.textPrimary)
                             Spacer()
@@ -275,9 +279,12 @@ struct MembershipPaywallView: View {
 
                         progressBar
 
-                        Text(verbatim: "额度将于 \(MembershipFormatting.resetDate(usage.resetsAt)) 重置")
+                        Text(verbatim: MembershipFormatting.quotaCaption(
+                                usage,
+                                graceUntil: entitlements?.status == "grace_period" ? entitlements?.gracePeriodExpiresAt : nil
+                            ))
                             .appTypography(.caption)
-                            .foregroundStyle(AppColor.textMuted)
+                            .foregroundStyle(AppColor.textSecondary)
                     }
                 }
             }
@@ -335,6 +342,7 @@ struct MembershipPaywallView: View {
                                 plan: plan,
                                 product: product,
                                 trialEligible: subscriptions.trialEligible,
+                                trialQuota: entitlements?.limits.trialAiQuota,
                                 isSelected: selectedPlan.wrappedValue == plan,
                                 isDisabled: subscriptions.operation.isBusy
                             ) {
@@ -541,22 +549,28 @@ struct MembershipPaywallView: View {
                     legalSeparator
                 }
 
-                Link(destination: MembershipLegalLinks.termsURL) {
+                Button {
+                    presentedLegalDocument = .terms
+                } label: {
                     Text("用户协议")
                         .appTypography(.caption, lineSpacing: 0)
                         .foregroundStyle(AppColor.textSecondary)
                         .frame(minHeight: 32)
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("membership-terms-link")
 
                 legalSeparator
 
-                Link(destination: MembershipLegalLinks.privacyURL) {
+                Button {
+                    presentedLegalDocument = .privacy
+                } label: {
                     Text("隐私政策")
                         .appTypography(.caption, lineSpacing: 0)
                         .foregroundStyle(AppColor.textSecondary)
                         .frame(minHeight: 32)
                 }
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("membership-privacy-link")
             }
         }

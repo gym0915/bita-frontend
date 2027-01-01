@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 StoreKit 续费状态、Apple 重认证、会话协调器和设计系统。
- * [OUTPUT]: 提供账号副标题、注销说明与清理结果页。
+ * [OUTPUT]: 提供账号副标题、活动券失效和订阅恢复说明与清理结果页。
  * [POS]: 设置页负责确认，应用根视图在账号目录关闭后接管结果。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -74,7 +74,7 @@ struct AccountDeletionView: View {
                     detail("再次登录会创建新账号", "使用同一个 Apple 账号登录，也无法找回原来的内容。")
                 }
                 subscription
-                confirmation("我已了解，注销后所有数据都无法恢复", value: $understood)
+                confirmation("我已了解，注销后个人内容和活动券无法恢复", value: $understood)
             }
             .padding(AppSpacing.large)
         }
@@ -124,6 +124,9 @@ struct AccountDeletionView: View {
             detail("注销不会取消 Apple 订阅", renewal == .unknown
                    ? "暂时无法确认续费状态。请前往 Apple 查看并按需取消订阅。"
                    : "如果已开通自动续费，请在 Apple 订阅中手动取消，以免继续扣费。")
+            Text("未使用的活动券将失效。重新登录后，可通过「恢复购买」找回有效订阅的当期剩余额度。")
+                .appTypography(.callout)
+                .foregroundStyle(AppColor.textSecondary)
             Link(destination: URL(string: "https://apps.apple.com/account/subscriptions")!) {
                 HStack {
                     Text("管理 Apple 订阅").appTypography(.controlLabel)

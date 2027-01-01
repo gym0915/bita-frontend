@@ -127,7 +127,7 @@ final class AppFlowUITests: XCTestCase {
         screenshot.name = "注销说明"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        let consent = app.buttons["我已了解，注销后所有数据都无法恢复"]
+        let consent = app.buttons["我已了解，注销后个人内容和活动券无法恢复"]
         if !consent.isHittable { app.swipeUp() }
         consent.tap()
         XCTAssertTrue(submit.wait(for: \.isEnabled, toEqual: true, timeout: 8))

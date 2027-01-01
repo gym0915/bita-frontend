@@ -39,10 +39,10 @@ struct MembershipPrompt: Identifiable {
                     let formatter = DateFormatter()
                     formatter.locale = Locale(identifier: "en_US_POSIX")
                     formatter.timeZone = TimeZone(identifier: "Asia/Shanghai")
-                    formatter.dateFormat = "yyyy-MM-dd"
-                    return "，将于 \(formatter.string(from: $0)) 重置"
+                    formatter.dateFormat = "yyyy-MM-dd HH:mm"
+                    return free ? "，将于 \(formatter.string(from: $0)) 重置" : "，本期于 \(formatter.string(from: $0)) 结束"
                 } ?? ""
-                self.init(reason, "本月\(free ? "免费 " : "")AI 额度已用完\(date)", upgrade: free)
+                self.init(reason, "\(free ? "本月免费 " : "本期 ")AI 额度已用完\(date)", upgrade: free)
             }
         case .otherAccount, .unavailable: return nil
         }

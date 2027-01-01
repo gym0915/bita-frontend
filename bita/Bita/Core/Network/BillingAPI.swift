@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 BackendAPIClient 的鉴权请求与日期解码。
- * [OUTPUT]: 提供权益、用量、交易同步和计费错误契约。
+ * [OUTPUT]: 提供权益、基础与活动券余额、交易同步和计费错误契约。
  * [POS]: 为账号订阅状态提供服务端快照。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -12,7 +12,7 @@ struct EntitlementSnapshot: Codable, Sendable {
     struct Limits: Codable, Sendable {
         let maxActiveRecipeJobs, maxRecipeSelectionCount, maxMealPhotoBurstCount: Int
         let monthlyAiQuota, firstMonthBonusQuota, freeMealEditBonusPerMeal: Int
-        let proDailyMealEditSoftLimit: Int?
+        let proDailyMealEditSoftLimit, trialAiQuota: Int?
     }
     struct Features: Codable, Sendable {
         let nutritionStatsScope, plateSkins: String
@@ -41,6 +41,7 @@ struct UsageSnapshot: Codable, Sendable {
     let isTrial, freeAiEnabled: Bool
     let periodKey: String
     let used, reserved, remaining, limit, baseLimit, bonusLimit: Int
+    let baseRemaining, bonusRemaining: Int?
     let resetsAt: Date
     let activeRecipeJobs, maxActiveRecipeJobs, mealEditDailyUsed: Int
     let mealEditDailyLimit: Int?
@@ -100,8 +101,13 @@ extension BackendAPIClient {
         try await authorized("usage", body: Optional<String>.none, expectedUser: userId, deadline: .now + .seconds(10))
     }
 
-    func syncTransaction(_ jws: String, for userId: String) async throws -> EntitlementSnapshot {
-        try await authorized("billing/apple/transactions", method: "POST", body: ["signedTransactionInfo": jws],
+    func syncTransaction(_ jws: String, for userId: String, restore: Bool = false) async throws -> EntitlementSnapshot {
+        struct TransactionBody: Encodable, Sendable {
+            let signedTransactionInfo: String
+            let restore: Bool?
+        }
+        let body = TransactionBody(signedTransactionInfo: jws, restore: restore ? true : nil)
+        return try await authorized("billing/apple/transactions", method: "POST", body: body,
                              expectedUser: userId, deadline: .now + .seconds(20))
     }
 }

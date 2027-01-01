@@ -1,6 +1,6 @@
 /**
  * [INPUT]: 依赖 Foundation、Testing、UIKit、os 与 Bita 模块的动态摆盘目录、同步服务、双源图片加载器及离线合成器。
- * [OUTPUT]: 验证单盘三图统一 vessels 契约解码、相对路径补全、双源合并、已下架盘子渲染、ETag 304/200 落盘节流与磁盘缓存加载。
+ * [OUTPUT]: 验证在架选盘与历史图片隔离、器皿权限、旧缓存刷新、单盘三图统一 vessels 契约解码、相对路径补全、双源合并、已下架盘子渲染、ETag 304/200 落盘节流与磁盘缓存加载。
  * [POS]: 动态摆盘目录同步阶段 3 单元测试套件。
  * [PROTOCOL]: Update this header on change, then check AGENTS.md
  */
@@ -143,6 +143,16 @@ struct PlatingCatalogSyncTests {
         #expect(payload.retiredUrls["vessel_retired_001"] == "https://cdn.example.com/retired/001.png")
     }
 
+    @MainActor
+    @Test("云端器皿补全图片地址后保留免费和 Pro 设置", arguments: [false, true])
+    func cloudPlateAccess(isPro: Bool) throws {
+        let json = #"{"id":"vessel_cloud_d45e0ea8","name":"夏日青柠盘","imageUrl":"/plate.png","isPro":\#(isPro)}"#
+        let plate = try JSONDecoder().decode(VesselTemplate.self, from: Data(json.utf8))
+        let resolved = plate.resolvingRelativeURLs(relativeTo: URL(string: "https://example.com"))
+        #expect(resolved.isPro == isPro)
+        #expect(PlatePickerViewModel.isPremiumTemplate(resolved) == isPro)
+    }
+
     @Test("相对路径资源兼容：使用 BackendAPIClient baseURL 自动拼装完整 URL")
     func relativeAssetPathResolvesWithBackendBaseURL() throws {
         let baseURL = try #require(URL(string: "http://127.0.0.1:3000"))
@@ -227,6 +237,43 @@ struct PlatingCatalogSyncTests {
         #expect(PlatePickerCategory.options == [.vessel("plate")])
     }
 
+    @MainActor
+    @Test("历史盘保留图片，选盘页打开和刷新时只预览在架盘")
+    func retiredPlateIsHistoryOnly() throws {
+        let id = "vessel_cloud_d45e0ea8"
+        let url = "https://example.com/retired.png"
+        let payload = RemotePlatingCatalogPayload(retiredUrls: [id: url])
+        let catalog = PlatingCatalogMerger.merge(builtin: .builtin, remote: payload)
+        let history = try #require(catalog.resolveVessel(id: id))
+        #expect(history.imageUrl == url)
+        #expect(history.isRetired)
+        let photo = PhotoCaptureResult(id: UUID(), originalData: Data(), workingImage: Data())
+        let initial = PlateSelection(template: history, angle: 15)
+        let picker = PlatePickerViewModel(photo: photo, initialSelection: initial)
+        #expect(picker.selection.template == PlateTemplate.options.first)
+        #expect(picker.selection.placement == initial.placement)
+        #expect(!picker.isSelectedPlatePremium)
+        let replacement = try #require(catalog.vessels.dropFirst().first)
+        picker.reconcileCatalogUpdate(options: [replacement])
+        #expect(picker.selection.template == replacement)
+        #expect(picker.selection.placement == initial.placement)
+        picker.reconcileCatalogUpdate(options: [])
+        #expect(picker.selection.template == PlateTemplate.defaultArtwork)
+        #expect(!picker.canConfirm)
+    }
+
+    @Test("缺少权限的缓存保留离线器皿，下次同步请求完整目录")
+    func cachedPlateWithoutAccessNeedsRefresh() throws {
+        let directory = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let disk = PlatingCatalogDiskStore(fileURL: directory.appending(path: "plates.json"))
+        let plate = VesselTemplate(id: "cloud", name: "青柠盘", imageUrl: "https://example.com/plate.png")
+        try disk.save(catalog: RemotePlatingCatalogPayload(catalogVersion: "v1", vessels: [plate]), etag: "v1")
+        let store = PlatingCatalogStore(diskStore: disk)
+        #expect(store.vessels.contains { $0.id == plate.id })
+        #expect(store.etag == nil)
+    }
+
     @Test("同步服务：200 持久化 JSON 与 ETag，304 复用缓存，前台受 5 分钟节流")
     @MainActor
     func syncServiceHandles200And304AndThrottle() async throws {
@@ -247,7 +294,8 @@ struct PlatingCatalogSyncTests {
                     imageUrl: "/api/v1/catalog/assets/v100/complete.png",
                     plainImageUrl: "/api/v1/catalog/assets/v100/plain.png",
                     textureImageUrl: "/api/v1/catalog/assets/v100/texture.png",
-                    sortOrder: 0
+                    sortOrder: 0,
+                    isPro: false
                 )
             ],
             retiredUrls: [
